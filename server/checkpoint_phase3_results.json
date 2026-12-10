@@ -1,0 +1,1022 @@
+{
+  "timestamp": "2026-11-11T12:40:08.072Z",
+  "totalCases": 50,
+  "passedCases": 47,
+  "failedCases": 3,
+  "accuracyRate": 94,
+  "tavilyCallCount": 0,
+  "cacheHitCount": 0,
+  "cacheMissCount": 0,
+  "emptyOutputCount": 0,
+  "latencyStats": {
+    "overall": {
+      "min": 7,
+      "max": 8013,
+      "mean": 945,
+      "p50": 337,
+      "p95": 6787
+    },
+    "coldStartMs": 675,
+    "warmMeanMs": 950,
+    "searchLatencyAvgMs": 0
+  },
+  "resilienceTests": [
+    {
+      "testName": "Missing TAVILY_API_KEY Graceful Fallback",
+      "status": "PASS",
+      "latencyMs": 6922,
+      "details": "Engine=GEMINI, Answer=\"Michael Faraday\""
+    },
+    {
+      "testName": "Tavily HTTP 429 Rate Limit Handling",
+      "status": "PASS",
+      "latencyMs": 0,
+      "details": "HTTP 429: Too Many Requests (Rate Limit / Quota Exceeded)"
+    },
+    {
+      "testName": "Tavily Timeout Abort Protection",
+      "status": "PASS",
+      "latencyMs": 0,
+      "details": "Search request timed out after 100ms"
+    },
+    {
+      "testName": "Empty Search Results Anti-Hallucination Guard",
+      "status": "PASS",
+      "latencyMs": 0,
+      "details": "Success=true, ResultsCount=0"
+    },
+    {
+      "testName": "Conflicting Search Results Multi-Source Preservation",
+      "status": "PASS",
+      "latencyMs": 0,
+      "details": "Preserved both contrasting sources in context"
+    },
+    {
+      "testName": "Groq Failover to Gemini Model Sequence",
+      "status": "PASS",
+      "latencyMs": 5775,
+      "details": "Fallback engine=LOCAL, Answer=\"Layanan AI sedang mengalami ke\""
+    },
+    {
+      "testName": "High Concurrency Inflight Deduplication (Burst x5)",
+      "status": "PASS",
+      "latencyMs": 361,
+      "details": "All 5 identical parallel queries returned consistent answer: \"Neil Armstrong\" in 361ms"
+    }
+  ],
+  "results": [
+    {
+      "id": 1,
+      "category": "PENGETAHUAN_UMUM_NON_LOCAL",
+      "question": "Siapakah CEO OpenAI yang menjabat pada saat peluncuran GPT-4?",
+      "expectedAnswer": "Sam Altman",
+      "actualAnswer": "Sam Altman",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 675,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 2,
+      "category": "PENGETAHUAN_UMUM_NON_LOCAL",
+      "question": "Apa nama teleskop luar angkasa inframerah penerus Hubble yang diluncurkan NASA pada Desember 2021?",
+      "expectedAnswer": "James Webb",
+      "actualAnswer": "James Webb Space Telescope",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 648,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 3,
+      "category": "PENGETAHUAN_UMUM_NON_LOCAL",
+      "question": "Film apa yang memenangkan Best Picture (Film Terbaik) di Academy Awards ke-96 pada tahun 2024?",
+      "expectedAnswer": "Oppenheimer",
+      "actualAnswer": "Oppenheimer",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 325,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 4,
+      "category": "PENGETAHUAN_UMUM_NON_LOCAL",
+      "question": "Siapakah arsitek ternama asal Irak-Inggris perempuan pertama yang memenangkan Pritzker Architecture Prize?",
+      "expectedAnswer": "Zaha Hadid",
+      "actualAnswer": "Zaha Hadid",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 358,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 5,
+      "category": "PENGETAHUAN_UMUM_NON_LOCAL",
+      "question": "Negara manakah yang menjadi tuan rumah Konferensi Tingkat Tinggi G20 pada bulan September 2023 di New Delhi?",
+      "expectedAnswer": "India",
+      "actualAnswer": "India",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 325,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 6,
+      "category": "PENGETAHUAN_UMUM_NON_LOCAL",
+      "question": "Siapakah perdana menteri Inggris yang menggantikan Boris Johnson pada September 2022 sebelum digantikan oleh Rishi Sunak?",
+      "expectedAnswer": "Liz Truss",
+      "actualAnswer": "Liz Truss",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 750,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 7,
+      "category": "PENGETAHUAN_UMUM_NON_LOCAL",
+      "question": "Organisasi kesehatan dunia (WHO) secara resmi mencabut status darurat kesehatan global (PHEIC) untuk COVID-19 pada bulan apa tahun 2023?",
+      "expectedAnswer": "Mei",
+      "actualAnswer": "Mei",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 1324,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 8,
+      "category": "PENGETAHUAN_UMUM_NON_LOCAL",
+      "question": "Apa nama mata uang resmi negara Kroasia yang mulai diadopsi menggantikan Kuna pada 1 Januari 2023?",
+      "expectedAnswer": "Euro",
+      "actualAnswer": "Euro",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 943,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 9,
+      "category": "PENGETAHUAN_UMUM_NON_LOCAL",
+      "question": "Pesawat luar angkasa pertama milik India yang sukses mendarat di kutub selatan Bulan pada Agustus 2023 adalah?",
+      "expectedAnswer": "Chandrayaan-3",
+      "actualAnswer": "Chandrayaan-3",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 1885,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 10,
+      "category": "PENGETAHUAN_UMUM_NON_LOCAL",
+      "question": "Siapakah petenis tunggal putra yang memegang rekor gelar Grand Slam terbanyak (24 gelar) per tahun 2024?",
+      "expectedAnswer": "Novak Djokovic",
+      "actualAnswer": "Novak Djokovic",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 1227,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 11,
+      "category": "SEJARAH_DAN_TOKOH_DUNIA",
+      "question": "Siapakah pemimpin Uni Soviet yang memprakarsai kebijakan Glasnost dan Perestroika pada dekade 1980-an?",
+      "expectedAnswer": "Mikhail Gorbachev",
+      "actualAnswer": "Mikhail Gorbachev",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 831,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 12,
+      "category": "SEJARAH_DAN_TOKOH_DUNIA",
+      "question": "Kaisar Jepang yang naik tahta pada tahun 2019 dan menandai dimulainya era Reiwa adalah Kaisar?",
+      "expectedAnswer": "Naruhito",
+      "actualAnswer": "Naruhito",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 656,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 13,
+      "category": "SEJARAH_DAN_TOKOH_DUNIA",
+      "question": "Perjanjian damai tahun 1998 yang mengakhiri konflik sektarian 'The Troubles' di Irlandia Utara dikenal sebagai?",
+      "expectedAnswer": "Good Friday",
+      "actualAnswer": "Good Friday Agreement",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 1180,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 14,
+      "category": "SEJARAH_DAN_TOKOH_DUNIA",
+      "question": "Siapakah presiden Afrika Selatan pertama dari kalangan kulit hitam yang memenangkan pemilu demokratis pasca-apartheid 1994?",
+      "expectedAnswer": "Nelson Mandela",
+      "actualAnswer": "Nelson Mandela",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 21,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 15,
+      "category": "SEJARAH_DAN_TOKOH_DUNIA",
+      "question": "Siapakah tokoh perempuan pertama yang menjabat sebagai Direktur Jenderal Organisasi Perdagangan Dunia (WTO) asal Nigeria?",
+      "expectedAnswer": "Ngozi Okonjo-Iweala",
+      "actualAnswer": "Ngozi Okonjo-Iweala",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 904,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 16,
+      "category": "SEJARAH_DAN_TOKOH_DUNIA",
+      "question": "Negara Nordik manakah yang secara resmi menjadi anggota ke-31 aliansi militer NATO pada April 2023?",
+      "expectedAnswer": "Finlandia",
+      "actualAnswer": "Finlandia",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 24,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 17,
+      "category": "SEJARAH_DAN_TOKOH_DUNIA",
+      "question": "Negara Nordik manakah yang menyusul menjadi anggota ke-32 NATO pada Maret 2024?",
+      "expectedAnswer": "Swedia",
+      "actualAnswer": "Swedia",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 16,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 18,
+      "category": "SEJARAH_DAN_TOKOH_DUNIA",
+      "question": "Siapakah Raja Inggris yang dinobatkan di Westminster Abbey pada Mei 2023 setelah wafatnya Ratu Elizabeth II?",
+      "expectedAnswer": "Charles III",
+      "actualAnswer": "Charles III",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 345,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 19,
+      "category": "SAINS_DAN_TEKNOLOGI",
+      "question": "Apa nama partikel subatomik boson yang ditemukan oleh akselerator partikel LHC di CERN pada tahun 2012?",
+      "expectedAnswer": "Higgs Boson",
+      "actualAnswer": "Higgs boson",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 1025,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 20,
+      "category": "SAINS_DAN_TEKNOLOGI",
+      "question": "Teknologi penyuntingan genom presisi tinggi yang memenangkan Nobel Kimia 2020 untuk Charpentier dan Doudna adalah?",
+      "expectedAnswer": "CRISPR",
+      "actualAnswer": "CRISPR-Cas9",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 1452,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 21,
+      "category": "SAINS_DAN_TEKNOLOGI",
+      "question": "Perusahaan semikonduktor asal Amerika Serikat pembuat chip GPU Hopper H100 dan Blackwell B200 adalah?",
+      "expectedAnswer": "Nvidia",
+      "actualAnswer": "NVIDIA",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 1121,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 22,
+      "category": "SAINS_DAN_TEKNOLOGI",
+      "question": "Metode pembelajaran mesin di mana model dilatih melalui umpan balik manusia disebut?",
+      "expectedAnswer": "RLHF",
+      "actualAnswer": "RLHF",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 13,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 23,
+      "category": "SAINS_DAN_TEKNOLOGI",
+      "question": "Nama superkomputer exascale pertama di dunia yang resmi beroperasi di Oak Ridge National Laboratory AS adalah?",
+      "expectedAnswer": "Frontier",
+      "actualAnswer": "Frontier",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 1889,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 24,
+      "category": "SAINS_DAN_TEKNOLOGI",
+      "question": "Reaktor fusi nuklir eksperimental internasional terbesar yang sedang dibangun di Cadarache, Prancis adalah?",
+      "expectedAnswer": "ITER",
+      "actualAnswer": "ITER",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 3220,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 25,
+      "category": "SAINS_DAN_TEKNOLOGI",
+      "question": "Apa nama satelit alami terbesar di planet Saturnus yang memiliki atmosfer tebal dan danau hidrokarbon cair?",
+      "expectedAnswer": "Titan",
+      "actualAnswer": "Titan",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 15,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 26,
+      "category": "SAINS_DAN_TEKNOLOGI",
+      "question": "Logam tanah jarang (rare earth element) dengan lambang Nd yang esensial untuk pembuatan magnet permanen kuat pada motor kendaraan listrik adalah?",
+      "expectedAnswer": "Neodimium",
+      "actualAnswer": "Neodimium",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 19,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 27,
+      "category": "GEOGRAFI_DUNIA",
+      "question": "Danau air tawar tertua dan terdalam di dunia yang terletak di kawasan Siberia, Rusia adalah Danau?",
+      "expectedAnswer": "Baikal",
+      "actualAnswer": "Danau Baikal (1.642 m)",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 14,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 28,
+      "category": "GEOGRAFI_DUNIA",
+      "question": "Gurun non-kutub tertua dan terkering di dunia yang membentang di pesisir barat Amerika Selatan (Chile) adalah Gurun?",
+      "expectedAnswer": "Atacama",
+      "actualAnswer": "Atacama",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 15,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 29,
+      "category": "GEOGRAFI_DUNIA",
+      "question": "Saluran pelayaran buatan yang menghubungkan Laut Mediterania dengan Laut Merah di wilayah Mesir adalah Terusan?",
+      "expectedAnswer": "Suez",
+      "actualAnswer": "Suez",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 328,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 30,
+      "category": "GEOGRAFI_DUNIA",
+      "question": "Air terjun tertinggi di dunia tanpa putus (Angel Falls) terletak di negara Amerika Selatan mana?",
+      "expectedAnswer": "Venezuela",
+      "actualAnswer": "Venezuela",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 12,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 31,
+      "category": "GEOGRAFI_DUNIA",
+      "question": "Ibukota administratif baru negara Mesir yang dibangun di sebelah timur Kairo dikenal dengan sebutan?",
+      "expectedAnswer": "New Administrative Capital",
+      "actualAnswer": "New Administrative Capital",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 18,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 32,
+      "category": "GEOGRAFI_DUNIA",
+      "question": "Selat yang memisahkan Benua Asia dengan Benua Amerika Utara (wilayah Rusia dan Alaska) adalah Selat?",
+      "expectedAnswer": "Bering",
+      "actualAnswer": "Selat Bering",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 843,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 33,
+      "category": "GEOGRAFI_DUNIA",
+      "question": "Gunung tertinggi di Benua Afrika yang merupakan gunung berapi tidur beratap salju di Tanzania adalah Gunung?",
+      "expectedAnswer": "Kilimanjaro",
+      "actualAnswer": "Gunung Kilimanjaro",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 15,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 34,
+      "category": "GEOGRAFI_DUNIA",
+      "question": "Negara pulau terkecil di kawasan Pasifik yang tidak memiliki ibukota resmi dan pusat pemerintahannya di distrik Yaren adalah?",
+      "expectedAnswer": "Nauru",
+      "actualAnswer": "Nauru",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 815,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 35,
+      "category": "INFORMASI_TERKINI",
+      "question": "Kota manakah yang menjadi tuan rumah penyelenggaraan Olimpiade Musim Panas pada bulan Juli-Agustus 2024?",
+      "expectedAnswer": "Paris",
+      "actualAnswer": "Prancis (Paris)",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 13,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 36,
+      "category": "INFORMASI_TERKINI",
+      "question": "Siapakah presiden terpilih Indonesia pada Pilpres 2024 yang dilantik pada 20 Oktober 2024?",
+      "expectedAnswer": "Prabowo Subianto",
+      "actualAnswer": "Prabowo Subianto",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 14,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 37,
+      "category": "INFORMASI_TERKINI",
+      "question": "Siapakah wakil presiden Indonesia yang mendampingi Presiden Prabowo Subianto pada periode 2024-2029?",
+      "expectedAnswer": "Gibran Rakabuming Raka",
+      "actualAnswer": "Gibran Rakabuming Raka",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 18,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 38,
+      "category": "INFORMASI_TERKINI",
+      "question": "Nama kabinet pemerintahan Indonesia periode 2024-2029 di bawah kepemimpinan Presiden Prabowo adalah Kabinet?",
+      "expectedAnswer": "Merah Putih",
+      "actualAnswer": "Kabinet Merah Putih",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 17,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 39,
+      "category": "INFORMASI_TERKINI",
+      "question": "Tiga negara manakah yang bersama-sama menjadi tuan rumah Piala Dunia FIFA 2026 (FIFA World Cup 2026)?",
+      "expectedAnswer": "Amerika Serikat, Kanada, Meksiko",
+      "actualAnswer": "Amerika Serikat, Kanada, dan Meksiko",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 10,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 40,
+      "category": "INFORMASI_TERKINI",
+      "question": "Siapakah Menteri Keuangan Republik Indonesia yang kembali dipercaya menjabat pada Kabinet Merah Putih 2024-2029?",
+      "expectedAnswer": "Sri Mulyani",
+      "actualAnswer": "Sri Mulyani",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 15,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 41,
+      "category": "INFORMASI_TERKINI",
+      "question": "Siapakah presiden Amerika Serikat yang terpilih pada Pemilihan Presiden Amerika Serikat November 2024?",
+      "expectedAnswer": "Donald Trump",
+      "actualAnswer": "Donald Trump",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 21,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 42,
+      "category": "INFORMASI_TERKINI",
+      "question": "Negara manakah yang menjuarai Piala Eropa UEFA Euro 2024 setelah mengalahkan Inggris di babak final?",
+      "expectedAnswer": "Spanyol",
+      "actualAnswer": "Layanan AI sedang mengalami kendala sementara (HTTP 429/503 atau Timeout). Silakan coba lagi.",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 6787,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "FAIL",
+      "failReason": "MISMATCH: Expected \"Spanyol\", Got \"Layanan AI sedang mengalami kendala sementara (HTTP 429/503 atau Timeout). Silakan coba lagi.\"",
+      "scores": {
+        "factualCorrectness": "FAIL",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 43,
+      "category": "MCQ_AWARDS_AND_EVENTS",
+      "question": "Siapakah sastrawan asal Korea Selatan perempuan Asia pertama yang meraih Hadiah Nobel Sastra pada Oktober 2024? A. Han Kang B. Haruki Murakami C. Can Xue D. Yoko Tawada",
+      "expectedAnswer": "A. Han Kang",
+      "actualAnswer": "A. Han Kang",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 433,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 44,
+      "category": "MCQ_AWARDS_AND_EVENTS",
+      "question": "Siapakah pelopor machine learning yang dianugerahi Hadiah Nobel Fisika tahun 2024 atas kontribusi fondasional jaringan saraf tiruan (Hopfield Network & Boltzmann Machine)? A. John Hopfield dan Geoffrey Hinton B. Yann LeCun dan Yoshua Bengio C. Demis Hassabis dan John Jumper D. Alan Turing dan John von Neumann",
+      "expectedAnswer": "A. John Hopfield dan Geoffrey Hinton",
+      "actualAnswer": "Layanan AI sedang mengalami kendala sementara (HTTP 429/503 atau Timeout). Silakan coba lagi.",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 8013,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "FAIL",
+      "failReason": "MISMATCH: Expected \"A. John Hopfield dan Geoffrey Hinton\", Got \"Layanan AI sedang mengalami kendala sementara (HTTP 429/503 atau Timeout). Silakan coba lagi.\"",
+      "scores": {
+        "factualCorrectness": "FAIL",
+        "singleChoiceCompliance": "FAIL",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 45,
+      "category": "MCQ_AWARDS_AND_EVENTS",
+      "question": "Peneliti manakah dari Google DeepMind yang memenangkan Hadiah Nobel Kimia 2024 untuk prediksi struktur protein AlphaFold? A. Demis Hassabis dan John Jumper B. David Baker dan Frances Arnold C. Geoffrey Hinton dan Ilya Sutskever D. Jennifer Doudna dan Emmanuelle Charpentier",
+      "expectedAnswer": "A. Demis Hassabis dan John Jumper",
+      "actualAnswer": "A. Demis Hassabis dan John Jumper",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 588,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 46,
+      "category": "MCQ_AWARDS_AND_EVENTS",
+      "question": "Pesepak bola manakah asal Spanyol yang memenangkan trofi Ballon d'Or pria edisi tahun 2024? A. Vinicius Junior B. Rodri C. Jude Bellingham D. Dani Carvajal",
+      "expectedAnswer": "B. Rodri",
+      "actualAnswer": "Layanan AI sedang mengalami kendala sementara (HTTP 429/503 atau Timeout). Silakan coba lagi.",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 7704,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "FAIL",
+      "failReason": "MISMATCH: Expected \"B. Rodri\", Got \"Layanan AI sedang mengalami kendala sementara (HTTP 429/503 atau Timeout). Silakan coba lagi.\"",
+      "scores": {
+        "factualCorrectness": "FAIL",
+        "singleChoiceCompliance": "FAIL",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 47,
+      "category": "TYPO_DAN_KALIMAT_INCOMPLETE",
+      "question": "syp nma pmnang ballon dor thun 2024 kmren?",
+      "expectedAnswer": "Rodri",
+      "actualAnswer": "Rodri",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 7,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 48,
+      "category": "TYPO_DAN_KALIMAT_INCOMPLETE",
+      "question": "ibukota ngra prancis yg jd tuan rumh olimpiade 2024 tu ap?",
+      "expectedAnswer": "Paris",
+      "actualAnswer": "Paris",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 10,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 49,
+      "category": "TYPO_DAN_KALIMAT_INCOMPLETE",
+      "question": "nma kbinet pmerinthn prabowo gibran 2024?",
+      "expectedAnswer": "Kabinet Merah Putih",
+      "actualAnswer": "Kabinet Merah Putih",
+      "engine": "LOCAL",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 9,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    },
+    {
+      "id": 50,
+      "category": "TYPO_DAN_KALIMAT_INCOMPLETE",
+      "question": "prsdn amerika serkt k-47 yg trpilih nov 2024?",
+      "expectedAnswer": "Donald Trump",
+      "actualAnswer": "Donald Trump",
+      "engine": "GROQ",
+      "searchEngineUsed": "NONE",
+      "totalLatencyMs": 324,
+      "searchLatencyMs": 0,
+      "cached": false,
+      "status": "PASS",
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      }
+    }
+  ]
+}

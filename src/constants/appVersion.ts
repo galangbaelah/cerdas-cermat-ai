@@ -1,0 +1,114 @@
+export interface AppChangelogEntry {
+  version: string;
+  date: string;
+  title: string;
+  highlights: string[];
+}
+
+export const APP_VERSION_NUMBER = '1.0.9';
+export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
+export const APP_RELEASE_DATE = '6 Desember 2026';
+
+export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.0.9',
+    date: '6 Desember 2026',
+    title: 'Percepatan 0 ms Soal Matematika & Pilihan Ganda',
+    highlights: [
+      'Menambahkan solver instan 0 ms di browser untuk bangun datar (persegi, persegi panjang, segitiga, jajar genjang, belah ketupat, layang-layang, trapesium), teorema Pythagoras, statistika dasar (rata-rata, median, modus, jangkauan), serta kalimat akar/pangkat berbahasa Indonesia.',
+      'Mengaktifkan pencocokan otomatis 0 ms untuk soal matematika pilihan ganda (A/B/C/D) yang tunggal dan bebas jebakan/negasi dengan validasi satuan yang ketat.',
+      'Mempercepat jalur lokal matematika server agar langsung mengeksekusi perhitungan deterministik tanpa menunggu penelusuran graf pengetahuan, serta mengoptimalkan routing soal hitung singkat ke jalur kilat.',
+    ],
+  },
+  {
+    version: 'v1.0.8',
+    date: '4 Desember 2026',
+    title: 'Percepatan Mesin Jawab, Cache Persisten & Ekstraksi Web Kilat',
+    highlights: [
+      'Menambahkan cache belajar persisten di server (tahan restart) serta memperbesar memori cache browser hingga 600 entri / 7 hari agar soal berulang terjawab dalam ~0-1 ms.',
+      'Memperluas speculative prefetch saat mengetik atau menempel soal dari Discord (termasuk tanpa tanda tanya) sehingga jawaban sering sudah siap sebelum Enter ditekan.',
+      'Merutekan soal faktual langsung ke Groq (~0,3 detik) dan mempercepat tebak-tebakan hasil pencarian web memakai ringkasan Tavily + ekstraksi kilat serta pemangkasan batas token.',
+    ],
+  },
+  {
+    version: 'v1.0.7',
+    date: '4 Desember 2026',
+    title: 'Pencarian Web Live untuk Tebak-Tebakan di Luar Bank Lokal',
+    highlights: [
+      'Soal tebak-tebakan/plesetan yang belum ada di Bank Lokal (226+ entri) kini otomatis dicarikan di internet/web secara real-time sebelum dijawab oleh DeepSeek V4.1 Flash.',
+      'Berjalan di Mode Auto, Mode DeepSeek Only, maupun Mode Adu 2 AI, lengkap dengan tautan "Referensi Web" dan cache otomatis 24 jam (0 ms bila soal berulang).',
+      'Penyetelan khusus prompt Tebak-Tebakan pada DeepSeek V4.1 Flash agar memprioritaskan punchline plesetan dibanding jawaban kaku/buku teks.',
+    ],
+  },
+  {
+    version: 'v1.0.6',
+    date: '4 Desember 2026',
+    title: 'Bank Lokal 226+ Tebak-Tebakan, Plesetan & Jebakan Logika 0 ms',
+    highlights: [
+      'Menambahkan 226 entri bank lokal permanen (plus 4 solver dinamis) untuk teka-teki klasik, jebakan logika, plesetan hewan/makanan/kota, dan soal receh Discord agar terjawab instan 0 ms.',
+      'Terintegrasi otomatis pada solver browser 0 ms maupun mesin teka-teki server lengkap dengan pengaman soal fakta literal & pencocokan opsi pilihan ganda (A/B/C/D).',
+      'Teruji langsung terhadap DeepSeek V4.1 Flash pada seluruh 226 soal bank lokal untuk menjaga keakuratan jawaban.',
+    ],
+  },
+  {
+    version: 'v1.0.5',
+    date: '3 Desember 2026',
+    title: 'Mode Adu 2 AI Paralel (Groq vs DeepSeek Anti-Salah)',
+    highlights: [
+      'Tombol baru "Adu 2 AI" di Konsol Utama dan Mode Mini / Pop-out Discord.',
+      'Menjalankan Groq dan DeepSeek V4.1 Flash secara bersamaan dalam 1 kali kirim: jika keduanya kompak, jawaban otomatis disalin dengan status 2 AI Sepakat.',
+      'Jika berbeda pendapat, juri ke-3 mengecek dan aplikasi menampilkan 2 kartu kandidat berdampingan dengan tombol 1-klik "Pilih & Salin" sebelum kamu mengirim ke chat Discord.',
+    ],
+  },
+  {
+    version: 'v1.0.4',
+    date: '3 Desember 2026',
+    title: 'Kalkulator Rumus Lomba 0 ms Tanpa Ketik Kalimat',
+    highlights: [
+      'Tab baru "Rumus" di menu atas: cukup masukkan angka langsung tanpa perlu mengetik kalimat soal.',
+      'Mencakup 8 kategori langganan lomba: Pekerja & Waktu (termasuk Pekerja Tambahan & Ternak), Kecepatan/Jarak/Berpapasan/Menyusul, Diskon/Untung-Rugi/Bunga/Bruto-Netto-Tara, FPB & KPK, Suhu & Satuan (termasuk Lusin/Kodi/Gross/Rim & Windu/Abad), Skala & Rasio, Bangun Datar/Ruang/Pythagoras, serta Barisan & Deret.',
+      'Tombol 1-klik "Salin Hasil" mengikuti format pilihanmu dan "Uji di Konsol" untuk langsung menguji variasi kalimatnya.',
+    ],
+  },
+  {
+    version: 'v1.0.3',
+    date: '3 Desember 2026',
+    title: 'Ketepatan Baca Soal, Target Pertanyaan & Satuan Jawaban',
+    highlights: [
+      'Perbaikan soal perbandingan berbalik nilai & senilai (pekerja/hari, ternak/persediaan, harga satuan) agar langsung terjawab 0ms tepat sesuai pertanyaan (mis. ditanya "berapa hari" dijawab "6 hari", bukan "144 jam").',
+      'Pengaman satuan & fokus pertanyaan otomatis (Target-Question & Requested-Unit Guard) di solver lokal maupun semua mesin AI (Groq, DeepSeek, Gemini) untuk mengonversi otomatis jika satuan jawaban tidak sesuai dengan yang ditanyakan.',
+      'Peningkatan akurasi aljabar linear sederhana serta kalkulator skala/kecepatan/bangun ruang agar hanya memakai satuan yang diminta pada klausa pertanyaan.',
+    ],
+  },
+  {
+    version: 'v1.0.2',
+    date: '3 Desember 2026',
+    title: 'Percepatan 0ms Soal Persentase, Anti-Hang Clipboard & Vision',
+    highlights: [
+      'Jawaban instan 0ms untuk semua variasi kalimat soal persentase dan pecahan (termasuk kalimat tanya "itu berapa?", "adalah?", maupun sisipan kutipan seperti "dia jawab 25% dari 800 adalah?").',
+      'Jalur matematika lokal tetap aktif 0ms meskipun sedang memilih mode Soal Gambar (tanpa lampiran gambar) atau Tebak-tebakan.',
+      'Pembaruan model Gemini Vision & fallback ke gemini-flash-lite-latest dan gemini-3.5-flash-lite agar jauh lebih cepat dan tidak timeout.',
+      'Perlindungan anti-hang pada penyalinan clipboard otomatis di dalam iframe terbatas.',
+    ],
+  },
+  {
+    version: 'v1.0.1',
+    date: '3 Desember 2026',
+    title: 'Perbaikan Akurasi Sosiologi & Sinkronisasi PIN',
+    highlights: [
+      'Perbaikan jawaban soal Sosiologi tingkatan daya ikat norma sosial (Adat istiadat / Custom sebagai norma berdaya ikat paling kuat, serta Usage sebagai yang paling lemah).',
+      'Sinkronisasi otomatis layar kunci PIN jika server baru menyala ulang atau PIN belum terdaftar.',
+    ],
+  },
+  {
+    version: 'v1.0.0',
+    date: '2 Desember 2026',
+    title: 'Rilis Perdana Publikasi & Diagnostik Cepat',
+    highlights: [
+      'Tombol 1-klik "Salin Error / Masalah ke Chat" pada hasil jawaban, kartu error API, Mode Mini, dan pengaman crash otomatis.',
+      'Kunci PIN pribadi pemilik untuk keamanan akses setelah dipublikasikan.',
+      'Mode AI terpisah khusus Soal Gambar, Tebak Lirik Lagu, dan Tebak Logo.',
+      'Mesin jawab kilat multi-AI dengan Mode Mini mengambang & Always-on-Top Discord.',
+    ],
+  },
+];

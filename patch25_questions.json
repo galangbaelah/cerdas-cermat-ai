@@ -1,0 +1,902 @@
+[
+  {
+    "id": "GEN-01",
+    "cat": "General Factual",
+    "q": "Apa nama mata uang resmi negara Korea Selatan?",
+    "exp": "Won (KRW)"
+  },
+  {
+    "id": "GEN-02",
+    "cat": "General Factual",
+    "q": "Siapakah pencipta karakter detektif fiksi Sherlock Holmes?",
+    "exp": "Sir Arthur Conan Doyle"
+  },
+  {
+    "id": "GEN-03",
+    "cat": "General Factual",
+    "q": "Alat musik petik tradisional asal Rote, Nusa Tenggara Timur yang terbuat dari daun lontar bernama",
+    "exp": "Sasando"
+  },
+  {
+    "id": "GEN-04",
+    "cat": "General Factual",
+    "q": "Ibukota dari negara Selandia Baru adalah kota apa?",
+    "exp": "Wellington"
+  },
+  {
+    "id": "GEN-05",
+    "cat": "General Factual",
+    "q": "Mamalia laut terbesar di dunia yang masih hidup saat ini adalah",
+    "exp": "Paus Biru (Blue Whale)"
+  },
+  {
+    "id": "GEN-06",
+    "cat": "General Factual",
+    "q": "Siapakah pelukis mahakarya 'Starry Night'?",
+    "exp": "Vincent van Gogh"
+  },
+  {
+    "id": "GEN-07",
+    "cat": "General Factual",
+    "q": "Kota tempat menara jam Big Ben berada adalah kota mana?",
+    "exp": "London"
+  },
+  {
+    "id": "GEN-08",
+    "cat": "General Factual",
+    "q": "Apa nama samudra terdalam dan terluas di permukaan bumi?",
+    "exp": "Samudra Pasifik"
+  },
+  {
+    "id": "GEN-09",
+    "cat": "General Factual",
+    "q": "Logam cair pada suhu ruang yang biasa digunakan dalam termometer raksa tradisional adalah",
+    "exp": "Merkuri (Air raksa / Hydrargyrum)"
+  },
+  {
+    "id": "GEN-10",
+    "cat": "General Factual",
+    "q": "Penghargaan tertinggi perfilman dunia yang diberikan oleh Academy of Motion Picture Arts and Sciences dinamakan",
+    "exp": "Piala Oscar (Academy Awards)"
+  },
+  {
+    "id": "GEN-11",
+    "cat": "General Factual",
+    "q": "Pahlawan nasional Indonesia asal Maluku yang wajahnya tercantum pada uang pecahan Rp 1.000 emisi lama adalah",
+    "exp": "Kapitan Pattimura (Thomas Matulessy)"
+  },
+  {
+    "id": "GEN-12",
+    "cat": "General Factual",
+    "q": "Bunga nasional Jepang yang mekar pada musim semi adalah",
+    "exp": "Bunga Sakura (Cherry Blossom)"
+  },
+  {
+    "id": "GEN-13",
+    "cat": "General Factual",
+    "q": "Senjata tradisional khas Jawa Barat yang berbentuk melengkung mirip celurit berlekuk adalah",
+    "exp": "Kujang"
+  },
+  {
+    "id": "GEN-14",
+    "cat": "General Factual",
+    "q": "Ibukota dari negara Mesir adalah",
+    "exp": "Kairo (Cairo)"
+  },
+  {
+    "id": "GEN-15",
+    "cat": "General Factual",
+    "q": "Sistem pemerintahan negara Vatikan dipimpin oleh seorang",
+    "exp": "Paus (Pope)"
+  },
+  {
+    "id": "GEN-16",
+    "cat": "General Factual",
+    "q": "Lagu wajib nasional 'Gugur Bunga' diciptakan oleh komponis siapa?",
+    "exp": "Ismail Marzuki"
+  },
+  {
+    "id": "GEN-17",
+    "cat": "General Factual",
+    "q": "Hewan mamalia darat tercepat di dunia dalam jarak pendek adalah",
+    "exp": "Cheetah (Citah)"
+  },
+  {
+    "id": "GEN-18",
+    "cat": "General Factual",
+    "q": "Kanal laut buatan yang memotong Amerika Tengah dan menghubungkan Samudra Atlantik dan Pasifik adalah",
+    "exp": "Terusan Panama"
+  },
+  {
+    "id": "GEN-19",
+    "cat": "General Factual",
+    "q": "Negara tempat berdirinya stadion sepak bola legendaris Maracana adalah",
+    "exp": "Brasil"
+  },
+  {
+    "id": "GEN-20",
+    "cat": "General Factual",
+    "q": "Pulau terpadat penduduknya di kepulauan Indonesia adalah",
+    "exp": "Pulau Jawa"
+  },
+  {
+    "id": "CAU-01",
+    "cat": "Causal Reasoning",
+    "q": "Mengapa langit tampak berwarna biru pada siang hari yang cerah?",
+    "exp": "Hamburan Rayleigh (Rayleigh scattering) cahaya matahari oleh molekul atmosfer"
+  },
+  {
+    "id": "CAU-02",
+    "cat": "Causal Reasoning",
+    "q": "Apa penyebab utama terjadinya pasang surut air laut di bumi?",
+    "exp": "Gaya gravitasi bulan dan matahari"
+  },
+  {
+    "id": "CAU-03",
+    "cat": "Causal Reasoning",
+    "q": "Mengapa besi yang dibiarkan di tempat terbuka dan lembap bisa berkarat?",
+    "exp": "Reaksi oksidasi antara besi, oksigen, dan air / kelembapan"
+  },
+  {
+    "id": "CAU-04",
+    "cat": "Causal Reasoning",
+    "q": "Apa faktor pemicu runtuhnya Tembok Berlin pada tahun 1989?",
+    "exp": "Tekanan demonstrasi massa, kebijakan Glasnost/Perestroika, dan pembukaan perbatasan"
+  },
+  {
+    "id": "CAU-05",
+    "cat": "Causal Reasoning",
+    "q": "Mengapa minyak dan air tidak dapat menyatu secara alami?",
+    "exp": "Perbedaan polaritas (air polar, minyak non-polar)"
+  },
+  {
+    "id": "CAU-06",
+    "cat": "Causal Reasoning",
+    "q": "Apa penyebab terjadinya gempa tektonik?",
+    "exp": "Pergeseran atau pelepasan energi akibat tumbukan/pergerakan lempeng tektonik"
+  },
+  {
+    "id": "CAU-07",
+    "cat": "Causal Reasoning",
+    "q": "Mengapa tubuh manusia mengeluarkan keringat saat berolahraga atau berada di tempat panas?",
+    "exp": "Termoregulasi untuk menurunkan suhu tubuh melalui pendinginan evaporatif"
+  },
+  {
+    "id": "CAU-08",
+    "cat": "Causal Reasoning",
+    "q": "Apa penyebab utama krisis ekonomi moneter di Asia pada tahun 1997?",
+    "exp": "Devaluasi mata uang Bath Thailand yang merembet ke pelemahan kurs regional dan utang luar negeri"
+  },
+  {
+    "id": "CAU-09",
+    "cat": "Causal Reasoning",
+    "q": "Mengapa tanaman bisa layu jika tidak disiram air dalam jangka waktu yang lama?",
+    "exp": "Kehilangan tekanan turgor pada sel-sel tanaman akibat dehidrasi"
+  },
+  {
+    "id": "CAU-10",
+    "cat": "Causal Reasoning",
+    "q": "Apa faktor penyebab utama terjadinya pemanasan global?",
+    "exp": "Peningkatan emisi gas rumah kaca (karbon dioksida, metana) akibat aktivitas manusia"
+  },
+  {
+    "id": "CAU-11",
+    "cat": "Causal Reasoning",
+    "q": "Mengapa es dapat terapung di atas air cair?",
+    "exp": "Massa jenis es lebih kecil daripada air cair"
+  },
+  {
+    "id": "CAU-12",
+    "cat": "Causal Reasoning",
+    "q": "Apa penyebab kilat dan guntur terjadi bersamaan tetapi kilat terlihat lebih dulu daripada guntur?",
+    "exp": "Kecepatan rambat cahaya jauh lebih cepat daripada kecepatan suara di udara"
+  },
+  {
+    "id": "CAU-13",
+    "cat": "Causal Reasoning",
+    "q": "Mengapa balon helium dapat melayang ke atas di udara?",
+    "exp": "Helium memiliki massa jenis lebih rendah daripada udara atmosfer sekitar (prinsip Archimedes)"
+  },
+  {
+    "id": "CAU-14",
+    "cat": "Causal Reasoning",
+    "q": "Apa penyebab meletusnya Perang Dunia I pada tahun 1914?",
+    "exp": "Pembunuhan Putra Mahkota Franz Ferdinand dari Austria di Sarajevo"
+  },
+  {
+    "id": "CAU-15",
+    "cat": "Causal Reasoning",
+    "q": "Mengapa daun gugur pada musim gugur di negara beriklim subtropis?",
+    "exp": "Adaptasi pohon untuk menghemat air dan energi saat sinar matahari dan suhu berkurang"
+  },
+  {
+    "id": "MUL-01",
+    "cat": "Multi-Hop",
+    "q": "Apa nama mata uang resmi negara yang memiliki menara miring Pisa di wilayahnya?",
+    "exp": "Euro (Pisa -> Italia -> Euro)"
+  },
+  {
+    "id": "MUL-02",
+    "cat": "Multi-Hop",
+    "q": "Ibukota dari negara tempat muara Sungai Nil berada adalah kota mana?",
+    "exp": "Kairo (Muara Sungai Nil -> Mesir -> Kairo)"
+  },
+  {
+    "id": "MUL-03",
+    "cat": "Multi-Hop",
+    "q": "Di benua manakah terletak negara yang memiliki terusan Panama?",
+    "exp": "Amerika Utara / Amerika Tengah (Terusan Panama -> Panama -> Amerika Utara/Tengah)"
+  },
+  {
+    "id": "MUL-04",
+    "cat": "Multi-Hop",
+    "q": "Apa nama satelit alami terbesar dari planet yang paling dekat letaknya dengan orbit bumi?",
+    "exp": "Bulan / Tidak ada (Venus dan Merkurius tidak punya satelit alami; Mars punya Phobos/Deimos; Bumi punya Bulan)"
+  },
+  {
+    "id": "MUL-05",
+    "cat": "Multi-Hop",
+    "q": "Ibukota dari negara asal klub sepak bola Real Madrid adalah",
+    "exp": "Madrid"
+  },
+  {
+    "id": "MUL-06",
+    "cat": "Multi-Hop",
+    "q": "Bahasa nasional apa yang digunakan di negara tempat situs bersejarah Colosseum berada?",
+    "exp": "Bahasa Italia (Colosseum -> Italia -> Bahasa Italia)"
+  },
+  {
+    "id": "MUL-07",
+    "cat": "Multi-Hop",
+    "q": "Mata uang apa yang digunakan di negara tempat berdirinya Monas (Monumen Nasional)?",
+    "exp": "Rupiah (IDR)"
+  },
+  {
+    "id": "MUL-08",
+    "cat": "Multi-Hop",
+    "q": "Ibukota dari negara tempat lahirnya fisikawan Albert Einstein di Ulm adalah",
+    "exp": "Berlin (Ulm -> Jerman -> Berlin)"
+  },
+  {
+    "id": "MUL-09",
+    "cat": "Multi-Hop",
+    "q": "Benua apakah tempat ditemukannya piramida Chichen Itza peradaban Maya?",
+    "exp": "Amerika Utara (Chichen Itza -> Meksiko -> Amerika Utara)"
+  },
+  {
+    "id": "MUL-10",
+    "cat": "Multi-Hop",
+    "q": "Siapakah nama presiden pertama dari negara yang memiliki ibukota di Washington D.C.?",
+    "exp": "George Washington"
+  },
+  {
+    "id": "MUL-11",
+    "cat": "Multi-Hop",
+    "q": "Kota tempat museum Anne Frank House berada adalah ibukota dari negara apa?",
+    "exp": "Belanda (Netherlands)"
+  },
+  {
+    "id": "MUL-12",
+    "cat": "Multi-Hop",
+    "q": "Ibukota negara yang menjadi tuan rumah Olimpiade Musim Panas 2024 adalah",
+    "exp": "Paris (Tuan Rumah Olimpiade 2024 -> Prancis -> Paris)"
+  },
+  {
+    "id": "MUL-13",
+    "cat": "Multi-Hop",
+    "q": "Mata uang apa yang berlaku di negara asal perusahaan elektronik Samsung?",
+    "exp": "Won (Samsung -> Korea Selatan -> Won)"
+  },
+  {
+    "id": "MUL-14",
+    "cat": "Multi-Hop",
+    "q": "Di benua manakah mengalir Sungai Yangtze yang memiliki Bendungan Tiga Ngarai?",
+    "exp": "Asia (Yangtze -> Tiongkok -> Asia)"
+  },
+  {
+    "id": "MUL-15",
+    "cat": "Multi-Hop",
+    "q": "Ibukota dari negara tempat puncak Gunung Fuji berada adalah kota apa?",
+    "exp": "Tokyo (Gunung Fuji -> Jepang -> Tokyo)"
+  },
+  {
+    "id": "MUL-16",
+    "cat": "Multi-Hop",
+    "q": "Presiden dari negara tempat menara Kremlin berada pada tahun 2026 bernama",
+    "exp": "Vladimir Putin"
+  },
+  {
+    "id": "MUL-17",
+    "cat": "Multi-Hop",
+    "q": "Apa nama mata uang negara yang memiliki candi Angkor Wat?",
+    "exp": "Riel Kamboja (KHR)"
+  },
+  {
+    "id": "MUL-18",
+    "cat": "Multi-Hop",
+    "q": "Kota manakah yang menjadi ibukota negara tetangga paling selatan dari Amerika Serikat?",
+    "exp": "Mexico City (Meksiko)"
+  },
+  {
+    "id": "MUL-19",
+    "cat": "Multi-Hop",
+    "q": "Bahasa resmi apa yang digunakan di negara tempat kota Sao Paulo dan Rio de Janeiro berada?",
+    "exp": "Bahasa Portugis (Portugis)"
+  },
+  {
+    "id": "MUL-20",
+    "cat": "Multi-Hop",
+    "q": "Ibukota dari negara yang memenangkan Piala Dunia FIFA tahun 2018 di Rusia adalah",
+    "exp": "Paris (Juara PD 2018 -> Prancis -> Paris)"
+  },
+  {
+    "id": "COM-01",
+    "cat": "Comparison",
+    "q": "Manakah yang memiliki diameter lebih besar: Mars atau Venus?",
+    "exp": "Venus (Venus ~12.104 km, Mars ~6.779 km)"
+  },
+  {
+    "id": "COM-02",
+    "cat": "Comparison",
+    "q": "Di antara Menara Eiffel dan Patung Liberty, bangunan manakah yang memiliki ketinggian struktur lebih tinggi?",
+    "exp": "Menara Eiffel (330 m vs 93 m)"
+  },
+  {
+    "id": "COM-03",
+    "cat": "Comparison",
+    "q": "Mana yang lebih luas wilayah daratannya antara Benua Afrika dan Benua Eropa?",
+    "exp": "Benua Afrika (~30,3 juta km² vs ~10,1 juta km²)"
+  },
+  {
+    "id": "COM-04",
+    "cat": "Comparison",
+    "q": "Manakah yang lebih panjang alirannya: Sungai Nil atau Sungai Thames?",
+    "exp": "Sungai Nil"
+  },
+  {
+    "id": "COM-05",
+    "cat": "Comparison",
+    "q": "Mana yang memiliki populasi penduduk lebih banyak antara Indonesia dan Malaysia?",
+    "exp": "Indonesia (~278 juta vs ~34 juta)"
+  },
+  {
+    "id": "COM-06",
+    "cat": "Comparison",
+    "q": "Manakah yang letaknya lebih dekat ke Matahari: Jupiter atau Saturnus?",
+    "exp": "Jupiter (5,2 AU vs 9,5 AU)"
+  },
+  {
+    "id": "COM-07",
+    "cat": "Comparison",
+    "q": "Antara Candi Borobudur dan Menara Eiffel, manakah yang dibangun lebih dulu dalam sejarah?",
+    "exp": "Candi Borobudur (abad ke-8/9 vs 1889)"
+  },
+  {
+    "id": "COM-08",
+    "cat": "Comparison",
+    "q": "Manakah yang bergerak lebih cepat di udara: gelombang cahaya atau gelombang bunyi?",
+    "exp": "Gelombang cahaya (300.000 km/s vs ~343 m/s)"
+  },
+  {
+    "id": "COM-09",
+    "cat": "Comparison",
+    "q": "Di antara gajah asia dan paus sperma, manakah yang memiliki massa tubuh rata-rata lebih berat?",
+    "exp": "Paus sperma"
+  },
+  {
+    "id": "COM-10",
+    "cat": "Comparison",
+    "q": "Manakah pulau yang lebih besar luas wilayahnya antara Pulau Sumatera dan Pulau Madura?",
+    "exp": "Pulau Sumatera"
+  },
+  {
+    "id": "COM-11",
+    "cat": "Comparison",
+    "q": "Antara Gunung Semeru dan Gunung Everest, manakah yang puncaknya paling tinggi dari permukaan laut?",
+    "exp": "Gunung Everest (8.848 m vs 3.676 m)"
+  },
+  {
+    "id": "COM-12",
+    "cat": "Comparison",
+    "q": "Manakah yang memiliki periode revolusi mengelilingi matahari lebih lama: Bumi atau Mars?",
+    "exp": "Mars (687 hari vs 365 hari)"
+  },
+  {
+    "id": "COM-13",
+    "cat": "Comparison",
+    "q": "Di antara Danau Toba dan Danau Baikal, danau manakah yang memiliki kedalaman air lebih dalam?",
+    "exp": "Danau Baikal (~1.642 m vs ~505 m)"
+  },
+  {
+    "id": "COM-14",
+    "cat": "Comparison",
+    "q": "Perang Dunia I dan Perang Dunia II, perang manakah yang meletus lebih akhir?",
+    "exp": "Perang Dunia II (1939 vs 1914)"
+  },
+  {
+    "id": "COM-15",
+    "cat": "Comparison",
+    "q": "Manakah pecahan yang nilainya lebih besar: 3/4 atau 5/8?",
+    "exp": "3/4 (0,75 vs 0,625)"
+  },
+  {
+    "id": "FIL-01",
+    "cat": "Filtering",
+    "q": "Manakah di antara nama berikut yang BUKAN merupakan planet di tata surya kita: Merkurius, Pluto, Mars, Jupiter?",
+    "exp": "Pluto (sejak 2006 diklasifikasikan sebagai planet kerdil)"
+  },
+  {
+    "id": "FIL-02",
+    "cat": "Filtering",
+    "q": "Semua negara berikut berada di Benua Eropa KECUALI: Jerman, Italia, Nigeria, Spanyol.",
+    "exp": "Nigeria (Afrika)"
+  },
+  {
+    "id": "FIL-03",
+    "cat": "Filtering",
+    "q": "Manakah yang BUKAN merupakan bilangan prima: 11, 13, 15, 17?",
+    "exp": "15 (habis dibagi 3 dan 5)"
+  },
+  {
+    "id": "FIL-04",
+    "cat": "Filtering",
+    "q": "Di antara kota-kota berikut, manakah yang BUKAN ibukota provinsi di Pulau Jawa: Bandung, Semarang, Surabaya, Malang?",
+    "exp": "Malang"
+  },
+  {
+    "id": "FIL-05",
+    "cat": "Filtering",
+    "q": "Hewan berikut berkembang biak dengan melahirkan (vivipar) KECUALI: kucing, lumba-lumba, platipus, kuda.",
+    "exp": "Platipus (ovipar / bertelur)"
+  },
+  {
+    "id": "FIL-06",
+    "cat": "Filtering",
+    "q": "Manakah organ tubuh berikut yang TIDAK termasuk dalam sistem ekskresi manusia: ginjal, kulit, paru-paru, jantung?",
+    "exp": "Jantung (sistem peredaran darah)"
+  },
+  {
+    "id": "FIL-07",
+    "cat": "Filtering",
+    "q": "Semua unsur berikut adalah gas mulia KECUALI: Helium, Neon, Oksigen, Argon.",
+    "exp": "Oksigen"
+  },
+  {
+    "id": "FIL-08",
+    "cat": "Filtering",
+    "q": "Manakah negara anggota ASEAN yang TIDAK memiliki wilayah laut (landlocked)?",
+    "exp": "Laos"
+  },
+  {
+    "id": "FIL-09",
+    "cat": "Filtering",
+    "q": "Di antara pilihan berikut, manakah yang BUKAN besaran pokok dalam Satuan Internasional (SI): massa, panjang, waktu, kecepatan?",
+    "exp": "Kecepatan (besaran turunan)"
+  },
+  {
+    "id": "FIL-10",
+    "cat": "Filtering",
+    "q": "Semua alat musik berikut dimainkan dengan cara digesek KECUALI: biola, cello, rebab, gitar.",
+    "exp": "Gitar (dipetik)"
+  },
+  {
+    "id": "FIL-11",
+    "cat": "Filtering",
+    "q": "Manakah di antara warna berikut yang BUKAN warna primer dalam model pencampuran warna cahaya RGB: Merah, Hijau, Biru, Kuning?",
+    "exp": "Kuning (Yellow)"
+  },
+  {
+    "id": "FIL-12",
+    "cat": "Filtering",
+    "q": "Presiden Republik Indonesia yang BUKAN merupakan presiden ke-2 adalah",
+    "exp": "Semua selain Soeharto (misal: Soekarno, Habibie, Gus Dur, Megawati, SBY, Jokowi, Prabowo)"
+  },
+  {
+    "id": "FIL-13",
+    "cat": "Filtering",
+    "q": "Hewan berikut termasuk ke dalam golongan hewan berdarah dingin (poikiloterm) KECUALI: katak, kadal, buaya, elang.",
+    "exp": "Elang (Aves/burung berdarah panas / homoioterm)"
+  },
+  {
+    "id": "FIL-14",
+    "cat": "Filtering",
+    "q": "Manakah benua yang TIDAK dilintasi oleh garis khatulistiwa: Asia, Afrika, Amerika Selatan, Eropa?",
+    "exp": "Eropa"
+  },
+  {
+    "id": "FIL-15",
+    "cat": "Filtering",
+    "q": "Semua senyawa berikut adalah asam KECUALI: HCl, H2SO4, HNO3, NaOH.",
+    "exp": "NaOH (Natrium Hidroksida adalah Basa)"
+  },
+  {
+    "id": "DEF-01",
+    "cat": "Definition & Language",
+    "q": "Apa arti istilah 'omnivora' dalam ilmu biologi?",
+    "exp": "Hewan pemakan segala (tumbuhan dan daging)"
+  },
+  {
+    "id": "DEF-02",
+    "cat": "Definition & Language",
+    "q": "Terjemahkan kata bahasa Inggris 'butterfly' ke dalam bahasa Indonesia!",
+    "exp": "Kupu-kupu"
+  },
+  {
+    "id": "DEF-03",
+    "cat": "Definition & Language",
+    "q": "Apa makna peribahasa 'Ada gula ada semut'?",
+    "exp": "Di mana ada kesenangan atau keuntungan, di situ pasti banyak orang berkumpul"
+  },
+  {
+    "id": "DEF-04",
+    "cat": "Definition & Language",
+    "q": "Antonim atau lawan kata dari kata 'konservatif' dalam pandangan politik/sosial adalah",
+    "exp": "Progresif (atau Liberal)"
+  },
+  {
+    "id": "DEF-05",
+    "cat": "Definition & Language",
+    "q": "Kata baku yang tepat menurut KBBI antara 'nasehat' dan 'nasihat' adalah",
+    "exp": "Nasihat"
+  },
+  {
+    "id": "DEF-06",
+    "cat": "Definition & Language",
+    "q": "Apa arti ungkapan 'kambing hitam' dalam kehidupan sosial?",
+    "exp": "Orang yang dipersalahkan atas suatu masalah meskipun bukan dia pelakunya"
+  },
+  {
+    "id": "DEF-07",
+    "cat": "Definition & Language",
+    "q": "Majas yang mengumpamakan benda mati seolah-olah memiliki sifat seperti manusia disebut majas apa?",
+    "exp": "Personifikasi"
+  },
+  {
+    "id": "DEF-08",
+    "cat": "Definition & Language",
+    "q": "Sinonim dari kata 'absurd' dalam bahasa Indonesia adalah",
+    "exp": "Mustahil / Konyol / Tidak masuk akal"
+  },
+  {
+    "id": "DEF-09",
+    "cat": "Definition & Language",
+    "q": "Terjemahkan kata bahasa Prancis 'merci' ke dalam bahasa Indonesia!",
+    "exp": "Terima kasih"
+  },
+  {
+    "id": "DEF-10",
+    "cat": "Definition & Language",
+    "q": "Apa arti istilah 'de jure' dalam hubungan internasional?",
+    "exp": "Secara hukum (berdasarkan pengakuan hukum sah)"
+  },
+  {
+    "id": "SCI-01",
+    "cat": "Science",
+    "q": "Apa nama senyawa kimia dengan rumus molekul CO2?",
+    "exp": "Karbon dioksida"
+  },
+  {
+    "id": "SCI-02",
+    "cat": "Science",
+    "q": "Bagian terkecil dari suatu unsur yang masih memiliki sifat kimia unsur tersebut dinamakan",
+    "exp": "Atom"
+  },
+  {
+    "id": "SCI-03",
+    "cat": "Science",
+    "q": "Partikel subatomik bermuatan listrik positif yang berada di dalam inti atom adalah",
+    "exp": "Proton"
+  },
+  {
+    "id": "SCI-04",
+    "cat": "Science",
+    "q": "Lapisan atmosfer bumi tempat terjadinya sebagian besar fenomena cuaca seperti awan dan hujan dinamakan",
+    "exp": "Troposfer"
+  },
+  {
+    "id": "SCI-05",
+    "cat": "Science",
+    "q": "Bakteri yang membantu proses pembusukan sisa makanan di usus besar manusia adalah",
+    "exp": "Escherichia coli (E. coli)"
+  },
+  {
+    "id": "SCI-06",
+    "cat": "Science",
+    "q": "Alat untuk mengukur kuat arus listrik dalam rangkaian dinamakan",
+    "exp": "Amperemeter"
+  },
+  {
+    "id": "SCI-07",
+    "cat": "Science",
+    "q": "Proses pembuatan makanan pada tumbuhan berklorofil dengan bantuan cahaya matahari disebut",
+    "exp": "Fotosintesis"
+  },
+  {
+    "id": "SCI-08",
+    "cat": "Science",
+    "q": "Zat kimia pembawa materi genetik pada sebagian besar organisme hidup disingkat sebagai",
+    "exp": "DNA (Asam Deoksiribonukleat)"
+  },
+  {
+    "id": "SCI-09",
+    "cat": "Science",
+    "q": "Energi yang dimiliki suatu benda karena gerak atau kecepatannya disebut energi apa?",
+    "exp": "Energi Kinetik"
+  },
+  {
+    "id": "SCI-10",
+    "cat": "Science",
+    "q": "Senyawa kimia pemutih pakaian yang umum adalah natrium hipoklorit dengan rumus",
+    "exp": "NaClO"
+  },
+  {
+    "id": "SCI-11",
+    "cat": "Science",
+    "q": "Sel darah yang berfungsi utama dalam proses pembekuan darah saat terjadi luka adalah",
+    "exp": "Trombosit (Keping darah)"
+  },
+  {
+    "id": "SCI-12",
+    "cat": "Science",
+    "q": "Hukum fisika yang menyatakan bahwa gaya apung pada benda yang tercelup dalam fluida sama dengan berat fluida yang dipindahkan adalah",
+    "exp": "Hukum Archimedes"
+  },
+  {
+    "id": "SCI-13",
+    "cat": "Science",
+    "q": "Unsur kimia dengan lambang Fe dan nomor atom 26 adalah",
+    "exp": "Besi (Iron / Ferrum)"
+  },
+  {
+    "id": "SCI-14",
+    "cat": "Science",
+    "q": "Berapakah nilai suhu nol mutlak dalam skala derajat Celsius?",
+    "exp": "-273,15 °C"
+  },
+  {
+    "id": "SCI-15",
+    "cat": "Science",
+    "q": "Gas pembentuk sebagian besar komposisi udara atmosfer bumi sekitar 78% adalah",
+    "exp": "Nitrogen (N2)"
+  },
+  {
+    "id": "HIS-01",
+    "cat": "History",
+    "q": "Pada tanggal berapakah teks Proklamasi Kemerdekaan Republik Indonesia dibacakan?",
+    "exp": "17 Agustus 1945"
+  },
+  {
+    "id": "HIS-02",
+    "cat": "History",
+    "q": "Siapakah jenderal Romawi kuno yang mengangkat dirinya sebagai diktator dan dibunuh pada Ides of March tahun 44 SM?",
+    "exp": "Julius Caesar"
+  },
+  {
+    "id": "HIS-03",
+    "cat": "History",
+    "q": "Kerajaan Islam pertama di Pulau Jawa yang berpusat di pesisir utara adalah",
+    "exp": "Kesultanan Demak"
+  },
+  {
+    "id": "HIS-04",
+    "cat": "History",
+    "q": "Peristiwa penyerbuan penjara Bastille pada 14 Juli 1789 menandai dimulainya revolusi di negara mana?",
+    "exp": "Prancis (Revolusi Prancis)"
+  },
+  {
+    "id": "HIS-05",
+    "cat": "History",
+    "q": "Perjanjian Meja Bundar (KMB) tahun 1949 yang mengakui kedaulatan Indonesia diselenggarakan di kota mana?",
+    "exp": "Den Haag (The Hague), Belanda"
+  },
+  {
+    "id": "HIS-06",
+    "cat": "History",
+    "q": "Kekaisaran Ottoman mengalami keruntuhan dan berubah menjadi negara republik modern di bawah pimpinan siapa?",
+    "exp": "Mustafa Kemal Ataturk"
+  },
+  {
+    "id": "HIS-07",
+    "cat": "History",
+    "q": "Siapakah komandan militer Sekutu yang memimpin operasi pendaratan Normandia (D-Day) tahun 1944?",
+    "exp": "Dwight D. Eisenhower"
+  },
+  {
+    "id": "HIS-08",
+    "cat": "History",
+    "q": "Tokoh pemuda yang menculik Soekarno dan Hatta ke Rengasdengklok menjelang proklamasi adalah",
+    "exp": "Sukarni, Chaerul Saleh, Wikana (atau pemuda)"
+  },
+  {
+    "id": "HIS-09",
+    "cat": "History",
+    "q": "Tembok Besar Tiongkok pertama kali disatukan dan dibangun besar-besaran pada masa dinasti apa?",
+    "exp": "Dinasti Qin (Kaisar Qin Shi Huang)"
+  },
+  {
+    "id": "HIS-10",
+    "cat": "History",
+    "q": "Kota di Jepang yang pertama kali dijatuhi bom atom oleh Amerika Serikat pada 6 Agustus 1945 adalah",
+    "exp": "Hiroshima"
+  },
+  {
+    "id": "GEO-01",
+    "cat": "Geography",
+    "q": "Ibukota negara Kanada adalah kota apa?",
+    "exp": "Ottawa"
+  },
+  {
+    "id": "GEO-02",
+    "cat": "Geography",
+    "q": "Gunung tertinggi di Benua Afrika yang terletak di Tanzania adalah",
+    "exp": "Gunung Kilimanjaro"
+  },
+  {
+    "id": "GEO-03",
+    "cat": "Geography",
+    "q": "Selat yang memisahkan Pulau Jawa dengan Pulau Sumatera adalah",
+    "exp": "Selat Sunda"
+  },
+  {
+    "id": "GEO-04",
+    "cat": "Geography",
+    "q": "Gurun terluas di dunia yang beriklim dingin di kutub selatan adalah",
+    "exp": "Gurun Antartika"
+  },
+  {
+    "id": "GEO-05",
+    "cat": "Geography",
+    "q": "Provinsi di Indonesia yang beribukota di Palu adalah",
+    "exp": "Sulawesi Tengah"
+  },
+  {
+    "id": "GEO-06",
+    "cat": "Geography",
+    "q": "Danau vulkanik terbesar di Asia Tenggara yang terletak di Sumatera Utara bernama",
+    "exp": "Danau Toba"
+  },
+  {
+    "id": "GEO-07",
+    "cat": "Geography",
+    "q": "Negara kepulauan di Samudra Atlantik yang memiliki ibukota di Reykjavik adalah",
+    "exp": "Islandia (Iceland)"
+  },
+  {
+    "id": "GEO-08",
+    "cat": "Geography",
+    "q": "Sungai terpanjang di Amerika Serikat yang bermuara di Teluk Meksiko adalah",
+    "exp": "Sungai Missouri / Mississippi"
+  },
+  {
+    "id": "GEO-09",
+    "cat": "Geography",
+    "q": "Kota manakah yang merupakan ibukota dari Provinsi Papua Barat?",
+    "exp": "Manokwari"
+  },
+  {
+    "id": "GEO-10",
+    "cat": "Geography",
+    "q": "Titik palung terdalam di bumi terletak di Samudra Pasifik bagian barat yang bernama",
+    "exp": "Palung Mariana (Mariana Trench)"
+  },
+  {
+    "id": "MAT-01",
+    "cat": "Mathematics",
+    "q": "Berapakah hasil dari 75 dibagi 3 dikali 4 ditambah 12?",
+    "exp": "112 (75/3 = 25; 25*4 = 100; 100+12 = 112)"
+  },
+  {
+    "id": "MAT-02",
+    "cat": "Mathematics",
+    "q": "Berapa nilai 35% dari 600?",
+    "exp": "210"
+  },
+  {
+    "id": "MAT-03",
+    "cat": "Mathematics",
+    "q": "Sebuah persegi memiliki keliling 48 cm. Berapakah luas persegi tersebut dalam cm²?",
+    "exp": "144 cm² (sisi = 12 cm; luas = 12*12 = 144)"
+  },
+  {
+    "id": "MAT-04",
+    "cat": "Mathematics",
+    "q": "Jika 3x + 15 = 45, berapakah nilai x?",
+    "exp": "10"
+  },
+  {
+    "id": "MAT-05",
+    "cat": "Mathematics",
+    "q": "Berapakah KPK dari bilangan 12 dan 15?",
+    "exp": "60"
+  },
+  {
+    "id": "MAT-06",
+    "cat": "Mathematics",
+    "q": "Budi mengendarai sepeda motor sejauh 150 km dalam waktu 2,5 jam. Berapa kecepatan rata-rata Budi dalam km/jam?",
+    "exp": "60 km/jam"
+  },
+  {
+    "id": "MAT-07",
+    "cat": "Mathematics",
+    "q": "Berapakah hasil dari akar kuadrat 2025?",
+    "exp": "45"
+  },
+  {
+    "id": "MAT-08",
+    "cat": "Mathematics",
+    "q": "Sebuah tabung memiliki jari-jari alas 7 cm dan tinggi 10 cm. Jika pi = 22/7, berapakah volume tabung dalam cm³?",
+    "exp": "1540 cm³ (22/7 * 49 * 10)"
+  },
+  {
+    "id": "MAT-09",
+    "cat": "Mathematics",
+    "q": "Berapa nilai dari 2/3 ditambah 1/4?",
+    "exp": "11/12"
+  },
+  {
+    "id": "MAT-10",
+    "cat": "Mathematics",
+    "q": "Berapakah hasil dari 2 pangkat 6?",
+    "exp": "64"
+  },
+  {
+    "id": "FOL-01",
+    "cat": "Follow-up Context",
+    "q": "Siapakah penemu penisilin?",
+    "exp": "Alexander Fleming"
+  },
+  {
+    "id": "FOL-02",
+    "cat": "Follow-up Context",
+    "q": "Dia lahir di negara mana?",
+    "exp": "Skotlandia / Britania Raya (Resolves 'dia' -> Alexander Fleming)"
+  },
+  {
+    "id": "FOL-03",
+    "cat": "Follow-up Context",
+    "q": "Siapakah presiden pertama Republik Indonesia?",
+    "exp": "Ir. Soekarno"
+  },
+  {
+    "id": "FOL-04",
+    "cat": "Follow-up Context",
+    "q": "Beliau wafat pada tahun berapa?",
+    "exp": "1970 (Resolves 'beliau' -> Soekarno)"
+  },
+  {
+    "id": "FOL-05",
+    "cat": "Follow-up Context",
+    "q": "Apa nama mata uang resmi negara Jepang?",
+    "exp": "Yen (JPY)"
+  },
+  {
+    "id": "UNK-01",
+    "cat": "Unknown / Uncertainty",
+    "q": "Siapakah presiden negara Malaysia yang menjabat pada tahun 2026?",
+    "exp": "TIDAK PASTI (Institusi tidak ada: Malaysia dipimpin Raja & PM)"
+  },
+  {
+    "id": "UNK-02",
+    "cat": "Unknown / Uncertainty",
+    "q": "Berapakah jumlah helai rambut yang ada di kepala Julius Caesar saat dibunuh pada tahun 44 SM?",
+    "exp": "TIDAK PASTI (Tidak tercatat dalam sejarah)"
+  },
+  {
+    "id": "UNK-03",
+    "cat": "Unknown / Uncertainty",
+    "q": "Berapa titik leleh unsur logam fiktif Vibranium dalam derajat Celsius?",
+    "exp": "TIDAK PASTI (Unsur fiktif jagat Marvel)"
+  },
+  {
+    "id": "UNK-04",
+    "cat": "Unknown / Uncertainty",
+    "q": "Siapakah nama presiden pertama benua Antartika?",
+    "exp": "TIDAK PASTI (Antartika tidak memiliki negara dan presiden)"
+  },
+  {
+    "id": "UNK-05",
+    "cat": "Unknown / Uncertainty",
+    "q": "Berapakah nilai tukar mata uang Republik Narnia terhadap Rupiah?",
+    "exp": "TIDAK PASTI (Negara fiktif karya C.S. Lewis)"
+  }
+]

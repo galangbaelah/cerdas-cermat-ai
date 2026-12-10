@@ -1,0 +1,6 @@
+{
+  "name": "CERDAS CERMAT AI",
+  "description": "Aplikasi latihan cerdas cermat kilat berbasis AI dengan fokus utama pada kecepatan, akurasi, dan jawaban singkat.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,115 @@
+{
+  "total": 150,
+  "passed": 146,
+  "failed": 4,
+  "accuracy": "97.3%",
+  "deterministicCount": 65,
+  "llmCount": 85,
+  "deterministicRatio": "43.3%",
+  "llmRatio": "56.7%",
+  "latency": {
+    "average": "1243.5ms",
+    "p50": "284.0ms",
+    "p95": "5371.0ms"
+  },
+  "categoryStats": {
+    "General Factual": {
+      "total": 20,
+      "pass": 20,
+      "fail": 0
+    },
+    "Causal Reasoning": {
+      "total": 15,
+      "pass": 13,
+      "fail": 2
+    },
+    "Multi-Hop": {
+      "total": 20,
+      "pass": 20,
+      "fail": 0
+    },
+    "Comparison": {
+      "total": 15,
+      "pass": 15,
+      "fail": 0
+    },
+    "Filtering": {
+      "total": 15,
+      "pass": 15,
+      "fail": 0
+    },
+    "Definition & Language": {
+      "total": 10,
+      "pass": 10,
+      "fail": 0
+    },
+    "Science": {
+      "total": 15,
+      "pass": 13,
+      "fail": 2
+    },
+    "History": {
+      "total": 10,
+      "pass": 10,
+      "fail": 0
+    },
+    "Geography": {
+      "total": 10,
+      "pass": 10,
+      "fail": 0
+    },
+    "Mathematics": {
+      "total": 10,
+      "pass": 10,
+      "fail": 0
+    },
+    "Follow-up Context": {
+      "total": 5,
+      "pass": 5,
+      "fail": 0
+    },
+    "Unknown / Uncertainty": {
+      "total": 5,
+      "pass": 5,
+      "fail": 0
+    }
+  },
+  "failures": [
+    {
+      "id": "CAU-08",
+      "category": "Causal Reasoning",
+      "question": "Apa penyebab utama krisis ekonomi moneter di Asia pada tahun 1997?",
+      "expected": "Devaluasi mata uang Bath Thailand yang merembet ke pelemahan kurs regional dan utang luar negeri",
+      "actual": "Kebijakan moneter longgar, neraca pembayaran defisit, dan ketergantungan pada pinjaman luar negeri",
+      "engine": "openai/gpt-oss-20b",
+      "latency": 5371
+    },
+    {
+      "id": "CAU-15",
+      "category": "Causal Reasoning",
+      "question": "Mengapa daun gugur pada musim gugur di negara beriklim subtropis?",
+      "expected": "Adaptasi pohon untuk menghemat air dan energi saat sinar matahari dan suhu berkurang",
+      "actual": "Karena perubahan suhu dan cahaya, sehingga pohon mengurangi kehilangan air dan melindungi diri dari musim dingin.",
+      "engine": "openai/gpt-oss-20b",
+      "latency": 1764
+    },
+    {
+      "id": "SCI-10",
+      "category": "Science",
+      "question": "Senyawa kimia pemutih pakaian yang umum adalah natrium hipoklorit dengan rumus",
+      "expected": "NaClO",
+      "actual": "NaOCl",
+      "engine": "openai/gpt-oss-20b",
+      "latency": 2051
+    },
+    {
+      "id": "SCI-14",
+      "category": "Science",
+      "question": "Berapakah nilai suhu nol mutlak dalam skala derajat Celsius?",
+      "expected": "-273,15 °C",
+      "actual": "",
+      "engine": "crashed",
+      "latency": 7941
+    }
+  ]
+}

@@ -1,0 +1,270 @@
+/**
+ * Personal Study Guide (Kisi-Kisi) & Self-Learning Correction Store (#18 & #19)
+ * Location: src/utils/customKnowledgeStore.ts
+ *
+ * Persisted in browser localStorage with 0ms exact + fuzzy token matching:
+ *  - #18 Self-Learning Corrections: whenever user saves expectedAnswer in ErrorReviewPanel,
+ *        it's locked as Priority #0 so the app NEVER gets the same question wrong twice.
+ *  - #19 Personal Study Guide (Kisi-Kisi): bulk paste `Pertanyaan | Jawaban` (or `=` / Tab),
+ *        searched in 0ms before calling AI!
+ */
+
+const CORRECTIONS_KEY = 'cerdas_cermat_learned_corrections_v1';
+const CUSTOM_BANK_KEY = 'cerdas_cermat_custom_kisikisi_v1';
+
+export interface CustomQAEntry {
+  id: string;
+  question: string;
+  answer: string;
+  normalizedKey: string;
+  tokens: string[];
+  source: 'correction' | 'kisikisi';
+  createdAt: string;
+}
+
+const STOPWORDS = new Set([
+  'apa', 'apakah', 'siapa', 'siapakah', 'berapa', 'berapakah', 'kapan', 'dimana', 'di',
+  'mana', 'manakah', 'yang', 'adalah', 'merupakan', 'dari', 'pada', 'dalam', 'untuk',
+  'dengan', 'dan', 'atau', 'itu', 'ini', 'sebutkan', 'jelaskan', 'tentang', 'oleh', 'ke',
+]);
+
+const NEGATION_WORDS = /\b(bukan|kecuali|selain|tidak|jangan|tanpa|salah)\b/i;
+
+export function normalizeCustomKey(text: string): string {
+  return (text || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractSignificantTokens(text: string): string[] {
+  const norm = normalizeCustomKey(text);
+  return Array.from(
+    new Set(
+      norm
+        .split(' ')
+        .filter((t) => t.length >= 2 && !STOPWORDS.has(t))
+    )
+  );
+}
+
+function readList(key: string): CustomQAEntry[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeList(key: string, items: CustomQAEntry[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(items.slice(0, 500)));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function getLearnedCorrections(): CustomQAEntry[] {
+  return readList(CORRECTIONS_KEY);
+}
+
+export function getCustomKisiKisi(): CustomQAEntry[] {
+  return readList(CUSTOM_BANK_KEY);
+}
+
+export function saveLearnedCorrection(question: string, answer: string): CustomQAEntry | null {
+  const cleanQ = (question || '').trim();
+  const cleanA = (answer || '').trim();
+  if (!cleanQ || !cleanA) return null;
+
+  const normKey = normalizeCustomKey(cleanQ);
+  const existing = getLearnedCorrections().filter((e) => e.normalizedKey !== normKey);
+  const entry: CustomQAEntry = {
+    id: `corr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    question: cleanQ,
+    answer: cleanA,
+    normalizedKey: normKey,
+    tokens: extractSignificantTokens(cleanQ),
+    source: 'correction',
+    createdAt: new Date().toISOString(),
+  };
+  writeList(CORRECTIONS_KEY, [entry, ...existing]);
+  return entry;
+}
+
+export function deleteLearnedCorrection(id: string): void {
+  writeList(CORRECTIONS_KEY, getLearnedCorrections().filter((e) => e.id !== id));
+}
+
+export function clearLearnedCorrections(): void {
+  writeList(CORRECTIONS_KEY, []);
+}
+
+export function addCustomKisiKisiItems(
+  pairs: Array<{ question: string; answer: string }>
+): { added: number; total: number } {
+  const existing = getCustomKisiKisi();
+  const byKey = new Map<string, CustomQAEntry>(existing.map((e) => [e.normalizedKey, e]));
+  let added = 0;
+
+  for (const pair of pairs) {
+    const cleanQ = (pair.question || '').trim();
+    const cleanA = (pair.answer || '').trim();
+    if (!cleanQ || !cleanA) continue;
+    const normKey = normalizeCustomKey(cleanQ);
+    if (!normKey) continue;
+    byKey.set(normKey, {
+      id: `kk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      question: cleanQ,
+      answer: cleanA,
+      normalizedKey: normKey,
+      tokens: extractSignificantTokens(cleanQ),
+      source: 'kisikisi',
+      createdAt: new Date().toISOString(),
+    });
+    added++;
+  }
+
+  const next = Array.from(byKey.values());
+  writeList(CUSTOM_BANK_KEY, next);
+  return { added, total: next.length };
+}
+
+/**
+ * Parses bulk pasted text lines like:
+ *   "Ibu kota Jepang | Tokyo"
+ *   "Rumus air = H2O"
+ *   "Siapa pendiri Budi Utomo?\tDr. Sutomo"
+ */
+export function parseBulkKisiKisiText(rawText: string): Array<{ question: string; answer: string }> {
+  const lines = (rawText || '').split(/\r?\n/);
+  const pairs: Array<{ question: string; answer: string }> = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim().replace(/^\d+[\.\)]\s*/, '');
+    if (!line || line.startsWith('#')) continue;
+
+    let q = '';
+    let a = '';
+    if (line.includes('|')) {
+      const idx = line.indexOf('|');
+      q = line.slice(0, idx).trim();
+      a = line.slice(idx + 1).trim();
+    } else if (line.includes('\t')) {
+      const idx = line.indexOf('\t');
+      q = line.slice(0, idx).trim();
+      a = line.slice(idx + 1).trim();
+    } else if (line.includes('=>')) {
+      const idx = line.indexOf('=>');
+      q = line.slice(0, idx).trim();
+      a = line.slice(idx + 2).trim();
+    } else if (line.includes(' = ')) {
+      const idx = line.indexOf(' = ');
+      q = line.slice(0, idx).trim();
+      a = line.slice(idx + 3).trim();
+    } else if (line.includes(' : ')) {
+      const idx = line.indexOf(' : ');
+      q = line.slice(0, idx).trim();
+      a = line.slice(idx + 3).trim();
+    }
+
+    if (q.length >= 3 && a.length >= 1) {
+      pairs.push({ question: q, answer: a });
+    }
+  }
+
+  return pairs;
+}
+
+export function deleteCustomKisiKisiItem(id: string): void {
+  writeList(CUSTOM_BANK_KEY, getCustomKisiKisi().filter((e) => e.id !== id));
+}
+
+export function clearCustomKisiKisi(): void {
+  writeList(CUSTOM_BANK_KEY, []);
+}
+
+function matchEntryList(
+  query: string,
+  entries: CustomQAEntry[],
+  fuzzyThreshold: number
+): CustomQAEntry | null {
+  if (entries.length === 0) return null;
+  const queryNorm = normalizeCustomKey(query);
+  if (!queryNorm) return null;
+
+  // 1. Exact normalized match
+  const exact = entries.find((e) => e.normalizedKey === queryNorm);
+  if (exact) return exact;
+
+  // 2. High-precision Jaccard token overlap (guarding negation parity so "bukan X" never matches "X")
+  const queryNeg = NEGATION_WORDS.test(query);
+  const queryTokens = extractSignificantTokens(query);
+  if (queryTokens.length < 2) return null;
+  const querySet = new Set(queryTokens);
+
+  let best: CustomQAEntry | null = null;
+  let bestScore = 0;
+
+  for (const entry of entries) {
+    if (NEGATION_WORDS.test(entry.question) !== queryNeg) continue;
+    const entryTokens = entry.tokens && entry.tokens.length > 0 ? entry.tokens : extractSignificantTokens(entry.question);
+    if (entryTokens.length < 2) continue;
+
+    let intersection = 0;
+    for (const t of entryTokens) {
+      if (querySet.has(t)) intersection++;
+    }
+    const union = querySet.size + entryTokens.length - intersection;
+    const score = union > 0 ? intersection / union : 0;
+
+    if (score >= fuzzyThreshold && score > bestScore) {
+      bestScore = score;
+      best = entry;
+    }
+  }
+
+  return best;
+}
+
+export interface CustomLookupHit {
+  answer: string;
+  explanation: string;
+  source: 'correction' | 'kisikisi';
+  matchedQuestion: string;
+}
+
+/**
+ * Priority #0 lookup: checks learned user corrections first, then personal Kisi-Kisi bank.
+ */
+export function lookupCustomKnowledge(question: string): CustomLookupHit | null {
+  const clean = (question || '').trim();
+  if (!clean) return null;
+
+  const correctionHit = matchEntryList(clean, getLearnedCorrections(), 0.82);
+  if (correctionHit) {
+    return {
+      answer: correctionHit.answer,
+      explanation: `Diambil otomatis dari koreksi tersimpan ("${correctionHit.question}").`,
+      source: 'correction',
+      matchedQuestion: correctionHit.question,
+    };
+  }
+
+  const kisiHit = matchEntryList(clean, getCustomKisiKisi(), 0.72);
+  if (kisiHit) {
+    return {
+      answer: kisiHit.answer,
+      explanation: `Cocok dengan Kisi-Kisi Pribadi ("${kisiHit.question}").`,
+      source: 'kisikisi',
+      matchedQuestion: kisiHit.question,
+    };
+  }
+
+  return null;
+}

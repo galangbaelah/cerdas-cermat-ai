@@ -1,0 +1,3184 @@
+import "./envLoader";
+import { GoogleGenAI, Type } from "@google/genai";
+import crypto from "crypto";
+import { solveLocalMath, solveDeterministicMath, isMathQuestion } from "./localMath";
+import { solveUnifiedKnowledge, isIntentCompatible } from "./knowledgeEngine";
+import { solveLocalGeneralKnowledge } from "./localGeneralKnowledge";
+import { routeQuestion, EngineType, isRiddleQuestion, isBooleanLiteral } from "./autoRouter";
+import { processGroqQuery, isGroqAvailable } from "./groqEngine";
+import { retrieveLocalContext } from "./localRAG";
+import { detectTrapQuestion } from "./trapDetector";
+import { detectChatChallenge } from "./chatChallengeDetector";
+import { parseHumanQuestion, ParsedQuestion } from "./questionUnderstanding";
+import { solveMultiHopRelational } from "./relationalTargetClassifier";
+import { parseUniversalQuestionIR } from "./universalQuestionParser";
+import { processDeepReasoningGraph, detectUnknownOrInsufficientKnowledge } from "./deepReasoningGraph";
+import { solveSemanticTranslation } from "./semanticTranslation";
+import { solveRiddle } from "./riddleEngine";
+import { verifyAnswer } from "./semanticVerifier";
+import { verifySemanticAnswer, createAnswerCandidate as createSemanticCandidate } from "./semanticVerification";
+import { analyzeAmbiguity } from "./ambiguityEngine";
+import { evaluateAnswerability } from "./answerabilityEngine";
+import {
+  analyzeReasoning,
+  validateCandidateAnswer,
+  buildStructuredAIPrompt,
+  ReasoningResult,
+} from "./reasoningEngine";
+import {
+  analyzeAnswerIntelligence,
+  resolveAnswerConflict,
+  AnswerCandidate,
+} from "./answerIntelligence";
+import { canonicalizeAnswer } from "./constraintReasoning";
+import {
+  normalizeMultipleChoiceAnswer,
+  sanitizeFinalAnswer,
+  detectOptionStructure,
+  solveLocalOptions,
+  parseOptionsFromQuestion,
+  deteksi_multiple_question,
+  ekstrak_huruf_multiple,
+  extractRequestedCardinality,
+} from "./quizUtils";
+import {
+  classifyTemporal,
+  resolveTemporalFact,
+  getReferenceDate,
+  isSimulationActive,
+  runWithTemporalContext,
+  solveIndonesianTimezone,
+} from "./temporalEngine";
+import { buildStructuredFallbackContext, classifyKnowledgeGap } from "./reasoningPlanner";
+import { KnowledgeGapStatus, KnowledgeGapClassification } from "./types/universalQuestionIR";
+import { verifyAnswerContract, calculateUnifiedConfidence } from "./answerVerifier";
+import { validateAndTransformAnswer } from "./entityValidator";
+import {
+  resolveFollowUpQuery,
+  updateSessionContext,
+  inferEntityType,
+  getSessionContext,
+  detectUnanchoredAnaphor,
+  isSingleHierarchicalPlace,
+} from "./conversationContext";
+import { resolveAllEntities } from "./entityResolver";
+import { normalizeDiscordInput } from "./inputNormalizer";
+import { isGibberishInput } from "./gibberishDetector";
+import {
+  isTavilyAvailable,
+  executeTavilySearch,
+  shouldPerformWebSearch,
+  isFreshnessQuery,
+  TavilySearchResultItem,
+} from "./tavilySearch";
+import { queryBangunWebDeepSeek, isBangunWebAvailable, computeDeepSeekMaxTokens, BangunWebBenchmarkResult } from "./bangunWebEngine";
+import { classifyQuestionDifficulty } from "./smartDifficultyRouter";
+import { solveInstantKnowledgeBank } from "../src/utils/instantKnowledgeBank";
+import { solveSmartLocalSolvers } from "../src/utils/smartLocalSolvers";
+import { solveAdvancedLocalMath } from "../src/utils/advancedLocalMath";
+import { solveBrowserWordMath } from "../src/utils/browserWordMath";
+import { enforceRequestedTargetUnit } from "../src/utils/questionTargetGuard";
+import { executeWikiSearch, shouldAttemptWikiLookup } from "./wikiSearch";
+import { searchWebForUnseenRiddle, searchWebContextForQuery } from "./riddleWebSearch";
+import { getLearnedCache, setLearnedCache, clearLearnedCacheInMemory } from "./learnedCache";
+
+// Centralized model configuration
+export const PRIMARY_MODEL = "gemini-flash-lite-latest";
+export const FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-flash-latest",
+];
+
+export const MAX_RETRIES_PER_MODEL = 0;
+export const MAX_TOTAL_MODEL_ATTEMPTS = 3;
+
+export enum GeminiErrorType {
+  RATE_LIMIT = "RATE_LIMIT",
+  QUOTA_EXCEEDED = "QUOTA_EXCEEDED",
+  TEMPORARY = "TEMPORARY",
+  AUTH_ERROR = "AUTH_ERROR",
+  INVALID_REQUEST = "INVALID_REQUEST",
+  MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE",
+  UNKNOWN = "UNKNOWN",
+}
+
+export interface ClassifiedError {
+  type: GeminiErrorType;
+  statusCode?: number;
+  retryAfterMs?: number;
+  isFallbackEligible: boolean;
+  message: string;
+  detail?: string;
+}
+
+/**
+ * Classifies any error thrown by the Gemini SDK / HTTP response
+ */
+export function classifyGeminiError(err: any): ClassifiedError {
+  const status = err?.status || err?.statusCode || (typeof err?.code === "number" ? err.code : undefined);
+  const msg = (err?.message || String(err || "")).toLowerCase();
+  const rawMsg = err?.message || String(err || "");
+
+  // Extract retry-after if available in error message or headers
+  let retryAfterMs: number | undefined = undefined;
+  const retryMatch = rawMsg.match(/retry(?:-after|\s+after|\s+in)?\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)\s*(s|sec|seconds|ms|m)?/i);
+  if (retryMatch) {
+    const val = parseFloat(retryMatch[1]);
+    const unit = (retryMatch[2] || "s").toLowerCase();
+    if (unit.startsWith("m") && !unit.startsWith("ms")) {
+      retryAfterMs = val * 60 * 1000;
+    } else if (unit === "ms") {
+      retryAfterMs = val;
+    } else {
+      retryAfterMs = val * 1000;
+    }
+  }
+
+  // 1. Quota & Rate Limit (429 / RESOURCE_EXHAUSTED)
+  if (
+    status === 429 ||
+    msg.includes("resource_exhausted") ||
+    msg.includes("quota exceeded") ||
+    msg.includes("too many requests") ||
+    msg.includes("rate limit") ||
+    msg.includes("free_tier") ||
+    msg.includes("exhausted")
+  ) {
+    if (msg.includes("per day") || msg.includes("rpd") || msg.includes("daily")) {
+      return {
+        type: GeminiErrorType.QUOTA_EXCEEDED,
+        statusCode: 429,
+        retryAfterMs,
+        isFallbackEligible: true,
+        message: "Quota harian model tercapai (RPD).",
+        detail: "Batas kuota harian tercapai. Beralih ke model cadangan.",
+      };
+    }
+    return {
+      type: GeminiErrorType.RATE_LIMIT,
+      statusCode: 429,
+      retryAfterMs,
+      isFallbackEligible: true,
+      message: "Batas kecepatan permintaan tercapai (RPM/TPM).",
+      detail: "Batas penggunaan tercapai. Beralih ke model cadangan.",
+    };
+  }
+
+  // 2. Authentication / Permission (401 / 403) - DO NOT FALLBACK
+  if (
+    status === 401 ||
+    status === 403 ||
+    msg.includes("api key not valid") ||
+    msg.includes("permission_denied") ||
+    msg.includes("unauthenticated")
+  ) {
+    return {
+      type: GeminiErrorType.AUTH_ERROR,
+      statusCode: status || 401,
+      isFallbackEligible: false,
+      message: "Autentikasi API Key gagal atau izin tidak mencukupi.",
+      detail: "Periksa konfigurasi GEMINI_API_KEY.",
+    };
+  }
+
+  // 3. Invalid Request (400) - DO NOT FALLBACK
+  if (
+    status === 400 ||
+    msg.includes("invalid_argument") ||
+    msg.includes("bad request") ||
+    msg.includes("malformed")
+  ) {
+    return {
+      type: GeminiErrorType.INVALID_REQUEST,
+      statusCode: 400,
+      isFallbackEligible: false,
+      message: "Permintaan tidak valid atau format input salah.",
+    };
+  }
+
+  // 4. Model Unavailable (404)
+  if (
+    status === 404 ||
+    msg.includes("not found") ||
+    msg.includes("is not supported") ||
+    msg.includes("model not found")
+  ) {
+    return {
+      type: GeminiErrorType.MODEL_UNAVAILABLE,
+      statusCode: 404,
+      isFallbackEligible: true,
+      message: "Model tidak tersedia pada project ini.",
+    };
+  }
+
+  // 5. Temporary server / network failure (500, 502, 503, 504, UNAVAILABLE)
+  if (
+    status === 503 ||
+    status === 502 ||
+    status === 504 ||
+    status === 500 ||
+    msg.includes("unavailable") ||
+    msg.includes("overloaded") ||
+    msg.includes("timeout") ||
+    msg.includes("fetch failed") ||
+    msg.includes("econnreset")
+  ) {
+    return {
+      type: GeminiErrorType.TEMPORARY,
+      statusCode: status || 503,
+      retryAfterMs: retryAfterMs || 1000,
+      isFallbackEligible: true,
+      message: "Layanan AI sementara tidak tersedia.",
+    };
+  }
+
+  return {
+    type: GeminiErrorType.UNKNOWN,
+    statusCode: status || 500,
+    isFallbackEligible: false,
+    message: "Terjadi kesalahan internal pada layanan AI.",
+  };
+}
+
+export interface EngineAnswerResult {
+  answer: string;
+  category: string;
+  confidence: number;
+  explanation: string;
+  mode: string;
+  detectedType: string;
+  question: string;
+  latencyMs: number;
+  providerLatencyMs?: number;
+  timestamp: string;
+  modelUsed: string;
+  engine: EngineType;
+  fallbackUsed: boolean;
+  fallbackFrom?: EngineType;
+  cached?: boolean;
+  isTrapQuestion?: boolean;
+  trapWarning?: string;
+  parsedQuestion?: ParsedQuestion;
+  knowledgeGapStatus?: KnowledgeGapStatus;
+  gapReason?: string;
+  contractStatus?: "VALID" | "TYPE_MISMATCH" | "IMPOSSIBLE_PREMISE" | "UNCERTAIN" | "ACCEPTED";
+  originalQuery?: string;
+  normalizedQuery?: string;
+  webSearchResults?: TavilySearchResultItem[];
+  searchEngineUsed?: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "NONE";
+  searchLatencyMs?: number;
+  providerDisplay?: string;
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+  /** True when a fast Groq answer is eligible for silent background DeepSeek verification */
+  verifyEligible?: boolean;
+  /** Job ID for parallel pre-fired server-side DeepSeek verification */
+  verifyJobId?: string;
+  routingReason?: string;
+}
+
+// Parallel Pre-Fired DeepSeek Verification Registry (starts DeepSeek in parallel with Groq so verify completes ~300ms faster)
+interface PreFireVerifyJob {
+  promise: Promise<BangunWebBenchmarkResult>;
+  createdAt: number;
+}
+const PREFIRE_VERIFY_TTL_MS = 25000;
+const preFireVerifyJobs = new Map<string, PreFireVerifyJob>();
+
+function startPreFiredVerification(question: string, mode: string): string {
+  const now = Date.now();
+  // Clean up stale entries
+  for (const [k, job] of preFireVerifyJobs.entries()) {
+    if (now - job.createdAt > PREFIRE_VERIFY_TTL_MS) {
+      preFireVerifyJobs.delete(k);
+    }
+  }
+  while (preFireVerifyJobs.size >= 40) {
+    const oldest = preFireVerifyJobs.keys().next().value;
+    if (!oldest) break;
+    preFireVerifyJobs.delete(oldest);
+  }
+
+  const jobId = `vf_${now.toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const promise = queryBangunWebDeepSeek({
+    question,
+    mode,
+    timeoutMs: 7500,
+    maxRetries: 0,
+    promptVariant: "optimized",
+    reasoningEffort: "none",
+  }).catch((err: any) => ({
+    answer: "",
+    model: "deepseek-v4.1-flash",
+    provider: "bangunweb",
+    latencyMs: Date.now() - now,
+    success: false,
+    error: err?.message || "Pre-fired verification failed",
+  }));
+
+  preFireVerifyJobs.set(jobId, { promise, createdAt: now });
+  return jobId;
+}
+
+export function consumePreFiredVerification(jobId?: string): Promise<BangunWebBenchmarkResult> | null {
+  if (!jobId) return null;
+  const job = preFireVerifyJobs.get(jobId);
+  if (!job) return null;
+  preFireVerifyJobs.delete(jobId);
+  if (Date.now() - job.createdAt > PREFIRE_VERIFY_TTL_MS) {
+    return null;
+  }
+  return job.promise;
+}
+
+// In-Memory Local Cache
+interface CacheEntry {
+  data: EngineAnswerResult;
+  timestamp: number;
+  ttlMs?: number;
+}
+
+const CACHE_TTL_MS = 60 * 60 * 1000; // 1 Hour TTL
+const MAX_CACHE_SIZE = 1000;
+const localCache = new Map<string, CacheEntry>();
+
+// Inflight request deduplication map
+const inflightRequests = new Map<string, Promise<EngineAnswerResult>>();
+
+function normalizeCacheQuestionKey(raw: string): string {
+  const base = (raw || "").trim().toLowerCase().replace(/\s+/g, " ");
+  // Keep exact text for quoted fast-typing challenges or multiple-choice option sets
+  if (base.includes('"') || base.includes("'") || /(?:^|\s)[a-e][\.\:\)]\s+/i.test(base)) {
+    return base;
+  }
+  const stripped = base
+    .replace(/^(?:apakah|apa|siapakah|siapa|berapakah|berapa|dimanakah|di\s+manakah|di\s+mana|manakah|tolong\s+jawab|sebutkan)\s+/i, "")
+    .replace(/\s*(?:adalah|merupakan|itu|ya|dong)\s*\?*$/i, "")
+    .replace(/[?!.]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return stripped.length >= 4 ? stripped : base;
+}
+
+function createCacheKey(mode: string, question: string, image?: { mimeType: string; data: string } | null): string {
+  const normMode = (mode || "AUTO").toUpperCase().trim();
+  const normQ = normalizeCacheQuestionKey(question || "");
+
+  // Scope-aware cache key for temporal queries (Section 9)
+  const temporal = classifyTemporal(question || "");
+  let scopeSuffix = "";
+  if (temporal.scope) {
+    const s = temporal.scope;
+    scopeSuffix = `:${s.domain || "GEN"}|${s.series || "ALL"}|${s.gender || "DEF"}|${s.metric || "VAL"}`;
+  }
+
+  if (image && image.data) {
+    // Generate hash from image base64 data to safely identify identical images
+    const imgHash = crypto.createHash("sha256").update(image.data.slice(0, 10000)).digest("hex").slice(0, 16);
+    return `${normMode}:${normQ}${scopeSuffix}:img_${imgHash}`;
+  }
+  return `${normMode}:${normQ}${scopeSuffix}`;
+}
+
+function getFromCache(key: string, questionText?: string): EngineAnswerResult | null {
+  // Never serve cached production data during simulation, and never serve simulation data in production (Bug #4)
+  if (isSimulationActive()) {
+    return null;
+  }
+  const entry = localCache.get(key);
+  if (!entry) return null;
+  const maxAge = entry.ttlMs ?? CACHE_TTL_MS;
+  if (Date.now() - entry.timestamp > maxAge) {
+    localCache.delete(key);
+    return null;
+  }
+  // Temporal state invalidation:
+  // If an entry is cached for this question, ensure temporal status hasn't rolled forward.
+  if (questionText) {
+    const temporal = classifyTemporal(questionText);
+    // If the event was previously unresolved (empty/NO ANSWER), but is now resolved/historical:
+    if (!temporal.isFutureUnresolved && (entry.data.detectedType === "TEMPORAL_FUTURE_UNRESOLVED" || !entry.data.answer)) {
+      localCache.delete(key);
+      return null;
+    }
+  }
+  return {
+    ...entry.data,
+    cached: true,
+    latencyMs: 1,
+    providerLatencyMs: undefined,
+    searchLatencyMs: undefined,
+  };
+}
+
+function setInCache(key: string, data: EngineAnswerResult, ttlMs: number = CACHE_TTL_MS): void {
+  // Never cache simulation results in persistent production cache (Bug #4)
+  if (isSimulationActive()) {
+    return;
+  }
+  // Never cache unresolved future events or empty answers (Section 10)
+  if (!data.answer || data.detectedType === "TEMPORAL_FUTURE_UNRESOLVED") {
+    return;
+  }
+  if (localCache.size >= MAX_CACHE_SIZE) {
+    // Evict oldest item
+    const firstKey = localCache.keys().next().value;
+    if (firstKey) localCache.delete(firstKey);
+  }
+  localCache.set(key, { data, timestamp: Date.now(), ttlMs });
+}
+
+function cacheWithTemporalTtl(key: string, data: EngineAnswerResult, questionText: string): void {
+  // Never cache unresolved future events or empty answers (Section 10)
+  if (!data.answer || data.detectedType === "TEMPORAL_FUTURE_UNRESOLVED") {
+    return;
+  }
+  const temporal = classifyTemporal(questionText);
+  if (temporal.category === "TEMPORAL_FUTURE_UNRESOLVED" || temporal.isFutureUnresolved) {
+    return;
+  }
+
+  // Adaptive TTL configuration (Section 10)
+  let ttlMs = CACHE_TTL_MS; // default 1 hour
+
+  if (temporal.scope?.domain === "FINANCE" || /\b(harga|kurs|saham|bitcoin|btc)\b/i.test(questionText)) {
+    // Price / Financial Market: 30 seconds
+    ttlMs = 30 * 1000;
+  } else if (temporal.scope?.domain === "SPORTS" && /\b(skor|live|pertandingan|klasemen|ranking saat ini)\b/i.test(questionText)) {
+    // Live scores / rankings: 60 seconds
+    ttlMs = 60 * 1000;
+  } else if (temporal.category === "TEMPORAL_CURRENT") {
+    // Current office holders / current states: 5 minutes
+    ttlMs = 5 * 60 * 1000;
+  } else if (temporal.category === "TEMPORAL_LATEST") {
+    // Latest champions / releases: 15 minutes
+    ttlMs = 15 * 60 * 1000;
+  } else if (temporal.category === "TEMPORAL_HISTORICAL" || temporal.category === "TEMPORAL_STATIC") {
+    // Completed historical events & static facts: 24 hours
+    ttlMs = 24 * 60 * 60 * 1000;
+  }
+
+  setInCache(key, data, ttlMs);
+
+  // Persist static, high-confidence, non-local answers to disk across server restarts
+  // NEVER persist unresolved anaphoric follow-ups (e.g. "Siapakah wakilnya?")
+  if (
+    !isSimulationActive() &&
+    ttlMs >= 24 * 60 * 60 * 1000 &&
+    !/:img_/i.test(key) &&
+    data.engine !== "LOCAL" &&
+    !detectUnanchoredAnaphor(questionText)
+  ) {
+    setLearnedCache(key, data);
+  }
+}
+
+export function clearCache(): void {
+  localCache.clear();
+  inflightRequests.clear();
+  clearLearnedCacheInMemory();
+}
+
+export interface PartialAnswerStreamEvent {
+  answer: string;
+  complete: boolean;
+  engine: EngineType;
+  modelUsed: string;
+  providerDisplay?: string;
+  elapsedMs: number;
+}
+
+export interface ProcessQueryOptions {
+  question?: string;
+  mode?: string;
+  image?: { mimeType: string; data: string } | null;
+  simulateGroqError?: boolean;
+  simulateApiFailure?: boolean;
+  simulatedDate?: Date | string | null;
+  sessionId?: string;
+  autoVerify?: boolean;
+  onPartialAnswer?: (ev: PartialAnswerStreamEvent) => void;
+  getGenAI?: () => GoogleGenAI;
+  localOnly?: boolean;
+}
+
+export async function tryLocalCerdasCermatFast(
+  question: string,
+  mode = "AUTO"
+): Promise<EngineAnswerResult | null> {
+  if (!question || !question.trim()) return null;
+  return await internalProcessCerdasCermatQuery({
+    question: question.trim(),
+    mode,
+    localOnly: true,
+  });
+}
+
+/**
+ * Robust AI Answering Engine with local math evaluation, caching,
+ * single-request JSON, quota detection, and multi-model fallback.
+ */
+export async function processCerdasCermatQuery(options: ProcessQueryOptions): Promise<EngineAnswerResult> {
+  const result = (options.simulatedDate
+    ? await runWithTemporalContext(options.simulatedDate, () => internalProcessCerdasCermatQuery(options))
+    : await internalProcessCerdasCermatQuery(options)) as EngineAnswerResult;
+
+  // SEMANTIC VERIFICATION LAYER (PATCH #28)
+  // SPEED OPTIMIZATION: Skip redundant re-parsing and verification for already verified deterministic local answers
+  const isDeterministicLocal =
+    result.engine === "LOCAL" &&
+    (result.confidence === 100 || (result.modelUsed && result.modelUsed.startsWith("local-")));
+
+  if (!options.image && options.question && result.answer && !isDeterministicLocal) {
+    const rawClean = options.question.trim();
+    const universalIR = parseUniversalQuestionIR(rawClean);
+    const parsedQ = parseHumanQuestion(rawClean);
+
+    const initialCandidate = createSemanticCandidate({
+      answer: result.answer,
+      sourceEngine: result.engine || "RESOLVED",
+      confidence: result.confidence,
+      reasoningChain: [result.explanation || ""],
+    });
+
+    const verification = verifySemanticAnswer([initialCandidate], {
+      question: rawClean,
+      universalIR,
+      parsedQuestion: parsedQ,
+      sessionId: options.sessionId,
+      detectedCategory: result.category,
+    });
+
+    const isOptionFormat = /^[A-H]\.\s+/i.test(result.answer.trim());
+    if (
+      verification.verified &&
+      verification.finalAnswer &&
+      verification.finalAnswer !== result.answer &&
+      (!isOptionFormat || /^[A-H]\.\s+/i.test(verification.finalAnswer.trim()))
+    ) {
+      console.log(`[SEMANTIC VERIFIER] Rectified answer from "${result.answer}" to "${verification.finalAnswer}" (${verification.reason})`);
+      result.answer = verification.finalAnswer;
+      if (verification.category) result.category = verification.category;
+      if (verification.explanation) {
+        result.explanation = `${result.explanation ? result.explanation + " | " : ""}${verification.explanation}`;
+      }
+      result.confidence = Math.max(result.confidence, verification.confidence);
+    }
+  }
+
+  if (result.answer && options.sessionId) {
+    const cleanAns = result.answer.replace(/^[A-H]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
+    const inferredType = inferEntityType(cleanAns);
+    const prevCtx = getSessionContext(options.sessionId);
+
+    // Question-level entity extraction (e.g. "Siapa Albert Einstein?" -> Albert Einstein is the subject)
+    const qEntities = resolveAllEntities(options.question || "");
+    const qPerson = qEntities.find((e) => e.type === "PERSON");
+    const qLocation = qEntities.find((e) => e.type === "COUNTRY" || e.type === "CITY");
+    const qOrg = qEntities.find((e) => e.type === "ORGANIZATION");
+
+    const isMathTurn = result.category === "MATEMATIKA" ||
+                       /^\s*berapa\s+(?:hasil\s+dari\s+)?[\d\s\+\-\*\/x÷=]+[?\s]*$/i.test(options.question || "") ||
+                       /^\d+$/.test(cleanAns);
+
+    const isErrorOrAmbiguous = ["AMBIGUOUS", "INSUFFICIENT_EVIDENCE", "EXTERNAL_FAILURE"].includes(result.knowledgeGapStatus || "");
+
+    let activeEntity = isMathTurn ? undefined : prevCtx?.activeEntity;
+    if (isMathTurn) {
+      activeEntity = undefined;
+    } else if (inferredType === "PERSON" && !isErrorOrAmbiguous) {
+      activeEntity = qPerson || {
+        canonicalId: cleanAns.toLowerCase(),
+        name: cleanAns,
+        type: "PERSON",
+        matchedAlias: cleanAns,
+        confidence: 1,
+      };
+    } else if (qPerson && /^\s*siapa/i.test(options.question || "")) {
+      activeEntity = qPerson;
+    } else if (qLocation) {
+      activeEntity = qLocation;
+    } else if (qPerson) {
+      activeEntity = qPerson;
+    } else if (qOrg) {
+      activeEntity = qOrg;
+    } else if (prevCtx?.activeEntity?.type === "PERSON" && inferredType !== "PERSON") {
+      activeEntity = prevCtx.activeEntity;
+    } else if (
+      !isErrorOrAmbiguous &&
+      inferredType !== "UNKNOWN" &&
+      (!activeEntity || activeEntity.type === inferredType)
+    ) {
+      activeEntity = {
+        canonicalId: cleanAns.toLowerCase(),
+        name: cleanAns,
+        type: inferredType as any,
+        matchedAlias: cleanAns,
+        confidence: 1,
+      };
+    }
+
+    // Active location tracking (prefer explicit question location over previous context)
+    let activeLocation = isMathTurn ? undefined : prevCtx?.activeLocation;
+    if (isMathTurn) {
+      activeLocation = undefined;
+    } else if (qLocation) {
+      activeLocation = qLocation;
+    } else if ((inferredType === "COUNTRY" || inferredType === "CITY") && !isErrorOrAmbiguous) {
+      activeLocation = {
+        canonicalId: cleanAns.toLowerCase(),
+        name: cleanAns,
+        type: inferredType as any,
+        matchedAlias: cleanAns,
+        confidence: 1,
+      };
+    }
+
+    // Active invention / creation tracking (e.g. "Penemu telepon" -> "telepon", or "Telepon")
+    let activeInvention = isMathTurn ? undefined : prevCtx?.activeInvention;
+    if (!isMathTurn && !isErrorOrAmbiguous) {
+      const penemuMatch = cleanAns.match(/^(?:penemu|pencipta|perancang)\s+(.+)$/i);
+      if (penemuMatch && penemuMatch[1].trim().length >= 2) {
+        const invName = penemuMatch[1].trim();
+        activeInvention = {
+          canonicalId: invName.toLowerCase(),
+          name: invName,
+          type: "INVENTION",
+          matchedAlias: invName,
+          confidence: 0.95,
+        };
+      } else if (/\b(?:dipatenkan|diciptakan|ditemukan|alat\s+apa)\b/i.test(options.question || "") && cleanAns.split(/\s+/).length <= 3) {
+        activeInvention = {
+          canonicalId: cleanAns.toLowerCase(),
+          name: cleanAns,
+          type: "INVENTION",
+          matchedAlias: cleanAns,
+          confidence: 0.95,
+        };
+      }
+    }
+
+    // Active list detection (e.g. "Jupiter, Saturnus") — NEVER split single "<City>, <Province/Country>" answers
+    let activeList: string[] | undefined = undefined;
+    if (!isMathTurn && !isSingleHierarchicalPlace(cleanAns, options.question)) {
+      const splitList = cleanAns.split(/[,;]|\s+dan\s+/i).map((s) => s.trim().replace(/^[A-H]\.\s*/i, "")).filter((s) => s.length > 0);
+      if (splitList.length >= 2) {
+        activeList = splitList;
+      }
+    }
+
+    updateSessionContext(options.sessionId, {
+      activeEntity,
+      activeList,
+      activeLocation,
+      activeInvention,
+      activeOrganization: isMathTurn
+        ? undefined
+        : (qOrg || (inferredType === "ORGANIZATION" ? {
+            canonicalId: cleanAns.toLowerCase(),
+            name: cleanAns,
+            type: inferredType as any,
+            matchedAlias: cleanAns,
+            confidence: 1,
+          } : prevCtx?.activeOrganization)),
+      previousAnswer: cleanAns,
+      previousAnswerType: isMathTurn ? ("MATH" as any) : (inferredType as any),
+      previousQuestion: options.question || "",
+      previousIR: { rawQuestion: options.question || "" } as any,
+    });
+  }
+
+  // ZERO EMPTY OUTPUT GUARANTEE (Requirement 6)
+  if (!result.answer || result.answer.trim() === "") {
+    result.answer = "TIDAK PASTI";
+    result.explanation = result.explanation || "Tidak ada jawaban definitif yang dapat divalidasi.";
+    result.confidence = 0;
+  }
+
+  if (!result.originalQuery) {
+    result.originalQuery = options.question || "";
+  }
+  if (!result.normalizedQuery) {
+    const n = normalizeDiscordInput(options.question || "");
+    result.normalizedQuery = n.normalizedQuery;
+  }
+
+  return result;
+}
+
+async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions & { localOnly: true }): Promise<EngineAnswerResult | null>;
+async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): Promise<EngineAnswerResult>;
+async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): Promise<EngineAnswerResult | null> {
+  const {
+    question = "",
+    mode = "AUTO",
+    image = null,
+    simulateGroqError = false,
+    simulateApiFailure = false,
+    sessionId = "default",
+    autoVerify = false,
+    onPartialAnswer,
+    getGenAI = () => new GoogleGenAI(),
+    localOnly = false,
+  } = options;
+  const startTime = Date.now();
+  const rawCleanQuestion = question.trim();
+  const selectedMode = (mode || "AUTO").toUpperCase();
+  const isSpecializedAiMode =
+    selectedMode === "TEBAK LIRIK" ||
+    selectedMode === "TEBAK LOGO" ||
+    (selectedMode === "SOAL GAMBAR" && Boolean(image));
+
+  // 0. CHAT & FAST TYPING CHALLENGE CHECK (Absolute 0ms priority for giveaway / typing contests)
+  // Preserves exact casing, emojis, quotes, internal punctuation, and target strings
+  if (!image && rawCleanQuestion && selectedMode !== "TEBAK LIRIK") {
+    const chatChallenge = detectChatChallenge(rawCleanQuestion);
+    if (chatChallenge && chatChallenge.isChallenge) {
+      const latencyMs = Date.now() - startTime;
+      const finalResult: EngineAnswerResult = {
+        answer: chatChallenge.exactAnswer,
+        category: chatChallenge.category,
+        confidence: chatChallenge.confidence,
+        explanation: chatChallenge.explanation,
+        mode: selectedMode,
+        detectedType: chatChallenge.category,
+        question: rawCleanQuestion,
+        originalQuery: rawCleanQuestion,
+        normalizedQuery: rawCleanQuestion,
+        latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-fast-typing-engine",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "SOLVED_LOCALLY",
+        gapReason: "Diselesaikan via chat challenge detector.",
+      };
+      console.log(`[ENGINE: CHAT CHALLENGE] Extracted target text deterministically (${latencyMs}ms): "${finalResult.answer}"`);
+      return finalResult;
+    }
+  }
+
+  // 0a. GIBBERISH & RANDOM NON-SENSICAL TEXT CHECK (Checkpoint #46 Requirement 5)
+  if (!image && rawCleanQuestion && isGibberishInput(rawCleanQuestion)) {
+    const latencyMs = Date.now() - startTime;
+    const finalResult: EngineAnswerResult = {
+      answer: "TIDAK PASTI",
+      category: "TIDAK VALID",
+      confidence: 100,
+      explanation: "Teks acak atau tidak membentuk pertanyaan yang bermakna.",
+      mode: selectedMode,
+      detectedType: "GIBBERISH_GUARD",
+      question: rawCleanQuestion,
+      originalQuery: rawCleanQuestion,
+      normalizedQuery: rawCleanQuestion,
+      latencyMs,
+      timestamp: new Date().toISOString(),
+      modelUsed: "local-gibberish-guard",
+      engine: "LOCAL",
+      fallbackUsed: false,
+      cached: false,
+      knowledgeGapStatus: "INSUFFICIENT_EVIDENCE",
+      gapReason: "Teks acak atau tidak bermakna.",
+    };
+    console.log(`[ENGINE: GIBBERISH GUARD] Detected random gibberish (${latencyMs}ms): "${finalResult.answer}"`);
+    return finalResult;
+  }
+
+  // 0b. CONSERVATIVE INPUT NORMALIZATION (Checkpoint #46 Requirement 2)
+  const normResult = normalizeDiscordInput(rawCleanQuestion);
+  const normalizedText = normResult.normalizedQuery || rawCleanQuestion;
+
+  // 0c. UNANCHORED ANAPHOR & MISSING REFERENT CHECK (Checkpoint #46 Requirement 4)
+  // Skip for specialized AI modes (e.g. TEBAK LIRIK snippets often contain "dia", "nya", "mereka")
+  const isAnaphor =
+    !isSpecializedAiMode &&
+    (detectUnanchoredAnaphor(rawCleanQuestion) || detectUnanchoredAnaphor(normalizedText));
+  const sessionCtx = getSessionContext(sessionId);
+  const hasPriorContext = Boolean(sessionCtx && (sessionCtx.activeEntity || sessionCtx.previousAnswer || sessionCtx.activeLocation));
+
+  if (!image && isAnaphor && !hasPriorContext) {
+    const latencyMs = Date.now() - startTime;
+    const finalResult: EngineAnswerResult = {
+      answer: "TIDAK PASTI — konteks pertanyaan belum cukup.",
+      category: "AMBIGU",
+      confidence: 95,
+      explanation: "Pertanyaan memerlukan konteks atau anteseden rujukan yang belum tersedia.",
+      mode: selectedMode,
+      detectedType: "AMBIGU",
+      question: rawCleanQuestion,
+      originalQuery: rawCleanQuestion,
+      normalizedQuery: normalizedText,
+      latencyMs,
+      timestamp: new Date().toISOString(),
+      modelUsed: "local-context-guard",
+      engine: "LOCAL",
+      fallbackUsed: false,
+      cached: false,
+      knowledgeGapStatus: "AMBIGUOUS",
+      gapReason: "Memerlukan konteks tambahan untuk mengidentifikasi entitas rujukan.",
+    };
+    console.log(`[ENGINE: CONTEXT GUARD] Unresolved anaphor detected (${latencyMs}ms): "${finalResult.answer}"`);
+    return finalResult;
+  }
+
+  const followUp =
+    !image && !isSpecializedAiMode && normalizedText
+      ? resolveFollowUpQuery(normalizedText, sessionId)
+      : { resolvedQuestion: normalizedText, isFollowUp: false };
+  if (followUp.hasUnresolvedAnaphor) {
+    const latencyMs = Date.now() - startTime;
+    const finalResult: EngineAnswerResult = {
+      answer: "TIDAK PASTI — konteks pertanyaan belum cukup.",
+      category: "AMBIGU",
+      confidence: 95,
+      explanation: followUp.unresolvedReason || "Pertanyaan memuat kata ganti atau anaphora tanpa anteseden konteks dalam sesi percakapan.",
+      mode: selectedMode,
+      detectedType: "AMBIGU",
+      question: rawCleanQuestion,
+      originalQuery: rawCleanQuestion,
+      normalizedQuery: normalizedText,
+      latencyMs,
+      timestamp: new Date().toISOString(),
+      modelUsed: "local-context-guard",
+      engine: "LOCAL",
+      fallbackUsed: false,
+      cached: false,
+      knowledgeGapStatus: "AMBIGUOUS",
+      gapReason: "Memerlukan konteks tambahan untuk mengidentifikasi entitas rujukan.",
+    };
+    console.log(`[ENGINE: CONTEXT GUARD] Unresolved anaphor detected (${latencyMs}ms): "${finalResult.answer}"`);
+    return finalResult;
+  }
+  if (followUp.isFollowUp && (followUp as any).directAnswer) {
+    const latencyMs = Date.now() - startTime;
+    const finalResult: EngineAnswerResult = {
+      answer: (followUp as any).directAnswer,
+      category: "DAFTAR",
+      confidence: 100,
+      explanation: `Rujukan ordinal urutan ke-${rawCleanQuestion.match(/\d+|kedua|ketiga|keempat|kelima/i)?.[0] || ""} dari daftar aktif sebelumnya.`,
+      mode: selectedMode,
+      detectedType: "CONTEXTUAL_ORDINAL",
+      question: rawCleanQuestion,
+      latencyMs,
+      timestamp: new Date().toISOString(),
+      modelUsed: "local-context-engine",
+      engine: "LOCAL",
+      fallbackUsed: false,
+      cached: false,
+      knowledgeGapStatus: "SOLVED_LOCALLY",
+      gapReason: "Diselesaikan via konteks percakapan lokal.",
+    };
+    console.log(`[ENGINE: CONTEXT ORDINAL] Resolved direct list item (${latencyMs}ms): "${finalResult.answer}"`);
+    return finalResult;
+  }
+  const cleanQuestion = followUp.resolvedQuestion;
+  const cacheKey = createCacheKey(selectedMode, cleanQuestion, image);
+
+  // 1. Check Local Cache
+  const cachedResult = getFromCache(cacheKey, cleanQuestion);
+  if (cachedResult) {
+    console.log(`[AI ENGINE] Cache Hit for key: "${cleanQuestion.slice(0, 40)}" (${Date.now() - startTime}ms)`);
+    return cachedResult;
+  }
+
+  // 2. Check Inflight Request Deduplication
+  const existingInflight = inflightRequests.get(cacheKey);
+  if (existingInflight) {
+    console.log(`[AI ENGINE] Joining inflight request for: "${cleanQuestion.slice(0, 40)}"`);
+    return await existingInflight;
+  }
+
+  // 2a. BOOLEAN LITERAL FAST-PATH (0ms Deterministic Preservation - X9)
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    const boolLiteral = isBooleanLiteral(cleanQuestion);
+    if (boolLiteral) {
+      const latencyMs = Date.now() - startTime;
+      const finalResult: EngineAnswerResult = {
+        answer: boolLiteral,
+        category: "BOOLEAN",
+        confidence: 100,
+        explanation: "",
+        mode: selectedMode,
+        detectedType: "BOOLEAN_LITERAL",
+        question: cleanQuestion,
+        latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-boolean-literal-engine",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "SOLVED_LOCALLY",
+        gapReason: "Diselesaikan via deterministic boolean literal.",
+      };
+      console.log(`[ENGINE: BOOLEAN LITERAL] Preserved deterministic literal (${latencyMs}ms): ${finalResult.answer}`);
+      setInCache(cacheKey, finalResult);
+      return finalResult;
+    }
+  }
+
+  // 2a.1 Ambiguous Boolean Choice ("TRUE or FALSE?", "Benar atau Salah?")
+  if (!image && cleanQuestion) {
+    const qNorm = cleanQuestion.trim().toLowerCase().replace(/[?!.]/g, "");
+    if (qNorm === "true or false" || qNorm === "benar atau salah" || qNorm === "true/false") {
+      const latencyMs = Date.now() - startTime;
+      const finalResult: EngineAnswerResult = {
+        answer: "Pernyataan tidak lengkap untuk menentukan TRUE atau FALSE.",
+        category: "LOGIKA",
+        confidence: 100,
+        explanation: "Pertanyaan ini hanya menyebutkan pilihan 'TRUE or FALSE' tanpa adanya proposisi atau premis yang dapat dinilai kebenarannya.",
+        mode: selectedMode,
+        detectedType: "LOGIKA",
+        question: cleanQuestion,
+        latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-deterministic-engine",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "AMBIGUOUS",
+        gapReason: "Pertanyaan hanya menyebutkan pilihan tanpa proposisi atau premis logika.",
+      };
+      setInCache(cacheKey, finalResult);
+      return finalResult;
+    }
+  }
+
+  // 2b. CHAT & FAST TYPING CHALLENGE CHECK (0ms Deterministic extraction for giveaway / typing contests)
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    const chatChallenge = detectChatChallenge(cleanQuestion);
+    if (chatChallenge && chatChallenge.isChallenge) {
+      const latencyMs = Date.now() - startTime;
+      const finalResult: EngineAnswerResult = {
+        answer: chatChallenge.exactAnswer,
+        category: chatChallenge.category,
+        confidence: chatChallenge.confidence,
+        explanation: chatChallenge.explanation,
+        mode: selectedMode,
+        detectedType: chatChallenge.category,
+        question: cleanQuestion,
+        latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-fast-typing-engine",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "SOLVED_LOCALLY",
+        gapReason: "Diselesaikan via chat challenge detector.",
+      };
+      console.log(`[ENGINE: CHAT CHALLENGE] Extracted target text deterministically (${latencyMs}ms): "${finalResult.answer}"`);
+      setInCache(cacheKey, finalResult);
+      return finalResult;
+    }
+  }
+
+  // 2b.1 HUMAN QUESTION UNDERSTANDING LAYER (0ms deterministic semantic structure analysis)
+  const parsedQuestion: ParsedQuestion | null = !image && cleanQuestion ? parseHumanQuestion(cleanQuestion) : null;
+  if (parsedQuestion) {
+    // If parsedQuestion identified challenge (fallback safeguard), preserve deterministic output
+    if (parsedQuestion.challenge) {
+      const challengeResult = detectChatChallenge(cleanQuestion);
+      if (challengeResult && challengeResult.isChallenge) {
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: challengeResult.exactAnswer,
+          category: challengeResult.category,
+          confidence: challengeResult.confidence,
+          explanation: challengeResult.explanation,
+          mode: selectedMode,
+          detectedType: challengeResult.category,
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-fast-typing-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVED_LOCALLY",
+          gapReason: "Diselesaikan via chat challenge detector.",
+        };
+        setInCache(cacheKey, finalResult);
+        return finalResult;
+      }
+    }
+  }
+
+  // 2b.2 AMBIGUITY & PREMISE GUARD v2 (0ms deterministic semantic decision layer)
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    const optStruct = detectOptionStructure(cleanQuestion);
+    // If options (A, B, C, D) are explicitly provided in the question, they constrain the domain;
+    // Otherwise, run ambiguity & premise guard.
+    if (!optStruct.hasOptions) {
+      const sessionCtx = getSessionContext(sessionId);
+      const priorContextText = sessionCtx
+        ? [sessionCtx.previousAnswer, ...(sessionCtx.history?.map((h) => `${h.question} ${h.answer}`) || [])].filter(Boolean).join(" ")
+        : undefined;
+      const ambiguityCheck = analyzeAmbiguity({ question: cleanQuestion, conversationalContext: priorContextText });
+
+      if (ambiguityCheck.status === "PREMISE_MISMATCH") {
+        const isLexicalInquiry = /\b(apa\s+(?:arti|makna)\s+(?:dari\s+)?kata|terjemahkan\s+kata|arti\s+dari\s+kata|definisi\s+kata|dalam\s+konteks)\b/i.test(cleanQuestion);
+        if (!isLexicalInquiry) {
+          const latencyMs = Date.now() - startTime;
+          const finalResult: EngineAnswerResult = {
+            answer: `Premise Mismatch: Kata '${ambiguityCheck.term}' tidak ditemukan dalam kalimat yang diberikan.`,
+            category: "LOGIKA",
+            confidence: 100,
+            explanation: ambiguityCheck.reason,
+            mode: selectedMode,
+            detectedType: "PREMISE_MISMATCH",
+            question: cleanQuestion,
+            latencyMs,
+            timestamp: new Date().toISOString(),
+            modelUsed: "local-ambiguity-guard",
+            engine: "LOCAL",
+            fallbackUsed: false,
+            cached: false,
+            knowledgeGapStatus: "INSUFFICIENT_EVIDENCE",
+            gapReason: ambiguityCheck.reason,
+          };
+          console.log(`[ENGINE: AMBIGUITY GUARD] Premise mismatch detected (${latencyMs}ms): "${finalResult.answer}"`);
+          setInCache(cacheKey, finalResult);
+          return finalResult;
+        }
+      }
+
+      if (ambiguityCheck.status === "AMBIGUOUS") {
+        const latencyMs = Date.now() - startTime;
+        const rawCandStr = ambiguityCheck.candidates.join(" / ");
+        const candStr = rawCandStr
+          ? ` (${rawCandStr.length > 140 ? `${rawCandStr.slice(0, 137)}...` : rawCandStr})`
+          : "";
+        const finalResult: EngineAnswerResult = {
+          answer: `Ambigu: Pertanyaan memerlukan konteks tambahan${candStr}.`,
+          category: "AMBIGU",
+          confidence: 95,
+          explanation: ambiguityCheck.reason,
+          mode: selectedMode,
+          detectedType: "AMBIGU",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-ambiguity-guard",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "AMBIGUOUS",
+          gapReason: ambiguityCheck.reason,
+        };
+        console.log(`[ENGINE: AMBIGUITY GUARD] Ambiguity detected (${latencyMs}ms): "${finalResult.answer}"`);
+        setInCache(cacheKey, finalResult);
+        return finalResult;
+      }
+
+      if (ambiguityCheck.status === "CLEAR" && ambiguityCheck.resolvedAnswer) {
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: ambiguityCheck.resolvedAnswer,
+          category: "BAHASA",
+          confidence: ambiguityCheck.confidence,
+          explanation: ambiguityCheck.reason,
+          mode: selectedMode,
+          detectedType: "TERJEMAHAN_KONTEKSTUAL",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-ambiguity-guard",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVED_LOCALLY",
+          gapReason: ambiguityCheck.reason || "Diselesaikan via disambiguasi konteks.",
+        };
+        console.log(`[ENGINE: AMBIGUITY GUARD] Contextual sense resolved (${latencyMs}ms): "${finalResult.answer}"`);
+        setInCache(cacheKey, finalResult);
+        return finalResult;
+      }
+    }
+  }
+
+  // 2b.2 UNIVERSAL QUESTION IR (Patch #24 Semantic Representation & Patch #30 Adaptive Strategy)
+  const universalIR = cleanQuestion ? parseUniversalQuestionIR(cleanQuestion) : null;
+  if (universalIR?.strategySelection) {
+    console.log(
+      `[ADAPTIVE STRATEGY] Strategy: ${universalIR.adaptiveStrategy} | Depth: ${universalIR.explanationDepth} | Reason: ${universalIR.strategySelection.reason}`
+    );
+  }
+
+  // 2b.2b UNIVERSAL ANSWERABILITY GUARD (Section 4: Factual Premise & Category Mistake Verification)
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    const optStruct = detectOptionStructure(cleanQuestion);
+    if (!optStruct.hasOptions) {
+      const ansEval = evaluateAnswerability({
+        question: cleanQuestion,
+        universalIR,
+      });
+      if (!ansEval.answerable && ansEval.enforcedAnswer) {
+        const isAmbigu = ansEval.status === "AMBIGUOUS";
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: ansEval.enforcedAnswer,
+          category: isAmbigu ? "AMBIGU" : "KNOWLEDGE_UNCERTAINTY",
+          confidence: ansEval.confidence,
+          explanation: ansEval.reason,
+          mode: selectedMode,
+          detectedType: isAmbigu ? "AMBIGU" : "ANSWERABILITY_GUARD",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-answerability-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: isAmbigu ? "AMBIGUOUS" : "INSUFFICIENT_EVIDENCE",
+          gapReason: ansEval.reason,
+        };
+        console.log(`[ENGINE: ANSWERABILITY GUARD] ${ansEval.status} detected (${latencyMs}ms): "${finalResult.answer}"`);
+        setInCache(cacheKey, finalResult);
+        return finalResult;
+      }
+    }
+  }
+
+  // 2b.3 UNIVERSAL REASONING & QUALITY ENGINE (0ms structured analysis layer)
+  const reasoningAnalysis: ReasoningResult | null =
+    !image && !isSpecializedAiMode && cleanQuestion
+      ? analyzeReasoning({ question: cleanQuestion, parsedQuestion: parsedQuestion || undefined })
+      : null;
+
+  if (
+    reasoningAnalysis &&
+    reasoningAnalysis.intent === "LOGIC" &&
+    reasoningAnalysis.resolvedAnswer &&
+    !/\b(?:siapakah|siapa|kesimpulan\s+yang\s+tepat|apa\s+kesimpulan)\b/i.test(cleanQuestion)
+  ) {
+    const latencyMs = Date.now() - startTime;
+    const finalResult: EngineAnswerResult = {
+      answer: reasoningAnalysis.resolvedAnswer,
+      category: "LOGIKA",
+      confidence: reasoningAnalysis.confidence,
+      explanation: reasoningAnalysis.reason || "Evaluasi logika deduktif terstruktur.",
+      mode: selectedMode,
+      detectedType: "LOGIKA",
+      question: cleanQuestion,
+      latencyMs,
+      timestamp: new Date().toISOString(),
+      modelUsed: "local-reasoning-engine",
+      engine: "LOCAL",
+      fallbackUsed: false,
+      cached: false,
+      knowledgeGapStatus: "SOLVED_LOCALLY",
+      gapReason: "Diselesaikan via penalaran logika deduktif terstruktur.",
+    };
+    console.log(`[ENGINE: REASONING] Resolved formal logic (${latencyMs}ms): "${finalResult.answer}"`);
+    setInCache(cacheKey, finalResult);
+    return finalResult;
+  }
+
+  // 2c. TRAP DEFENSE CHECK (0ms Deterministic Defense against semantic & trick questions)
+  // OPTION-FIRST OVERRIDE: If structured options (A, B, C, D...) are detected,
+  // trap defense result MUST be passed through the option formatter to preserve option letters (e.g. "B. Canberra").
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    const trapCheck = detectTrapQuestion(cleanQuestion);
+    if (trapCheck.isTrap && trapCheck.suggestedAnswer) {
+      const optStructure = detectOptionStructure(cleanQuestion);
+      if (optStructure.hasOptions && optStructure.options.size > 0) {
+        let matchedKey: string | null = null;
+        let matchedVal: string | null = null;
+        const lowerAns = trapCheck.suggestedAnswer.toLowerCase().trim();
+
+        for (const [key, val] of optStructure.options.entries()) {
+          const lowerVal = val.toLowerCase().trim();
+          if (lowerVal === lowerAns || lowerVal.includes(lowerAns) || lowerAns.includes(lowerVal)) {
+            matchedKey = key;
+            matchedVal = val;
+            break;
+          }
+        }
+
+        if (matchedKey && matchedVal) {
+          const latencyMs = Date.now() - startTime;
+          const finalResult: EngineAnswerResult = {
+            answer: `${matchedKey}. ${matchedVal}`,
+            category: "SOAL JEBAKAN",
+            confidence: 100,
+            explanation: `${trapCheck.warningTitle}: ${trapCheck.warningDetail}`,
+            mode: selectedMode,
+            detectedType: "PILIHAN GANDA",
+            question: cleanQuestion,
+            latencyMs,
+            timestamp: new Date().toISOString(),
+            modelUsed: "local-trap-defense-engine",
+            engine: "LOCAL",
+            fallbackUsed: false,
+            cached: false,
+            knowledgeGapStatus: "SOLVED_LOCALLY",
+            gapReason: "Diselesaikan via trap defense engine.",
+            isTrapQuestion: true,
+            trapWarning: `${trapCheck.warningTitle}: ${trapCheck.warningDetail}`,
+          };
+          console.log(`[ENGINE: TRAP DEFENSE] Defended trap with option format (${latencyMs}ms): ${finalResult.answer}`);
+          cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+          return finalResult;
+        }
+        // If options are present but trap answer did NOT match any option,
+        // DO NOT return bare trap answer; fall through to Option Structure resolution.
+      } else {
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: trapCheck.suggestedAnswer,
+          category: "SOAL JEBAKAN",
+          confidence: 100,
+          explanation: `${trapCheck.warningTitle}: ${trapCheck.warningDetail}`,
+          mode: selectedMode,
+          detectedType: "SOAL JEBAKAN",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-trap-defense-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVED_LOCALLY",
+          gapReason: "Diselesaikan via trap defense engine.",
+          isTrapQuestion: true,
+          trapWarning: `${trapCheck.warningTitle}: ${trapCheck.warningDetail}`,
+        };
+        console.log(`[ENGINE: TRAP DEFENSE] Defended trap deterministically (${latencyMs}ms): ${finalResult.answer}`);
+        setInCache(cacheKey, finalResult);
+        return finalResult;
+      }
+    }
+  }
+
+  // 2c.2 UNKNOWN / INSUFFICIENT KNOWLEDGE GUARD (Patch #23 Requirement 6)
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    const unkCheck = detectUnknownOrInsufficientKnowledge(cleanQuestion);
+    if (unkCheck) {
+      const latencyMs = Date.now() - startTime;
+      const finalResult: EngineAnswerResult = {
+        answer: unkCheck.answer,
+        category: "KNOWLEDGE_UNCERTAINTY",
+        confidence: 100,
+        explanation: unkCheck.explanation,
+        mode: selectedMode,
+        detectedType: "UNCERTAINTY_GUARD",
+        question: cleanQuestion,
+        latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-deep-reasoning-engine",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: unkCheck.answer.toLowerCase().includes("ambigu") ? "AMBIGUOUS" : "INSUFFICIENT_EVIDENCE",
+        gapReason: unkCheck.explanation,
+      };
+      console.log(`[ENGINE: UNCERTAINTY GUARD] Detected unknown/insufficient knowledge (${latencyMs}ms): "${finalResult.answer}"`);
+      setInCache(cacheKey, finalResult);
+      return finalResult;
+    }
+  }
+
+  // 2d. TEMPORAL GUARD CHECK (0ms Deterministic Guard for Future Unresolved Events)
+  const earlyDetMathHit =
+    !image && !isSpecializedAiMode && cleanQuestion ? solveDeterministicMath(cleanQuestion) : null;
+  const isMathOrCalculation =
+    earlyDetMathHit !== null || universalIR?.domain === "MATHEMATICS" || universalIR?.intent === "CALCULATION";
+  if (!image && !isSpecializedAiMode && cleanQuestion && !isMathOrCalculation) {
+    const temporalAnalysis = classifyTemporal(cleanQuestion);
+    if (temporalAnalysis.isFutureUnresolved) {
+      const latencyMs = Date.now() - startTime;
+      const finalResult: EngineAnswerResult = {
+        answer: "TIDAK PASTI (Peristiwa masa depan belum ditentukan)",
+        category: "EVENT MASA DEPAN",
+        confidence: 0,
+        explanation: `Event tersebut belum selesai atau belum berlangsung (Kategori: ${temporalAnalysis.category}). Sesuai aturan cerdas cermat, hasil akhir belum dapat diketahui secara faktual sehingga dinyatakan tidak pasti.`,
+        mode: selectedMode,
+        detectedType: "TEMPORAL_FUTURE_UNRESOLVED",
+        question: cleanQuestion,
+        latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-temporal-engine",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "INSUFFICIENT_EVIDENCE",
+        gapReason: "Peristiwa masa depan belum berlangsung atau belum ditentukan.",
+      };
+      console.log(`[ENGINE: TEMPORAL GUARD] Future unresolved event detected (${latencyMs}ms): Returning TIDAK PASTI`);
+      return finalResult;
+    }
+  }
+
+  // 2d.2 INDONESIAN TIMEZONE DETERMINISTIC SOLVER (WIB, WITA, WIT)
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    const tzResult = solveIndonesianTimezone(cleanQuestion);
+    if (tzResult && tzResult.answer) {
+      const latencyMs = Date.now() - startTime;
+      const finalResult: EngineAnswerResult = {
+        answer: tzResult.answer,
+        category: "WAKTU",
+        confidence: 100,
+        explanation: tzResult.explanation,
+        mode: selectedMode,
+        detectedType: "TEMPORAL_TIMEZONE",
+        question: cleanQuestion,
+        latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-temporal-engine",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "SOLVED_LOCALLY",
+        gapReason: "Diselesaikan via kalkulasi zona waktu Indonesia.",
+      };
+      console.log(`[ENGINE: TEMPORAL] Solved Indonesian timezone deterministically (${latencyMs}ms): ${finalResult.answer}`);
+      cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+      return finalResult;
+    }
+  }
+
+  // 2d.25 EARLY DETERMINISTIC MATH FAST-PATH (1-3ms, skips heavy knowledge graph traversal)
+  if (
+    !image &&
+    !isSpecializedAiMode &&
+    selectedMode !== "TEBAK-TEBAKAN" &&
+    cleanQuestion &&
+    !/\b(bukan|kecuali|selain|tidak\s+termasuk|pilih\s+tepat|sebutkan\s+semua|lebih\s+dari\s+satu|pernyataan\s+yang|tebak|jebakan)\b/i.test(cleanQuestion) &&
+    !isRiddleQuestion(cleanQuestion)
+  ) {
+    const optStructFast = detectOptionStructure(cleanQuestion);
+    if (!optStructFast.hasOptions) {
+      const fastAdv = solveAdvancedLocalMath(cleanQuestion);
+      const fastWord = fastAdv ? null : solveBrowserWordMath(cleanQuestion);
+      const fastPick = fastAdv || fastWord || earlyDetMathHit;
+
+      if (fastPick && fastPick.answer && isIntentCompatible(cleanQuestion, fastPick.answer, fastPick.category)) {
+        const guardedAns = enforceRequestedTargetUnit(fastPick.answer, cleanQuestion).answer;
+        const latencyMs = Date.now() - startTime;
+        const modelUsed = fastAdv
+          ? "local-advanced-math-solver"
+          : fastWord
+          ? "local-browser-word-math"
+          : "local-deterministic-engine";
+        const confidence =
+          "confidence" in fastPick && typeof fastPick.confidence === "number"
+            ? fastPick.confidence <= 1
+              ? Math.round(fastPick.confidence * 100)
+              : Math.round(fastPick.confidence)
+            : 100;
+        const finalResult: EngineAnswerResult = {
+          answer: guardedAns,
+          category: fastPick.category || "MATEMATIKA",
+          confidence,
+          explanation: fastPick.explanation,
+          mode: selectedMode,
+          detectedType: fastPick.category || "MATEMATIKA",
+          question: cleanQuestion,
+          latencyMs,
+          providerLatencyMs: latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed,
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVED_LOCALLY",
+          gapReason: "Diselesaikan kilat via jalur lokal matematika deterministik.",
+          parsedQuestion: parsedQuestion || undefined,
+        };
+        console.log(`[ENGINE: FAST MATH] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        return finalResult;
+      }
+    } else if (
+      optStructFast.choiceType !== "MULTIPLE_CHOICE" &&
+      earlyDetMathHit &&
+      earlyDetMathHit.selectedOption &&
+      isIntentCompatible(cleanQuestion, earlyDetMathHit.answer, earlyDetMathHit.category)
+    ) {
+      const latencyMs = Date.now() - startTime;
+      const finalResult: EngineAnswerResult = {
+        answer: earlyDetMathHit.answer,
+        category: earlyDetMathHit.category || "MATEMATIKA",
+        confidence: 100,
+        explanation: earlyDetMathHit.explanation,
+        mode: selectedMode,
+        detectedType: "PILIHAN GANDA",
+        question: cleanQuestion,
+        latencyMs,
+        providerLatencyMs: latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-deterministic-engine",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "SOLVED_LOCALLY",
+        gapReason: "Diselesaikan kilat via kalkulasi pilihan ganda matematika lokal.",
+        parsedQuestion: parsedQuestion || undefined,
+      };
+      console.log(`[ENGINE: FAST OPTION MATH] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
+      cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+      return finalResult;
+    }
+  }
+
+  // 2d.3 DEEP REASONING GRAPH & GENERALIZATION ENGINE (Patch #23 & #27)
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    const deepResult = processDeepReasoningGraph(cleanQuestion, universalIR || undefined);
+    if (deepResult && deepResult.answer) {
+      const optStructure = detectOptionStructure(cleanQuestion);
+      let formattedAnswer = deepResult.answer;
+      let shouldReturnDeep = true;
+
+      // Validate deepResult with Phase 4 Entity-Type Validator
+      const deepValidation = validateAndTransformAnswer(cleanQuestion, deepResult.answer, deepResult.category);
+      if (!deepValidation.isValid) {
+        shouldReturnDeep = false;
+      } else if (deepValidation.transformedAnswer && deepValidation.transformedAnswer !== deepResult.answer) {
+        formattedAnswer = deepValidation.transformedAnswer;
+      }
+
+      const isAlreadyFormattedMulti = /^[A-H](?:,\s*[A-H])+$/i.test(deepResult.answer.trim());
+      if (optStructure.hasOptions && optStructure.options.size > 0 && !isAlreadyFormattedMulti) {
+        let matchedKey: string | null = null;
+        let matchedVal: string | null = null;
+        const lowerAns = deepResult.answer.toLowerCase().trim();
+
+        for (const [key, val] of optStructure.options.entries()) {
+          const lowerVal = val.toLowerCase().trim();
+          if (lowerVal === lowerAns || lowerVal.includes(lowerAns) || lowerAns.includes(lowerVal)) {
+            matchedKey = key;
+            matchedVal = val;
+            break;
+          }
+        }
+        if (matchedKey && matchedVal) {
+          formattedAnswer = `${matchedKey}. ${matchedVal}`;
+        } else {
+          shouldReturnDeep = false;
+        }
+      }
+
+      if (shouldReturnDeep) {
+        const latencyMs = Date.now() - startTime;
+        const isMultiHopGraph = deepResult.engine === "CROSS_DOMAIN" || Boolean(universalIR?.relations && universalIR.relations.length > 1);
+        const finalResult: EngineAnswerResult = {
+          answer: formattedAnswer,
+          category: deepResult.category,
+          confidence: deepResult.confidence,
+          explanation: deepResult.explanation,
+          mode: selectedMode,
+          detectedType: `DEEP_${deepResult.engine}`,
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-deep-reasoning-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: isMultiHopGraph ? "SOLVABLE_BY_REASONING" : "SOLVED_LOCALLY",
+          gapReason: isMultiHopGraph
+            ? `Diselesaikan via penalaran graph multi-hop (${deepResult.engine}).`
+            : `Diselesaikan secara deterministik pada basis graf pengetahuan lokal.`,
+          parsedQuestion: parsedQuestion || undefined,
+        };
+        console.log(`[ENGINE: DEEP REASONING] Solved via ${deepResult.engine} (${latencyMs}ms): "${finalResult.answer}"`);
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        return finalResult;
+      }
+    }
+  }
+
+  // 2d.4 UNIVERSAL QUESTION UNDERSTANDING: MULTI-HOP RELATIONAL & TARGET CLASS SOLVER (Patch #22)
+  if (!image && !isSpecializedAiMode && cleanQuestion && parsedQuestion?.frame) {
+    const relResult = solveMultiHopRelational(parsedQuestion.frame);
+    if (relResult && relResult.answer) {
+      const optStructure = detectOptionStructure(cleanQuestion);
+      let formattedAnswer = relResult.answer;
+      let shouldReturnRel = true;
+
+      if (optStructure.hasOptions && optStructure.options.size > 0) {
+        let matchedKey: string | null = null;
+        let matchedVal: string | null = null;
+        const lowerAns = relResult.answer.toLowerCase().trim();
+
+        for (const [key, val] of optStructure.options.entries()) {
+          const lowerVal = val.toLowerCase().trim();
+          if (lowerVal === lowerAns || lowerVal.includes(lowerAns) || lowerAns.includes(lowerVal)) {
+            matchedKey = key;
+            matchedVal = val;
+            break;
+          }
+        }
+        if (matchedKey && matchedVal) {
+          formattedAnswer = `${matchedKey}. ${matchedVal}`;
+        } else {
+          shouldReturnRel = false;
+        }
+      }
+
+      if (shouldReturnRel) {
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: formattedAnswer,
+          category: relResult.category || "GEOGRAFI",
+          confidence: 100,
+          explanation: relResult.explanation || `Target class ${relResult.targetClass} resolved for ${relResult.subject}.`,
+          mode: selectedMode,
+          detectedType: "RELATIONAL_TARGET",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-relational-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVABLE_BY_REASONING",
+          gapReason: `Diselesaikan via multi-hop relational solver (${relResult.targetClass}).`,
+          parsedQuestion: parsedQuestion || undefined,
+        };
+        console.log(`[ENGINE: RELATIONAL TARGET] Solved multi-hop relational deterministically (${latencyMs}ms): "${finalResult.answer}"`);
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        return finalResult;
+      }
+    }
+  }
+
+  // 2e. OPTION STRUCTURE DETECTOR (Option-First Precedence)
+  // When an option structure (A, B, C, D...) is present, it MUST take precedence over Direct Fact lookup!
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    const optStructure = detectOptionStructure(cleanQuestion);
+    if (optStructure.hasOptions) {
+      // 2e.1 0ms Local Deterministic Option Solver
+      const localOptionResult = solveLocalOptions(
+        cleanQuestion,
+        optStructure.options,
+        optStructure.choiceType,
+        optStructure.requestedCardinality
+      );
+      if (localOptionResult) {
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: localOptionResult.answer,
+          category: localOptionResult.category,
+          confidence: 100,
+          explanation: localOptionResult.explanation,
+          mode: selectedMode,
+          detectedType: optStructure.choiceType === "MULTIPLE_CHOICE" ? "MULTIPLE_CHOICE" : "PILIHAN GANDA",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-option-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVED_LOCALLY",
+          gapReason: "Diselesaikan via option solver lokal.",
+        };
+        console.log(`[ENGINE: LOCAL OPTION] Solved option structure deterministically (${latencyMs}ms): ${finalResult.answer}`);
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        return finalResult;
+      }
+
+      // 2e.2 0ms Local Math with Options
+      const localMathOptResult = earlyDetMathHit || (isMathQuestion(cleanQuestion) ? solveLocalMath(cleanQuestion) : null);
+      if (localMathOptResult && isIntentCompatible(cleanQuestion, localMathOptResult.answer, localMathOptResult.category)) {
+        const latencyMs = Date.now() - startTime;
+        const confidence = localMathOptResult.confidence <= 1 ? Math.round(localMathOptResult.confidence * 100) : Math.round(localMathOptResult.confidence);
+        const finalResult: EngineAnswerResult = {
+          answer: localMathOptResult.answer,
+          category: localMathOptResult.category,
+          confidence,
+          explanation: localMathOptResult.explanation,
+          mode: selectedMode,
+          detectedType: localMathOptResult.category || "MATEMATIKA",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-deterministic-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVED_LOCALLY",
+          gapReason: "Diselesaikan via kalkulasi matematika lokal.",
+          parsedQuestion: parsedQuestion || undefined,
+        };
+        console.log(`[ENGINE: LOCAL OPTION MATH] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        return finalResult;
+      }
+
+      // 2e.3 0ms Local Semantic Translation with Options (preserves option formatting e.g. "B. Paint")
+      const localTransOpt = solveSemanticTranslation(cleanQuestion);
+      if (localTransOpt && localTransOpt.answer) {
+        const ansCandidates = localTransOpt.answer.toLowerCase().split(/\s*[\/,]\s*|\s+atau\s+/i);
+        let matchedKey: string | null = null;
+        let matchedVal: string | null = null;
+
+        for (const [k, v] of optStructure.options.entries()) {
+          const vLower = v.toLowerCase().trim();
+          for (const cand of ansCandidates) {
+            const cTrim = cand.trim();
+            if (cTrim && (vLower === cTrim || vLower.includes(cTrim) || cTrim.includes(vLower))) {
+              matchedKey = k;
+              matchedVal = v;
+              break;
+            }
+          }
+          if (matchedKey) break;
+        }
+
+        if (matchedKey && matchedVal) {
+          const latencyMs = Date.now() - startTime;
+          const finalResult: EngineAnswerResult = {
+            answer: `${matchedKey}. ${matchedVal}`,
+            category: "BAHASA",
+            confidence: 100,
+            explanation: localTransOpt.explanation,
+            mode: selectedMode,
+            detectedType: "PILIHAN GANDA",
+            question: cleanQuestion,
+            latencyMs,
+            timestamp: new Date().toISOString(),
+            modelUsed: "local-semantic-translation",
+            engine: "LOCAL",
+            fallbackUsed: false,
+            cached: false,
+            knowledgeGapStatus: "SOLVED_LOCALLY",
+            gapReason: "Diselesaikan via terjemahan semantik lokal.",
+            parsedQuestion: parsedQuestion || undefined,
+          };
+          console.log(`[ENGINE: LOCAL OPTION TRANSLATION] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
+          cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+          return finalResult;
+        }
+      }
+
+      // 2e.4 0ms Local Riddle with Options (preserves option formatting e.g. "B. Piano")
+      const localRiddleOpt = solveRiddle(cleanQuestion);
+      if (localRiddleOpt && localRiddleOpt.answer) {
+        const ansLower = localRiddleOpt.answer.toLowerCase();
+        let matchedKey: string | null = null;
+        let matchedVal: string | null = null;
+
+        for (const [k, v] of optStructure.options.entries()) {
+          const vLower = v.toLowerCase().trim();
+          if (vLower === ansLower || vLower.includes(ansLower) || ansLower.includes(vLower)) {
+            matchedKey = k;
+            matchedVal = v;
+            break;
+          }
+        }
+
+        if (matchedKey && matchedVal) {
+          const latencyMs = Date.now() - startTime;
+          const finalResult: EngineAnswerResult = {
+            answer: `${matchedKey}. ${matchedVal}`,
+            category: "TEBAK-TEBAKAN",
+            confidence: 100,
+            explanation: localRiddleOpt.explanation,
+            mode: selectedMode,
+            detectedType: "PILIHAN GANDA",
+            question: cleanQuestion,
+            latencyMs,
+            timestamp: new Date().toISOString(),
+            modelUsed: "local-riddle-engine",
+            engine: "LOCAL",
+            fallbackUsed: false,
+            cached: false,
+            knowledgeGapStatus: "SOLVED_LOCALLY",
+            gapReason: "Diselesaikan via tebak-tebakan lokal.",
+            parsedQuestion: parsedQuestion || undefined,
+          };
+          console.log(`[ENGINE: LOCAL OPTION RIDDLE] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
+          cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+          return finalResult;
+        }
+      }
+    } else {
+      // 2f. DIRECT FACT: TEMPORAL DETERMINISTIC FACT RESOLVER (only when NO option structure exists)
+      const temporalFact = resolveTemporalFact(cleanQuestion, getReferenceDate());
+      if (temporalFact) {
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: temporalFact.answer,
+          category: temporalFact.category,
+          confidence: Math.round(temporalFact.confidence * 100),
+          explanation: temporalFact.explanation,
+          mode: selectedMode,
+          detectedType: temporalFact.category,
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-temporal-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVED_LOCALLY",
+          gapReason: "Diselesaikan via temporal engine lokal.",
+          parsedQuestion: parsedQuestion || undefined,
+        };
+        console.log(`[ENGINE: TEMPORAL FACT] Resolved factual answer (${latencyMs}ms): "${finalResult.answer}"`);
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        return finalResult;
+      }
+
+      // 2g. DIRECT FACT: SEMANTIC TRANSLATION RESOLVER (0ms deterministic sense-aware translation)
+      const transFact = solveSemanticTranslation(cleanQuestion);
+      if (transFact) {
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: transFact.answer,
+          category: transFact.category || "BAHASA",
+          confidence: transFact.ambiguous ? 60 : 100,
+          explanation: transFact.explanation,
+          mode: selectedMode,
+          detectedType: transFact.ambiguous ? "AMBIGUOUS" : "TRANSLATION",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-semantic-translation",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: transFact.ambiguous ? "AMBIGUOUS" : "SOLVED_LOCALLY",
+          gapReason: transFact.explanation || "Diselesaikan via terjemahan semantik lokal.",
+          parsedQuestion: parsedQuestion || undefined,
+        };
+        console.log(`[ENGINE: SEMANTIC TRANSLATION] Resolved answer (${latencyMs}ms): "${finalResult.answer}" (ambiguous=${Boolean(transFact.ambiguous)})`);
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        return finalResult;
+      }
+
+      // 2h. DIRECT FACT: RIDDLE RESOLVER (0ms deterministic riddle solver)
+      const riddleFact = solveRiddle(cleanQuestion);
+      if (riddleFact) {
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: riddleFact.answer,
+          category: riddleFact.category || "TEBAK-TEBAKAN",
+          confidence: 100,
+          explanation: riddleFact.explanation,
+          mode: selectedMode,
+          detectedType: "TEBAK-TEBAKAN",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-riddle-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVED_LOCALLY",
+          gapReason: "Diselesaikan via tebak-tebakan lokal.",
+          parsedQuestion: parsedQuestion || undefined,
+        };
+        console.log(`[ENGINE: RIDDLE] Resolved riddle answer (${latencyMs}ms): "${finalResult.answer}"`);
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        return finalResult;
+      }
+
+      // 2i. DIRECT FACT: LOCAL KNOWLEDGE RESOLVER (0ms deterministic knowledge lookup)
+      const directKnowledge = solveUnifiedKnowledge(cleanQuestion) || solveLocalGeneralKnowledge(cleanQuestion);
+      if (directKnowledge && directKnowledge.answer && isIntentCompatible(cleanQuestion, directKnowledge.answer, directKnowledge.category)) {
+        const directValidation = validateAndTransformAnswer(cleanQuestion, directKnowledge.answer, directKnowledge.category);
+        if (directValidation.isValid) {
+          if (directValidation.transformedAnswer) {
+            directKnowledge.answer = directValidation.transformedAnswer;
+          }
+          const latencyMs = Date.now() - startTime;
+          const confidence = directKnowledge.confidence <= 1 ? Math.round(directKnowledge.confidence * 100) : Math.round(directKnowledge.confidence);
+          const finalResult: EngineAnswerResult = {
+            answer: directKnowledge.answer,
+            category: directKnowledge.category || "PENGETAHUAN UMUM",
+            confidence,
+            explanation: directKnowledge.explanation,
+            mode: selectedMode,
+            detectedType: directKnowledge.category || "PENGETAHUAN UMUM",
+            question: cleanQuestion,
+            latencyMs,
+            timestamp: new Date().toISOString(),
+            modelUsed: "local-unified-knowledge",
+            engine: "LOCAL",
+            fallbackUsed: false,
+            cached: false,
+            knowledgeGapStatus: "SOLVED_LOCALLY",
+            gapReason: "Diselesaikan via basis data pengetahuan lokal.",
+            parsedQuestion: parsedQuestion || undefined,
+          };
+          console.log(`[ENGINE: DIRECT KNOWLEDGE] Solved deterministically (${latencyMs}ms): "${finalResult.answer}"`);
+          cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+          return finalResult;
+        }
+      }
+
+      // 2j. Curated Instant Knowledge Bank & Smart Local Solvers (#1-#17, 0-1ms deterministic)
+      if (selectedMode !== "TEBAK-TEBAKAN") {
+        const bankHit = solveInstantKnowledgeBank(cleanQuestion);
+        if (bankHit && bankHit.answer) {
+          const latencyMs = Date.now() - startTime;
+          const finalResult: EngineAnswerResult = {
+            answer: bankHit.answer,
+            category: bankHit.category,
+            confidence: 99,
+            explanation: bankHit.explanation,
+            mode: selectedMode,
+            detectedType: bankHit.category,
+            question: cleanQuestion,
+            latencyMs,
+            providerLatencyMs: latencyMs,
+            timestamp: new Date().toISOString(),
+            modelUsed: "instant-knowledge-bank",
+            engine: "LOCAL",
+            fallbackUsed: false,
+            cached: false,
+            knowledgeGapStatus: "SOLVED_LOCALLY",
+            gapReason: "Diselesaikan instan via Bank Pengetahuan Cerdas Cermat lokal.",
+            parsedQuestion: parsedQuestion || undefined,
+          };
+          console.log(`[ENGINE: INSTANT BANK] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
+          cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+          return finalResult;
+        }
+
+        const smartSolverHit = solveSmartLocalSolvers(cleanQuestion);
+        if (smartSolverHit && smartSolverHit.answer) {
+          const latencyMs = Date.now() - startTime;
+          const finalResult: EngineAnswerResult = {
+            answer: smartSolverHit.answer,
+            category: smartSolverHit.category,
+            confidence: 100,
+            explanation: smartSolverHit.explanation,
+            mode: selectedMode,
+            detectedType: smartSolverHit.category,
+            question: cleanQuestion,
+            latencyMs,
+            providerLatencyMs: latencyMs,
+            timestamp: new Date().toISOString(),
+            modelUsed: "local-smart-solver",
+            engine: "LOCAL",
+            fallbackUsed: false,
+            cached: false,
+            knowledgeGapStatus: "SOLVED_LOCALLY",
+            gapReason: "Diselesaikan deterministik via Smart Local Solver (satuan/kalender/deret/sandi/anagram).",
+            parsedQuestion: parsedQuestion || undefined,
+          };
+          console.log(`[ENGINE: SMART SOLVER] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
+          cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+          return finalResult;
+        }
+
+        const advancedMathHit = solveAdvancedLocalMath(cleanQuestion);
+        if (advancedMathHit && advancedMathHit.answer && isIntentCompatible(cleanQuestion, advancedMathHit.answer, advancedMathHit.category)) {
+          const guardedAdvAnswer = !detectOptionStructure(cleanQuestion).hasOptions
+            ? enforceRequestedTargetUnit(advancedMathHit.answer, cleanQuestion).answer
+            : advancedMathHit.answer;
+          const latencyMs = Date.now() - startTime;
+          const finalResult: EngineAnswerResult = {
+            answer: guardedAdvAnswer,
+            category: advancedMathHit.category,
+            confidence: 100,
+            explanation: advancedMathHit.explanation,
+            mode: selectedMode,
+            detectedType: advancedMathHit.category,
+            question: cleanQuestion,
+            latencyMs,
+            providerLatencyMs: latencyMs,
+            timestamp: new Date().toISOString(),
+            modelUsed: "local-advanced-math-solver",
+            engine: "LOCAL",
+            fallbackUsed: false,
+            cached: false,
+            knowledgeGapStatus: "SOLVED_LOCALLY",
+            gapReason: "Diselesaikan deterministik 0ms via Advanced Local Math Solver.",
+            parsedQuestion: parsedQuestion || undefined,
+          };
+          console.log(`[ENGINE: ADVANCED MATH] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
+          cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+          return finalResult;
+        }
+      }
+    }
+  }
+
+  // 3. AUTO ROUTER: Determine engine (skip local checks since steps 2a-2j already evaluated local solvers)
+  const decidedEngine = routeQuestion({
+    question: cleanQuestion,
+    mode: selectedMode,
+    image,
+    groqAvailable: simulateGroqError ? true : undefined,
+    skipLocalChecks: true,
+  });
+
+  console.log(`[AUTO ROUTER] Input "${cleanQuestion.slice(0, 35)}" -> Assigned Engine: ${decidedEngine}`);
+
+  // JALUR 1: LOCAL (Deterministic math calculation & verified Knowledge Graph facts)
+  if (decidedEngine === "LOCAL") {
+    const localMathResult = earlyDetMathHit || solveLocalMath(cleanQuestion);
+    if (localMathResult && isIntentCompatible(cleanQuestion, localMathResult.answer, localMathResult.category)) {
+      const guardedLocalAnswer = !detectOptionStructure(cleanQuestion).hasOptions
+        ? enforceRequestedTargetUnit(localMathResult.answer, cleanQuestion).answer
+        : localMathResult.answer;
+      const latencyMs = Date.now() - startTime;
+      const confidence = localMathResult.confidence <= 1 ? Math.round(localMathResult.confidence * 100) : Math.round(localMathResult.confidence);
+      const finalResult: EngineAnswerResult = {
+        answer: guardedLocalAnswer,
+        category: localMathResult.category,
+        confidence,
+        explanation: localMathResult.explanation,
+        mode: selectedMode,
+        detectedType: localMathResult.category || "MATEMATIKA",
+        question: cleanQuestion,
+        latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-deterministic-engine",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "SOLVED_LOCALLY",
+        gapReason: "Diselesaikan via kalkulasi matematika lokal.",
+      };
+      console.log(`[ENGINE: LOCAL ${localMathResult.category === "MATEMATIKA" ? "MATH" : "DETERMINISTIC"}] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
+      cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+      return finalResult;
+    } else if (localMathResult) {
+      console.warn(`[INTENT VALIDATOR] Rejected local math answer "${localMathResult.answer}" for "${cleanQuestion.slice(0, 40)}" due to intent mismatch. Delegating to LLM.`);
+    }
+
+    const localKnowledgeResult = solveUnifiedKnowledge(cleanQuestion);
+    if (localKnowledgeResult && isIntentCompatible(cleanQuestion, localKnowledgeResult.answer, localKnowledgeResult.category)) {
+      const optStructure = detectOptionStructure(cleanQuestion);
+      let isValidOptionMatch = true;
+      if (optStructure.hasOptions && optStructure.options.size > 0) {
+        let matchedKey: string | null = null;
+        let matchedVal: string | null = null;
+        const lowerAns = localKnowledgeResult.answer.toLowerCase().trim();
+        for (const [key, val] of optStructure.options.entries()) {
+          const lowerVal = val.toLowerCase().trim();
+          if (lowerVal === lowerAns || lowerVal.includes(lowerAns) || lowerAns.includes(lowerVal)) {
+            matchedKey = key;
+            matchedVal = val;
+            break;
+          }
+        }
+        if (matchedKey && matchedVal) {
+          localKnowledgeResult.answer = `${matchedKey}. ${matchedVal}`;
+        } else {
+          isValidOptionMatch = false;
+        }
+      }
+
+      if (isValidOptionMatch) {
+        const latencyMs = Date.now() - startTime;
+        const confidence = localKnowledgeResult.confidence <= 1 ? Math.round(localKnowledgeResult.confidence * 100) : Math.round(localKnowledgeResult.confidence);
+        const finalResult: EngineAnswerResult = {
+          answer: localKnowledgeResult.answer,
+        category: localKnowledgeResult.category,
+        confidence,
+        explanation: localKnowledgeResult.explanation,
+        mode: selectedMode,
+        detectedType: localKnowledgeResult.category,
+        question: cleanQuestion,
+        latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-knowledge-engine",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "SOLVED_LOCALLY",
+        gapReason: "Diselesaikan via basis data pengetahuan lokal.",
+      };
+      console.log(`[ENGINE: LOCAL KNOWLEDGE] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
+      cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+      return finalResult;
+      }
+    } else if (localKnowledgeResult) {
+      console.warn(`[INTENT VALIDATOR] Rejected local knowledge answer "${localKnowledgeResult.answer}" for "${cleanQuestion.slice(0, 40)}" due to intent mismatch. Delegating to LLM.`);
+    }
+  }
+
+  if (localOnly) {
+    if (
+      !image &&
+      !simulateGroqError &&
+      !simulateApiFailure &&
+      !isSimulationActive() &&
+      !isFreshnessQuery(cleanQuestion)
+    ) {
+      const persistedHit = getLearnedCache(cacheKey);
+      if (persistedHit) {
+        console.log(
+          `[LEARNED CACHE HIT] Served persistent answer (${Date.now() - startTime}ms): "${cleanQuestion.slice(0, 40)}"`
+        );
+        setInCache(cacheKey, persistedHit, 24 * 60 * 60 * 1000);
+        return persistedHit;
+      }
+    }
+    return null;
+  }
+
+  // 4. Wrap execution in inflight promise to prevent duplicate external calls
+  const executionPromise = (async (): Promise<EngineAnswerResult> => {
+    if (
+      !image &&
+      !simulateGroqError &&
+      !simulateApiFailure &&
+      !isSimulationActive() &&
+      !isFreshnessQuery(cleanQuestion)
+    ) {
+      const persistedHit = getLearnedCache(cacheKey);
+      if (persistedHit) {
+        console.log(
+          `[LEARNED CACHE HIT] Served persistent answer (${Date.now() - startTime}ms): "${cleanQuestion.slice(0, 40)}"`
+        );
+        setInCache(cacheKey, persistedHit, 24 * 60 * 60 * 1000);
+        return persistedHit;
+      }
+    }
+
+    let fallbackUsed = false;
+    let fallbackFrom: EngineType | undefined = undefined;
+    let retrievedContext = retrieveLocalContext(cleanQuestion) || "";
+    let webSearchResults: TavilySearchResultItem[] | undefined = undefined;
+    let searchEngineUsed: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "NONE" = "NONE";
+    let searchLatencyMs = 0;
+    let riddleWebDirectFallback = "";
+
+    if (retrievedContext) {
+      console.log(`[LOCAL RAG] Found verified factual context for: "${cleanQuestion.slice(0, 40)}"`);
+    }
+
+    const isUnseenRiddleQuery =
+      !image &&
+      !isSpecializedAiMode &&
+      (selectedMode === "TEBAK-TEBAKAN" || isRiddleQuestion(cleanQuestion));
+    const MAX_TOTAL_EXTERNAL_BUDGET_MS = isUnseenRiddleQuery ? 9000 : 8500;
+
+    // Helper: On uncertain/low-confidence AI outputs, enrich via Wikipedia (if not fetched yet) and escalate to strongest AI
+    const tryWikiUncertaintyRecovery = async (
+      currentAnswer: string,
+      currentConfidence: number,
+      currentContractStatus?: string,
+      currentEngine?: EngineType
+    ): Promise<{
+      answer: string;
+      explanation?: string;
+      confidence: number;
+      results?: TavilySearchResultItem[];
+      wikiLatencyMs?: number;
+      engine: EngineType;
+      modelUsed: string;
+      providerDisplay?: string;
+    } | null> => {
+      if (image) return null;
+      if (currentContractStatus === "IMPOSSIBLE_PREMISE" || currentContractStatus === "AMBIGUOUS") return null;
+      const isUncertain =
+        !currentAnswer ||
+        /^tidak\s+pasti$/i.test(currentAnswer.trim()) ||
+        currentConfidence < 75;
+      if (!isUncertain) return null;
+
+      let wikiResResults: TavilySearchResultItem[] | undefined = undefined;
+      let wikiLatencyMs: number | undefined = undefined;
+      let combinedContext = retrievedContext || "";
+
+      if (searchEngineUsed === "NONE" && shouldAttemptWikiLookup(cleanQuestion)) {
+        const remaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+        if (remaining >= 1800) {
+          const wikiRes = await executeWikiSearch(cleanQuestion, {
+            timeoutMs: Math.min(2000, remaining - 900),
+          });
+          if (wikiRes.success && wikiRes.results.length > 0 && wikiRes.formattedContext) {
+            wikiResResults = wikiRes.results;
+            wikiLatencyMs = wikiRes.latencyMs;
+            combinedContext = combinedContext
+              ? `${combinedContext}\n\n${wikiRes.formattedContext}`
+              : wikiRes.formattedContext;
+          }
+        }
+      }
+
+      const afterWikiRemaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+      if (afterWikiRemaining < 900) return null;
+
+      // Skip re-querying DeepSeek if DeepSeek itself already failed and no new Wikipedia context was added
+      if (currentEngine === "DEEPSEEK" && !wikiResResults) return null;
+
+      if (isBangunWebAvailable() && (currentEngine !== "DEEPSEEK" || wikiResResults)) {
+        const dsRetry = await queryBangunWebDeepSeek({
+          question: cleanQuestion,
+          mode: selectedMode,
+          retrievedContext: combinedContext || undefined,
+          timeoutMs: Math.min(3500, afterWikiRemaining),
+          maxRetries: 0,
+          promptVariant: "optimized",
+          reasoningEffort: "none",
+        });
+        if (
+          dsRetry.success &&
+          dsRetry.answer &&
+          dsRetry.answer.trim().length > 0 &&
+          !/^tidak\s+pasti$/i.test(dsRetry.answer.trim())
+        ) {
+          return {
+            answer: dsRetry.answer.trim(),
+            explanation: dsRetry.explanation,
+            confidence: Math.max(88, typeof dsRetry.confidence === "number" ? dsRetry.confidence : 92),
+            ...(wikiResResults ? { results: wikiResResults, wikiLatencyMs } : {}),
+            engine: "DEEPSEEK",
+            modelUsed: dsRetry.model,
+            providerDisplay: "DEEPSEEK V4.1 FLASH",
+          };
+        }
+      }
+
+      if (isGroqAvailable() && wikiResResults) {
+        try {
+          const groqRetry = await processGroqQuery({
+            question: cleanQuestion,
+            mode: selectedMode,
+            retrievedContext: combinedContext,
+            questionIR: universalIR,
+            maxTimeoutMs: Math.min(2500, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime)),
+          });
+          const cand = (groqRetry.answer || "").trim();
+          if (cand && !/^tidak\s+pasti$/i.test(cand)) {
+            return {
+              answer: canonicalizeAnswer(cand, cleanQuestion),
+              explanation: groqRetry.explanation,
+              confidence: Math.max(85, groqRetry.confidence || 88),
+              results: wikiResResults,
+              wikiLatencyMs,
+              engine: "GROQ",
+              modelUsed: groqRetry.modelUsed,
+              providerDisplay: "GROQ",
+            };
+          }
+        } catch {
+          // Ignore wiki recovery Groq failure
+        }
+      }
+
+      return null;
+    };
+
+    // 4b. FAST WEB / WIKIPEDIA ENRICHMENT
+    // Invoked for unseen TEBAK-TEBAKAN/plesetan, TEBAK LIRIK, or freshness/live-events queries.
+    const isLyricsLookupQuery =
+      !image &&
+      (selectedMode === "TEBAK LIRIK" ||
+        /\b(lanjutkan\s+lirik|lirik\s+lagu|judul\s+lagu\s+dari|siapa\s+penyanyi\s+lagu)\b/i.test(cleanQuestion));
+
+    if (isUnseenRiddleQuery && !simulateApiFailure) {
+      const riddleSearch = await searchWebForUnseenRiddle(cleanQuestion, {
+        timeoutMs: 3600,
+      });
+      if (riddleSearch.success) {
+        searchEngineUsed = riddleSearch.searchEngineUsed;
+        searchLatencyMs = riddleSearch.latencyMs;
+        webSearchResults = riddleSearch.results;
+        riddleWebDirectFallback = riddleSearch.directAnswer || "";
+        if (riddleSearch.formattedContext) {
+          retrievedContext = retrievedContext
+            ? `${retrievedContext}\n\n${riddleSearch.formattedContext}`
+            : riddleSearch.formattedContext;
+        }
+        console.log(
+          `[RIDDLE WEB SEARCH] Enriched unseen riddle via ${riddleSearch.searchEngineUsed} (${riddleSearch.latencyMs}ms, cached=${riddleSearch.cached})`
+        );
+      }
+    } else if (isLyricsLookupQuery && !simulateApiFailure) {
+      const lyricsSearch = await searchWebContextForQuery(cleanQuestion, {
+        intent: "LYRICS",
+        timeoutMs: 2800,
+      });
+      if (lyricsSearch.success) {
+        searchEngineUsed = lyricsSearch.searchEngineUsed;
+        searchLatencyMs = lyricsSearch.latencyMs;
+        webSearchResults = lyricsSearch.results;
+        if (lyricsSearch.formattedContext) {
+          retrievedContext = retrievedContext
+            ? `${retrievedContext}\n\n${lyricsSearch.formattedContext}`
+            : lyricsSearch.formattedContext;
+        }
+      }
+    } else if (!image && isFreshnessQuery(cleanQuestion)) {
+      if (shouldPerformWebSearch(cleanQuestion)) {
+        const remainingForSearch = Math.max(500, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
+        const searchTimeout = Math.min(2200, remainingForSearch);
+        const searchRes = await executeTavilySearch(cleanQuestion, { overrideTimeoutMs: searchTimeout });
+        if (searchRes.success && searchRes.results.length > 0) {
+          searchEngineUsed = "TAVILY";
+          searchLatencyMs = searchRes.latencyMs;
+          webSearchResults = searchRes.results;
+          retrievedContext = retrievedContext
+            ? `${retrievedContext}\n\n${searchRes.formattedContext}`
+            : searchRes.formattedContext;
+        }
+      }
+
+      if (searchEngineUsed === "NONE" && !simulateApiFailure && isBangunWebAvailable()) {
+        const remainingForFreshWeb = Math.max(800, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
+        const freshWeb = await searchWebContextForQuery(cleanQuestion, {
+          intent: "FRESHNESS",
+          timeoutMs: Math.min(2600, remainingForFreshWeb),
+        });
+        if (freshWeb.success && freshWeb.formattedContext) {
+          searchEngineUsed = freshWeb.searchEngineUsed;
+          searchLatencyMs = freshWeb.latencyMs;
+          webSearchResults = freshWeb.results;
+          retrievedContext = retrievedContext
+            ? `${retrievedContext}\n\n${freshWeb.formattedContext}`
+            : freshWeb.formattedContext;
+        }
+      }
+
+      if (searchEngineUsed === "NONE" && shouldAttemptWikiLookup(cleanQuestion)) {
+        const remainingForWiki = Math.max(600, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
+        const wikiRes = await executeWikiSearch(cleanQuestion, { timeoutMs: Math.min(2000, remainingForWiki) });
+        if (wikiRes.success && wikiRes.results.length > 0) {
+          searchEngineUsed = "WIKIPEDIA";
+          searchLatencyMs = wikiRes.latencyMs;
+          webSearchResults = wikiRes.results;
+          retrievedContext = retrievedContext
+            ? `${retrievedContext}\n\n${wikiRes.formattedContext}`
+            : wikiRes.formattedContext;
+        }
+      }
+    }
+
+    // SMART DIFFICULTY ROUTER:
+    // Route tricky, multi-step, negation, MCQ, and nuanced Indonesian questions directly to DeepSeek V4.1 Flash (~1.4s, 97-100% IQ).
+    // Simple direct factual trivia stays on ultra-fast GROQ (~0.25s) + silent background DeepSeek auto-verify!
+    const hasOptionsInQuery = detectOptionStructure(cleanQuestion).hasOptions;
+    const difficulty = classifyQuestionDifficulty(cleanQuestion, selectedMode, hasOptionsInQuery, Boolean(image));
+
+    // Fast Web-Grounded Extraction (~220ms Groq) for unseen tebak-tebakan when web search already found a direct answer or explicit "Jawaban:" clue
+    const hasExplicitWebRiddleClue =
+      isUnseenRiddleQuery &&
+      !hasOptionsInQuery &&
+      searchEngineUsed !== "NONE" &&
+      Boolean(
+        riddleWebDirectFallback ||
+          /\b(?:jawaban(?:nya)?|jawab)\s*[:\-]\s*\S+/i.test(retrievedContext)
+      );
+
+    if (
+      hasExplicitWebRiddleClue &&
+      !simulateGroqError &&
+      !simulateApiFailure &&
+      isGroqAvailable()
+    ) {
+      const remainingFastRiddle = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+      if (remainingFastRiddle > 700) {
+        try {
+          const groqRiddleStart = Date.now();
+          const groqRiddleRes = await processGroqQuery({
+            question: cleanQuestion,
+            mode: "TEBAK-TEBAKAN",
+            retrievedContext,
+            questionIR: universalIR,
+            maxTimeoutMs: Math.min(2200, remainingFastRiddle),
+          });
+          const candRiddle = (groqRiddleRes.answer || "").trim();
+          if (
+            candRiddle &&
+            !/^tidak\s+pasti/i.test(candRiddle) &&
+            (groqRiddleRes.confidence ?? 90) >= 80
+          ) {
+            const totalLatencyMs = Date.now() - startTime;
+            const fastRiddleResult: EngineAnswerResult = {
+              answer: sanitizeFinalAnswer(candRiddle) || candRiddle,
+              category: "TEBAK-TEBAKAN",
+              confidence: Math.max(90, groqRiddleRes.confidence || 92),
+              explanation: groqRiddleRes.explanation || "",
+              mode: selectedMode,
+              detectedType: "TEBAK-TEBAKAN",
+              question: cleanQuestion,
+              latencyMs: totalLatencyMs,
+              providerLatencyMs: Date.now() - groqRiddleStart,
+              timestamp: new Date().toISOString(),
+              modelUsed: groqRiddleRes.modelUsed,
+              providerDisplay: "GROQ",
+              engine: "GROQ",
+              fallbackUsed: false,
+              cached: false,
+              knowledgeGapStatus: "NEEDS_AI_FALLBACK",
+              gapReason: `Diekstrak kilat dari hasil pencarian web (${searchEngineUsed}).`,
+              routingReason: "Ekstraksi kilat web tebak-tebakan via Groq.",
+              webSearchResults,
+              searchEngineUsed,
+              searchLatencyMs: searchLatencyMs > 0 ? searchLatencyMs : undefined,
+              verifyEligible: false,
+              ...(groqRiddleRes.promptTokens !== undefined ? { promptTokens: groqRiddleRes.promptTokens } : {}),
+              ...(groqRiddleRes.completionTokens !== undefined ? { completionTokens: groqRiddleRes.completionTokens } : {}),
+              ...(groqRiddleRes.totalTokens !== undefined ? { totalTokens: groqRiddleRes.totalTokens } : {}),
+            };
+            console.log(
+              `[RIDDLE WEB FAST EXTRACT -> GROQ] Answered (${totalLatencyMs}ms): ${fastRiddleResult.answer}`
+            );
+            cacheWithTemporalTtl(cacheKey, fastRiddleResult, cleanQuestion);
+            return fastRiddleResult;
+          }
+        } catch {
+          // Fall through seamlessly to DeepSeek below
+        }
+      }
+    }
+
+    if (
+      !image &&
+      !simulateGroqError &&
+      !simulateApiFailure &&
+      (searchEngineUsed !== "TAVILY" || isUnseenRiddleQuery) &&
+      difficulty.tier === "SMART_COMPLEX" &&
+      isBangunWebAvailable()
+    ) {
+      const remainingForDeepSeek = Math.min(6000, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
+      if (remainingForDeepSeek > 1200) {
+        try {
+          const dsCallStart = Date.now();
+          const dsResult = await queryBangunWebDeepSeek({
+            question: cleanQuestion,
+            mode: selectedMode,
+            retrievedContext: retrievedContext || undefined,
+            timeoutMs: remainingForDeepSeek,
+            maxRetries: 0,
+            maxTokens: computeDeepSeekMaxTokens(cleanQuestion, selectedMode, hasOptionsInQuery),
+            promptVariant: "optimized",
+            reasoningEffort: "none",
+            onPartialAnswer: onPartialAnswer
+              ? (partial, complete, modelUsed) => {
+                  onPartialAnswer({
+                    answer: partial,
+                    complete,
+                    engine: "DEEPSEEK",
+                    modelUsed,
+                    providerDisplay: "DEEPSEEK V4.1 FLASH",
+                    elapsedMs: Date.now() - startTime,
+                  });
+                }
+              : undefined,
+          });
+          const dsProviderLatencyMs = Date.now() - dsCallStart;
+
+          if (dsResult.success && dsResult.answer && dsResult.answer.trim().length > 0) {
+            let finalDsAnswer = dsResult.answer.trim();
+            let finalDsConfidence = typeof dsResult.confidence === "number" ? dsResult.confidence : 96;
+            let finalDsExplanation = dsResult.explanation ?? "";
+            let finalDsModel = dsResult.model;
+
+            const wikiRecovery = await tryWikiUncertaintyRecovery(
+              finalDsAnswer,
+              finalDsConfidence,
+              undefined,
+              "DEEPSEEK"
+            );
+            if (wikiRecovery) {
+              finalDsAnswer = wikiRecovery.answer;
+              finalDsConfidence = wikiRecovery.confidence;
+              if (wikiRecovery.explanation) finalDsExplanation = wikiRecovery.explanation;
+              finalDsModel = wikiRecovery.modelUsed;
+              if (wikiRecovery.results) {
+                searchEngineUsed = "WIKIPEDIA";
+                searchLatencyMs = wikiRecovery.wikiLatencyMs ?? searchLatencyMs;
+                webSearchResults = wikiRecovery.results;
+              }
+            }
+
+            if (
+              (!finalDsAnswer || /^tidak\s+pasti$/i.test(finalDsAnswer.trim())) &&
+              riddleWebDirectFallback
+            ) {
+              finalDsAnswer = hasOptionsInQuery
+                ? normalizeMultipleChoiceAnswer(riddleWebDirectFallback, cleanQuestion)
+                : riddleWebDirectFallback;
+              finalDsConfidence = 90;
+            }
+
+            // Deterministic post-verification & canonicalization for DeepSeek outputs (non-riddle / non-specialized)
+            if (finalDsAnswer && !isSpecializedAiMode && !isRiddleQuestion(cleanQuestion)) {
+              const dsVerifier = verifyAnswer({
+                question: cleanQuestion,
+                answer: finalDsAnswer,
+                parsedQuestion: parsedQuestion || undefined,
+                category: dsResult.category,
+              });
+              if (dsVerifier.status === "CONFLICT" && dsVerifier.normalizedExpected) {
+                console.warn(`[AI ENGINE] DeepSeek answer "${finalDsAnswer}" overridden by deterministic verifier -> "${dsVerifier.normalizedExpected}" (${dsVerifier.reason})`);
+                finalDsAnswer = dsVerifier.normalizedExpected;
+              }
+              finalDsAnswer = canonicalizeAnswer(finalDsAnswer, cleanQuestion);
+              const dsVal = validateAndTransformAnswer(cleanQuestion, finalDsAnswer, dsResult.category);
+              if (dsVal.isValid && dsVal.transformedAnswer) {
+                finalDsAnswer = dsVal.transformedAnswer;
+              }
+              if (universalIR && finalDsAnswer) {
+                const dsContract = verifyAnswerContract(finalDsAnswer, universalIR, finalDsConfidence);
+                if (
+                  (dsContract.contractStatus === "IMPOSSIBLE_PREMISE" || dsContract.contractStatus === "UNCERTAIN") &&
+                  dsContract.enforcedAnswer
+                ) {
+                  finalDsAnswer = dsContract.enforcedAnswer;
+                  finalDsConfidence = dsContract.adjustedConfidence;
+                }
+              }
+            }
+
+            if (!hasOptionsInQuery) {
+              finalDsAnswer = enforceRequestedTargetUnit(finalDsAnswer, cleanQuestion).answer;
+            } else if (finalDsAnswer) {
+              finalDsAnswer = normalizeMultipleChoiceAnswer(finalDsAnswer, cleanQuestion);
+            }
+
+            const latencyMs = Date.now() - startTime;
+            const isRiddle = !isSpecializedAiMode && isRiddleQuestion(cleanQuestion);
+            const finalResult: EngineAnswerResult = {
+              answer: finalDsAnswer,
+              category: isSpecializedAiMode
+                ? selectedMode
+                : isRiddle
+                ? "TEBAK-TEBAKAN"
+                : (dsResult.category || "FAKTUAL"),
+              confidence: finalDsConfidence,
+              explanation: finalDsExplanation,
+              mode: selectedMode,
+              detectedType: isSpecializedAiMode
+                ? selectedMode
+                : isRiddle
+                ? "TEBAK-TEBAKAN"
+                : (dsResult.detectedType || (hasOptionsInQuery ? "PILIHAN GANDA" : "FAKTUAL")),
+              question: cleanQuestion,
+              latencyMs,
+              providerLatencyMs: dsProviderLatencyMs,
+              timestamp: new Date().toISOString(),
+              modelUsed: finalDsModel,
+              providerDisplay: "DEEPSEEK V4.1 FLASH",
+              engine: "DEEPSEEK",
+              fallbackUsed: false,
+              cached: false,
+              knowledgeGapStatus: "NEEDS_AI_FALLBACK",
+              gapReason: searchEngineUsed === "WIKIPEDIA" ? "Diselesaikan via DeepSeek dengan referensi Wikipedia." : difficulty.reason,
+              routingReason: difficulty.reason,
+              webSearchResults,
+              searchEngineUsed,
+              searchLatencyMs: searchLatencyMs > 0 ? searchLatencyMs : undefined,
+              verifyEligible: false,
+              ...(dsResult.promptTokens !== undefined ? { promptTokens: dsResult.promptTokens } : {}),
+              ...(dsResult.completionTokens !== undefined ? { completionTokens: dsResult.completionTokens } : {}),
+              ...(dsResult.totalTokens !== undefined ? { totalTokens: dsResult.totalTokens } : {}),
+            };
+
+            const trapCheck = detectTrapQuestion(cleanQuestion);
+            if (trapCheck.isTrap) {
+              finalResult.isTrapQuestion = true;
+              finalResult.trapWarning = `${trapCheck.warningTitle}: ${trapCheck.warningDetail}`;
+            }
+
+            if (universalIR?.entities && universalIR.entities.length > 0) {
+              updateSessionContext(sessionId, {
+                activeEntity: universalIR.entities[0],
+                previousAnswer: finalResult.answer,
+                previousIR: universalIR,
+              });
+            }
+
+            console.log(`[SMART ROUTER -> DEEPSEEK] Answered (${latencyMs}ms) [${difficulty.reason}]: ${finalResult.answer}`);
+            cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+            return finalResult;
+          }
+          console.warn(`[SMART ROUTER] DeepSeek returned empty/error (${dsResult.error}). Falling back to GROQ...`);
+        } catch (dsErr: any) {
+          console.warn(`[SMART ROUTER] DeepSeek failed (${dsErr?.message}). Falling back to GROQ...`);
+        }
+      }
+    }
+
+    // JALUR 2: GROQ (Ultra-fast ~0.25s path for simple factual trivia or fallback from DeepSeek)
+    if (!image && (decidedEngine === "GROQ" || isGroqAvailable())) {
+      const remainingForGroq = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+      if (remainingForGroq <= 300) {
+        console.warn(`[AI ENGINE] External budget exhausted (${Date.now() - startTime}ms) before Groq call. Skipping to fallback.`);
+      } else {
+        try {
+          if (simulateGroqError || simulateApiFailure) {
+            throw new Error("Simulated GROQ error: RATE_LIMIT / TEMPORARY_ERROR");
+          }
+
+          // PARALLEL PRE-FIRE VERIFICATION:
+          // When autoVerify is ON, start DeepSeek in parallel with Groq so background verification finishes ~300ms earlier!
+          const canPreFireVerify =
+            Boolean(autoVerify) &&
+            isBangunWebAvailable() &&
+            !simulateGroqError &&
+            !simulateApiFailure &&
+            searchEngineUsed === "NONE";
+          const preFiredVerifyJobId = canPreFireVerify
+            ? startPreFiredVerification(cleanQuestion, selectedMode)
+            : undefined;
+
+          const groqCallStart = Date.now();
+          const groqResult = await processGroqQuery({
+            question: cleanQuestion,
+            mode: selectedMode,
+            retrievedContext,
+            questionIR: universalIR,
+            maxTimeoutMs: remainingForGroq,
+            onPartialAnswer: onPartialAnswer
+              ? (partial, complete, modelUsed) => {
+                  onPartialAnswer({
+                    answer: partial,
+                    complete,
+                    engine: "GROQ",
+                    modelUsed,
+                    providerDisplay: "GROQ",
+                    elapsedMs: Date.now() - startTime,
+                  });
+                }
+              : undefined,
+          });
+          const groqProviderLatencyMs = Date.now() - groqCallStart;
+
+        // SEMANTIC VERIFIER & REASONING STAGE FOR GROQ
+        if (reasoningAnalysis) {
+          const selfCheck = validateCandidateAnswer(groqResult.answer, reasoningAnalysis, cleanQuestion);
+          if (selfCheck.hallucinationRisk === "HIGH" || !selfCheck.respectsConstraints || !selfCheck.respectsPremise) {
+            console.warn(`[AI ENGINE] Groq answer rejected by candidate reasoning self-check: ${selfCheck.rejectionReason}`);
+            throw new Error(`Groq candidate reasoning violation: ${selfCheck.rejectionReason}`);
+          }
+        }
+
+        const groqVerifier = verifyAnswer({
+          question: cleanQuestion,
+          answer: groqResult.answer,
+          parsedQuestion: parsedQuestion || undefined,
+          category: groqResult.category,
+        });
+
+        if (groqVerifier.status === "CONFLICT") {
+          if (groqVerifier.normalizedExpected) {
+            console.warn(`[AI ENGINE] Groq answer "${groqResult.answer}" overridden by deterministic verifier -> "${groqVerifier.normalizedExpected}" (${groqVerifier.reason})`);
+            groqResult.answer = groqVerifier.normalizedExpected;
+          } else {
+            console.warn(`[AI ENGINE] Groq answer "${groqResult.answer}" rejected by semanticVerifier (CONFLICT: ${groqVerifier.reason}). Delegating to Gemini...`);
+            throw new Error(`Groq answer semantic CONFLICT: ${groqVerifier.reason}`);
+          }
+        }
+
+        // ANSWER INTELLIGENCE CONFLICT RESOLVER & CONFIDENCE GATE (Patch #17)
+        const groqCandidate: AnswerCandidate = {
+          answer: groqResult.answer,
+          source: "GROQ",
+          confidence: groqResult.confidence,
+          reasoning: groqResult.explanation,
+        };
+        const groqResolved = resolveAnswerConflict(cleanQuestion, [groqCandidate], reasoningAnalysis);
+        if (groqResolved.conflict && groqResolved.confidence === "LOW") {
+          console.warn(`[AI ENGINE] Groq answer "${groqResult.answer}" rejected by Answer Intelligence (${groqResolved.conflictType}: ${groqResolved.reason}). Delegating to Gemini...`);
+          throw new Error(`Groq answer conflict: ${groqResolved.conflictType}`);
+        } else if (groqResolved.selectedAnswer && groqResolved.selectedAnswer !== groqResult.answer) {
+          groqResult.answer = groqResolved.selectedAnswer;
+        }
+
+        // Canonical compression (Patch #18)
+        if (groqResult.answer) {
+          groqResult.answer = canonicalizeAnswer(groqResult.answer, cleanQuestion);
+        }
+
+        // Normalize multiple-choice if question has options, otherwise enforce requested target unit
+        if (groqResult.answer && detectOptionStructure(cleanQuestion).hasOptions) {
+          groqResult.answer = normalizeMultipleChoiceAnswer(groqResult.answer, cleanQuestion);
+        } else if (groqResult.answer) {
+          groqResult.answer = enforceRequestedTargetUnit(groqResult.answer, cleanQuestion).answer;
+        }
+
+        // Normalize English boolean to Indonesian for Indonesian inquiries
+        const upperAns = groqResult.answer.trim().toUpperCase();
+        if (upperAns === "NO" || upperAns === "FALSE") {
+          groqResult.answer = "TIDAK";
+        } else if (upperAns === "YES" || upperAns === "TRUE") {
+          groqResult.answer = "YA";
+        }
+
+        // Output safety guard: Never emit an empty string
+        if (!groqResult.answer || groqResult.answer.trim().length === 0) {
+          groqResult.answer = "TIDAK PASTI";
+        }
+
+        let groqContractStatus: "VALID" | "TYPE_MISMATCH" | "IMPOSSIBLE_PREMISE" | "UNCERTAIN" | "ACCEPTED" | undefined = undefined;
+        if (universalIR && groqResult.answer) {
+          const contractCheck = verifyAnswerContract(groqResult.answer, universalIR, groqResult.confidence);
+          groqContractStatus = contractCheck.contractStatus;
+          if (contractCheck.contractStatus === "IMPOSSIBLE_PREMISE" || contractCheck.contractStatus === "UNCERTAIN") {
+            if (contractCheck.enforcedAnswer) {
+              groqResult.answer = contractCheck.enforcedAnswer;
+              groqResult.confidence = contractCheck.adjustedConfidence;
+              groqResult.explanation = contractCheck.reason || groqResult.explanation;
+            }
+          } else if (!contractCheck.isValid && contractCheck.contractStatus === "TYPE_MISMATCH") {
+            console.warn(`[AI ENGINE] Groq answer "${groqResult.answer}" violates answer contract (${contractCheck.reason}). Delegating to Gemini...`);
+            throw new Error(`Groq answer type mismatch: ${contractCheck.reason}`);
+          }
+        }
+
+        // If Groq returned "TIDAK PASTI" or low confidence (<75), attempt Wikipedia uncertainty recovery
+        let groqFinalEngine: EngineType = "GROQ";
+        let groqFinalModel = groqResult.modelUsed;
+        let groqProviderDisplay: string | undefined = undefined;
+        const groqWikiRecovery = await tryWikiUncertaintyRecovery(
+          groqResult.answer,
+          groqResult.confidence,
+          groqContractStatus,
+          "GROQ"
+        );
+        if (groqWikiRecovery) {
+          groqResult.answer = groqWikiRecovery.answer;
+          groqResult.confidence = groqWikiRecovery.confidence;
+          if (groqWikiRecovery.explanation) groqResult.explanation = groqWikiRecovery.explanation;
+          groqFinalEngine = groqWikiRecovery.engine;
+          groqFinalModel = groqWikiRecovery.modelUsed;
+          groqProviderDisplay = groqWikiRecovery.providerDisplay;
+          if (groqWikiRecovery.results) {
+            searchEngineUsed = "WIKIPEDIA";
+            searchLatencyMs = groqWikiRecovery.wikiLatencyMs ?? searchLatencyMs;
+            webSearchResults = groqWikiRecovery.results;
+          }
+        }
+
+        const latencyMs = Date.now() - startTime;
+        const isRiddle = !isSpecializedAiMode && isRiddleQuestion(cleanQuestion);
+        const finalResult: EngineAnswerResult = {
+          answer: groqResult.answer,
+          category: isSpecializedAiMode ? selectedMode : isRiddle ? "TEBAK-TEBAKAN" : groqResult.category,
+          confidence: groqResult.confidence,
+          explanation: groqResult.explanation,
+          mode: selectedMode,
+          detectedType: isSpecializedAiMode
+            ? selectedMode
+            : isRiddle
+            ? "TEBAK-TEBAKAN"
+            : (groqResult.detectedType || (cleanQuestion.match(/[A-E]\s*[\.\):\-]/i) ? "PILIHAN GANDA" : selectedMode)),
+          question: cleanQuestion,
+          latencyMs,
+          providerLatencyMs: groqProviderLatencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: groqFinalModel,
+          ...(groqProviderDisplay ? { providerDisplay: groqProviderDisplay } : {}),
+          engine: groqFinalEngine,
+          fallbackUsed: groqResult.fallbackUsed || false,
+          ...(groqResult.fallbackUsed ? { fallbackFrom: "GROQ" as EngineType } : {}),
+          cached: false,
+          knowledgeGapStatus: "NEEDS_AI_FALLBACK",
+          gapReason:
+            searchEngineUsed === "TAVILY"
+              ? "Diselesaikan via LLM dengan referensi web Tavily."
+              : searchEngineUsed === "WIKIPEDIA"
+              ? "Diselesaikan via LLM dengan referensi Wikipedia."
+              : "Diselesaikan via Groq LLM.",
+          contractStatus: groqContractStatus,
+          webSearchResults,
+          searchEngineUsed,
+          searchLatencyMs: searchLatencyMs > 0 ? searchLatencyMs : undefined,
+          ...(groqResult.promptTokens !== undefined ? { promptTokens: groqResult.promptTokens } : {}),
+          ...(groqResult.completionTokens !== undefined ? { completionTokens: groqResult.completionTokens } : {}),
+          ...(groqResult.totalTokens !== undefined ? { totalTokens: groqResult.totalTokens } : {}),
+          verifyEligible:
+            groqFinalEngine === "GROQ" &&
+            isBangunWebAvailable() &&
+            !simulateGroqError &&
+            !simulateApiFailure &&
+            searchEngineUsed === "NONE",
+          ...(preFiredVerifyJobId && groqFinalEngine === "GROQ" ? { verifyJobId: preFiredVerifyJobId } : {}),
+          routingReason: difficulty.reason,
+        };
+
+        if (universalIR?.entities && universalIR.entities.length > 0) {
+          updateSessionContext(sessionId, {
+            activeEntity: universalIR.entities[0],
+            previousAnswer: finalResult.answer,
+            previousIR: universalIR,
+          });
+        }
+
+        console.log(`[ENGINE: GROQ] Answered (${latencyMs}ms) via ${groqResult.modelUsed}: ${finalResult.answer}`);
+        const trapCheck = detectTrapQuestion(cleanQuestion);
+        if (trapCheck.isTrap) {
+          finalResult.isTrapQuestion = true;
+          finalResult.trapWarning = `${trapCheck.warningTitle}: ${trapCheck.warningDetail}`;
+        }
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        return finalResult;
+      } catch (groqErr: any) {
+        console.warn(`[AUTO ROUTER] Groq failed (${groqErr?.message}). Falling back to GEMINI for text question...`);
+        fallbackUsed = true;
+        fallbackFrom = "GROQ";
+      }
+      }
+    }
+
+    // JALUR 3: GEMINI (Multimodal image input OR text fallback from Groq)
+    const ai = getGenAI();
+
+    // Model sequence: PRIMARY followed by FALLBACKS
+    const modelSequence = [PRIMARY_MODEL, ...FALLBACK_MODELS];
+    let attemptsCount = 0;
+    let lastError: ClassifiedError | null = null;
+    let successfulModel = PRIMARY_MODEL;
+    let geminiProviderLatencyMs: number | undefined = undefined;
+
+    const specializedModeInstruction =
+      selectedMode === "TEBAK LOGO"
+        ? `\nMODE KHUSUS AKTIF: TEBAK LOGO & BRAND\n- Fokus utama: identifikasi logo, simbol, emblem, ikon aplikasi, merek dagang, klub olahraga, atau instansi pada gambar/petunjuk.\n- Amati bentuk, warna, tipografi, dan siluet logo meski tanpa teks atau terpotong.\n- Field 'answer' WAJIB berisi HANYA nama resmi brand/organisasi/klub paling singkat dan tepat.\n- Set 'detected_type': "LOGO" dan 'category': "TEBAK LOGO".\n`
+        : selectedMode === "TEBAK LIRIK"
+        ? `\nMODE KHUSUS AKTIF: TEBAK LIRIK LAGU\n- Fokus utama: mengenali lagu asli (Indonesia, Inggris, K-Pop, J-Pop, maupun global) secara akurat dari potongan lirik teks atau tangkapan layar lirik.\n- Jika input berisi potongan lirik untuk ditebak lagunya: isi 'answer' dengan format singkat "<Judul Lagu> - <Penyanyi>" sesuai lirik pada input.\n- Jika input secara eksplisit meminta melanjutkan atau melengkapi bagian lirik yang rumpang ("lanjutkan lirik...", "..."), isi 'answer' TEPAT kata/baris lanjutan liriknya.\n- Set 'detected_type': "LIRIK" dan 'category': "TEBAK LIRIK".\n`
+        : selectedMode === "SOAL GAMBAR"
+        ? `\nMODE KHUSUS AKTIF: SOAL GAMBAR / VISUAL QUIZ\n- Fokus utama: analisis visual menyeluruh terhadap foto, screenshot soal kuis, pilihan ganda bergambar, hewan, karakter fiksi/anime, bendera, landmark, atau soal matematika bergambar.\n- Jawab langsung dengan entitas/nilai/opsi terpendek yang paling tepat.\n- Set 'category': "SOAL GAMBAR".\n`
+        : "";
+
+    const systemInstruction = `Kamu adalah MESIN JAWAB CERDAS CERMAT & IMAGE INTELLIGENCE yang CEPAT, AKURAT, dan RINGKAS.
+${specializedModeInstruction}
+ATURAN UTAMA:
+1. 'answer' HANYA berisi jawaban inti paling singkat dan pasti tanpa basa-basi (misal: "200", "Tokyo", "B. Paus", "Naruto Uzumaki", "Nike", "Hati-Hati di Jalan — Tulus").
+2. FOKUS PADA APA YANG DITANYA & SATUANNYA: Cermati klausa pertanyaan terakhir sebelum menjawab. Jika ditanya "berapa hari" -> wajib jawab dalam "hari", JANGAN ubah ke "jam". Jika ditanya "berapa meter" -> jawab dalam "m", JANGAN ubah ke "km"/"cm". Jika soal menanyakan selisih/sisa/persentase tertentu, jawab tepat yang ditanyakan.
+3. Jangan halusinasi/mengarang: jika gambar buram/tidak terbaca, jawab "IMAGE TIDAK JELAS" atau "TIDAK PASTI".
+4. Jika ada gambar + teks: gabungkan keduanya. Jika hanya gambar: baca seluruh area gambar (soal/pilihan ganda/matematika/hewan/karakter/logo/lirik) dan jawab langsung.
+5. PILIHAN GANDA: Bandingkan SEMUA opsi (A/B/C/D/E). Format wajib "HURUF. ISI JAWABAN" (atau dipisah koma jika diminta "TEPAT DUA/TIGA"). Perhatikan kata negasi (BUKAN, KECUALI, TIDAK BENAR, TIDAK TERMASUK).
+6. MATEMATIKA: Hitung cermat dari teks/gambar, output 'answer' hanya hasil akhir beserta satuan yang diminta.
+7. SOAL JEBAKAN, PREMIS KELIRU & FAKTA: Waspadai jebakan (Musa bukan pembawa bahtera -> Nuh; semua 12 bulan punya 28 hari; menyalip posisi 2 -> posisi 2; ibu kota Australia -> Canberra, Brazil -> Brasilia, Turki -> Ankara; jumlah provinsi RI -> 38; 1 gross = 144, 1 kodi = 20, 1 rim = 500). VERIFIKASI hubungan subjek-tindakan-objek-tahun/lokasi: JANGAN langsung mengambil angka/tahun dari soal ("Pada tahun berapa Edison menemukan telepon tahun 1876?") bila premis salah. Jika miskonsepsi/premis keliru punya koreksi faktual pasti, koreksi singkat & akurat ("Bukan Edison — telepon oleh Alexander Graham Bell (1876)"); jika dasar tidak cukup atau premis tidak berdasar, wajib jawab "TIDAK PASTI".
+8. TEMPORAL (${new Date().getFullYear()}): Presiden RI: Prabowo Subianto, Wapres: Gibran Rakabuming Raka. Event masa depan yang belum terjadi (misal juara Piala Dunia 2026) -> "TIDAK PASTI (Peristiwa masa depan belum ditentukan)".`;
+
+    const generateConfig = {
+      systemInstruction,
+      temperature: 0.1,
+      maxOutputTokens: 320,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          detected_type: {
+            type: Type.STRING,
+            description: "Tipe soal/gambar: PILIHAN GANDA, MATEMATIKA, TEBAK-TEBAKAN, HEWAN, KARAKTER, LOGO, LIRIK, atau NORMAL",
+          },
+          answer: {
+            type: Type.STRING,
+            description: "Jawaban singkat dan paling akurat sesuai aturan cerdas cermat.",
+          },
+          category: {
+            type: Type.STRING,
+            description: "Kategori topik pertanyaan.",
+          },
+          confidence: {
+            type: Type.INTEGER,
+            description: "Tingkat keyakinan jawaban (0 - 100)",
+          },
+          explanation: {
+            type: Type.STRING,
+            description: "Penjelasan atau langkah verifikasi singkat (1 kalimat).",
+          },
+        },
+        required: [
+          "detected_type",
+          "answer",
+          "category",
+          "confidence",
+          "explanation",
+        ],
+      },
+    };
+
+    // Construct contents
+    const contents: any[] = [];
+    if (image) {
+      contents.push({
+        inlineData: {
+          mimeType: image.mimeType,
+          data: image.data,
+        },
+      });
+    }
+
+    if (cleanQuestion) {
+      let promptText = cleanQuestion;
+      if (universalIR) {
+        promptText = buildStructuredFallbackContext(cleanQuestion, universalIR, retrievedContext);
+      } else if (retrievedContext) {
+        promptText += `\n\nREFERENSI FAKTA RESMI TEPERCAYA (Gunakan data ini jika relevan):\n${retrievedContext}`;
+      }
+      contents.push(promptText);
+    } else {
+      const defaultVisualPrompt =
+        selectedMode === "TEBAK LOGO"
+          ? "Identifikasi logo pada gambar ini. Sebutkan HANYA nama resmi brand, merek, perusahaan, aplikasi, organisasi, atau klub olahraga tersebut secara singkat."
+          : selectedMode === "TEBAK LIRIK"
+          ? "Baca potongan lirik atau petunjuk lagu pada gambar ini, lalu identifikasi lagu dan penyanyinya dalam format singkat 'Judul Lagu - Penyanyi' (atau lanjutkan lirik jika diminta melengkapi)."
+          : selectedMode === "SOAL GAMBAR"
+          ? "Analisis gambar soal ini secara menyeluruh (objek, hewan, karakter, bendera, angka matematika, atau screenshot pilihan ganda) dan berikan jawaban singkat yang paling tepat sesuai aturan sistem."
+          : "Analisis gambar ini secara seksama. Deteksi apakah ini soal kuis, pilihan ganda, matematika, hewan, karakter fiksi, logo merek, lirik lagu, atau objek lainnya, lalu berikan jawaban yang paling tepat, singkat, dan sesuai aturan sistem.";
+      contents.push(defaultVisualPrompt);
+    }
+
+    let rawResponseText: string | null = null;
+
+    if (!simulateApiFailure) {
+      const MAX_TOTAL_EXTERNAL_BUDGET_MS = 9000;
+
+      // Fallback loop over candidate models
+      for (let i = 0; i < modelSequence.length; i++) {
+        const elapsedSoFar = Date.now() - startTime;
+        if (elapsedSoFar >= MAX_TOTAL_EXTERNAL_BUDGET_MS) {
+          console.warn(`[AI ENGINE] Total time elapsed (${elapsedSoFar}ms) reached MAX_TOTAL_EXTERNAL_BUDGET_MS (${MAX_TOTAL_EXTERNAL_BUDGET_MS}ms). Breaking immediately to fast fallback.`);
+          break;
+        }
+
+        if (attemptsCount >= MAX_TOTAL_MODEL_ATTEMPTS) {
+          console.warn(`[AI ENGINE] Reached MAX_TOTAL_MODEL_ATTEMPTS (${MAX_TOTAL_MODEL_ATTEMPTS}). Stopping fallback.`);
+          break;
+        }
+
+        const model = modelSequence[i];
+        attemptsCount++;
+        if (i > 0) fallbackUsed = true;
+
+        // Retries within the same model
+        let modelRetries = 0;
+        let modelSuccess = false;
+
+        while (modelRetries <= MAX_RETRIES_PER_MODEL) {
+          const attemptStart = Date.now();
+          const remainingBudget = Math.max(800, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
+          const attemptTimeoutMs = Math.min(3500, remainingBudget);
+
+          if (Date.now() - startTime >= MAX_TOTAL_EXTERNAL_BUDGET_MS) {
+            break;
+          }
+
+          try {
+            console.log(`[AI ENGINE] Attempt ${attemptsCount} using model '${model}' (retry ${modelRetries}, timeout ${attemptTimeoutMs}ms)...`);
+            const fetchPromise = ai.models.generateContent({
+              model,
+              contents,
+              config: generateConfig,
+            });
+            const timeoutPromise = new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error(`AI model generateContent timeout (${attemptTimeoutMs}ms)`)), attemptTimeoutMs)
+            );
+            const res = await Promise.race([fetchPromise, timeoutPromise]);
+
+            if (res && res.text) {
+              rawResponseText = res.text;
+              successfulModel = model;
+              geminiProviderLatencyMs = Date.now() - attemptStart;
+              modelSuccess = true;
+              console.log(`[AI ENGINE] Status: SUCCESS | Model: ${model} | Latency: ${geminiProviderLatencyMs}ms`);
+              break;
+            } else {
+              throw new Error("Empty response from AI model.");
+            }
+          } catch (err: any) {
+            const classified = classifyGeminiError(err);
+            lastError = classified;
+
+            console.warn(
+              `[AI ENGINE] Status: FAILED | Model: ${model} | ErrorType: ${classified.type} | Msg: ${classified.message} | Latency: ${Date.now() - attemptStart}ms`
+            );
+
+            // If auth or invalid request, do NOT fallback
+            if (!classified.isFallbackEligible) {
+              throw classified;
+            }
+
+            // If rate limited or quota exceeded, fast failover to the next model in sequence
+            if (
+              classified.type === GeminiErrorType.RATE_LIMIT ||
+              classified.type === GeminiErrorType.QUOTA_EXCEEDED
+            ) {
+              console.log(`[AI ENGINE] Model '${model}' rate-limited or quota exhausted. Fast failover to next model in sequence.`);
+              break;
+            }
+
+            // For temporary transient network hiccups, allow single fast retry with exponential backoff & jitter
+            if (
+              classified.type === GeminiErrorType.TEMPORARY &&
+              modelRetries < MAX_RETRIES_PER_MODEL &&
+              (Date.now() - startTime) < 5500
+            ) {
+              modelRetries++;
+              const jitter = Math.floor(Math.random() * 50);
+              const backoffMs = Math.min(300, 100 * Math.pow(1.5, modelRetries) + jitter);
+              await new Promise((r) => setTimeout(r, backoffMs));
+              continue;
+            }
+
+            break;
+          }
+        }
+
+        if (modelSuccess && rawResponseText) {
+          break;
+        }
+      }
+    } else {
+      lastError = {
+        type: GeminiErrorType.RATE_LIMIT,
+        message: "Simulated complete API failure (HTTP 429/503/Timeout)",
+        statusCode: 429,
+        isFallbackEligible: false,
+      };
+    }
+
+    // If no model succeeded or API failure simulated
+    if (!rawResponseText || simulateApiFailure) {
+      console.warn(
+        `[AI ENGINE: KNOWLEDGE GAP RECOVERY] External AI failure handled gracefully (${lastError?.message || "All models failed"}). Returning failure-safe recovery.`
+      );
+      const latencyMs = Date.now() - startTime;
+      const failResult: EngineAnswerResult = {
+        answer: "Layanan AI sedang mengalami kendala sementara (HTTP 429/503 atau Timeout). Silakan coba lagi.",
+        category: "SISTEM",
+        confidence: 0,
+        explanation: lastError?.message || "Semua model AI eksternal gagal merespons.",
+        mode: selectedMode,
+        detectedType: "EXTERNAL_FAILURE",
+        question: cleanQuestion,
+        latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "external-failure-recovery-guard",
+        engine: "LOCAL",
+        fallbackUsed: true,
+        ...(fallbackFrom ? { fallbackFrom } : {}),
+        cached: false,
+        knowledgeGapStatus: "EXTERNAL_FAILURE",
+        gapReason: lastError?.message || (simulateApiFailure ? "Simulasi kegagalan API eksternal." : "Semua model AI eksternal gagal merespons."),
+      };
+      return failResult;
+    }
+
+    // Local JSON Recovery: parse structured response without secondary request
+    let parsedData: {
+      _internal_reasoning?: string;
+      detected_type?: string;
+      answer?: string;
+      category?: string;
+      confidence?: number;
+      explanation?: string;
+    } = {};
+
+    try {
+      parsedData = JSON.parse(rawResponseText);
+    } catch {
+      // Local regex recovery
+      const answerMatch = rawResponseText.match(/"answer"\s*:\s*"([^"]+)"/i);
+      const catMatch = rawResponseText.match(/"category"\s*:\s*"([^"]+)"/i);
+      const expMatch = rawResponseText.match(/"explanation"\s*:\s*"([^"]+)"/i);
+      const typeMatch = rawResponseText.match(/"detected_type"\s*:\s*"([^"]+)"/i);
+      const confMatch = rawResponseText.match(/"confidence"\s*:\s*([0-9]+)/i);
+
+      parsedData = {
+        answer: answerMatch ? answerMatch[1] : rawResponseText.replace(/[\{\}"]/g, "").trim(),
+        category: catMatch ? catMatch[1] : "Umum",
+        detected_type: typeMatch ? typeMatch[1] : selectedMode,
+        confidence: confMatch ? parseInt(confMatch[1], 10) : 90,
+        explanation: expMatch ? expMatch[1] : "Jawaban kilat terverifikasi.",
+      };
+    }
+
+    let finalAnswer = (parsedData.answer || "").trim();
+    const isRiddle = !isSpecializedAiMode && isRiddleQuestion(cleanQuestion);
+    const detectedType = isSpecializedAiMode
+      ? selectedMode
+      : isRiddle
+      ? "TEBAK-TEBAKAN"
+      : (parsedData.detected_type || selectedMode);
+    const finalCategory = isSpecializedAiMode
+      ? selectedMode
+      : isRiddle
+      ? "TEBAK-TEBAKAN"
+      : (parsedData.category || "Umum");
+
+    // Normalize multiple choice, multiple answers, and cardinality
+    finalAnswer = normalizeMultipleChoiceAnswer(finalAnswer, cleanQuestion);
+
+    // ANTI-PARTIAL GUARANTEE FOR GEMINI:
+    // If local option detector determined MULTIPLE_CHOICE and options >= 2:
+    // Response MUST NOT be downgraded to a single option.
+    const parsedGeminiOpts = parseOptionsFromQuestion(cleanQuestion);
+    const isGeminiMultiple = deteksi_multiple_question(cleanQuestion, parsedGeminiOpts);
+    if (parsedGeminiOpts.size >= 2 && isGeminiMultiple) {
+      const letters = ekstrak_huruf_multiple(finalAnswer, parsedGeminiOpts);
+      const minExpected = extractRequestedCardinality(cleanQuestion) || 2;
+      if (letters.length < Math.min(minExpected, 2)) {
+        console.warn(`[GEMINI ENGINE] Anti-partial guarantee triggered: expected multiple options but got single answer "${finalAnswer}". Returning NO ANSWER.`);
+        finalAnswer = ""; // genuine uncertainty / unresolved
+      }
+    }
+
+    // Sanitize final answer (ensures genuine uncertainty returns empty string internally)
+    finalAnswer = sanitizeFinalAnswer(finalAnswer);
+
+    let geminiContractStatus: "VALID" | "TYPE_MISMATCH" | "IMPOSSIBLE_PREMISE" | "UNCERTAIN" | "ACCEPTED" | undefined = undefined;
+
+    // SEMANTIC VERIFIER REASONING STAGE FOR GEMINI
+    if (finalAnswer && cleanQuestion) {
+      if (reasoningAnalysis) {
+        const check = validateCandidateAnswer(finalAnswer, reasoningAnalysis, cleanQuestion);
+        if (check.hallucinationRisk === "HIGH" || !check.respectsConstraints || !check.respectsPremise) {
+          console.warn(`[AI ENGINE] Gemini answer rejected by candidate reasoning self-check: ${check.rejectionReason}`);
+          if (check.rejectionReason?.includes("future") || check.rejectionReason?.includes("unresolved")) {
+            finalAnswer = "TIDAK PASTI (Peristiwa masa depan belum ditentukan)";
+          } else if (check.rejectionReason?.includes("premise") || check.rejectionReason?.includes("konflik")) {
+            finalAnswer = "TIDAK PASTI (Premis tidak valid atau bertentangan)";
+          } else if (check.rejectionReason?.includes("ambiguous") || check.rejectionReason?.includes("ambigu")) {
+            finalAnswer = "Ambigu: Pertanyaan memerlukan konteks tambahan";
+          } else {
+            finalAnswer = "TIDAK PASTI";
+          }
+        }
+      }
+
+      const geminiVerifier = verifyAnswer({
+        question: cleanQuestion,
+        answer: finalAnswer,
+        parsedQuestion: parsedQuestion || undefined,
+        category: finalCategory,
+      });
+
+      if (geminiVerifier.status === "CONFLICT") {
+        console.warn(`[AI ENGINE] Gemini answer "${finalAnswer}" rejected by semanticVerifier (CONFLICT: ${geminiVerifier.reason}).`);
+        if (geminiVerifier.normalizedExpected) {
+          finalAnswer = geminiVerifier.normalizedExpected;
+        } else {
+          finalAnswer = ""; // Safe suppression
+        }
+      } else if (geminiVerifier.equivalent) {
+        console.log(`[AI ENGINE] Gemini answer verified: ${geminiVerifier.status} (${geminiVerifier.reason})`);
+      }
+
+      // ANSWER INTELLIGENCE CONFLICT RESOLVER & CONFIDENCE GATE (Patch #17)
+      if (finalAnswer) {
+        const geminiCandidate: AnswerCandidate = {
+          answer: finalAnswer,
+          source: "GEMINI",
+          confidence: parsedData.confidence || 90,
+          reasoning: parsedData.explanation,
+        };
+        const geminiResolved = resolveAnswerConflict(cleanQuestion, [geminiCandidate], reasoningAnalysis);
+        if (geminiResolved.conflict) {
+          if (geminiResolved.confidence === "LOW") {
+            console.warn(`[AI ENGINE] Gemini answer "${finalAnswer}" rejected by Answer Intelligence (${geminiResolved.conflictType}: ${geminiResolved.reason}).`);
+            finalAnswer = ""; // Safe suppression
+          } else if (geminiResolved.selectedAnswer !== finalAnswer) {
+            finalAnswer = geminiResolved.selectedAnswer;
+          }
+        }
+      }
+
+      // Canonical compression (Patch #18)
+      if (finalAnswer) {
+        finalAnswer = canonicalizeAnswer(finalAnswer, cleanQuestion);
+      }
+
+      // Normalize multiple-choice if question has options, otherwise enforce requested target unit
+      if (finalAnswer && detectOptionStructure(cleanQuestion).hasOptions) {
+        finalAnswer = normalizeMultipleChoiceAnswer(finalAnswer, cleanQuestion);
+      } else if (finalAnswer) {
+        finalAnswer = enforceRequestedTargetUnit(finalAnswer, cleanQuestion).answer;
+      }
+
+      // Output safety guard: Never emit an empty string
+      if (!finalAnswer || finalAnswer.trim().length === 0) {
+        finalAnswer = "TIDAK PASTI";
+      }
+
+      if (universalIR && finalAnswer) {
+        const contractCheck = verifyAnswerContract(finalAnswer, universalIR, parsedData.confidence || 95);
+        geminiContractStatus = contractCheck.contractStatus;
+        if (contractCheck.contractStatus === "IMPOSSIBLE_PREMISE" || contractCheck.contractStatus === "UNCERTAIN") {
+          if (contractCheck.enforcedAnswer) {
+            finalAnswer = contractCheck.enforcedAnswer;
+          }
+        } else if (!contractCheck.isValid && contractCheck.contractStatus === "TYPE_MISMATCH") {
+          console.warn(`[AI ENGINE] Gemini answer "${finalAnswer}" violates answer contract (${contractCheck.reason}).`);
+          finalAnswer = contractCheck.enforcedAnswer || "TIDAK PASTI (Tipe jawaban tidak sesuai dengan kategori pertanyaan)";
+        }
+      }
+    }
+
+    const confidenceScore =
+      typeof parsedData.confidence === "number" && !isNaN(parsedData.confidence)
+        ? Math.min(100, Math.max(0, Math.round(parsedData.confidence)))
+        : 95;
+
+    const latencyMs = Date.now() - startTime;
+    const finalResult: EngineAnswerResult = {
+      answer: finalAnswer,
+      category: finalCategory,
+      confidence: confidenceScore,
+      explanation: parsedData.explanation || "",
+      mode: selectedMode,
+      detectedType,
+      question: cleanQuestion || (image ? "Analisis Gambar (Image Query)" : ""),
+      latencyMs,
+      ...(geminiProviderLatencyMs !== undefined ? { providerLatencyMs: geminiProviderLatencyMs } : {}),
+      timestamp: new Date().toISOString(),
+      modelUsed: successfulModel,
+      engine: "GEMINI",
+      fallbackUsed,
+      ...(fallbackFrom ? { fallbackFrom } : {}),
+      cached: false,
+      knowledgeGapStatus: "NEEDS_AI_FALLBACK",
+      gapReason: fallbackUsed ? "Diselesaikan via Gemini model failover." : "Diselesaikan via Gemini LLM.",
+      contractStatus: geminiContractStatus,
+      webSearchResults,
+      searchEngineUsed,
+      searchLatencyMs: searchLatencyMs > 0 ? searchLatencyMs : undefined,
+    };
+
+    if (universalIR?.entities && universalIR.entities.length > 0) {
+      updateSessionContext(sessionId, {
+        activeEntity: universalIR.entities[0],
+        previousAnswer: finalResult.answer,
+        previousIR: universalIR,
+      });
+    }
+
+    const trapCheck = detectTrapQuestion(cleanQuestion);
+    if (trapCheck.isTrap) {
+      finalResult.isTrapQuestion = true;
+      finalResult.trapWarning = `${trapCheck.warningTitle}: ${trapCheck.warningDetail}`;
+    }
+
+    // Save to Cache
+    cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+
+    return finalResult;
+  })();
+
+  // Store in inflight map
+  inflightRequests.set(cacheKey, executionPromise);
+
+  try {
+    const res = await executionPromise;
+    return res;
+  } catch (err: any) {
+    console.error(`[AI ENGINE: KNOWLEDGE GAP RECOVERY] Unhandled execution error caught safely: ${err?.message}`);
+    const latencyMs = Date.now() - startTime;
+    return {
+      answer: "Layanan AI sedang mengalami kendala sementara (HTTP 429/503 atau Timeout). Silakan coba lagi.",
+      category: "SISTEM",
+      confidence: 0,
+      explanation: err?.message || "Semua model AI eksternal gagal merespons.",
+      mode: selectedMode,
+      detectedType: "EXTERNAL_FAILURE",
+      question: cleanQuestion,
+      latencyMs,
+      timestamp: new Date().toISOString(),
+      modelUsed: "external-failure-recovery-guard",
+      engine: "LOCAL",
+      fallbackUsed: true,
+      cached: false,
+      knowledgeGapStatus: "EXTERNAL_FAILURE",
+      gapReason: err?.message || "Semua model AI eksternal gagal merespons.",
+    };
+  } finally {
+    inflightRequests.delete(cacheKey);
+  }
+}

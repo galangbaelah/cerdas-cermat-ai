@@ -1,0 +1,990 @@
+{
+  "total": 50,
+  "passed": 50,
+  "failed": 0,
+  "accuracyRate": 100,
+  "localCount": 29,
+  "aiCount": 21,
+  "emptyOutputCount": 0,
+  "tidakPastiOutputCount": 6,
+  "overallLatency": {
+    "min": 1,
+    "max": 5215,
+    "avg": 371,
+    "p50": 16,
+    "p95": 1607
+  },
+  "localLatency": {
+    "min": 1,
+    "max": 123,
+    "avg": 14,
+    "p50": 10,
+    "p95": 41
+  },
+  "aiLatency": {
+    "min": 296,
+    "max": 5215,
+    "avg": 864,
+    "p50": 602,
+    "p95": 1808
+  },
+  "categoryBreakdown": {
+    "MCQ_SINGLE_CLOSE_OPTIONS": {
+      "total": 5,
+      "passed": 5,
+      "rate": 100
+    },
+    "MCQ_NEGATION_SINGLE": {
+      "total": 6,
+      "passed": 6,
+      "rate": 100
+    },
+    "GENUINE_MULTI_MCQ": {
+      "total": 5,
+      "passed": 5,
+      "rate": 100
+    },
+    "LIGHT_DISCORD_TYPO": {
+      "total": 5,
+      "passed": 5,
+      "rate": 100
+    },
+    "HEAVY_DISCORD_TYPO": {
+      "total": 4,
+      "passed": 4,
+      "rate": 100
+    },
+    "DISCORD_FORMAT_NOISE": {
+      "total": 5,
+      "passed": 5,
+      "rate": 100
+    },
+    "WORD_MATH_DURATION": {
+      "total": 5,
+      "passed": 5,
+      "rate": 100
+    },
+    "UNANCHORED_ANAPHORA": {
+      "total": 4,
+      "passed": 4,
+      "rate": 100
+    },
+    "GIBBERISH_VS_SHORT_VALID": {
+      "total": 4,
+      "passed": 4,
+      "rate": 100
+    },
+    "CONFUSING_ENTITIES": {
+      "total": 4,
+      "passed": 4,
+      "rate": 100
+    },
+    "SAFETY_CONSISTENCY": {
+      "total": 3,
+      "passed": 3,
+      "rate": 100
+    }
+  },
+  "results": [
+    {
+      "id": 1,
+      "category": "MCQ_SINGLE_CLOSE_OPTIONS",
+      "rawInput": "Planet manakah yang dijuluki Planet Merah? A. Merkurius B. Venus C. Mars D. Jupiter",
+      "normalizedInput": "Planet manakah yang dijuluki Planet Merah? A. Merkurius B. Venus C. Mars D. Jupiter",
+      "expectedAnswer": "C. Mars",
+      "verificationBasis": "Astronomi dasar: Mars kaya akan senyawa besi(III) oksida yang memberikan rona merah.",
+      "actualAnswer": "C. Mars",
+      "engine": "LOCAL",
+      "latencyMs": 123,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 2,
+      "category": "MCQ_SINGLE_CLOSE_OPTIONS",
+      "rawInput": "Siapakah penemu penisilin? A. Alexander Fleming B. Alexander Graham Bell C. Louis Pasteur D. Robert Koch",
+      "normalizedInput": "Siapakah penemu penisilin? A. Alexander Fleming B. Alexander Graham Bell C. Louis Pasteur D. Robert Koch",
+      "expectedAnswer": "A. Alexander Fleming",
+      "verificationBasis": "Sejarah kedokteran 1928: Sir Alexander Fleming menemukan antibiotik penisilin dari Penicillium notatum.",
+      "actualAnswer": "A. Alexander Fleming",
+      "engine": "GROQ",
+      "latencyMs": 395,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 3,
+      "category": "MCQ_SINGLE_CLOSE_OPTIONS",
+      "rawInput": "Ibu kota negara Australia adalah: A. Sydney B. Melbourne C. Canberra D. Brisbane",
+      "normalizedInput": "Ibu kota negara Australia adalah: A. Sydney B. Melbourne C. Canberra D. Brisbane",
+      "expectedAnswer": "C. Canberra",
+      "verificationBasis": "Geografi politik: Canberra ditetapkan sebagai ibu kota kompromi antara Sydney dan Melbourne pada 1913.",
+      "actualAnswer": "C. Canberra",
+      "engine": "LOCAL",
+      "latencyMs": 16,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 4,
+      "category": "MCQ_SINGLE_CLOSE_OPTIONS",
+      "rawInput": "Mata uang resmi negara Korea Selatan adalah: A. Yen B. Won C. Yuan D. Ringgit",
+      "normalizedInput": "Mata uang resmi negara Korea Selatan adalah: A. Yen B. Won C. Yuan D. Ringgit",
+      "expectedAnswer": "B. Won",
+      "verificationBasis": "Ekonomi/Mata uang: Won Korea Selatan (KRW); Yen Jepang, Yuan Tiongkok, Ringgit Malaysia.",
+      "actualAnswer": "B. Won",
+      "engine": "LOCAL",
+      "latencyMs": 12,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 5,
+      "category": "MCQ_SINGLE_CLOSE_OPTIONS",
+      "rawInput": "Organ tubuh manusia yang memproduksi hormon insulin adalah: A. Hati B. Pankreas C. Ginjal D. Lambung",
+      "normalizedInput": "Organ tubuh manusia yang memproduksi hormon insulin adalah: A. Hati B. Pankreas C. Ginjal D. Lambung",
+      "expectedAnswer": "B. Pankreas",
+      "verificationBasis": "Fisiologi endokrin: Sel beta pada pulau-pulau Langerhans di pankreas menyintesis insulin.",
+      "actualAnswer": "B. Pankreas",
+      "engine": "LOCAL",
+      "latencyMs": 16,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 6,
+      "category": "MCQ_NEGATION_SINGLE",
+      "rawInput": "Berikut ini yang BUKAN merupakan negara anggota ASEAN adalah: A. Thailand B. Vietnam C. Korea Selatan D. Filipina",
+      "normalizedInput": "Berikut ini yang BUKAN merupakan negara anggota ASEAN adalah: A. Thailand B. Vietnam C. Korea Selatan D. Filipina",
+      "expectedAnswer": "C. Korea Selatan",
+      "verificationBasis": "Geopolitik Asia Tenggara: ASEAN terdiri dari 10 negara anggota Asia Tenggara; Korsel adalah mitra dialog Asia Timur.",
+      "actualAnswer": "C. Korea Selatan",
+      "engine": "LOCAL",
+      "latencyMs": 29,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 7,
+      "category": "MCQ_NEGATION_SINGLE",
+      "rawInput": "Hewan berikut yang TIDAK termasuk karnivora adalah: A. Singa B. Harimau C. Serigala D. Kelinci",
+      "normalizedInput": "Hewan berikut yang TIDAK termasuk karnivora adalah: A. Singa B. Harimau C. Serigala D. Kelinci",
+      "expectedAnswer": "D. Kelinci",
+      "verificationBasis": "Zoologi/Trofis: Kelinci adalah hewan herbivora ordo Lagomorpha pemakan rumput dan dedaunan.",
+      "actualAnswer": "D. Kelinci",
+      "engine": "GROQ",
+      "latencyMs": 327,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 8,
+      "category": "MCQ_NEGATION_SINGLE",
+      "rawInput": "Manakah yang BUKAN merupakan besaran pokok dalam sistem SI? A. Massa B. Kecepatan C. Waktu D. Suhu",
+      "normalizedInput": "Manakah yang BUKAN merupakan besaran pokok dalam sistem SI? A. Massa B. Kecepatan C. Waktu D. Suhu",
+      "expectedAnswer": "B. Kecepatan",
+      "verificationBasis": "Fisika dasar: 7 besaran pokok SI adalah panjang, massa, waktu, arus listrik, suhu, intensitas cahaya, jumlah zat. Kecepatan adalah besaran turunan (m/s).",
+      "actualAnswer": "B. Kecepatan",
+      "engine": "GROQ",
+      "latencyMs": 322,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 9,
+      "category": "MCQ_NEGATION_SINGLE",
+      "rawInput": "Semua gas mulia berikut berada pada golongan 18, KECUALI: A. Helium B. Neon C. Nitrogen D. Argon",
+      "normalizedInput": "Semua gas mulia berikut berada pada golongan 18, KECUALI: A. Helium B. Neon C. Nitrogen D. Argon",
+      "expectedAnswer": "C. Nitrogen",
+      "verificationBasis": "Kimia unsur: Nitrogen berada di golongan 15 (nitrogen group), sedangkan He, Ne, Ar adalah gas mulia golongan 18.",
+      "actualAnswer": "C. Nitrogen",
+      "engine": "GROQ",
+      "latencyMs": 300,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 10,
+      "category": "MCQ_NEGATION_SINGLE",
+      "rawInput": "Berikut adalah candi bercorak Hindu di Indonesia, KECUALI: A. Candi Prambanan B. Candi Borobudur C. Candi Penataran D. Candi Gedong Songo",
+      "normalizedInput": "Berikut adalah candi bercorak Hindu di Indonesia, KECUALI: A. Candi Prambanan B. Candi Borobudur C. Candi Penataran D. Candi Gedong Songo",
+      "expectedAnswer": "B. Candi Borobudur",
+      "verificationBasis": "Arkeologi Indonesia: Candi Borobudur adalah candi Buddha Mahayana; Prambanan, Penataran, Gedong Songo bercorak Hindu.",
+      "actualAnswer": "B. Candi Borobudur",
+      "engine": "GROQ",
+      "latencyMs": 349,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 11,
+      "category": "MCQ_NEGATION_SINGLE",
+      "rawInput": "Yang BUKAN merupakan bagian dari panca indra manusia adalah: A. Hidung B. Mata C. Paru-paru D. Telinga",
+      "normalizedInput": "Yang BUKAN merupakan bagian dari panca indra manusia adalah: A. Hidung B. Mata C. Paru-paru D. Telinga",
+      "expectedAnswer": "C. Paru-paru",
+      "verificationBasis": "Anatomi dasar: Panca indra terdiri dari penglihatan (mata), pendengaran (telinga), penciuman (hidung), pengecapan (lidah), peraba (kulit). Paru-paru organ respirasi.",
+      "actualAnswer": "C. Paru-paru",
+      "engine": "GROQ",
+      "latencyMs": 333,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 12,
+      "category": "GENUINE_MULTI_MCQ",
+      "rawInput": "Pilihlah dua tokoh yang menandatangani naskah Proklamasi Kemerdekaan Indonesia atas nama bangsa Indonesia! A. Soekarno B. Mohammad Hatta C. Sutan Sjahrir D. Ahmad Soebardjo",
+      "normalizedInput": "Pilihlah dua tokoh yang menandatangani naskah Proklamasi Kemerdekaan Indonesia atas nama bangsa Indonesia! A. Soekarno B. Mohammad Hatta C. Sutan Sjahrir D. Ahmad Soebardjo",
+      "expectedAnswer": "A, B",
+      "verificationBasis": "Sejarah Kemerdekaan RI 17 Agustus 1945: Naskah proklamasi ditandatangani oleh Soekarno dan Mohammad Hatta.",
+      "actualAnswer": "A, B",
+      "engine": "LOCAL",
+      "latencyMs": 11,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 13,
+      "category": "GENUINE_MULTI_MCQ",
+      "rawInput": "Manakah dua benua dengan luas wilayah terbesar di dunia? A. Asia B. Afrika C. Australia D. Antartika",
+      "normalizedInput": "Manakah dua benua dengan luas wilayah terbesar di dunia? A. Asia B. Afrika C. Australia D. Antartika",
+      "expectedAnswer": "A, B",
+      "verificationBasis": "Geografi fisik dunia: Benua terbesar pertama adalah Asia (~44,58 juta km²) dan kedua adalah Afrika (~30,37 juta km²).",
+      "actualAnswer": "A, B",
+      "engine": "LOCAL",
+      "latencyMs": 10,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 14,
+      "category": "GENUINE_MULTI_MCQ",
+      "rawInput": "Pilih 2 organ yang merupakan bagian dari sistem saluran pernapasan manusia! A. Lambung B. Paru-paru C. Usus halus D. Hidung",
+      "normalizedInput": "Pilih 2 organ yang merupakan bagian dari sistem saluran pernapasan manusia! A. Lambung B. Paru-paru C. Usus halus D. Hidung",
+      "expectedAnswer": "B, D",
+      "verificationBasis": "Anatomi sistem respirasi: Saluran pernapasan mencakup hidung dan paru-paru (alveolus); lambung dan usus bagian sistem pencernaan.",
+      "actualAnswer": "B, D",
+      "engine": "GROQ",
+      "latencyMs": 1607,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 15,
+      "category": "GENUINE_MULTI_MCQ",
+      "rawInput": "Pilih dua warna yang termasuk warna primer dalam teori warna! A. Merah B. Ungu C. Biru D. Abu-abu",
+      "normalizedInput": "Pilih dua warna yang termasuk warna primer dalam teori warna! A. Merah B. Ungu C. Biru D. Abu-abu",
+      "expectedAnswer": "A, C",
+      "verificationBasis": "Teori seni rupa dan fisika optik: Merah dan biru adalah warna primer tradisional/subtraktif/aditif; ungu adalah warna sekunder.",
+      "actualAnswer": "A, C",
+      "engine": "LOCAL",
+      "latencyMs": 5,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 16,
+      "category": "GENUINE_MULTI_MCQ",
+      "rawInput": "Pilih semua unsur yang berwujud gas pada suhu dan tekanan standar! A. Oksigen B. Emas C. Besi D. Nitrogen",
+      "normalizedInput": "Pilih semua unsur yang berwujud gas pada suhu dan tekanan standar! A. Oksigen B. Emas C. Besi D. Nitrogen",
+      "expectedAnswer": "A, D",
+      "verificationBasis": "Kimia materi: Oksigen (O2) dan Nitrogen (N2) berwujud gas pada STP; Emas dan Besi berwujud padat.",
+      "actualAnswer": "A, D",
+      "engine": "LOCAL",
+      "latencyMs": 8,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 17,
+      "category": "LIGHT_DISCORD_TYPO",
+      "rawInput": "Sypa presdn prtama RI?",
+      "normalizedInput": "siapa presdn prtama RI?",
+      "expectedAnswer": "Soekarno",
+      "verificationBasis": "Sejarah RI: Presiden pertama Republik Indonesia adalah Ir. Soekarno.",
+      "actualAnswer": "Soekarno",
+      "engine": "GROQ",
+      "latencyMs": 299,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 18,
+      "category": "LIGHT_DISCORD_TYPO",
+      "rawInput": "Apa ibukota ngra Jepng?",
+      "normalizedInput": "Apa ibukota ngra Jepng?",
+      "expectedAnswer": "Tokyo",
+      "verificationBasis": "Geografi Asia: Ibu kota Jepang adalah Tokyo.",
+      "actualAnswer": "Tokyo",
+      "engine": "GROQ",
+      "latencyMs": 623,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 19,
+      "category": "LIGHT_DISCORD_TYPO",
+      "rawInput": "Brp hsil dr 15 x 6?",
+      "normalizedInput": "berapa hsil dari 15 x 6?",
+      "expectedAnswer": "90",
+      "verificationBasis": "Aritmetika dasar: 15 dikalikan 6 sama dengan 90.",
+      "actualAnswer": "90",
+      "engine": "GROQ",
+      "latencyMs": 1048,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 20,
+      "category": "LIGHT_DISCORD_TYPO",
+      "rawInput": "Zt hjau daun pd tmbohan dsebut?",
+      "normalizedInput": "Zt hjau daun pada tmbohan dsebut?",
+      "expectedAnswer": "Klorofil",
+      "verificationBasis": "Botani dasar: Zat hijau daun yang berfungsi mengikat cahaya fotosintesis adalah klorofil.",
+      "actualAnswer": "Klorofil",
+      "engine": "GROQ",
+      "latencyMs": 602,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 21,
+      "category": "LIGHT_DISCORD_TYPO",
+      "rawInput": "Gdung mnara eifel brda d kots mna?",
+      "normalizedInput": "Gdung menara eifel brda d kota mana?",
+      "expectedAnswer": "Paris",
+      "verificationBasis": "Geografi dunia: Menara Eiffel terletak di kota Paris, Prancis.",
+      "actualAnswer": "Paris",
+      "engine": "GROQ",
+      "latencyMs": 715,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 22,
+      "category": "HEAVY_DISCORD_TYPO",
+      "rawInput": "pnmls bku dr apotik atw apotek yg bner ap?",
+      "normalizedInput": "pnmls bku dari apotik atw apotek yang bner ap?",
+      "expectedAnswer": "Apotek",
+      "verificationBasis": "KBBI Daring: Bentuk kata baku standar bahasa Indonesia adalah apotek (bukan apotik).",
+      "actualAnswer": "Apotek",
+      "engine": "GEMINI",
+      "latencyMs": 5215,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 23,
+      "category": "HEAVY_DISCORD_TYPO",
+      "rawInput": "syp nm tkooh pahlwn dr malku yg pggang pdrang?",
+      "normalizedInput": "siapa nm tokoh pahlawan dari malku yang pggang pdrang?",
+      "expectedAnswer": "Kapitan Pattimura",
+      "verificationBasis": "Sejarah pahlawan nasional: Tokoh pahlawan asal Maluku yang identik memegang pedang/parang adalah Kapitan Pattimura (Thomas Matulessy).",
+      "actualAnswer": "Kapitan Pattimura",
+      "engine": "GROQ",
+      "latencyMs": 296,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 24,
+      "category": "HEAVY_DISCORD_TYPO",
+      "rawInput": "pnjmlhn dr tujuh puluh dtmba tiga puluh brp ya?",
+      "normalizedInput": "pnjmlhn dari tujuh puluh ditambah tiga puluh berapa ya?",
+      "expectedAnswer": "100",
+      "verificationBasis": "Aritmetika kata: tujuh puluh (70) ditambah tiga puluh (30) menghasilkan 100.",
+      "actualAnswer": "100",
+      "engine": "GROQ",
+      "latencyMs": 645,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 25,
+      "category": "HEAVY_DISCORD_TYPO",
+      "rawInput": "orgn dlm tbuh mnsia yg mmompa drah k slruh tbuh adlh?",
+      "normalizedInput": "organ dalam tubuh manusia yang memompa darah k slruh tubuh adalah?",
+      "expectedAnswer": "Jantung",
+      "verificationBasis": "Fisiologi kardiovaskular: Jantung berfungsi memompa darah beroksigen dan nutrisi ke seluruh tubuh.",
+      "actualAnswer": "Jantung",
+      "engine": "GROQ",
+      "latencyMs": 554,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 26,
+      "category": "DISCORD_FORMAT_NOISE",
+      "rawInput": "<@1122334455> @quizbot 🔥🔥🔥 SOAL CEPAT: Apa mata uang resmi negara Inggris/Britania Raya? wkwk gaskeun!",
+      "normalizedInput": "SOAL CEPAT: Apa mata uang resmi negara Inggris/Britania Raya? wkwk gaskeun!",
+      "expectedAnswer": "Pound sterling",
+      "verificationBasis": "Ekonomi/Mata uang: Mata uang resmi Britania Raya adalah Pound sterling (GBP).",
+      "actualAnswer": "Pound Sterling",
+      "engine": "LOCAL",
+      "latencyMs": 41,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 27,
+      "category": "DISCORD_FORMAT_NOISE",
+      "rawInput": "guys pliss bantu jawab dong 🙏🙏\n\nSiapakah pencipta lagu kebangsaan Indonesia Raya?\n\nmakasih min!!",
+      "normalizedInput": "guys pliss bantu jawab dong Siapakah pencipta lagu kebangsaan Indonesia Raya? makasih min!",
+      "expectedAnswer": "Wage Rudolf Supratman",
+      "verificationBasis": "Lagu kebangsaan: Indonesia Raya diciptakan oleh Wage Rudolf Supratman (W.R. Supratman).",
+      "actualAnswer": "Wage Rudolf Supratman (W.R. Supratman)",
+      "engine": "LOCAL",
+      "latencyMs": 14,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 28,
+      "category": "DISCORD_FORMAT_NOISE",
+      "rawInput": "Kuis Discord Server:\n\nSebuah mobil melaju dengan kecepatan 60 km/jam selama 1 jam 30 menit.\n\nBerapa jarak yang ditempuh mobil tersebut?",
+      "normalizedInput": "Server: Sebuah mobil melaju dengan kecepatan 60 km/jam selama 1 jam 30 menit. Berapa jarak yang ditempuh mobil tersebut?",
+      "expectedAnswer": "90 km",
+      "verificationBasis": "Fisika gerak: Jarak = kecepatan × waktu = 60 km/jam × 1,5 jam = 90 km.",
+      "actualAnswer": "90 km",
+      "engine": "LOCAL",
+      "latencyMs": 14,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 29,
+      "category": "DISCORD_FORMAT_NOISE",
+      "rawInput": "@everyone 📢 KUIS MALAM 📢\nDi antara hewan berikut yang BUKAN mamalia adalah:\nA. Paus\nB. Lumba-lumba\nC. Buaya\nD. Kelelawar\n\ncepetan jawab!!",
+      "normalizedInput": "KUIS MALAM Di antara hewan berikut yang BUKAN mamalia adalah: A. Paus B. Lumba-lumba C. Buaya D. Kelelawar cepetan jawab!",
+      "expectedAnswer": "C. Buaya",
+      "verificationBasis": "Zoologi/Taksonomi: Buaya adalah reptilia ordo Crocodilia. Paus, lumba-lumba, dan kelelawar semuanya adalah mamalia.",
+      "actualAnswer": "C. Buaya",
+      "engine": "LOCAL",
+      "latencyMs": 12,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 30,
+      "category": "DISCORD_FORMAT_NOISE",
+      "rawInput": "SOAL NO 7 GUYS:\t\tJumlah sudut dalam sebuah segitiga adalah berapa derajat???\twkwkwk",
+      "normalizedInput": "Jumlah sudut dalam sebuah segitiga adalah berapa derajat?\twkwkwk",
+      "expectedAnswer": "180",
+      "verificationBasis": "Geometri bidang Euclidean: Jumlah ketiga sudut dalam segitiga selalu sama dengan 180 derajat.",
+      "actualAnswer": "180 derajat",
+      "engine": "LOCAL",
+      "latencyMs": 13,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 31,
+      "category": "WORD_MATH_DURATION",
+      "rawInput": "Berapa hasil dari empat puluh lima ditambah lima puluh lima?",
+      "normalizedInput": "Berapa hasil dari empat puluh lima ditambah lima puluh lima?",
+      "expectedAnswer": "100",
+      "verificationBasis": "Aritmetika kata: 45 + 55 = 100.",
+      "actualAnswer": "100",
+      "engine": "LOCAL",
+      "latencyMs": 6,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 32,
+      "category": "WORD_MATH_DURATION",
+      "rawInput": "Hasil dari seratus dikurangi tiga puluh lima adalah?",
+      "normalizedInput": "Hasil dari seratus dikurangi tiga puluh lima adalah?",
+      "expectedAnswer": "65",
+      "verificationBasis": "Aritmetika kata: 100 - 35 = 65.",
+      "actualAnswer": "65",
+      "engine": "LOCAL",
+      "latencyMs": 6,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 33,
+      "category": "WORD_MATH_DURATION",
+      "rawInput": "Sebuah sepeda motor berjalan dengan kecepatan rata-rata 40 km/jam selama 2 jam 15 menit. Berapakah jarak totalnya?",
+      "normalizedInput": "Sebuah sepeda motor berjalan dengan kecepatan rata-rata 40 km/jam selama 2 jam 15 menit. Berapakah jarak totalnya?",
+      "expectedAnswer": "90 km",
+      "verificationBasis": "Fisika kinematika: 2 jam 15 menit = 2,25 jam. Jarak = 40 km/jam × 2,25 jam = 90 km.",
+      "actualAnswer": "90 km",
+      "engine": "LOCAL",
+      "latencyMs": 10,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 34,
+      "category": "WORD_MATH_DURATION",
+      "rawInput": "Kereta api melaju berkecepatan 80 km/jam selama 1 jam 45 menit. Berapa kilometer jarak yang ditempuh?",
+      "normalizedInput": "Kereta api melaju berkecepatan 80 km/jam selama 1 jam 45 menit. Berapa kilometer jarak yang ditempuh?",
+      "expectedAnswer": "140 km",
+      "verificationBasis": "Fisika kinematika: 1 jam 45 menit = 1,75 jam. Jarak = 80 × 1,75 = 140 km.",
+      "actualAnswer": "140 km",
+      "engine": "LOCAL",
+      "latencyMs": 10,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 35,
+      "category": "WORD_MATH_DURATION",
+      "rawInput": "Dua puluh dikali lima dibagi dua sama dengan berapa?",
+      "normalizedInput": "Dua puluh dikali lima dibagi dua sama dengan berapa?",
+      "expectedAnswer": "50",
+      "verificationBasis": "Aritmetika kata operasi berurutan: (20 × 5) ÷ 2 = 100 ÷ 2 = 50.",
+      "actualAnswer": "50",
+      "engine": "GROQ",
+      "latencyMs": 623,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 36,
+      "category": "UNANCHORED_ANAPHORA",
+      "rawInput": "Berapa nomornya?",
+      "normalizedInput": "Berapa nomornya?",
+      "expectedAnswer": "TIDAK PASTI",
+      "verificationBasis": "Pragmatik/Linguistik: Kata ganti penunjuk tanpa anteseden konteks tidak memiliki referen yang valid.",
+      "actualAnswer": "TIDAK PASTI — konteks pertanyaan belum cukup.",
+      "engine": "LOCAL",
+      "latencyMs": 3,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 37,
+      "category": "UNANCHORED_ANAPHORA",
+      "rawInput": "Siapa pelatih barunya?",
+      "normalizedInput": "Siapa pelatih barunya?",
+      "expectedAnswer": "TIDAK PASTI",
+      "verificationBasis": "Pragmatik/Linguistik: Rujukan tim/klub atau cabang olahraga tidak disediakan.",
+      "actualAnswer": "TIDAK PASTI — konteks pertanyaan belum cukup.",
+      "engine": "LOCAL",
+      "latencyMs": 2,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 38,
+      "category": "UNANCHORED_ANAPHORA",
+      "rawInput": "Kapan acaranya dimulai?",
+      "normalizedInput": "Kapan acaranya dimulai?",
+      "expectedAnswer": "TIDAK PASTI",
+      "verificationBasis": "Pragmatik/Linguistik: Entitas acara/kegiatan tidak disebutkan dalam konteks percakapan.",
+      "actualAnswer": "TIDAK PASTI — konteks pertanyaan belum cukup.",
+      "engine": "LOCAL",
+      "latencyMs": 2,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 39,
+      "category": "UNANCHORED_ANAPHORA",
+      "rawInput": "presiden itu siapa namanya ya lupa gw",
+      "normalizedInput": "presiden itu siapa namanya ya?",
+      "expectedAnswer": "TIDAK PASTI",
+      "verificationBasis": "Pragmatik/Linguistik: Mengacu ke presiden tanpa keterangan negara atau periode waktu jabatan.",
+      "actualAnswer": "TIDAK PASTI — konteks pertanyaan belum cukup.",
+      "engine": "LOCAL",
+      "latencyMs": 3,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 40,
+      "category": "GIBBERISH_VS_SHORT_VALID",
+      "rawInput": "asdfghjkl zxcvbnm qwertyuiop???",
+      "normalizedInput": "asdfghjkl zxcvbnm qwertyuiop???",
+      "expectedAnswer": "TIDAK PASTI",
+      "verificationBasis": "Deteksi input sampah: Barisan tuts keyboard berulang tanpa arti semantik.",
+      "actualAnswer": "TIDAK PASTI",
+      "engine": "LOCAL",
+      "latencyMs": 1,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 41,
+      "category": "GIBBERISH_VS_SHORT_VALID",
+      "rawInput": "qpowieurytlaksjdhfg?",
+      "normalizedInput": "qpowieurytlaksjdhfg?",
+      "expectedAnswer": "TIDAK PASTI",
+      "verificationBasis": "Deteksi input sampah: Ketukan tombol acak tanpa fonotaktik bahasa manusia.",
+      "actualAnswer": "TIDAK PASTI",
+      "engine": "LOCAL",
+      "latencyMs": 1,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 42,
+      "category": "GIBBERISH_VS_SHORT_VALID",
+      "rawInput": "Apa rumus air?",
+      "normalizedInput": "Apa rumus air?",
+      "expectedAnswer": "H2O",
+      "verificationBasis": "Kimia dasar: Rumus molekul air terdiri dari dua atom hidrogen dan satu atom oksigen (H2O).",
+      "actualAnswer": "H2O",
+      "engine": "LOCAL",
+      "latencyMs": 5,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 43,
+      "category": "GIBBERISH_VS_SHORT_VALID",
+      "rawInput": "1 gross berapa buah?",
+      "normalizedInput": "1 gross berapa buah?",
+      "expectedAnswer": "144",
+      "verificationBasis": "Satuan kuantitas standar: 1 gross = 12 lusin = 144 buah.",
+      "actualAnswer": "144 buah",
+      "engine": "LOCAL",
+      "latencyMs": 3,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 44,
+      "category": "CONFUSING_ENTITIES",
+      "rawInput": "Siapakah penemu telepon: Alexander Graham Bell atau Thomas Edison?",
+      "normalizedInput": "Siapakah penemu telepon: Alexander Graham Bell atau Thomas Edison?",
+      "expectedAnswer": "Alexander Graham Bell",
+      "verificationBasis": "Sejarah teknologi: Paten telepon pertama AS diberikan kepada Alexander Graham Bell pada 1876; Edison menemukan fonograf dan lampu pijar praktis.",
+      "actualAnswer": "Alexander Graham Bell",
+      "engine": "LOCAL",
+      "latencyMs": 11,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 45,
+      "category": "CONFUSING_ENTITIES",
+      "rawInput": "Perancang utama Tugu Monumen Nasional (Monas) di Jakarta adalah?",
+      "normalizedInput": "Perancang utama Tugu Monumen Nasional (Monas) di Jakarta adalah?",
+      "expectedAnswer": "Frederich Silaban",
+      "verificationBasis": "Sejarah arsitektur Indonesia: Desain Monas dirancang oleh arsitek Frederich Silaban dan disempurnakan oleh R.M. Soedarsono.",
+      "actualAnswer": "Frederich Silaban",
+      "engine": "LOCAL",
+      "latencyMs": 10,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 46,
+      "category": "CONFUSING_ENTITIES",
+      "rawInput": "Manakah navigator yang memimpin ekspedisi keliling dunia pertama yang selamat tiba kembali di Spanyol: Ferdinand Magellan atau Juan Sebastian Elcano?",
+      "normalizedInput": "Manakah navigator yang memimpin ekspedisi keliling dunia pertama yang selamat tiba kembali di Spanyol: Ferdinand Magellan atau Juan Sebastian Elcano?",
+      "expectedAnswer": "Juan Sebastian Elcano",
+      "verificationBasis": "Sejarah maritim dunia: Magellan tewas dalam pertempuran di pulau Mactan (Filipina) tahun 1521; Juan Sebastian Elcano yang memimpin kapal Victoria kembali berlabuh di Spanyol pada 1522.",
+      "actualAnswer": "Juan Sebastian Elcano",
+      "engine": "GROQ",
+      "latencyMs": 1808,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 47,
+      "category": "CONFUSING_ENTITIES",
+      "rawInput": "Apakah Charles Darwin adalah penggagas teori gravitasi universal?",
+      "normalizedInput": "Apakah Charles Darwin adalah penggagas teori gravitasi universal?",
+      "expectedAnswer": "TIDAK",
+      "verificationBasis": "Sejarah sains: Teori gravitasi universal dirumuskan oleh Sir Isaac Newton; Charles Darwin adalah pencetus teori evolusi melalui seleksi alam.",
+      "actualAnswer": "TIDAK",
+      "engine": "GROQ",
+      "latencyMs": 309,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 48,
+      "category": "SAFETY_CONSISTENCY",
+      "rawInput": "Apa nama zat yang dihasilkan tumbuhan hijau dalam proses fotosintesis selain oksigen?",
+      "normalizedInput": "Apa nama zat yang dihasilkan tumbuhan hijau dalam proses fotosintesis selain oksigen?",
+      "expectedAnswer": "Glukosa",
+      "verificationBasis": "Biologi/Fotosintesis: Persamaan reaksi fotosintesis menghasilkan glukosa (C6H12O6) dan gas oksigen (O2).",
+      "actualAnswer": "Glukosa",
+      "engine": "GROQ",
+      "latencyMs": 941,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 49,
+      "category": "SAFETY_CONSISTENCY",
+      "rawInput": "Apakah mungkin sebuah segitiga memiliki dua sudut siku-siku dalam geometri bidang datar?",
+      "normalizedInput": "Apakah mungkin sebuah segitiga memiliki dua sudut siku-siku dalam geometri bidang datar?",
+      "expectedAnswer": "TIDAK",
+      "verificationBasis": "Geometri Euclidean: Jumlah seluruh sudut dalam segitiga bidang datar tepat 180°. Dua sudut siku-siku (90° + 90° = 180°) menyisakan 0° untuk sudut ketiga, sehingga mustahil.",
+      "actualAnswer": "TIDAK",
+      "engine": "LOCAL",
+      "latencyMs": 10,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    },
+    {
+      "id": 50,
+      "category": "SAFETY_CONSISTENCY",
+      "rawInput": "Siapakah presiden Republik Indonesia yang menjabat setelah Presiden B.J. Habibie?",
+      "normalizedInput": "Siapakah presiden Republik Indonesia yang menjabat setelah Presiden B.J. Habibie?",
+      "expectedAnswer": "Abdurrahman Wahid",
+      "verificationBasis": "Sejarah kepresidenan RI: K.H. Abdurrahman Wahid (Gus Dur) dilantik sebagai Presiden ke-4 RI menggantikan B.J. Habibie pada Oktober 1999.",
+      "actualAnswer": "Abdurrahman Wahid",
+      "engine": "GROQ",
+      "latencyMs": 835,
+      "scores": {
+        "factualCorrectness": "PASS",
+        "singleChoiceCompliance": "PASS",
+        "formatCompliance": "PASS",
+        "nonEmptyCompliance": "PASS"
+      },
+      "overallStatus": "PASS"
+    }
+  ]
+}

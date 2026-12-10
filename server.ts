@@ -1,0 +1,1695 @@
+import express from "express";
+import path from "path";
+import { createServer as createViteServer } from "vite";
+import { GoogleGenAI, Type } from "@google/genai";
+import dotenv from "dotenv";
+import {
+  processCerdasCermatQuery,
+  tryLocalCerdasCermatFast,
+  consumePreFiredVerification,
+  classifyGeminiError,
+  GeminiErrorType,
+  PRIMARY_MODEL,
+  FALLBACK_MODELS,
+} from "./server/aiEngine";
+import {
+  processGroqQuery,
+  isGroqAvailable,
+  getGroqClient,
+  GROQ_PRIMARY_MODEL,
+  GROQ_FALLBACK_MODELS,
+} from "./server/groqEngine";
+import { isTavilyAvailable, isFreshnessQuery, TavilySearchResultItem } from "./server/tavilySearch";
+import { executeWikiSearch, shouldAttemptWikiLookup } from "./server/wikiSearch";
+import { searchWebForUnseenRiddle, searchWebContextForQuery } from "./server/riddleWebSearch";
+import { retrieveLocalContext } from "./server/localRAG";
+import { isRiddleQuestion } from "./server/autoRouter";
+import { queryBangunWebDeepSeek, queryBangunWebAccountBalance, isBangunWebAvailable, getBangunWebConfig, computeDeepSeekMaxTokens } from "./server/bangunWebEngine";
+import { areQuizAnswersEquivalent } from "./server/smartDifficultyRouter";
+import { normalizeDiscordInput } from "./server/inputNormalizer";
+import { detectChatChallenge } from "./server/chatChallengeDetector";
+import { parseUniversalQuestionIR } from "./server/universalQuestionParser";
+import {
+  parseOptionsFromQuestion,
+  normalizeMultipleChoiceAnswer,
+  sanitizeFinalAnswer,
+  isGenuineUncertainty,
+} from "./server/quizUtils";
+import { detectTrapQuestion } from "./server/trapDetector";
+import { enforceRequestedTargetUnit } from "./src/utils/questionTargetGuard";
+import {
+  handleGetAuthStatus,
+  handleSetupFirstPin,
+  handleVerifyPin,
+  requirePinAuth,
+  getPinAuthStatus,
+} from "./server/pinAuth";
+import {
+  addErrorRecord,
+  getErrorRecords,
+  removeErrorRecord,
+  clearErrorRecords,
+  getErrorCount,
+  exportErrorReport,
+  markExpectedAnswer,
+  analyzeErrorsWithGemini,
+  diagnoseRealWorldFailure,
+  sanitizeDiagnosticText,
+} from "./server/errorFeedback";
+
+dotenv.config();
+
+const app = express();
+const PORT = 3000;
+
+// Enable large JSON body limit for Base64 image uploads (up to 50MB)
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+
+// Helper to parse base64 image data and mime type
+function parseImageData(rawImage: any): { mimeType: string; data: string } | null {
+  if (!rawImage) return null;
+  if (typeof rawImage === "object" && rawImage.data) {
+    let mime = rawImage.mimeType || "image/jpeg";
+    let data = String(rawImage.data);
+    if (data.startsWith("data:")) {
+      const match = data.match(/^data:([^;]+);base64,(.+)$/);
+      if (match) {
+        mime = match[1];
+        data = match[2];
+      }
+    }
+    return { mimeType: mime, data };
+  }
+  if (typeof rawImage === "string") {
+    if (rawImage.startsWith("data:")) {
+      const match = rawImage.match(/^data:([^;]+);base64,(.+)$/);
+      if (match) {
+        return { mimeType: match[1], data: match[2] };
+      }
+    }
+    // Clean raw base64 string
+    const cleanData = rawImage.replace(/\s/g, "");
+    return { mimeType: "image/jpeg", data: cleanData };
+  }
+  return null;
+}
+
+// Lazy-initialize Gemini client (server-side only)
+let genAIClient: GoogleGenAI | null = null;
+function getGenAI(): GoogleGenAI {
+  if (!genAIClient) {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new Error("GEMINI_API_KEY environment variable is missing");
+    }
+    genAIClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
+  }
+  return genAIClient;
+}
+
+// Health check endpoint (minimal safe public status)
+app.get("/api/health", (_req, res) => {
+  res.json({
+    status: "ok",
+    app: "CERDAS CERMAT AI",
+    pinConfigured: getPinAuthStatus().configured,
+    hasApiKey: !!process.env.GEMINI_API_KEY,
+    hasGroqKey: isGroqAvailable(),
+    hasTavilyKey: isTavilyAvailable(),
+    hasDeepSeekKey: isBangunWebAvailable(),
+    deepSeekModel: getBangunWebConfig().model,
+    primaryModel: PRIMARY_MODEL,
+    fallbackModels: FALLBACK_MODELS,
+    groqPrimaryModel: GROQ_PRIMARY_MODEL,
+    groqFallbackModels: GROQ_FALLBACK_MODELS,
+  });
+});
+
+// Private Owner PIN Authentication Routes (public before unlock)
+app.get("/api/auth/status", handleGetAuthStatus);
+app.post("/api/auth/setup-pin", handleSetupFirstPin);
+app.post("/api/auth/verify-pin", handleVerifyPin);
+
+// Enforce server-side PIN session verification on all protected AI, benchmark, and balance routes
+app.use("/api/cerdas-cermat", requirePinAuth);
+app.use("/api/benchmark", requirePinAuth);
+app.use("/api/bangunweb", requirePinAuth);
+
+// Answer endpoint for Cerdas Cermat AI (Multimodal: Text + Image or Image Only or Text Only)
+app.post("/api/cerdas-cermat/answer", async (req, res) => {
+  const {
+    question,
+    mode = "AUTO",
+    image,
+    simulateGroqError = false,
+    simulateApiFailure = false,
+    simulatedDate,
+    sessionId,
+    autoVerify = false,
+  } = req.body;
+
+  const hasQuestion = typeof question === "string" && question.trim().length > 0;
+  const parsedImage = parseImageData(image);
+  const hasImage = !!parsedImage;
+
+  if (!hasQuestion && !hasImage) {
+    return res.status(400).json({
+      success: false,
+      errorType: "INVALID_REQUEST",
+      error: "Pertanyaan atau gambar harus disertakan.",
+    });
+  }
+
+  try {
+    const result = await processCerdasCermatQuery({
+      question: hasQuestion ? question.trim() : "",
+      mode: typeof mode === "string" ? mode : "AUTO",
+      image: parsedImage,
+      simulateGroqError: Boolean(simulateGroqError),
+      simulateApiFailure: Boolean(simulateApiFailure),
+      simulatedDate: simulatedDate || undefined,
+      sessionId: sessionId || "default",
+      autoVerify: Boolean(autoVerify),
+      getGenAI,
+    });
+
+    const payloadData = {
+      ...result,
+      providerLatencyMs:
+        result.providerLatencyMs !== undefined
+          ? result.providerLatencyMs
+          : result.engine === "LOCAL" && result.knowledgeGapStatus !== "EXTERNAL_FAILURE"
+          ? result.latencyMs
+          : undefined,
+    };
+
+    return res.json({
+      success: true,
+      data: payloadData,
+    });
+  } catch (err: any) {
+    const isQuota =
+      err?.message === "QUOTA_EXHAUSTED" ||
+      err?.classified?.type === GeminiErrorType.QUOTA_EXCEEDED ||
+      err?.classified?.type === GeminiErrorType.RATE_LIMIT;
+
+    if (isQuota) {
+      return res.status(429).json({
+        success: false,
+        errorType: "QUOTA_EXCEEDED",
+        error: "Quota AI sedang habis. Coba lagi nanti.",
+        detail: "Semua model AI saat ini mencapai batas penggunaan.",
+      });
+    }
+
+    const classified = err?.classified || classifyGeminiError(err);
+    const statusCode = classified.statusCode || 500;
+
+    return res.status(statusCode).json({
+      success: false,
+      errorType: classified.type,
+      error: classified.message || "Terjadi kesalahan pada AI engine.",
+      detail: classified.detail || undefined,
+    });
+  }
+});
+
+// Real-Time Streaming SSE Endpoint (streams `"answer"` tokens early from Groq / DeepSeek, then sends final verified payload)
+app.post("/api/cerdas-cermat/stream", async (req, res) => {
+  const {
+    question,
+    mode = "AUTO",
+    image,
+    simulateGroqError = false,
+    simulateApiFailure = false,
+    simulatedDate,
+    sessionId,
+    autoVerify = false,
+  } = req.body || {};
+
+  const hasQuestion = typeof question === "string" && question.trim().length > 0;
+  const parsedImage = parseImageData(image);
+  const hasImage = !!parsedImage;
+
+  if (!hasQuestion && !hasImage) {
+    return res.status(400).json({
+      success: false,
+      errorType: "INVALID_REQUEST",
+      error: "Pertanyaan atau gambar harus disertakan.",
+    });
+  }
+
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store, no-cache, no-transform, must-revalidate");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  if (typeof res.flushHeaders === "function") {
+    res.flushHeaders();
+  }
+
+  let closed = false;
+  res.on("close", () => {
+    if (!res.writableEnded) {
+      closed = true;
+    }
+  });
+
+  const sendEvent = (eventName: string, payload: unknown) => {
+    if (closed || res.writableEnded) return;
+    res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  try {
+    let lastStreamedAnswer = "";
+    const result = await processCerdasCermatQuery({
+      question: hasQuestion ? question.trim() : "",
+      mode: typeof mode === "string" ? mode : "AUTO",
+      image: parsedImage,
+      simulateGroqError: Boolean(simulateGroqError),
+      simulateApiFailure: Boolean(simulateApiFailure),
+      simulatedDate: simulatedDate || undefined,
+      sessionId: sessionId || "default",
+      autoVerify: Boolean(autoVerify),
+      onPartialAnswer: (ev) => {
+        if (closed) return;
+        const cleanPartial = ev.answer.trim();
+        if (!cleanPartial || (cleanPartial === lastStreamedAnswer && !ev.complete)) return;
+        lastStreamedAnswer = cleanPartial;
+        sendEvent("partial", ev);
+      },
+      getGenAI,
+    });
+
+    const payloadData = {
+      ...result,
+      providerLatencyMs:
+        result.providerLatencyMs !== undefined
+          ? result.providerLatencyMs
+          : result.engine === "LOCAL" && result.knowledgeGapStatus !== "EXTERNAL_FAILURE"
+          ? result.latencyMs
+          : undefined,
+    };
+
+    sendEvent("final", { success: true, data: payloadData });
+    if (!res.writableEnded) res.end();
+  } catch (err: any) {
+    const isQuota =
+      err?.message === "QUOTA_EXHAUSTED" ||
+      err?.classified?.type === GeminiErrorType.QUOTA_EXCEEDED ||
+      err?.classified?.type === GeminiErrorType.RATE_LIMIT;
+
+    if (isQuota) {
+      sendEvent("error", {
+        success: false,
+        status: 429,
+        errorType: "QUOTA_EXCEEDED",
+        error: "Quota AI sedang habis. Coba lagi nanti.",
+        detail: "Semua model AI saat ini mencapai batas penggunaan.",
+      });
+    } else {
+      const classified = err?.classified || classifyGeminiError(err);
+      sendEvent("error", {
+        success: false,
+        status: classified.statusCode || 500,
+        errorType: classified.type,
+        error: classified.message || "Terjadi kesalahan pada AI engine.",
+        detail: classified.detail || undefined,
+      });
+    }
+    if (!res.writableEnded) res.end();
+  }
+});
+
+// Silent Dual-Stage Background Auto-Verification (reuses parallel pre-fired DeepSeek job when available!)
+app.post("/api/cerdas-cermat/verify", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  const { question, mode = "AUTO", fastAnswer = "", verifyJobId } = req.body || {};
+
+  if (typeof question !== "string" || question.trim().length === 0) {
+    return res.status(400).json({ success: false, error: "Pertanyaan tidak boleh kosong." });
+  }
+  if (!isBangunWebAvailable()) {
+    return res.status(503).json({ success: false, error: "DeepSeek verifier tidak tersedia." });
+  }
+
+  const cleanQuestion = question.trim();
+  const cleanFast = String(fastAnswer || "").trim();
+
+  const preFiredPromise = consumePreFiredVerification(typeof verifyJobId === "string" ? verifyJobId : undefined);
+  const dsResult = preFiredPromise
+    ? await preFiredPromise
+    : await queryBangunWebDeepSeek({
+        question: cleanQuestion,
+        mode: typeof mode === "string" ? mode : "AUTO",
+        timeoutMs: 7500,
+        maxRetries: 0,
+        promptVariant: "optimized",
+        reasoningEffort: "none",
+      });
+
+  if (!dsResult.success || !dsResult.answer || dsResult.answer.trim().length === 0) {
+    return res.status(502).json({
+      success: false,
+      error: dsResult.error || "Gagal memverifikasi jawaban dengan DeepSeek.",
+    });
+  }
+
+  const dsAnswer = dsResult.answer.trim();
+  const agreed = cleanFast.length > 0 ? areQuizAnswersEquivalent(cleanFast, dsAnswer, cleanQuestion) : false;
+
+  if (agreed || cleanFast.length === 0) {
+    return res.json({
+      success: true,
+      data: {
+        agreed,
+        consensusStatus: agreed ? "AGREED" : null,
+        consensusProviders: agreed ? ["GROQ", "DEEPSEEK V4.1 FLASH"] : undefined,
+        verifiedAnswer: dsAnswer,
+        explanation: dsResult.explanation ?? "",
+        category: dsResult.category || "FAKTUAL",
+        detectedType: dsResult.detectedType || "FAKTUAL",
+        confidence: typeof dsResult.confidence === "number" ? dsResult.confidence : 97,
+        engine: "DEEPSEEK",
+        modelUsed: dsResult.model,
+        providerDisplay: "DEEPSEEK V4.1 FLASH",
+        providerLatencyMs: dsResult.latencyMs,
+        ...(dsResult.promptTokens !== undefined ? { promptTokens: dsResult.promptTokens } : {}),
+        ...(dsResult.completionTokens !== undefined ? { completionTokens: dsResult.completionTokens } : {}),
+        ...(dsResult.totalTokens !== undefined ? { totalTokens: dsResult.totalTokens } : {}),
+      },
+    });
+  }
+
+  // Disagreement between GROQ (Candidate A) and DEEPSEEK (Candidate B):
+  // Invoke 3rd-Judge Tie-Breaker (optional Wikipedia snippet + Gemini Flash)
+  let consensusStatus: "TIE_BROKEN" | "SPLIT" = "SPLIT";
+  let consensusProviders: string[] = [];
+  let winnerAnswer = dsAnswer;
+  let winnerEngine: "GROQ" | "DEEPSEEK" = "DEEPSEEK";
+  let winnerModel = dsResult.model;
+  let winnerProviderDisplay = "DEEPSEEK V4.1 FLASH";
+  let alternativeAnswer = cleanFast;
+  let alternativeProvider = "GROQ";
+  let judgeProvider: string | undefined = undefined;
+  let judgeExplanation = dsResult.explanation ?? "";
+  let wikiResults: TavilySearchResultItem[] | undefined = undefined;
+  let wikiSearchEngineUsed: "WIKIPEDIA" | "NONE" = "NONE";
+
+  try {
+    let wikiContext = "";
+    if (shouldAttemptWikiLookup(cleanQuestion)) {
+      const wikiRes = await executeWikiSearch(cleanQuestion, { timeoutMs: 1400 });
+      if (wikiRes.success && wikiRes.results.length > 0) {
+        wikiResults = wikiRes.results;
+        wikiSearchEngineUsed = "WIKIPEDIA";
+        wikiContext = wikiRes.formattedContext;
+      }
+    }
+
+    const judgePrompt = `Kamu adalah Juri Independen ke-3 untuk Cerdas Cermat Indonesia.
+Dua AI memberikan jawaban berbeda untuk pertanyaan berikut:
+Pertanyaan: "${cleanQuestion}"
+Kandidat A (GROQ): "${cleanFast}"
+Kandidat B (DEEPSEEK): "${dsAnswer}"${wikiContext ? `\n\n${wikiContext}` : ""}
+
+Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), atau "NEITHER" jika keduanya salah. Kembalikan JSON {"winner":"A|B|NEITHER","bestAnswer":"<jawaban>","reason":"<alasan singkat>"}.`;
+
+    let rawJudge: any = null;
+    if (process.env.GEMINI_API_KEY) {
+      const ai = getGenAI();
+      for (const judgeModel of [PRIMARY_MODEL, ...FALLBACK_MODELS]) {
+        try {
+          const judgeCall = ai.models.generateContent({
+            model: judgeModel,
+            contents: [judgePrompt],
+            config: {
+              temperature: 0.1,
+              maxOutputTokens: 160,
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  winner: { type: Type.STRING },
+                  bestAnswer: { type: Type.STRING },
+                  reason: { type: Type.STRING },
+                },
+                required: ["winner", "bestAnswer", "reason"],
+              },
+            },
+          });
+          const timeoutPromise = new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Judge timeout")), 2000)
+          );
+          const judgeRes = await Promise.race([judgeCall.catch(() => null), timeoutPromise]);
+          if (judgeRes?.text) {
+            rawJudge = JSON.parse(judgeRes.text);
+            judgeProvider = "GEMINI FLASH";
+            break;
+          }
+        } catch {
+          // Try next Gemini model
+        }
+      }
+    }
+
+    // Failover to independent GPT-OSS-120B judge when Gemini models return 503/timeout
+    if (!rawJudge) {
+      const groqClient = getGroqClient();
+      if (groqClient) {
+        try {
+          const judgeCompletion = await groqClient.chat.completions.create(
+            {
+              model: "openai/gpt-oss-120b",
+              messages: [{ role: "user", content: judgePrompt }],
+              temperature: 0.1,
+              max_completion_tokens: 220,
+              reasoning_effort: "low",
+            } as any,
+            { timeout: 2200, maxRetries: 0 }
+          );
+          const rawText = judgeCompletion?.choices?.[0]?.message?.content || "";
+          const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            rawJudge = JSON.parse(jsonMatch[0]);
+            judgeProvider = "GPT-OSS 120B";
+          }
+        } catch {
+          // Keep SPLIT if fallback judge fails
+        }
+      }
+    }
+
+    if (rawJudge && typeof rawJudge === "object" && judgeProvider) {
+      const w = String(rawJudge.winner || "").trim().toUpperCase();
+      const jBest = String(rawJudge.bestAnswer || "").trim();
+      const jReason = String(rawJudge.reason || "").trim();
+
+      const picksA =
+        w === "A" ||
+        (jBest.length > 0 && areQuizAnswersEquivalent(jBest, cleanFast) && !areQuizAnswersEquivalent(jBest, dsAnswer));
+      const picksB =
+        w === "B" ||
+        (jBest.length > 0 && areQuizAnswersEquivalent(jBest, dsAnswer) && !areQuizAnswersEquivalent(jBest, cleanFast));
+
+      if (picksA) {
+        consensusStatus = "TIE_BROKEN";
+        consensusProviders = ["GROQ", judgeProvider];
+        winnerAnswer = cleanFast;
+        winnerEngine = "GROQ";
+        winnerModel = "groq-consensus";
+        winnerProviderDisplay = `GROQ + JURI ${judgeProvider}`;
+        alternativeAnswer = dsAnswer;
+        alternativeProvider = "DEEPSEEK V4.1 FLASH";
+        if (jReason) judgeExplanation = jReason;
+      } else if (picksB) {
+        consensusStatus = "TIE_BROKEN";
+        consensusProviders = ["DEEPSEEK V4.1 FLASH", judgeProvider];
+        winnerAnswer = dsAnswer;
+        winnerEngine = "DEEPSEEK";
+        winnerModel = dsResult.model;
+        winnerProviderDisplay = "DEEPSEEK V4.1 FLASH";
+        alternativeAnswer = cleanFast;
+        alternativeProvider = "GROQ";
+        if (jReason) judgeExplanation = jReason;
+      } else {
+        consensusStatus = "SPLIT";
+        if (jReason) judgeExplanation = jReason;
+      }
+    }
+  } catch (judgeErr: any) {
+    console.warn(`[CONSENSUS JUDGE] Tie-breaker skipped/timed out: ${judgeErr?.message}`);
+  }
+
+  return res.json({
+    success: true,
+    data: {
+      agreed: false,
+      consensusStatus,
+      consensusProviders,
+      winnerEngine,
+      verifiedAnswer: winnerAnswer,
+      alternativeAnswer,
+      alternativeProvider,
+      ...(judgeProvider ? { judgeProvider } : {}),
+      explanation: judgeExplanation,
+      category: dsResult.category || "FAKTUAL",
+      detectedType: dsResult.detectedType || "FAKTUAL",
+      confidence: typeof dsResult.confidence === "number" ? dsResult.confidence : 95,
+      engine: winnerEngine,
+      modelUsed: winnerModel,
+      providerDisplay: winnerProviderDisplay,
+      providerLatencyMs: dsResult.latencyMs,
+      ...(wikiResults ? { webSearchResults: wikiResults, searchEngineUsed: wikiSearchEngineUsed } : {}),
+      ...(dsResult.promptTokens !== undefined ? { promptTokens: dsResult.promptTokens } : {}),
+      ...(dsResult.completionTokens !== undefined ? { completionTokens: dsResult.completionTokens } : {}),
+      ...(dsResult.totalTokens !== undefined ? { totalTokens: dsResult.totalTokens } : {}),
+    },
+  });
+});
+
+// Helper: Quick Gemini Flash candidate query for Dual-AI fallback when Groq or DeepSeek fails
+async function queryGeminiDuelFallback(cleanQuestion: string, mode: string): Promise<{
+  answer: string;
+  explanation: string;
+  category: string;
+  confidence: number;
+  modelUsed: string;
+  latencyMs: number;
+} | null> {
+  if (!process.env.GEMINI_API_KEY) return null;
+  const startedAt = Date.now();
+  const ai = getGenAI();
+  const prompt = `Kamu adalah mesin penjawab Cerdas Cermat Indonesia. Jawab pertanyaan berikut secara TEPAT, SINGKAT, dan AKURAT (tanpa basa-basi).
+Mode: ${mode}
+Pertanyaan: "${cleanQuestion}"
+Kembalikan JSON valid: {"answer":"<jawaban singkat tepat>","explanation":"<penjelasan 1 kalimat singkat>","category":"<kategori>","confidence":95}`;
+
+  for (const model of [PRIMARY_MODEL, ...FALLBACK_MODELS]) {
+    try {
+      const call = ai.models.generateContent({
+        model,
+        contents: [prompt],
+        config: {
+          temperature: 0.1,
+          maxOutputTokens: 200,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              answer: { type: Type.STRING },
+              explanation: { type: Type.STRING },
+              category: { type: Type.STRING },
+              confidence: { type: Type.NUMBER },
+            },
+            required: ["answer", "explanation", "category", "confidence"],
+          },
+        },
+      });
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Gemini duel fallback timeout")), 3500)
+      );
+      const res = await Promise.race([call.catch(() => null), timeoutPromise]);
+      if (res?.text) {
+        const parsed = JSON.parse(res.text);
+        const ans = String(parsed?.answer || "").trim();
+        if (ans) {
+          return {
+            answer: ans,
+            explanation: String(parsed?.explanation || "").trim(),
+            category: String(parsed?.category || "FAKTUAL").trim() || "FAKTUAL",
+            confidence: typeof parsed?.confidence === "number" ? parsed.confidence : 92,
+            modelUsed: model,
+            latencyMs: Date.now() - startedAt,
+          };
+        }
+      }
+    } catch {
+      // Try next Gemini model
+    }
+  }
+  return null;
+}
+
+// Mode Adu 2 AI Paralel (Anti-Salah / Dual-Check):
+// Menjalankan Groq dan DeepSeek V4.1 Flash secara paralel lalu membandingkan hasilnya.
+app.post("/api/cerdas-cermat/duel", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  const startTime = Date.now();
+  const { question, mode = "AUTO", image } = req.body || {};
+
+  const hasQuestion = typeof question === "string" && question.trim().length > 0;
+  const parsedImage = parseImageData(image);
+
+  if (!hasQuestion && !parsedImage) {
+    return res.status(400).json({
+      success: false,
+      errorType: "INVALID_REQUEST",
+      error: "Pertanyaan tidak boleh kosong.",
+    });
+  }
+
+  // Image queries still route through Multimodal Vision cascade cleanly
+  if (parsedImage) {
+    try {
+      const visionResult = await processCerdasCermatQuery({
+        question: hasQuestion ? question.trim() : "",
+        mode: typeof mode === "string" ? mode : "AUTO",
+        image: parsedImage,
+        getGenAI,
+      });
+      return res.json({
+        success: true,
+        data: {
+          ...visionResult,
+          duelMode: false,
+          agreed: false,
+          consensusStatus: null,
+        },
+      });
+    } catch (err: any) {
+      const classified = err?.classified || classifyGeminiError(err);
+      return res.status(classified.statusCode || 500).json({
+        success: false,
+        errorType: classified.type,
+        error: classified.message || "Gagal memproses gambar.",
+      });
+    }
+  }
+
+  const rawQuestion = question.trim();
+  const selectedMode = typeof mode === "string" ? mode : "AUTO";
+
+  // 1. Instant fast-typing / reverse-word challenge shortcut
+  const challenge = detectChatChallenge(rawQuestion);
+  if (challenge) {
+    const latencyMs = Math.max(1, Date.now() - startTime);
+    return res.json({
+      success: true,
+      data: {
+        question: rawQuestion,
+        answer: challenge.exactAnswer,
+        explanation: challenge.explanation,
+        category: challenge.category,
+        mode: selectedMode,
+        detectedType: challenge.category,
+        confidence: challenge.confidence,
+        engine: "LOCAL",
+        modelUsed: "chat-challenge-detector",
+        providerDisplay: "LOCAL DETECTOR",
+        latencyMs,
+        providerLatencyMs: latencyMs,
+        timestamp: new Date().toISOString(),
+        duelMode: true,
+        agreed: true,
+        consensusStatus: "AGREED",
+        consensusProviders: ["LOCAL DETECTOR"],
+        duelCandidates: [
+          {
+            id: "A",
+            engine: "LOCAL",
+            providerDisplay: "DETEKTOR KETIK",
+            modelUsed: "chat-challenge-detector",
+            answer: challenge.exactAnswer,
+            explanation: challenge.explanation,
+            latencyMs,
+            confidence: 100,
+            agreed: true,
+          },
+        ],
+      },
+    });
+  }
+
+  const norm = normalizeDiscordInput(rawQuestion);
+  const cleanQuestion = (norm.normalizedQuery || rawQuestion).trim();
+
+  // 1b. Instant deterministic local solver / knowledge bank / learned cache fast-path (0-2ms, zero answer-flip)
+  try {
+    const localFast = await tryLocalCerdasCermatFast(rawQuestion, selectedMode);
+    if (
+      localFast &&
+      localFast.answer &&
+      !isGenuineUncertainty(localFast.answer) &&
+      (localFast.knowledgeGapStatus === "SOLVED_LOCALLY" || localFast.cached)
+    ) {
+      const latencyMs = Math.max(1, Date.now() - startTime);
+      const localProviderLabel =
+        localFast.engine === "LOCAL"
+          ? "LOCAL DETERMINISTIK"
+          : localFast.providerDisplay || `${localFast.engine} (CACHE)`;
+      return res.json({
+        success: true,
+        data: {
+          ...localFast,
+          question: rawQuestion,
+          latencyMs,
+          providerLatencyMs: localFast.providerLatencyMs ?? latencyMs,
+          duelMode: true,
+          agreed: true,
+          consensusStatus: "AGREED",
+          consensusProviders: [localProviderLabel],
+          duelCandidates: [
+            {
+              id: "A",
+              engine: localFast.engine,
+              providerDisplay: localProviderLabel,
+              modelUsed: localFast.modelUsed,
+              answer: localFast.answer,
+              explanation: localFast.explanation || "",
+              latencyMs,
+              confidence: localFast.confidence ?? 100,
+              agreed: true,
+            },
+          ],
+        },
+      });
+    }
+  } catch {
+    // Fall through cleanly to parallel Groq + DeepSeek duel
+  }
+  const questionIR = parseUniversalQuestionIR(cleanQuestion);
+  const parsedOpts = parseOptionsFromQuestion(cleanQuestion);
+  const trapCheck = detectTrapQuestion(cleanQuestion);
+
+  const normalizeCandidateAnswer = (rawAns: string): string => {
+    let ans = String(rawAns || "").trim();
+    if (!ans) return "";
+    if (isGenuineUncertainty(ans)) {
+      return "TIDAK PASTI";
+    }
+    if (parsedOpts.size >= 2) {
+      ans = normalizeMultipleChoiceAnswer(ans, cleanQuestion);
+    } else {
+      ans = enforceRequestedTargetUnit(ans, cleanQuestion).answer;
+    }
+    const sanitized = sanitizeFinalAnswer(ans);
+    if (!sanitized && isGenuineUncertainty(ans)) {
+      return "TIDAK PASTI";
+    }
+    return sanitized;
+  };
+
+  const localRagContext = retrieveLocalContext(cleanQuestion) || "";
+  const upperDuelMode = selectedMode.toUpperCase();
+  const isRiddleDuel = upperDuelMode === "TEBAK-TEBAKAN" || isRiddleQuestion(cleanQuestion);
+  const isLyricsDuel =
+    upperDuelMode === "TEBAK LIRIK" ||
+    /\b(lanjutkan\s+lirik|lirik\s+lagu|judul\s+lagu\s+dari|siapa\s+penyanyi\s+lagu)\b/i.test(cleanQuestion);
+  const isFreshDuel = !isRiddleDuel && !isLyricsDuel && isFreshnessQuery(cleanQuestion);
+
+  // Start optional Wikipedia lookup in parallel (used proactively if fast, and as tie-breaker fallback)
+  const wikiPromise = shouldAttemptWikiLookup(cleanQuestion)
+    ? executeWikiSearch(cleanQuestion, { timeoutMs: 1100 }).catch(() => null)
+    : Promise.resolve(null);
+
+  // Start live web search when query is a riddle, lyrics lookup, or live/freshness fact
+  const liveWebPromise = isRiddleDuel
+    ? searchWebForUnseenRiddle(cleanQuestion, { timeoutMs: 3200 }).catch(() => null)
+    : isLyricsDuel
+    ? searchWebContextForQuery(cleanQuestion, { intent: "LYRICS", timeoutMs: 2600 }).catch(() => null)
+    : isFreshDuel
+    ? searchWebContextForQuery(cleanQuestion, { intent: "FRESHNESS", timeoutMs: 2600 }).catch(() => null)
+    : Promise.resolve(null);
+
+  type RawDuelSlot = {
+    engine: "GROQ" | "DEEPSEEK" | "GEMINI";
+    providerDisplay: string;
+    modelUsed: string;
+    answer: string;
+    explanation: string;
+    category: string;
+    detectedType: string;
+    confidence: number;
+    latencyMs: number;
+    promptTokens?: number;
+    completionTokens?: number;
+    totalTokens?: number;
+  };
+
+  // Only pre-await live web search when query is a riddle, lyrics lookup, or live/freshness fact
+  const liveWebRes = await liveWebPromise;
+
+  const contextParts: string[] = [];
+  if (localRagContext) contextParts.push(localRagContext);
+  if (liveWebRes?.success && liveWebRes.formattedContext) contextParts.push(liveWebRes.formattedContext);
+  const sharedDuelContext = contextParts.join("\n\n").trim();
+
+  const groqPromise: Promise<RawDuelSlot | null> = isGroqAvailable()
+    ? (async () => {
+        const t0 = Date.now();
+        try {
+          const gRes = await processGroqQuery({
+            question: cleanQuestion,
+            mode: selectedMode,
+            retrievedContext: sharedDuelContext,
+            questionIR,
+            maxTimeoutMs: 2800,
+          });
+          const cleaned = normalizeCandidateAnswer(gRes.answer);
+          if (!cleaned) return null;
+          return {
+            engine: "GROQ",
+            providerDisplay: "GROQ",
+            modelUsed: gRes.modelUsed,
+            answer: cleaned,
+            explanation: gRes.explanation || "",
+            category: gRes.category || "FAKTUAL",
+            detectedType: gRes.detectedType || "FAKTUAL",
+            confidence: gRes.confidence ?? 95,
+            latencyMs: Date.now() - t0,
+            promptTokens: gRes.promptTokens,
+            completionTokens: gRes.completionTokens,
+            totalTokens: gRes.totalTokens,
+          };
+        } catch {
+          return null;
+        }
+      })()
+    : Promise.resolve(null);
+
+  const deepSeekPromise: Promise<RawDuelSlot | null> = isBangunWebAvailable()
+    ? (async () => {
+        const dsRes = await queryBangunWebDeepSeek({
+          question: cleanQuestion,
+          mode: selectedMode,
+          retrievedContext: sharedDuelContext || undefined,
+          timeoutMs: 6500,
+          maxRetries: 0,
+          maxTokens: computeDeepSeekMaxTokens(cleanQuestion, selectedMode, parsedOpts.size >= 2),
+          promptVariant: "optimized",
+          reasoningEffort: "none",
+        });
+        let rawAns = dsRes.success ? dsRes.answer : "";
+        if ((!rawAns || isGenuineUncertainty(rawAns)) && liveWebRes?.directAnswer) {
+          rawAns = liveWebRes.directAnswer;
+        }
+        if (!rawAns) return null;
+        const cleaned = normalizeCandidateAnswer(rawAns);
+        if (!cleaned) return null;
+        return {
+          engine: "DEEPSEEK",
+          providerDisplay: "DEEPSEEK V4.1 FLASH",
+          modelUsed: dsRes.model,
+          answer: cleaned,
+          explanation: dsRes.explanation || "",
+          category: dsRes.category || (isRiddleDuel ? "TEBAK-TEBAKAN" : isLyricsDuel ? "TEBAK LIRIK" : "FAKTUAL"),
+          detectedType: dsRes.detectedType || (isRiddleDuel ? "TEBAK-TEBAKAN" : isLyricsDuel ? "TEBAK LIRIK" : "FAKTUAL"),
+          confidence: typeof dsRes.confidence === "number" ? dsRes.confidence : 95,
+          latencyMs: dsRes.latencyMs + (liveWebRes?.latencyMs || 0),
+          promptTokens: dsRes.promptTokens,
+          completionTokens: dsRes.completionTokens,
+          totalTokens: dsRes.totalTokens,
+        };
+      })()
+    : Promise.resolve(null);
+
+  const [groqSlotInitial, deepSeekSlotInitial] = await Promise.all([groqPromise, deepSeekPromise]);
+
+  let slotA: RawDuelSlot | null = groqSlotInitial;
+  let slotB: RawDuelSlot | null = deepSeekSlotInitial;
+
+  // Fallback to Gemini Flash if one of Groq / DeepSeek failed, isn't configured,
+  // or if both only returned "TIDAK PASTI" (e.g. trick premise where Gemini may give a concrete riddle answer like "Nol").
+  const bothUncertain =
+    Boolean(slotA && slotB) &&
+    isGenuineUncertainty(slotA!.answer) &&
+    isGenuineUncertainty(slotB!.answer);
+
+  if (!slotA || !slotB || bothUncertain) {
+    const gemRes = await queryGeminiDuelFallback(cleanQuestion, selectedMode);
+    if (gemRes) {
+      const cleanedGem = normalizeCandidateAnswer(gemRes.answer);
+      if (cleanedGem) {
+        const gemSlot: RawDuelSlot = {
+          engine: "GEMINI",
+          providerDisplay: "GEMINI FLASH",
+          modelUsed: gemRes.modelUsed,
+          answer: cleanedGem,
+          explanation: gemRes.explanation,
+          category: gemRes.category,
+          detectedType: parsedOpts.size >= 2 ? "PILIHAN GANDA" : "FAKTUAL",
+          confidence: gemRes.confidence,
+          latencyMs: gemRes.latencyMs,
+        };
+        if (!slotA) {
+          slotA = gemSlot;
+        } else if (!slotB) {
+          slotB = gemSlot;
+        } else if (bothUncertain && !isGenuineUncertainty(cleanedGem)) {
+          // Replace slotA with concrete Gemini answer so user can compare concrete vs TIDAK PASTI
+          slotA = gemSlot;
+        }
+      }
+    }
+  }
+
+  const validSlots = [slotA, slotB].filter((s): s is RawDuelSlot => Boolean(s));
+  if (validSlots.length === 0) {
+    return res.status(502).json({
+      success: false,
+      errorType: "EXTERNAL_FAILURE",
+      error: "Kedua mesin AI gagal merespons. Coba kirim ulang pertanyaan.",
+    });
+  }
+
+  // Only 1 engine survived
+  if (validSlots.length === 1) {
+    const only = validSlots[0];
+    const totalLatencyMs = Date.now() - startTime;
+    const onlyUncertain = isGenuineUncertainty(only.answer);
+    return res.json({
+      success: true,
+      data: {
+        question: rawQuestion,
+        answer: onlyUncertain ? "" : only.answer,
+        explanation: only.explanation,
+        category: only.category,
+        mode: selectedMode,
+        detectedType: only.detectedType,
+        confidence: only.confidence,
+        engine: only.engine,
+        modelUsed: only.modelUsed,
+        providerDisplay: only.providerDisplay,
+        latencyMs: totalLatencyMs,
+        providerLatencyMs: only.latencyMs,
+        promptTokens: only.promptTokens,
+        completionTokens: only.completionTokens,
+        totalTokens: only.totalTokens,
+        timestamp: new Date().toISOString(),
+        isTrapQuestion: trapCheck.isTrap,
+        trapWarning: trapCheck.warningTitle
+          ? `${trapCheck.warningTitle}: ${trapCheck.warningDetail || ""}`.trim()
+          : undefined,
+        duelMode: true,
+        agreed: false,
+        consensusStatus: null,
+        duelCandidates: [
+          {
+            id: "A",
+            engine: only.engine,
+            providerDisplay: only.providerDisplay,
+            modelUsed: only.modelUsed,
+            answer: only.answer,
+            explanation: only.explanation,
+            latencyMs: only.latencyMs,
+            confidence: only.confidence,
+            agreed: false,
+            promptTokens: only.promptTokens,
+            completionTokens: only.completionTokens,
+            totalTokens: only.totalTokens,
+          },
+        ],
+      },
+    });
+  }
+
+  const candA = validSlots[0];
+  const candB = validSlots[1];
+  const hasUncertainCand = isGenuineUncertainty(candA.answer) || isGenuineUncertainty(candB.answer);
+  const sameNumberWithQuestionNoun = (a: string, b: string, q: string): boolean => {
+    const mA = a.trim().match(/^(\d+(?:[.,]\d+)?)(?:\s+([a-zA-Z]+))?$/);
+    const mB = b.trim().match(/^(\d+(?:[.,]\d+)?)(?:\s+([a-zA-Z]+))?$/);
+    if (!mA || !mB) return false;
+    if (mA[1].replace(",", ".") !== mB[1].replace(",", ".")) return false;
+    if (mA[2] && mB[2]) return mA[2].toLowerCase() === mB[2].toLowerCase();
+    const extraWord = (mA[2] || mB[2] || "").toLowerCase();
+    return Boolean(extraWord) && q.toLowerCase().includes(extraWord);
+  };
+  const agreed =
+    !hasUncertainCand &&
+    (areQuizAnswersEquivalent(candA.answer, candB.answer) ||
+      sameNumberWithQuestionNoun(candA.answer, candB.answer, cleanQuestion));
+
+  const sumDefined = (a?: number, b?: number): number | undefined => {
+    if (typeof a === "number" && typeof b === "number") return a + b;
+    if (typeof a === "number") return a;
+    if (typeof b === "number") return b;
+    return undefined;
+  };
+  const combinedPromptTokens = sumDefined(candA.promptTokens, candB.promptTokens);
+  const combinedCompletionTokens = sumDefined(candA.completionTokens, candB.completionTokens);
+  const combinedTotalTokens = sumDefined(candA.totalTokens, candB.totalTokens);
+
+  if (agreed) {
+    // Pick the richer formatted answer if equivalent (e.g., "B. Merkurius" over "B" or "6 hari" over "6")
+    const preferB =
+      candB.answer.length > candA.answer.length ||
+      (candB.engine === "DEEPSEEK" && candB.answer.length >= candA.answer.length);
+    const chosen = preferB ? candB : candA;
+    const totalLatencyMs = Date.now() - startTime;
+
+    return res.json({
+      success: true,
+      data: {
+        question: rawQuestion,
+        answer: chosen.answer,
+        explanation: chosen.explanation || candA.explanation || candB.explanation,
+        category: chosen.category,
+        mode: selectedMode,
+        detectedType: chosen.detectedType,
+        confidence: Math.max(candA.confidence, candB.confidence),
+        engine: chosen.engine,
+        modelUsed: chosen.modelUsed,
+        providerDisplay: `${candA.providerDisplay} + ${candB.providerDisplay}`,
+        latencyMs: totalLatencyMs,
+        providerLatencyMs: Math.max(candA.latencyMs, candB.latencyMs),
+        promptTokens: combinedPromptTokens,
+        completionTokens: combinedCompletionTokens,
+        totalTokens: combinedTotalTokens,
+        timestamp: new Date().toISOString(),
+        isTrapQuestion: trapCheck.isTrap,
+        trapWarning: trapCheck.warningTitle
+          ? `${trapCheck.warningTitle}: ${trapCheck.warningDetail || ""}`.trim()
+          : undefined,
+        duelMode: true,
+        agreed: true,
+        consensusStatus: "AGREED",
+        consensusProviders: [candA.providerDisplay, candB.providerDisplay],
+        ...(liveWebRes?.success && liveWebRes.results.length > 0
+          ? { webSearchResults: liveWebRes.results, searchEngineUsed: liveWebRes.searchEngineUsed }
+          : {}),
+        duelCandidates: [
+          {
+            id: "A",
+            engine: candA.engine,
+            providerDisplay: candA.providerDisplay,
+            modelUsed: candA.modelUsed,
+            answer: candA.answer,
+            explanation: candA.explanation,
+            latencyMs: candA.latencyMs,
+            confidence: candA.confidence,
+            agreed: true,
+            promptTokens: candA.promptTokens,
+            completionTokens: candA.completionTokens,
+            totalTokens: candA.totalTokens,
+          },
+          {
+            id: "B",
+            engine: candB.engine,
+            providerDisplay: candB.providerDisplay,
+            modelUsed: candB.modelUsed,
+            answer: candB.answer,
+            explanation: candB.explanation,
+            latencyMs: candB.latencyMs,
+            confidence: candB.confidence,
+            agreed: true,
+            promptTokens: candB.promptTokens,
+            completionTokens: candB.completionTokens,
+            totalTokens: candB.totalTokens,
+          },
+        ],
+      },
+    });
+  }
+
+  // Disagreement! Run fast 3rd-Judge Tie-Breaker using any unused engine + Wikipedia context
+  const bothFinalUncertain =
+    isGenuineUncertainty(candA.answer) && isGenuineUncertainty(candB.answer);
+  let consensusStatus: "TIE_BROKEN" | "SPLIT" = "SPLIT";
+  let consensusProviders: string[] = [];
+  let winnerSlot: RawDuelSlot =
+    !isGenuineUncertainty(candA.answer) && isGenuineUncertainty(candB.answer) ? candA : candB;
+  let loserSlot: RawDuelSlot = winnerSlot === candA ? candB : candA;
+  let judgeProvider: string | undefined = undefined;
+  let judgeReason = "";
+  let wikiResults: TavilySearchResultItem[] | undefined = undefined;
+  let wikiSearchEngineUsed: "WIKIPEDIA" | "NONE" = "NONE";
+
+  if (!bothFinalUncertain) try {
+    const wikiRes = await wikiPromise;
+    let wikiContext = "";
+    if (wikiRes && wikiRes.success && wikiRes.results.length > 0) {
+      wikiResults = wikiRes.results;
+      wikiSearchEngineUsed = "WIKIPEDIA";
+      wikiContext = wikiRes.formattedContext;
+    }
+
+    const judgePrompt = `Kamu adalah Juri Independen ke-3 untuk Cerdas Cermat Indonesia.
+Dua AI memberikan jawaban berbeda untuk pertanyaan berikut:
+Pertanyaan: "${cleanQuestion}"
+Kandidat A (${candA.providerDisplay}): "${candA.answer}"
+Kandidat B (${candB.providerDisplay}): "${candB.answer}"${wikiContext ? `\n\n${wikiContext}` : ""}
+
+Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), atau "NEITHER" jika keduanya salah. Abaikan kutipan Wikipedia jika topiknya tidak relevan dengan pertanyaan. Kembalikan JSON {"winner":"A|B|NEITHER","bestAnswer":"<jawaban>","reason":"<alasan singkat>"}.`;
+
+    let rawJudge: any = null;
+    const judgeTasks: Promise<{ parsed: any; provider: string }>[] = [];
+    const canUseGeminiJudge =
+      Boolean(process.env.GEMINI_API_KEY) &&
+      candA.engine !== "GEMINI" &&
+      candB.engine !== "GEMINI";
+
+    if (canUseGeminiJudge) {
+      judgeTasks.push(
+        (async () => {
+          const ai = getGenAI();
+          const judgeCall = ai.models.generateContent({
+            model: PRIMARY_MODEL,
+            contents: [judgePrompt],
+            config: {
+              temperature: 0.1,
+              maxOutputTokens: 160,
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  winner: { type: Type.STRING },
+                  bestAnswer: { type: Type.STRING },
+                  reason: { type: Type.STRING },
+                },
+                required: ["winner", "bestAnswer", "reason"],
+              },
+            },
+          });
+          const timeoutPromise = new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Duel judge timeout")), 1800)
+          );
+          const judgeRes = await Promise.race([judgeCall, timeoutPromise]);
+          if (!judgeRes?.text) throw new Error("Empty Gemini judge output");
+          return { parsed: JSON.parse(judgeRes.text), provider: "GEMINI FLASH" };
+        })()
+      );
+    }
+
+    const groqClient = getGroqClient();
+    if (groqClient) {
+      judgeTasks.push(
+        (async () => {
+          const judgeCompletion = await groqClient.chat.completions.create(
+            {
+              model: "openai/gpt-oss-120b",
+              messages: [{ role: "user", content: judgePrompt }],
+              temperature: 0.1,
+              max_completion_tokens: 200,
+              reasoning_effort: "low",
+            } as any,
+            { timeout: 1800, maxRetries: 0 }
+          );
+          const rawText = judgeCompletion?.choices?.[0]?.message?.content || "";
+          const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+          if (!jsonMatch) throw new Error("Empty GPT-OSS judge JSON");
+          return { parsed: JSON.parse(jsonMatch[0]), provider: "GPT-OSS 120B" };
+        })()
+      );
+    }
+
+    if (judgeTasks.length > 0) {
+      try {
+        const fastWinner = await Promise.any(judgeTasks);
+        rawJudge = fastWinner.parsed;
+        judgeProvider = fastWinner.provider;
+      } catch {
+        // Keep SPLIT cleanly if all judges fail/timeout
+      }
+    }
+
+    if (rawJudge && typeof rawJudge === "object" && judgeProvider) {
+      const w = String(rawJudge.winner || "").trim().toUpperCase();
+      const jBest = String(rawJudge.bestAnswer || "").trim();
+      judgeReason = String(rawJudge.reason || "").trim();
+
+      const picksA =
+        w === "A" ||
+        (jBest.length > 0 &&
+          areQuizAnswersEquivalent(jBest, candA.answer) &&
+          !areQuizAnswersEquivalent(jBest, candB.answer));
+      const picksB =
+        w === "B" ||
+        (jBest.length > 0 &&
+          areQuizAnswersEquivalent(jBest, candB.answer) &&
+          !areQuizAnswersEquivalent(jBest, candA.answer));
+
+      if (picksA) {
+        consensusStatus = "TIE_BROKEN";
+        consensusProviders = [candA.providerDisplay, judgeProvider];
+        winnerSlot = candA;
+        loserSlot = candB;
+      } else if (picksB) {
+        consensusStatus = "TIE_BROKEN";
+        consensusProviders = [candB.providerDisplay, judgeProvider];
+        winnerSlot = candB;
+        loserSlot = candA;
+      }
+    }
+  } catch {
+    // Keep SPLIT cleanly
+  }
+
+  const totalLatencyMs = Date.now() - startTime;
+  const winnerId: "A" | "B" = winnerSlot === candA ? "A" : "B";
+  const finalPrimaryAnswer = isGenuineUncertainty(winnerSlot.answer) ? "" : winnerSlot.answer;
+
+  return res.json({
+    success: true,
+    data: {
+      question: rawQuestion,
+      answer: finalPrimaryAnswer,
+      explanation: judgeReason || winnerSlot.explanation || loserSlot.explanation || trapCheck.warningDetail || "",
+      category: winnerSlot.category || "FAKTUAL",
+      mode: selectedMode,
+      detectedType: winnerSlot.detectedType || "FAKTUAL",
+      confidence: winnerSlot.confidence,
+      engine: winnerSlot.engine,
+      modelUsed: winnerSlot.modelUsed,
+      providerDisplay: winnerSlot.providerDisplay,
+      latencyMs: totalLatencyMs,
+      providerLatencyMs: Math.max(candA.latencyMs, candB.latencyMs),
+      promptTokens: combinedPromptTokens,
+      completionTokens: combinedCompletionTokens,
+      totalTokens: combinedTotalTokens,
+      timestamp: new Date().toISOString(),
+      isTrapQuestion: trapCheck.isTrap,
+      trapWarning: trapCheck.warningTitle
+        ? `${trapCheck.warningTitle}: ${trapCheck.warningDetail || ""}`.trim()
+        : undefined,
+      duelMode: true,
+      agreed: false,
+      consensusStatus,
+      consensusProviders,
+      alternativeAnswer: loserSlot.answer,
+      alternativeProvider: loserSlot.providerDisplay,
+      ...(judgeProvider ? { judgeProvider } : {}),
+      ...(wikiResults ? { webSearchResults: wikiResults, searchEngineUsed: wikiSearchEngineUsed } : {}),
+      duelCandidates: [
+        {
+          id: "A",
+          engine: candA.engine,
+          providerDisplay: candA.providerDisplay,
+          modelUsed: candA.modelUsed,
+          answer: candA.answer,
+          explanation: candA.explanation,
+          latencyMs: candA.latencyMs,
+          confidence: candA.confidence,
+          agreed: false,
+          isJudgeWinner: consensusStatus === "TIE_BROKEN" && winnerId === "A",
+          promptTokens: candA.promptTokens,
+          completionTokens: candA.completionTokens,
+          totalTokens: candA.totalTokens,
+        },
+        {
+          id: "B",
+          engine: candB.engine,
+          providerDisplay: candB.providerDisplay,
+          modelUsed: candB.modelUsed,
+          answer: candB.answer,
+          explanation: candB.explanation,
+          latencyMs: candB.latencyMs,
+          confidence: candB.confidence,
+          agreed: false,
+          isJudgeWinner: consensusStatus === "TIE_BROKEN" && winnerId === "B",
+          promptTokens: candB.promptTokens,
+          completionTokens: candB.completionTokens,
+          totalTokens: candB.totalTokens,
+        },
+      ],
+    },
+  });
+});
+
+// ============================================================================
+// ERROR FEEDBACK & DIAGNOSTIC ENDPOINTS (Patch #12)
+// ============================================================================
+
+// 1. Get all error records
+app.get("/api/cerdas-cermat/errors", (_req, res) => {
+  const records = getErrorRecords();
+  return res.json({
+    success: true,
+    count: records.length,
+    data: records,
+  });
+});
+
+// 2. Report a wrong answer (Add to error queue)
+app.post("/api/cerdas-cermat/errors/report", (req, res) => {
+  if (!req.body || typeof req.body !== "object") {
+    return res.status(400).json({
+      success: false,
+      error: "Bad Request: Request body must be a valid JSON object.",
+    });
+  }
+
+  const { question, aiAnswer, expectedAnswer, userExpected, route, engine, model, category, parsedQuestion, latencyMs, metadata } = req.body;
+
+  if (!question || !aiAnswer) {
+    return res.status(400).json({
+      success: false,
+      error: "question and aiAnswer are required.",
+    });
+  }
+
+  try {
+    const record = addErrorRecord({
+      question: String(question),
+      aiAnswer: String(aiAnswer),
+      userExpected: userExpected ? String(userExpected) : expectedAnswer ? String(expectedAnswer) : undefined,
+      expectedAnswer: expectedAnswer ? String(expectedAnswer) : userExpected ? String(userExpected) : undefined,
+      route: route ? String(route) : metadata?.route ? String(metadata.route) : engine ? String(engine) : undefined,
+      engine: engine ? String(engine) : undefined,
+      model: model ? String(model) : undefined,
+      category: category ? String(category) : undefined,
+      parsedQuestion: parsedQuestion || undefined,
+      latencyMs: typeof latencyMs === "number" ? latencyMs : undefined,
+      userMarkedWrong: true,
+      metadata,
+    });
+
+    return res.json({
+      success: true,
+      data: record,
+      count: getErrorCount(),
+    });
+  } catch (err: any) {
+    const safeError = err?.message ? sanitizeDiagnosticText(err.message) : "Failed to record error.";
+    return res.status(500).json({
+      success: false,
+      error: safeError,
+    });
+  }
+});
+
+// 3. Mark/update expected answer for an error record
+app.post("/api/cerdas-cermat/errors/:id/expected", (req, res) => {
+  const { id } = req.params;
+  const { expectedAnswer } = req.body;
+
+  if (!expectedAnswer || typeof expectedAnswer !== "string") {
+    return res.status(400).json({
+      success: false,
+      error: "expectedAnswer string is required.",
+    });
+  }
+
+  const updated = markExpectedAnswer(id, expectedAnswer);
+  if (!updated) {
+    return res.status(404).json({
+      success: false,
+      error: "Error record not found.",
+    });
+  }
+
+  return res.json({
+    success: true,
+    message: "Expected answer updated successfully.",
+  });
+});
+
+// 4. Delete single error record
+app.delete("/api/cerdas-cermat/errors/:id", (req, res) => {
+  const { id } = req.params;
+  const removed = removeErrorRecord(id);
+  return res.json({
+    success: removed,
+    count: getErrorCount(),
+  });
+});
+
+// 5. Clear all error records
+app.delete("/api/cerdas-cermat/errors", (_req, res) => {
+  clearErrorRecords();
+  return res.json({
+    success: true,
+    count: 0,
+  });
+});
+
+// 6. Export plain-text standardized report [CCR_ERROR_REPORT_V1] for ChatGPT
+app.get("/api/cerdas-cermat/errors/export", (_req, res) => {
+  const reportText = exportErrorReport();
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  return res.send(reportText);
+});
+
+// 7. AI-Assisted Root Cause Diagnosis via Google AI (gemini-3.8-flash)
+app.post("/api/cerdas-cermat/errors/analyze", async (_req, res) => {
+  try {
+    const analysis = await analyzeErrorsWithGemini(undefined, getGenAI);
+    return res.json({
+      success: true,
+      data: analysis,
+    });
+  } catch (err: any) {
+    console.error("[ERROR ANALYZE ENDPOINT] Analysis failed:", err);
+    return res.status(500).json({
+      success: false,
+      error: err?.message || "Failed to analyze error queue with Google AI.",
+    });
+  }
+});
+
+// 8. Deterministic Real-World Failure Diagnosis (Checkpoint #35.1 Hardened)
+app.post("/api/cerdas-cermat/errors/diagnose", (req, res) => {
+  if (!req.body || typeof req.body !== "object") {
+    return res.status(400).json({
+      success: false,
+      error: "Bad Request: Request body must be a valid JSON object.",
+    });
+  }
+
+  try {
+    const diagnosis = diagnoseRealWorldFailure(req.body);
+    return res.json({
+      success: true,
+      data: diagnosis,
+    });
+  } catch (err: any) {
+    const safeError = err?.message ? sanitizeDiagnosticText(err.message) : "Failed to diagnose real-world failure.";
+    return res.status(500).json({
+      success: false,
+      error: safeError,
+    });
+  }
+});
+
+// ============================================================================
+// ISOLATED PROVIDER BENCHMARK ENDPOINT (DeepSeek V4.1 Flash)
+// Not connected to production cascade LOCAL -> GROQ -> GEMINI
+// ============================================================================
+app.post("/api/benchmark/deepseek", async (req, res) => {
+  if (!req.body || typeof req.body !== "object") {
+    return res.status(400).json({
+      answer: "",
+      model: process.env.BANGUNWEB_MODEL || "deepseek-v4.1-flash",
+      provider: "bangunweb",
+      latencyMs: 0,
+      success: false,
+      error: "Bad Request: Request body must be a valid JSON object.",
+    });
+  }
+
+  const { question, timeoutMs } = req.body;
+  if (typeof question !== "string" || question.trim().length === 0) {
+    return res.status(400).json({
+      answer: "",
+      model: process.env.BANGUNWEB_MODEL || "deepseek-v4.1-flash",
+      provider: "bangunweb",
+      latencyMs: 0,
+      success: false,
+      error: "Parameter 'question' harus berupa string tidak kosong.",
+    });
+  }
+
+  const parsedTimeout =
+    typeof timeoutMs === "number" && Number.isFinite(timeoutMs) ? timeoutMs : undefined;
+
+  const result = await queryBangunWebDeepSeek({
+    question: question.trim(),
+    timeoutMs: parsedTimeout,
+  });
+
+  const payload: Record<string, any> = {
+    answer: result.answer,
+    model: result.model,
+    provider: result.provider,
+    latencyMs: result.latencyMs,
+    success: result.success,
+  };
+
+  if (result.promptTokens !== undefined) payload.promptTokens = result.promptTokens;
+  if (result.completionTokens !== undefined) payload.completionTokens = result.completionTokens;
+  if (result.totalTokens !== undefined) payload.totalTokens = result.totalTokens;
+  if (result.error) payload.error = result.error;
+
+  const statusCode = result.success ? 200 : result.httpStatus && result.httpStatus >= 400 ? result.httpStatus : 503;
+  return res.status(statusCode).json(payload);
+});
+
+// ============================================================================
+// DEEPSEEK ONLY LIVE TEST MODE ENDPOINT (Phase 8.3)
+// Strictly bypasses LOCAL, GROQ, GEMINI, cache, and any cross-provider fallback.
+// ============================================================================
+app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+
+  if (!req.body || typeof req.body !== "object") {
+    return res.status(400).json({
+      success: false,
+      errorType: "INVALID_REQUEST",
+      error: "Bad Request: Request body harus berupa objek JSON yang valid.",
+    });
+  }
+
+  const { question, mode = "AUTO", timeoutMs, image } = req.body;
+  if (image) {
+    return res.status(400).json({
+      success: false,
+      errorType: "UNSUPPORTED_INPUT",
+      error: "DeepSeek Only Test Mode hanya menerima input teks langsung (tanpa fallback ke Gemini Vision).",
+    });
+  }
+
+  if (typeof question !== "string" || question.trim().length === 0) {
+    return res.status(400).json({
+      success: false,
+      errorType: "INVALID_REQUEST",
+      error: "Pertanyaan tidak boleh kosong.",
+    });
+  }
+
+  const cleanQuestion = question.trim();
+  const parsedTimeout =
+    typeof timeoutMs === "number" && Number.isFinite(timeoutMs) ? timeoutMs : 12000;
+  const requestedMode = typeof mode === "string" ? mode : "AUTO";
+  const isRiddleTarget =
+    requestedMode.toUpperCase() === "TEBAK-TEBAKAN" || isRiddleQuestion(cleanQuestion);
+
+  const riddleWeb = isRiddleTarget
+    ? await searchWebForUnseenRiddle(cleanQuestion, {
+        timeoutMs: Math.min(3600, Math.max(2000, parsedTimeout - 2500)),
+      }).catch(() => null)
+    : null;
+
+  // Direct live call to DeepSeek V4.1 Flash via BangunWeb Router:
+  // Enriched with live Web/Google search context when handling tebak-tebakan/wordplay.
+  const result = await queryBangunWebDeepSeek({
+    question: cleanQuestion,
+    mode: requestedMode,
+    retrievedContext: riddleWeb?.formattedContext || undefined,
+    timeoutMs: parsedTimeout,
+    maxRetries: 0,
+    maxTokens: requestedMode === "TEBAK LIRIK" ? 280 : isRiddleTarget ? 96 : 160,
+  });
+
+  const resolvedWebFallback =
+    (!result.success || !result.answer || isGenuineUncertainty(result.answer)) &&
+    riddleWeb?.directAnswer
+      ? parseOptionsFromQuestion(cleanQuestion).size >= 2
+        ? normalizeMultipleChoiceAnswer(riddleWeb.directAnswer, cleanQuestion)
+        : riddleWeb.directAnswer
+      : "";
+
+  if (!result.success && !resolvedWebFallback) {
+    const statusCode = result.isTimeout
+      ? 504
+      : result.httpStatus && result.httpStatus >= 400
+      ? result.httpStatus
+      : 502;
+
+    return res.status(statusCode).json({
+      success: false,
+      errorType: result.isTimeout
+        ? "TIMEOUT"
+        : result.httpStatus === 429
+        ? "RATE_LIMIT"
+        : result.httpStatus === 401
+        ? "AUTH_ERROR"
+        : "PROVIDER_ERROR",
+      error: result.error || "DeepSeek V4.1 Flash gagal merespons.",
+      httpStatus: result.httpStatus,
+      isTimeout: Boolean(result.isTimeout),
+      data: {
+        question: cleanQuestion,
+        engine: "DEEPSEEK",
+        modelUsed: result.model,
+        providerDisplay: "DEEPSEEK V4.1 FLASH",
+        providerLatencyMs: result.latencyMs,
+        latencyMs: result.latencyMs + (riddleWeb?.latencyMs || 0),
+        fallbackUsed: false,
+        cached: false,
+        liveApi: true,
+      },
+    });
+  }
+
+  const finalAnswerText = resolvedWebFallback || result.answer;
+  const totalLatencyMs = result.latencyMs + (riddleWeb?.latencyMs || 0);
+
+  return res.json({
+    success: true,
+    data: {
+      answer: finalAnswerText,
+      category:
+        requestedMode !== "AUTO"
+          ? requestedMode
+          : isRiddleTarget
+          ? "TEBAK-TEBAKAN"
+          : (result.category || "FAKTUAL"),
+      confidence:
+        resolvedWebFallback
+          ? 90
+          : typeof result.confidence === "number"
+          ? result.confidence
+          : 95,
+      explanation: result.explanation ?? "",
+      mode: requestedMode,
+      detectedType: isRiddleTarget ? "TEBAK-TEBAKAN" : (result.detectedType || "FAKTUAL"),
+      question: cleanQuestion,
+      latencyMs: totalLatencyMs,
+      providerLatencyMs: result.latencyMs,
+      timestamp: new Date().toISOString(),
+      modelUsed: result.model,
+      providerDisplay: "DEEPSEEK V4.1 FLASH",
+      engine: "DEEPSEEK",
+      fallbackUsed: false,
+      cached: false,
+      liveApi: true,
+      ...(riddleWeb?.success
+        ? {
+            searchEngineUsed: riddleWeb.searchEngineUsed,
+            webSearchResults: riddleWeb.results,
+            searchLatencyMs: riddleWeb.latencyMs,
+          }
+        : {}),
+      ...(result.promptTokens !== undefined ? { promptTokens: result.promptTokens } : {}),
+      ...(result.completionTokens !== undefined ? { completionTokens: result.completionTokens } : {}),
+      ...(result.totalTokens !== undefined ? { totalTokens: result.totalTokens } : {}),
+    },
+  });
+});
+
+// ============================================================================
+// BANGUNWEB ROUTER ACCOUNT BALANCE / QUOTA MONITOR ENDPOINT
+// Calls official documented GET /v1/account; never exposes keys or PII.
+// ============================================================================
+app.get("/api/bangunweb/balance", async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+
+  const balanceResult = await queryBangunWebAccountBalance({ timeoutMs: 8000 });
+
+  const statusCode = balanceResult.success
+    ? 200
+    : balanceResult.isTimeout
+    ? 504
+    : balanceResult.httpStatus === 401 || balanceResult.httpStatus === 403 || balanceResult.httpStatus === 429
+    ? balanceResult.httpStatus
+    : balanceResult.httpStatus === 404 || balanceResult.httpStatus === 501
+    ? 503
+    : 502;
+
+  return res.status(statusCode).json({
+    success: balanceResult.success,
+    data: balanceResult,
+    ...(balanceResult.error ? { error: balanceResult.error } : {}),
+    errorType: balanceResult.connectionStatus,
+  });
+});
+
+async function startServer() {
+  if (process.env.NODE_ENV !== "production") {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: "spa",
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(process.cwd(), "dist");
+    app.use(express.static(distPath));
+    app.get("*", (_req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
+    });
+  }
+
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`[CERDAS CERMAT AI] Server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();

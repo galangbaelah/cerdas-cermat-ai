@@ -1,0 +1,220 @@
+{
+  "totalTestCases": 110,
+  "phase1SerialScore": "105 / 110 (95.5%)",
+  "phase2RandomScore": "105 / 110 (95.5%)",
+  "phase3BurstScore": "23 / 25 (92.0%)",
+  "overallScore": "105 / 110",
+  "categoryScores": {
+    "MATH": {
+      "total": 20,
+      "pass": 19,
+      "rate": "95.0%"
+    },
+    "ESSAY": {
+      "total": 20,
+      "pass": 20,
+      "rate": "100.0%"
+    },
+    "PG": {
+      "total": 20,
+      "pass": 20,
+      "rate": "100.0%"
+    },
+    "MULTIPLE": {
+      "total": 10,
+      "pass": 8,
+      "rate": "80.0%"
+    },
+    "NEGATION": {
+      "total": 10,
+      "pass": 10,
+      "rate": "100.0%"
+    },
+    "TEMPORAL": {
+      "total": 10,
+      "pass": 9,
+      "rate": "90.0%"
+    },
+    "CHALLENGE": {
+      "total": 10,
+      "pass": 10,
+      "rate": "100.0%"
+    },
+    "MIXED": {
+      "total": 10,
+      "pass": 9,
+      "rate": "90.0%"
+    }
+  },
+  "latency": {
+    "avg": "439 ms",
+    "p50": "2 ms",
+    "p95": "1734 ms",
+    "max": "3179 ms"
+  },
+  "fallbackRate": "18.2%",
+  "emptyResponseCount": 0,
+  "wrongAnswerCount": 5,
+  "cacheIssues": 0,
+  "stateLeaks": 0,
+  "concurrencyIssues": 2,
+  "failedTestsCount": 12,
+  "failedTestsDetails": [
+    {
+      "phase": "SERIAL",
+      "id": "M9",
+      "category": "MATH",
+      "question": "2,75 × 4 − 3,6 ÷ 0,6 + 1,5",
+      "expected": "6.5",
+      "actual": "13/2",
+      "route": "MATEMATIKA",
+      "engine": "LOCAL",
+      "model": "local-deterministic-engine",
+      "latencyMs": 1,
+      "error": null
+    },
+    {
+      "phase": "SERIAL",
+      "id": "MA5",
+      "category": "MULTIPLE",
+      "question": "Pilih negara Asia Tenggara:\nA. Indonesia\nB. Jepang\nC. Thailand\nD. India\nE. Malaysia",
+      "expected": "A, C, E",
+      "actual": "A. Indonesia",
+      "route": "PILIHAN GANDA",
+      "engine": "GROQ",
+      "model": "openai/gpt-oss-20b",
+      "latencyMs": 1734,
+      "error": null
+    },
+    {
+      "phase": "SERIAL",
+      "id": "MA8",
+      "category": "MULTIPLE",
+      "question": "Pilih organ pernapasan manusia:\nA. Paru-paru\nB. Jantung\nC. Hidung\nD. Lambung\nE. Ginjal",
+      "expected": "A, C",
+      "actual": "A. Paru-paru",
+      "route": "PILIHAN GANDA",
+      "engine": "GROQ",
+      "model": "openai/gpt-oss-20b",
+      "latencyMs": 752,
+      "error": null
+    },
+    {
+      "phase": "SERIAL",
+      "id": "T7",
+      "category": "TEMPORAL",
+      "question": "Siapa juara terbaru Piala Dunia?",
+      "expected": "Argentina",
+      "actual": "Spain",
+      "route": "OLAHRAGA & EVENT DUNIA",
+      "engine": "LOCAL",
+      "model": "local-temporal-engine",
+      "latencyMs": 11,
+      "error": null
+    },
+    {
+      "phase": "SERIAL",
+      "id": "X5",
+      "category": "MIXED",
+      "question": "Siapa yang TIDAK menjadi presiden pertama Indonesia?",
+      "expected": "Soeharto (bukan Soekarno)",
+      "actual": "Ir. Soekarno",
+      "route": "SEJARAH & TWK",
+      "engine": "LOCAL",
+      "model": "local-deterministic-engine",
+      "latencyMs": 2,
+      "error": null
+    },
+    {
+      "phase": "RANDOM",
+      "id": "M9",
+      "category": "MATH",
+      "question": "2,75 × 4 − 3,6 ÷ 0,6 + 1,5",
+      "expected": "6.5",
+      "actual": "13/2",
+      "route": "MATEMATIKA",
+      "engine": "LOCAL",
+      "model": "local-deterministic-engine",
+      "latencyMs": 1,
+      "error": null
+    },
+    {
+      "phase": "RANDOM",
+      "id": "X5",
+      "category": "MIXED",
+      "question": "Siapa yang TIDAK menjadi presiden pertama Indonesia?",
+      "expected": "Soeharto (bukan Soekarno)",
+      "actual": "Ir. Soekarno",
+      "route": "SEJARAH & TWK",
+      "engine": "LOCAL",
+      "model": "local-deterministic-engine",
+      "latencyMs": 2,
+      "error": null
+    },
+    {
+      "phase": "RANDOM",
+      "id": "T7",
+      "category": "TEMPORAL",
+      "question": "Siapa juara terbaru Piala Dunia?",
+      "expected": "Argentina",
+      "actual": "Spain",
+      "route": "OLAHRAGA & EVENT DUNIA",
+      "engine": "LOCAL",
+      "model": "local-temporal-engine",
+      "latencyMs": 1,
+      "error": null
+    },
+    {
+      "phase": "RANDOM",
+      "id": "MA5",
+      "category": "MULTIPLE",
+      "question": "Pilih negara Asia Tenggara:\nA. Indonesia\nB. Jepang\nC. Thailand\nD. India\nE. Malaysia",
+      "expected": "A, C, E",
+      "actual": "A. Indonesia, C. Thailand, E. Malaysia",
+      "route": "PILIHAN GANDA",
+      "engine": "GROQ",
+      "model": "qwen/qwen3.8-27b",
+      "latencyMs": 1062,
+      "error": null
+    },
+    {
+      "phase": "RANDOM",
+      "id": "X9",
+      "category": "MIXED",
+      "question": "FALSE",
+      "expected": "FALSE",
+      "actual": "TRUE",
+      "route": "NORMAL",
+      "engine": "GEMINI",
+      "model": "gemini-flash-lite-latest",
+      "latencyMs": 3197,
+      "error": null
+    },
+    {
+      "phase": "BURST",
+      "id": "MA5",
+      "category": "MULTIPLE",
+      "question": "Pilih negara Asia Tenggara:\nA. Indonesia\nB. Jepang\nC. Thailand\nD. India\nE. Malaysia",
+      "expected": "A, C, E",
+      "actual": "A. Indonesia, C. Thailand, E. Malaysia",
+      "route": "PILIHAN GANDA",
+      "engine": "GEMINI",
+      "model": "gemini-flash-lite-latest",
+      "latencyMs": 1727,
+      "error": null
+    },
+    {
+      "phase": "BURST",
+      "id": "X5",
+      "category": "MIXED",
+      "question": "Siapa yang TIDAK menjadi presiden pertama Indonesia?",
+      "expected": "Soeharto (bukan Soekarno)",
+      "actual": "Ir. Soekarno",
+      "route": "SEJARAH & TWK",
+      "engine": "LOCAL",
+      "model": "local-deterministic-engine",
+      "latencyMs": 1,
+      "error": null
+    }
+  ]
+}

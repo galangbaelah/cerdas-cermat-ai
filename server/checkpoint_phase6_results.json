@@ -1,0 +1,417 @@
+{
+  "timestamp": "2026-11-11T12:57:26.712Z",
+  "totalCases": 40,
+  "passed": 40,
+  "failed": 0,
+  "accuracyRate": 100,
+  "localLatency": {
+    "count": 32,
+    "min": 0,
+    "p50": 12,
+    "mean": 14,
+    "p95": 31,
+    "max": 37
+  },
+  "results": [
+    {
+      "id": 1,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Siapakah pendiri organisasi kemasyarakatan Islam Muhammadiyah pada tahun 1912?",
+      "expectedAnswer": "K.H. Ahmad Dahlan",
+      "actualAnswer": "K.H. Ahmad Dahlan",
+      "engine": "GROQ",
+      "latencyMs": 672,
+      "status": "PASS"
+    },
+    {
+      "id": 2,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Siapakah tokoh ulama pendiri Nahdlatul Ulama (NU) pada tahun 1926?",
+      "expectedAnswer": "K.H. Hasyim Asy'ari",
+      "actualAnswer": "K.H. Hasyim Asy'ari",
+      "engine": "LOCAL",
+      "latencyMs": 37,
+      "status": "PASS"
+    },
+    {
+      "id": 3,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Siapakah tokoh pendiri Partai Nasional Indonesia (PNI) pada tahun 1927 di Bandung?",
+      "expectedAnswer": "Ir. Soekarno",
+      "actualAnswer": "Ir. Soekarno",
+      "engine": "LOCAL",
+      "latencyMs": 31,
+      "status": "PASS"
+    },
+    {
+      "id": 4,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Siapakah pendiri perusahaan teknologi raksasa Microsoft bersama Paul Allen pada tahun 1975?",
+      "expectedAnswer": "Bill Gates",
+      "actualAnswer": "Bill Gates",
+      "engine": "LOCAL",
+      "latencyMs": 16,
+      "status": "PASS"
+    },
+    {
+      "id": 5,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Siapakah pendiri utama perusahaan Apple Inc. yang memperkenalkan komputer Macintosh dan iPhone?",
+      "expectedAnswer": "Steve Jobs",
+      "actualAnswer": "Steve Jobs, Steve Wozniak, Ronald Wayne",
+      "engine": "LOCAL",
+      "latencyMs": 27,
+      "status": "PASS"
+    },
+    {
+      "id": 6,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Siapakah tokoh pendiri dan CEO perusahaan antariksa swasta SpaceX?",
+      "expectedAnswer": "Elon Musk",
+      "actualAnswer": "Elon Musk",
+      "engine": "GROQ",
+      "latencyMs": 365,
+      "status": "PASS"
+    },
+    {
+      "id": 7,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Siapakah Sekretaris Jenderal Perserikatan Bangsa-Bangsa (Sekjen PBB) yang menjabat saat ini?",
+      "expectedAnswer": "Antonio Guterres",
+      "actualAnswer": "António Guterres",
+      "engine": "GROQ",
+      "latencyMs": 450,
+      "status": "PASS"
+    },
+    {
+      "id": 8,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Siapakah ketua Panitia Sembilan yang merumuskan Piagam Jakarta pada 22 Juni 1945?",
+      "expectedAnswer": "Ir. Soekarno",
+      "actualAnswer": "Ir. Soekarno",
+      "engine": "LOCAL",
+      "latencyMs": 15,
+      "status": "PASS"
+    },
+    {
+      "id": 9,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Apa nama organisasi kesehatan dunia di bawah naungan PBB yang berpusat di Jenewa?",
+      "expectedAnswer": "WHO",
+      "actualAnswer": "WHO",
+      "engine": "GROQ",
+      "latencyMs": 373,
+      "status": "PASS"
+    },
+    {
+      "id": 10,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Apa nama aliansi militer pertahanan antarnegara di kawasan Atlantik Utara yang beranggotakan 32 negara?",
+      "expectedAnswer": "NATO",
+      "actualAnswer": "NATO",
+      "engine": "GROQ",
+      "latencyMs": 714,
+      "status": "PASS"
+    },
+    {
+      "id": 11,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Apa nama organisasi perkumpulan negara-negara di kawasan Asia Tenggara?",
+      "expectedAnswer": "ASEAN",
+      "actualAnswer": "ASEAN",
+      "engine": "GROQ",
+      "latencyMs": 1134,
+      "status": "PASS"
+    },
+    {
+      "id": 12,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Apa nama kabinet pemerintahan Indonesia periode 2024-2029 di bawah pimpinan Presiden Prabowo Subianto?",
+      "expectedAnswer": "Kabinet Merah Putih",
+      "actualAnswer": "Kabinet Merah Putih",
+      "engine": "LOCAL",
+      "latencyMs": 30,
+      "status": "PASS"
+    },
+    {
+      "id": 13,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Apa nama badan antariksa resmi milik pemerintah Amerika Serikat?",
+      "expectedAnswer": "NASA",
+      "actualAnswer": "NASA",
+      "engine": "GROQ",
+      "latencyMs": 1797,
+      "status": "PASS"
+    },
+    {
+      "id": 14,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Apa nama organisasi internasional antarnegara pengekspor minyak bumi?",
+      "expectedAnswer": "OPEC",
+      "actualAnswer": "OPEC",
+      "engine": "GROQ",
+      "latencyMs": 1862,
+      "status": "PASS"
+    },
+    {
+      "id": 15,
+      "subSuite": "PERSON_VS_ORGANIZATION",
+      "question": "Apa nama lembaga pembiayaan moneter internasional yang berpusat di Washington D.C.?",
+      "expectedAnswer": "IMF",
+      "actualAnswer": "IMF",
+      "engine": "LOCAL",
+      "latencyMs": 15,
+      "status": "PASS"
+    },
+    {
+      "id": 16,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Di kota manakah Menara Eiffel berada di negara Prancis?",
+      "expectedAnswer": "Paris",
+      "actualAnswer": "Paris",
+      "engine": "LOCAL",
+      "latencyMs": 12,
+      "status": "PASS"
+    },
+    {
+      "id": 17,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Menara Eiffel terletak di negara mana?",
+      "expectedAnswer": "Prancis",
+      "actualAnswer": "Prancis",
+      "engine": "LOCAL",
+      "latencyMs": 9,
+      "status": "PASS"
+    },
+    {
+      "id": 18,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Di kota atau kabupaten manakah Candi Borobudur berada di Indonesia?",
+      "expectedAnswer": "Magelang",
+      "actualAnswer": "Magelang",
+      "engine": "LOCAL",
+      "latencyMs": 11,
+      "status": "PASS"
+    },
+    {
+      "id": 19,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Di kota manakah Big Ben dan Istana Westminster berada di Inggris?",
+      "expectedAnswer": "London",
+      "actualAnswer": "London",
+      "engine": "LOCAL",
+      "latencyMs": 11,
+      "status": "PASS"
+    },
+    {
+      "id": 20,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Big Ben dan Menara London terletak di negara mana?",
+      "expectedAnswer": "Inggris",
+      "actualAnswer": "Inggris",
+      "engine": "LOCAL",
+      "latencyMs": 11,
+      "status": "PASS"
+    },
+    {
+      "id": 21,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Di kota manakah Colosseum atau Flavian Amphitheatre berada di Italia?",
+      "expectedAnswer": "Roma",
+      "actualAnswer": "Roma",
+      "engine": "LOCAL",
+      "latencyMs": 12,
+      "status": "PASS"
+    },
+    {
+      "id": 22,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Bangunan bersejarah Colosseum terletak di negara mana?",
+      "expectedAnswer": "Italia",
+      "actualAnswer": "Italia",
+      "engine": "LOCAL",
+      "latencyMs": 9,
+      "status": "PASS"
+    },
+    {
+      "id": 23,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Di kota manakah gedung pencakar langit tertinggi di dunia, Burj Khalifa, berada?",
+      "expectedAnswer": "Dubai",
+      "actualAnswer": "dubai",
+      "engine": "LOCAL",
+      "latencyMs": 16,
+      "status": "PASS"
+    },
+    {
+      "id": 24,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Gedung tertinggi di dunia Burj Khalifa terletak di negara mana?",
+      "expectedAnswer": "Uni Emirat Arab",
+      "actualAnswer": "Uni Emirat Arab",
+      "engine": "LOCAL",
+      "latencyMs": 10,
+      "status": "PASS"
+    },
+    {
+      "id": 25,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Apakah ibu kota resmi dari negara Australia?",
+      "expectedAnswer": "Canberra",
+      "actualAnswer": "Canberra",
+      "engine": "LOCAL",
+      "latencyMs": 10,
+      "status": "PASS"
+    },
+    {
+      "id": 26,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Apakah ibu kota negara Jepang?",
+      "expectedAnswer": "Tokyo",
+      "actualAnswer": "Tokyo",
+      "engine": "LOCAL",
+      "latencyMs": 9,
+      "status": "PASS"
+    },
+    {
+      "id": 27,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Pusat pemerintahan negara Republik Nauru secara de facto terletak di distrik mana?",
+      "expectedAnswer": "Yaren",
+      "actualAnswer": "Yaren",
+      "engine": "LOCAL",
+      "latencyMs": 13,
+      "status": "PASS"
+    },
+    {
+      "id": 28,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Pusat pemerintahan administratif dan Mahkamah Internasional di Kerajaan Belanda berkedudukan di kota mana?",
+      "expectedAnswer": "Den Haag",
+      "actualAnswer": "Den Haag",
+      "engine": "LOCAL",
+      "latencyMs": 11,
+      "status": "PASS"
+    },
+    {
+      "id": 29,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Ibukota administratif baru negara Mesir yang dibangun di sebelah timur Kairo dikenal dengan sebutan apa?",
+      "expectedAnswer": "New Administrative Capital",
+      "actualAnswer": "New Administrative Capital",
+      "engine": "LOCAL",
+      "latencyMs": 22,
+      "status": "PASS"
+    },
+    {
+      "id": 30,
+      "subSuite": "CITY_VS_COUNTRY_VS_CAPITAL",
+      "question": "Ibu kota negara baru Indonesia yang berlokasi di wilayah Penajam Paser Utara dinamakan apa?",
+      "expectedAnswer": "IKN Nusantara",
+      "actualAnswer": "IKN Nusantara (Ibu Kota Nusantara)",
+      "engine": "LOCAL",
+      "latencyMs": 12,
+      "status": "PASS"
+    },
+    {
+      "id": 31,
+      "subSuite": "TIMEOUT_AND_FAILOVER",
+      "question": "Apa warna baju yang sedang saya pakai saat ini?",
+      "expectedAnswer": "TIDAK PASTI",
+      "actualAnswer": "TIDAK PASTI — konteks pertanyaan belum cukup.",
+      "engine": "LOCAL",
+      "latencyMs": 2,
+      "status": "PASS"
+    },
+    {
+      "id": 32,
+      "subSuite": "TIMEOUT_AND_FAILOVER",
+      "question": "Berapa jumlah daun pada pohon beringin di alun-alun saat ini?",
+      "expectedAnswer": "TIDAK PASTI",
+      "actualAnswer": "TIDAK PASTI — konteks pertanyaan belum cukup.",
+      "engine": "LOCAL",
+      "latencyMs": 3,
+      "status": "PASS"
+    },
+    {
+      "id": 33,
+      "subSuite": "TIMEOUT_AND_FAILOVER",
+      "question": "Siapa orang yang sedang saya pikirkan saat ini?",
+      "expectedAnswer": "TIDAK PASTI",
+      "actualAnswer": "TIDAK PASTI — konteks pertanyaan belum cukup.",
+      "engine": "LOCAL",
+      "latencyMs": 2,
+      "status": "PASS"
+    },
+    {
+      "id": 34,
+      "subSuite": "TIMEOUT_AND_FAILOVER",
+      "question": "asdfghjklpoiuytrewqzxcvbnm???",
+      "expectedAnswer": "TIDAK PASTI",
+      "actualAnswer": "TIDAK PASTI",
+      "engine": "LOCAL",
+      "latencyMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": 35,
+      "subSuite": "TIMEOUT_AND_FAILOVER",
+      "question": "Gurun non-kutub tertua dan terkering di dunia yang membentang di pesisir barat Amerika Selatan (Chile) adalah Gurun?",
+      "expectedAnswer": "Atacama",
+      "actualAnswer": "Atacama",
+      "engine": "LOCAL",
+      "latencyMs": 21,
+      "status": "PASS"
+    },
+    {
+      "id": 36,
+      "subSuite": "TIMEOUT_AND_FAILOVER",
+      "question": "Negara Nordik manakah yang menyusul menjadi anggota ke-32 NATO pada Maret 2024?",
+      "expectedAnswer": "Swedia",
+      "actualAnswer": "Swedia",
+      "engine": "LOCAL",
+      "latencyMs": 15,
+      "status": "PASS"
+    },
+    {
+      "id": 37,
+      "subSuite": "TIMEOUT_AND_FAILOVER",
+      "question": "Negara Nordik manakah yang resmi menjadi anggota ke-31 NATO pada April 2023?",
+      "expectedAnswer": "Finlandia",
+      "actualAnswer": "Finlandia",
+      "engine": "LOCAL",
+      "latencyMs": 12,
+      "status": "PASS"
+    },
+    {
+      "id": 38,
+      "subSuite": "TIMEOUT_AND_FAILOVER",
+      "question": "Logam tanah jarang (rare earth element) dengan lambang Nd yang esensial untuk pembuatan magnet permanen kuat pada motor kendaraan listrik adalah?",
+      "expectedAnswer": "Neodimium",
+      "actualAnswer": "Neodimium",
+      "engine": "LOCAL",
+      "latencyMs": 19,
+      "status": "PASS"
+    },
+    {
+      "id": 39,
+      "subSuite": "TIMEOUT_AND_FAILOVER",
+      "question": "Metode pembelajaran mesin di mana model dilatih melalui umpan balik manusia disebut?",
+      "expectedAnswer": "RLHF",
+      "actualAnswer": "RLHF",
+      "engine": "LOCAL",
+      "latencyMs": 14,
+      "status": "PASS"
+    },
+    {
+      "id": 40,
+      "subSuite": "TIMEOUT_AND_FAILOVER",
+      "question": "Siapakah Menteri Keuangan Republik Indonesia yang kembali dipercaya menjabat pada Kabinet Merah Putih 2024-2029?",
+      "expectedAnswer": "Sri Mulyani",
+      "actualAnswer": "Sri Mulyani",
+      "engine": "LOCAL",
+      "latencyMs": 17,
+      "status": "PASS"
+    }
+  ]
+}

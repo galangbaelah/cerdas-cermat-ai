@@ -1,0 +1,135 @@
+/**
+ * Persistent Disk-Backed Learned Answers Cache
+ * Location: server/learnedCache.ts
+ *
+ * Stores high-confidence, static AI & Web Search answers to disk
+ * (server/data/learned_answers.json) so repeat questions stay ~1 ms even across
+ * server restarts. Local deterministic answers, uncertain outputs, simulated runs,
+ * and temporal/freshness queries are intentionally excluded.
+ */
+
+import fs from "fs";
+import path from "path";
+import type { EngineAnswerResult } from "./aiEngine";
+
+const LEARNED_CACHE_DIR = path.resolve(process.cwd(), "server/data");
+const LEARNED_CACHE_FILE = path.join(LEARNED_CACHE_DIR, "learned_answers.json");
+const MAX_LEARNED_ENTRIES = 1500;
+const LEARNED_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+const FLUSH_DEBOUNCE_MS = 800;
+
+interface LearnedCacheRecord {
+  data: EngineAnswerResult;
+  timestamp: number;
+}
+
+const learnedMap = new Map<string, LearnedCacheRecord>();
+let initialized = false;
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let bypassInMemory = false;
+
+function initOnce(): void {
+  if (initialized) return;
+  initialized = true;
+  try {
+    if (!fs.existsSync(LEARNED_CACHE_FILE)) return;
+    const raw = fs.readFileSync(LEARNED_CACHE_FILE, "utf-8");
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return;
+    const now = Date.now();
+    for (const [k, v] of Object.entries(parsed)) {
+      const rec = v as LearnedCacheRecord;
+      if (
+        rec &&
+        rec.data &&
+        typeof rec.data.answer === "string" &&
+        rec.data.answer.trim().length > 0 &&
+        typeof rec.timestamp === "number" &&
+        now - rec.timestamp <= LEARNED_TTL_MS
+      ) {
+        learnedMap.set(k, rec);
+      }
+    }
+  } catch {
+    // Non-fatal: start with empty learned cache if file is absent or corrupt
+  }
+}
+
+function scheduleFlush(): void {
+  if (flushTimer) return;
+  flushTimer = setTimeout(async () => {
+    flushTimer = null;
+    try {
+      await fs.promises.mkdir(LEARNED_CACHE_DIR, { recursive: true });
+      const payload: Record<string, LearnedCacheRecord> = {};
+      for (const [k, v] of learnedMap.entries()) {
+        payload[k] = v;
+      }
+      await fs.promises.writeFile(LEARNED_CACHE_FILE, JSON.stringify(payload), "utf-8");
+    } catch {
+      // Ignore background disk persistence errors
+    }
+  }, FLUSH_DEBOUNCE_MS);
+  if (typeof flushTimer.unref === "function") {
+    flushTimer.unref();
+  }
+}
+
+export function getLearnedCache(key: string): EngineAnswerResult | null {
+  if (bypassInMemory) return null;
+  initOnce();
+  const entry = learnedMap.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.timestamp > LEARNED_TTL_MS) {
+    learnedMap.delete(key);
+    scheduleFlush();
+    return null;
+  }
+  // Refresh LRU order
+  learnedMap.delete(key);
+  learnedMap.set(key, entry);
+  return {
+    ...entry.data,
+    cached: true,
+    latencyMs: 1,
+    providerLatencyMs: undefined,
+    searchLatencyMs: undefined,
+  };
+}
+
+export function setLearnedCache(key: string, data: EngineAnswerResult): void {
+  if (!key || !data?.answer) return;
+  const trimmed = data.answer.trim();
+  if (!trimmed || /^tidak\s+pasti/i.test(trimmed)) return;
+  if (data.engine === "LOCAL") return;
+  if (typeof data.confidence === "number" && data.confidence < 85) return;
+  if (data.detectedType === "TEMPORAL_FUTURE_UNRESOLVED") return;
+
+  bypassInMemory = false;
+  initOnce();
+
+  if (learnedMap.size >= MAX_LEARNED_ENTRIES) {
+    const oldestKey = learnedMap.keys().next().value;
+    if (oldestKey !== undefined) learnedMap.delete(oldestKey);
+  }
+  learnedMap.delete(key);
+  learnedMap.set(key, {
+    data: {
+      ...data,
+      cached: false,
+    },
+    timestamp: Date.now(),
+  });
+  scheduleFlush();
+}
+
+export function clearLearnedCacheInMemory(): void {
+  learnedMap.clear();
+  bypassInMemory = true;
+}
+
+export function getLearnedCacheSize(): number {
+  initOnce();
+  return learnedMap.size;
+}

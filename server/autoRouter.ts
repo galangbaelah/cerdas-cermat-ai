@@ -1,0 +1,247 @@
+import { isMathQuestion } from "./localMath";
+import { isGroqAvailable } from "./groqEngine";
+import { hasLocalKnowledgeAnswer } from "./knowledgeEngine";
+import { parseOptionsFromQuestion, detectOptionStructure, solveLocalOptions } from "./quizUtils";
+import { solveLocalGeneralKnowledge } from "./localGeneralKnowledge";
+import { solveIndonesianTimezone } from "./temporalEngine";
+import { extractQuestionFrame } from "./questionUnderstanding";
+import { solveMultiHopRelational } from "./relationalTargetClassifier";
+import { processDeepReasoningGraph } from "./deepReasoningGraph";
+
+export type EngineType = "LOCAL" | "GROQ" | "GEMINI" | "DEEPSEEK";
+
+export type InternalClassification =
+  | "MATEMATIKA"
+  | "TEBAK-TEBAKAN"
+  | "FAKTUAL"
+  | "PILIHAN_GANDA"
+  | "IMAGE";
+
+export interface RouteQuestionInput {
+  question?: string;
+  mode?: string;
+  image?: { mimeType: string; data: string } | null;
+  groqAvailable?: boolean;
+  skipLocalChecks?: boolean;
+}
+
+/**
+ * Checks if question is a riddle / tebak-tebakan based on structural and contextual analysis.
+ * Adheres strictly to anti-overclassification guidelines (does not treat standard 'apa'/'siapa'/'berapa' as riddles).
+ */
+export function isRiddleQuestion(rawText: string): boolean {
+  if (!rawText || typeof rawText !== "string") return false;
+  const text = rawText.trim().toLowerCase();
+
+  // 1. Explicit teka-teki keywords
+  if (/\b(tebak-?tebakan|teka-?teki|riddle)\b/i.test(text)) {
+    return true;
+  }
+
+  // 2. Personification / First-person riddle patterns
+  // Clues: "aku punya...", "aku adalah...", "aku memiliki...", "aku selalu...", "aku bisa...", "tubuhku...", "badanku..."
+  const hasFirstPersonClue =
+    /\b(aku|diriku|tubuhku|badanku|kulitku|mataku|gigiku|leherku|warnaku|bentukku)\b/i.test(text);
+
+  // Riddle ending questions: "apakah aku?", "siapakah aku?", "benda apakah aku?", "hewan apakah aku?", "buah apakah aku?"
+  const hasRiddleEnding =
+    /\b(apakah aku|siapakah aku|siapa aku|aku ini apa|benda apakah aku|benda apa aku|hewan apakah aku|binatang apakah aku|buah apakah aku|siapakah gerangan aku|tebak(?:lah)? aku|siapakah dia|apakah itu|apa jawabannya)\b/i.test(text);
+
+  if (hasFirstPersonClue && hasRiddleEnding) {
+    return true;
+  }
+
+  // Starts with "Aku adalah...", "Aku punya...", "Aku memiliki...", "Aku selalu...", "Aku bisa..."
+  if (/^aku\s+(?:adalah|punya|memiliki|selalu|bisa|dapat|tidak\s+bisa|tidak\s+punya|ada\s+di|terbuat\s+dari|lahir|hidup|berwarna)\b/i.test(text)) {
+    if (text.includes("?") || text.includes("apakah") || text.includes("siapakah") || text.includes("tebak")) {
+      return true;
+    }
+  }
+
+  // Paradox / Metaphor clues typical of Indonesian riddles (e.g. leher tanpa kepala, gigi tak bisa gigit, halaman bukan buku, datang tak pernah tiba)
+  const hasParadox =
+    /(?:leher.*(?:tidak|bukan).*kepala|gigi.*(?:tidak|bukan).*menggigit|halaman.*(?:tidak|bukan).*buku|datang.*(?:tidak|bukan).*tiba|dipotong.*(?:makin|malah|tambah).*panjang|makin.*diisi.*makin.*ringan|basah.*(?:saat|ketika).*mengeringkan)/i.test(text);
+  if (hasParadox) {
+    return true;
+  }
+
+  // 3. Classic Indonesian riddle formulas: "Benda apa yang...", "Hewan apa yang...", "Pintu apa yang..."
+  if (/^(?:benda|hewan|binatang|buah|pohon|kue|ikan|burung|sayur|orang|mobil|kereta|pintu|lemari|celana|baju|sepatu)\s+apa\s+(?:yang|kalau|bisa|jika)\b/i.test(text)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Checks if question contains multiple choice options (A, B, C, D...)
+ */
+export function hasMultipleChoiceOptions(rawText: string): boolean {
+  if (!rawText) return false;
+  return parseOptionsFromQuestion(rawText).size >= 2;
+}
+
+/**
+ * Checks if question requires deep Indonesian regional language or cultural knowledge
+ * (Bahasa Jawa, Sunda, Aksara, Paribasan, Geguritan, Macapat) which Gemini handles with
+ * significantly higher nuance and vocabulary than standard English-centric LLMs.
+ */
+function isRegionalLanguageQuestion(text: string): boolean {
+  if (!text) return false;
+  return /\b(basa\s+jawa|bahasa\s+jawa|aksara\s+jawa|hanacaraka|paribasan|tembung|geguritan|macapat|sinom|dhandhanggula|kinanthi|pocung|pangkur|undha\s+usuk|krama\s+inggil|krama\s+alus|ngoko|basa\s+sunda|bahasa\s+sunda|aksara\s+sunda|sisindiran|tatakrama\s+basa|pupuh)\b/i.test(text);
+}
+
+/**
+ * Classifies input into one of the 5 internal classifications:
+ * - IMAGE
+ * - MATEMATIKA
+ * - TEBAK-TEBAKAN
+ * - PILIHAN_GANDA
+ * - FAKTUAL
+ */
+export function classifyQuestion(input: RouteQuestionInput): InternalClassification {
+  if (input.image) {
+    return "IMAGE";
+  }
+
+  const cleanQuestion = (input.question || "").trim();
+  if (!cleanQuestion) return "FAKTUAL";
+
+  if (isMathQuestion(cleanQuestion)) {
+    return "MATEMATIKA";
+  }
+
+  if (isRiddleQuestion(cleanQuestion)) {
+    return "TEBAK-TEBAKAN";
+  }
+
+  if (hasMultipleChoiceOptions(cleanQuestion)) {
+    return "PILIHAN_GANDA";
+  }
+
+  return "FAKTUAL";
+}
+
+/**
+ * Detects if the entire input is strictly the boolean literal "TRUE" or "FALSE" (case-insensitive).
+ * X9 Boolean Literal Preservation: returns "TRUE" or "FALSE", or null if not a boolean literal.
+ */
+export function isBooleanLiteral(input: string | null | undefined): "TRUE" | "FALSE" | null {
+  if (!input || typeof input !== "string") return null;
+  const trimmed = input.trim();
+  const lower = trimmed.toLowerCase();
+  if (lower === "true") return "TRUE";
+  if (lower === "false") return "FALSE";
+  return null;
+}
+
+/**
+ * AUTO ROUTER (OPTION-FIRST PRECEDENCE):
+ * 
+ * 1. Image exists -> GEMINI
+ * 2. Boolean literal (TRUE/FALSE) -> LOCAL (0ms deterministic preservation)
+ * 3. Option Structure Detected (A, B, C, D...) ->
+ *      - If local deterministic option solver matches -> LOCAL
+ *      - If valid math expression with options -> LOCAL
+ *      - Else -> GROQ (with GEMINI fallback) - NEVER allow direct-fact knowledge base to hijack options!
+ * 4. Valid math expression -> LOCAL
+ * 5. Direct Fact (verified local knowledge answer) -> LOCAL
+ * 6. Riddle detected -> GROQ
+ * 7. Cultural / Regional Indonesian Languages -> GEMINI
+ * 8. Default Faktual -> GROQ (with GEMINI fallback)
+ */
+export function routeQuestion(input: RouteQuestionInput): EngineType {
+  // 1. IF image exists -> GEMINI
+  if (input.image) {
+    return "GEMINI";
+  }
+
+  const upperMode = (input.mode || "AUTO").toUpperCase();
+  const isSpecializedAiMode =
+    upperMode === "TEBAK LIRIK" ||
+    upperMode === "TEBAK LOGO" ||
+    (upperMode === "SOAL GAMBAR" && Boolean(input.image));
+
+  if (isSpecializedAiMode) {
+    const groqAvailable = input.groqAvailable !== undefined ? input.groqAvailable : isGroqAvailable();
+    return groqAvailable ? "GROQ" : "GEMINI";
+  }
+
+  const cleanQuestion = (input.question || "").trim();
+
+  // 1b. Fast-path boolean literal -> LOCAL (0ms deterministic preservation)
+  if (cleanQuestion && isBooleanLiteral(cleanQuestion)) {
+    return "LOCAL";
+  }
+
+  // 1b.2 Fast-path Indonesian timezone calculation -> LOCAL
+  if (cleanQuestion && solveIndonesianTimezone(cleanQuestion)) {
+    return "LOCAL";
+  }
+
+  // 1b.3 Fast-path Universal Question Understanding & Multi-Hop Relational -> LOCAL
+  if (cleanQuestion) {
+    const frame = extractQuestionFrame(cleanQuestion);
+    if (solveMultiHopRelational(frame)) {
+      return "LOCAL";
+    }
+  }
+
+  // 1b.4 Fast-path Deep Reasoning Graph & Knowledge Generalization (Patch #23) -> LOCAL
+  if (cleanQuestion && processDeepReasoningGraph(cleanQuestion)) {
+    return "LOCAL";
+  }
+
+  // 1c. OPTION STRUCTURE DETECTOR (Option-First Routing)
+  if (cleanQuestion) {
+    const optStructure = detectOptionStructure(cleanQuestion);
+    if (optStructure.hasOptions) {
+      // 1c.1 Local deterministic option solver (0ms)
+      if (solveLocalOptions(cleanQuestion, optStructure.options, optStructure.choiceType, optStructure.requestedCardinality)) {
+        return "LOCAL";
+      }
+      // 1c.1b Check local general knowledge deterministic solver with options
+      const optRecord = Object.fromEntries(optStructure.options);
+      const gkAnswer = solveLocalGeneralKnowledge(cleanQuestion, optRecord);
+      if (gkAnswer && gkAnswer.answer && !gkAnswer.answer.toLowerCase().includes("tidak pasti")) {
+        return "LOCAL";
+      }
+      // 1c.2 Local math with options (0ms)
+      if (isMathQuestion(cleanQuestion)) {
+        return "LOCAL";
+      }
+      // 1c.3 Option-aware LLM routing (never route options to direct-fact knowledge base)
+      const groqAvailable = input.groqAvailable !== undefined ? input.groqAvailable : isGroqAvailable();
+      return groqAvailable ? "GROQ" : "GEMINI";
+    }
+  }
+
+  // 2. ELSE IF valid math expression -> LOCAL (0ms deterministic)
+  if (cleanQuestion && isMathQuestion(cleanQuestion)) {
+    return "LOCAL";
+  }
+
+  // 2b. ELSE IF verified local knowledge answer exists -> LOCAL (0ms deterministic Knowledge Graph / General Knowledge)
+  if (cleanQuestion && hasLocalKnowledgeAnswer(cleanQuestion)) {
+    return "LOCAL";
+  }
+
+  const groqAvailable = input.groqAvailable !== undefined ? input.groqAvailable : isGroqAvailable();
+
+  // 3. ELSE IF riddle detected -> GROQ (Ultra-fast LLM with Riddle Rules)
+  if (cleanQuestion && isRiddleQuestion(cleanQuestion)) {
+    return groqAvailable ? "GROQ" : "GEMINI";
+  }
+
+  // 4. Cultural / Regional Indonesian Languages -> GEMINI
+  if (cleanQuestion && isRegionalLanguageQuestion(cleanQuestion)) {
+    return "GEMINI";
+  }
+
+  // 5. ELSE (Faktual / Pilihan Ganda non-math) -> GROQ (with GEMINI fallback)
+  if (groqAvailable) {
+    return "GROQ";
+  }
+
+  return "GEMINI";
+}

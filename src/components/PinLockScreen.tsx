@@ -1,0 +1,299 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Lock, ShieldCheck, Eye, EyeOff, Loader2, KeyRound, Zap } from 'lucide-react';
+import { APP_VERSION } from '../constants/appVersion';
+
+interface PinLockScreenProps {
+  onUnlocked: (token: string) => void;
+}
+
+interface AuthStatusResponse {
+  configured: boolean;
+  source: 'env' | 'claimed' | 'unconfigured';
+  lockedOutMs?: number;
+}
+
+export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [isConfigured, setIsConfigured] = useState(true);
+  const [pin, setPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [showPin, setShowPin] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [cooldownSec, setCooldownSec] = useState(0);
+  const pinInputRef = useRef<HTMLInputElement>(null);
+
+  const loadAuthStatus = async () => {
+    setStatusLoading(true);
+    setStatusError(null);
+    try {
+      const res = await fetch('/api/auth/status', { cache: 'no-store' });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json?.data) {
+        setStatusError('Server autentikasi sedang bersiap. Klik Coba Lagi sebentar lagi.');
+        return;
+      }
+      const data = json.data as AuthStatusResponse;
+      setIsConfigured(Boolean(data.configured));
+      if (typeof data.lockedOutMs === 'number' && data.lockedOutMs > 0) {
+        setCooldownSec(Math.ceil(data.lockedOutMs / 1000));
+      }
+    } catch {
+      setStatusError('Gagal terhubung ke server autentikasi. Pastikan server sudah aktif.');
+    } finally {
+      setStatusLoading(false);
+      setTimeout(() => pinInputRef.current?.focus(), 60);
+    }
+  };
+
+  useEffect(() => {
+    void loadAuthStatus();
+  }, []);
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = window.setTimeout(() => {
+      setCooldownSec((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldownSec]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting || cooldownSec > 0) return;
+
+    const trimmedPin = pin.trim();
+    if (trimmedPin.length < 4 || trimmedPin.length > 24) {
+      setError('PIN harus terdiri dari 4 hingga 24 karakter.');
+      return;
+    }
+
+    if (!isConfigured) {
+      if (trimmedPin !== confirmPin.trim()) {
+        setError('Konfirmasi PIN tidak cocok. Pastikan kedua PIN sama.');
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      const endpoint = isConfigured ? '/api/auth/verify-pin' : '/api/auth/setup-pin';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: trimmedPin }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (res.status === 400 && json?.errorType === 'PIN_NOT_CONFIGURED') {
+        setIsConfigured(false);
+        setConfirmPin('');
+        setError(null);
+        setNotice('PIN belum terdaftar di server ini (atau baru reset saat server restart). Silakan buat dan konfirmasi PIN Anda.');
+        return;
+      }
+
+      if (res.status === 409 && !isConfigured) {
+        setIsConfigured(true);
+        setPin('');
+        setConfirmPin('');
+        setNotice(null);
+        setError(json?.error || 'PIN sudah dibuat sebelumnya. Silakan masukkan PIN Anda.');
+        return;
+      }
+
+      if (res.status === 429 && typeof json?.retryAfterSec === 'number') {
+        setCooldownSec(json.retryAfterSec);
+        setError(json?.error || `Terlalu banyak percobaan salah. Tunggu ${json.retryAfterSec} detik.`);
+        setPin('');
+        return;
+      }
+
+      if (!res.ok || !json?.success || !json?.data?.token) {
+        setError(json?.error || 'PIN tidak valid. Silakan coba lagi.');
+        if (isConfigured) {
+          setPin('');
+        }
+        return;
+      }
+
+      setPin('');
+      setConfirmPin('');
+      onUnlocked(json.data.token);
+    } catch {
+      setError('Terjadi gangguan koneksi saat memverifikasi PIN.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#080B10] text-[#F5F7FA] flex flex-col items-center justify-center px-4 py-8 font-sans antialiased selection:bg-[#00D5F2] selection:text-[#080B10]">
+      <div className="w-full max-w-[420px] rounded-[24px] bg-[#111720] border border-white/[0.09] shadow-[0_24px_64px_rgba(0,0,0,0.65)] p-6 sm:p-8 space-y-6">
+        {/* App Header */}
+        <div className="flex flex-col items-center text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#00D5F2]/12 border border-[#00D5F2]/30 flex items-center justify-center">
+            {isConfigured ? (
+              <Lock className="w-5 h-5 text-[#00D5F2]" />
+            ) : (
+              <KeyRound className="w-5 h-5 text-[#00D5F2]" />
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#00D5F2] uppercase">
+              <Zap className="w-3.5 h-3.5 fill-[#00D5F2]" />
+              <span>CERDAS CERMAT AI</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#F5F7FA]">
+              {statusLoading
+                ? 'Memeriksa Keamanan...'
+                : isConfigured
+                ? 'Akses Pribadi Terkunci'
+                : 'Buat PIN Pribadi Anda'}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#929CAA] leading-relaxed">
+              {statusLoading
+                ? 'Menghubungkan ke server autentikasi...'
+                : isConfigured
+                ? 'Masukkan PIN pribadi Anda untuk membuka konsol AI dan menjawab soal.'
+                : 'Atur PIN rahasia pertama kali agar hanya Anda yang dapat menggunakan aplikasi ini setelah dipublish.'}
+            </p>
+          </div>
+        </div>
+
+        {statusLoading ? (
+          <div className="py-6 flex items-center justify-center">
+            <Loader2 className="w-6 h-6 text-[#00D5F2] animate-spin" />
+          </div>
+        ) : statusError ? (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-amber-500/12 border border-amber-500/35 px-3.5 py-3 text-xs text-amber-200 leading-relaxed text-center">
+              {statusError}
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadAuthStatus()}
+              className="w-full h-11 rounded-xl bg-[#00D5F2] hover:bg-[#22E0FB] text-[#080B10] font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <span>Coba Lagi</span>
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {notice && (
+              <div className="rounded-xl bg-[#00D5F2]/10 border border-[#00D5F2]/35 px-3.5 py-2.5 text-xs text-[#CBD5E1] leading-snug">
+                {notice}
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="pin-access-input"
+                className="block text-xs font-medium text-[#929CAA]"
+              >
+                {isConfigured ? 'PIN Akses' : 'Buat PIN Baru (minimal 4 karakter)'}
+              </label>
+              <div className="relative">
+                <input
+                  id="pin-access-input"
+                  ref={pinInputRef}
+                  type={showPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete={isConfigured ? 'current-password' : 'new-password'}
+                  value={pin}
+                  onChange={(e) => {
+                    setPin(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  disabled={submitting || cooldownSec > 0}
+                  placeholder="Masukkan PIN..."
+                  maxLength={24}
+                  className="w-full rounded-xl bg-[#0B0F16] border border-white/[0.1] focus:border-[#00D5F2] px-4 py-3 pr-11 text-base tracking-widest text-[#F5F7FA] placeholder:text-[#636E7E] placeholder:tracking-normal focus:outline-none transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPin((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#929CAA] hover:text-[#F5F7FA] cursor-pointer"
+                  title={showPin ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
+                >
+                  {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {!isConfigured && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="pin-confirm-input"
+                  className="block text-xs font-medium text-[#929CAA]"
+                >
+                  Konfirmasi PIN Baru
+                </label>
+                <input
+                  id="pin-confirm-input"
+                  type={showPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  value={confirmPin}
+                  onChange={(e) => {
+                    setConfirmPin(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  disabled={submitting}
+                  placeholder="Ulangi PIN yang sama..."
+                  maxLength={24}
+                  className="w-full rounded-xl bg-[#0B0F16] border border-white/[0.1] focus:border-[#00D5F2] px-4 py-3 text-base tracking-widest text-[#F5F7FA] placeholder:text-[#636E7E] placeholder:tracking-normal focus:outline-none transition-colors"
+                />
+              </div>
+            )}
+
+            {error && (
+              <div
+                id="pin-auth-error"
+                className="rounded-xl bg-rose-500/12 border border-rose-500/35 px-3.5 py-2.5 text-xs text-rose-200 leading-snug"
+              >
+                {error}
+                {cooldownSec > 0 && (
+                  <span className="block mt-1 font-mono text-[11px] text-rose-300">
+                    Coba lagi dalam {cooldownSec} detik
+                  </span>
+                )}
+              </div>
+            )}
+
+            <button
+              id="btn-unlock-pin"
+              type="submit"
+              disabled={submitting || cooldownSec > 0 || pin.trim().length < 4}
+              className="w-full h-11 rounded-xl bg-[#00D5F2] hover:bg-[#22E0FB] disabled:opacity-50 disabled:cursor-not-allowed text-[#080B10] font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-[0_6px_20px_rgba(0,213,242,0.22)]"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memverifikasi...</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{isConfigured ? 'Buka Kunci' : 'Simpan PIN & Masuk'}</span>
+                </>
+              )}
+            </button>
+
+            <div className="pt-2 border-t border-white/[0.06] text-[11px] text-[#929CAA] text-center leading-relaxed space-y-1">
+              <p>Diverifikasi langsung di server. Seluruh endpoint AI terkunci tanpa sesi PIN aktif.</p>
+              <p className="font-mono text-[10px] text-[#929CAA]/70">
+                CERDAS CERMAT AI · {APP_VERSION}
+              </p>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+};
