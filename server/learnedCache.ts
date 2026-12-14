@@ -21,8 +21,14 @@ import type { EngineAnswerResult } from "./aiEngine";
  * reworded variants were answered correctly by the new code.
  * Every semantic cache key is prefixed with ENGINE_CACHE_KEY_PREFIX, and
  * persisted entries without the current prefix are dropped on load.
+ *
+ * MUST stay in sync with CLIENT_ENGINE_CACHE_VERSION in
+ * src/utils/instantCacheVersion.ts (guarded by
+ * server/testCacheVersion20261214.ts): the browser instant cache is
+ * checked before the backend, so server-only versioning is not enough —
+ * that gap is exactly why stale answers survived the 20261214.1 bump.
  */
-export const ENGINE_CACHE_VERSION = "20261214.1";
+export const ENGINE_CACHE_VERSION = "20261214.2";
 export const ENGINE_CACHE_KEY_PREFIX = `ENG:${ENGINE_CACHE_VERSION}:`;
 
 const LEARNED_CACHE_DIR = path.resolve(process.cwd(), "server/data");
