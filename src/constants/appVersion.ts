@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.1.0';
+export const APP_VERSION_NUMBER = '1.2.0';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.2.0',
+    date: '14 Desember 2026',
+    title: 'Mesin Penjawab Lebih Cepat & Pintar (Solver Lokal Baru)',
+    highlights: [
+      'Solver deterministik baru 0 ms: konversi satuan lengkap (panjang/massa/volume/luas/waktu/suhu/lusin-windu-abad), debit-volume, waktu tempuh, harga awal persen terbalik, perbandingan jumlah/selisih, skala peta segala arah, harga satuan, faktor bilangan, hari/tanggal, dan pola bilangan.',
+      'Bank pengetahuan lokal diperluas: ibu kota & mata uang 60+ negara tambahan, fungsi organ tubuh, dan superlatif berperingkat (tertinggi kedua, terluas kedua, dsb). Perbaikan nama mirip: ibu kota Papua Nugini kini Port Moresby, bukan Jayapura.',
+      'Validator target jawaban menolak jawaban lokal yang tipenya tidak menjawab kata tanya (mis. rasio untuk jarak peta) agar naik ke AI; soal superlatif berperingkat dan multi-hop benua diarahkan ke DeepSeek bila tidak terjawab lokal.',
+    ],
+  },
   {
     version: 'v1.1.0',
     date: '14 Desember 2026',

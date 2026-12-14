@@ -16,7 +16,7 @@ export interface DifficultyDecision {
 }
 
 const COMPLEX_NEGATION_REGEX =
-  /\b(bukan|kecuali|selain|tidak\s+termasuk|bukan\s+merupakan|yang\s+salah|tidak\s+benar)\b/i;
+  /\b(bukan|bukanlah|kecuali|selain|tidak\s+termasuk|bukan\s+merupakan|yang\s+salah|tidak\s+benar|tidak\s+tergolong)\b/i;
 
 const COMPLEX_LOGIC_OR_STORY_REGEX =
   /\b(menyalip|posisi\s+kedua|bahtera|musa|anak\s+kelima|berlipat\s+ganda|sebuah\s+(?:mobil|kereta|kolam|toko|persegi|segitiga|balok|kubus|tabung|kaleng|bak|akuarium|taman)|kecepatan\s+rata-rata|berapa\s+menit\s+waktu|perbandingan|selisih\s+umur|umur\s+ayah|jika\s+.{4,}(?:maka|berapa|tentukan|nilai)|mengapa|bagaimana\s+proses|jelaskan\s+perbedaan|urutkan\s+dari|presiden\s+kerajaan|manakah\s+pernyataan\s+yang\s+benar|luas|keliling|volume|diskon|bunga|kembalian|rata-rata|median|modus|peluang|persamaan|aljabar)\b|[a-z]\s*[\+\-\*\/]\s*\d+\s*=/i;
@@ -98,9 +98,20 @@ export function classifyQuestionDifficulty(
   // solvers still run before this router, so graph-covered cases stay instant.
   if (
     /\b(?:ibu\s*kota|ibukota|mata\s+uang|benua|bahasa\s+resmi|presiden|gubernur|wali\s*kota)\b[^?]*\b(?:tempat|berada|terletak|beribu\s*kota)\b/i.test(clean) ||
-    /\bdi\s+benua\s+(?:mana|apa)\b[^?]*\bnegara\s+yang\b/i.test(clean)
+    /\bdi\s+benua\s+(?:mana|apa)\b/i.test(clean) ||
+    /\bbenua\s+(?:mana|apa)\b[^?]*\b(?:negara|kota)\b/i.test(clean)
   ) {
     return { tier: "SMART_COMPLEX", reason: "Soal relasional multi-hop (atribut entitas perantara) diarahkan ke DeepSeek." };
+  }
+
+  // 5d. Ranked superlatives ("gunung tertinggi kedua", "negara terluas
+  // ketiga", "paling besar kedua"): small models often answer the #1 item
+  // and ignore the ordinal. Local solvers still run first, so covered
+  // rankings stay instant; only uncovered ones pay for DeepSeek.
+  if (
+    /\b(?:ter[a-z]+|paling\s+[a-z]+)\s+(?:kedua|ketiga|keempat|kelima|keenam|ketujuh|kedelapan|kesembilan|kesepuluh|ke-?\d+)\b/i.test(clean)
+  ) {
+    return { tier: "SMART_COMPLEX", reason: "Superlatif berperingkat (kedua/ketiga/...) diarahkan ke DeepSeek agar ordinal tidak terabaikan." };
   }
 
   // 6. Long prompts (> 165 chars) or dense multi-sentence questions (>= 3 sentences) -> usually nuanced
