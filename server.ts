@@ -367,8 +367,8 @@ app.post("/api/cerdas-cermat/verify", async (req, res) => {
   }
   // Selective verify: exactly one verifier call, by the OTHER provider.
   const verifierProvider = verifyProviderFor(String(primaryEngine).toUpperCase()) || "DEEPSEEK";
-  const primaryLabel = verifierProvider === "DEEPSEEK" ? "GROQ" : "DEEPSEEK V4.1 FLASH";
-  const verifierLabel = verifierProvider === "DEEPSEEK" ? "DEEPSEEK V4.1 FLASH" : "GROQ";
+  const primaryLabel = verifierProvider === "DEEPSEEK" ? "GROQ" : "DEEPSEEK V4 FLASH";
+  const verifierLabel = verifierProvider === "DEEPSEEK" ? "DEEPSEEK V4 FLASH" : "GROQ";
   if (verifierProvider === "DEEPSEEK" && !isBangunWebAvailable()) {
     return res.status(503).json({ success: false, error: "DeepSeek verifier tidak tersedia." });
   }
@@ -725,7 +725,7 @@ Kembalikan JSON valid: {"answer":"<jawaban singkat tepat>","explanation":"<penje
 }
 
 // Mode Adu 2 AI Paralel (Anti-Salah / Dual-Check):
-// Menjalankan Groq dan DeepSeek V4.1 Flash secara paralel lalu membandingkan hasilnya.
+// Menjalankan Groq dan DeepSeek V4 Flash secara paralel lalu membandingkan hasilnya.
 app.post("/api/cerdas-cermat/duel", async (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
   const startTime = Date.now();
@@ -987,7 +987,7 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
         if (!cleaned) return null;
         return {
           engine: "DEEPSEEK",
-          providerDisplay: "DEEPSEEK V4.1 FLASH",
+          providerDisplay: "DEEPSEEK V4 FLASH",
           modelUsed: dsRes.model,
           answer: cleaned,
           explanation: dsRes.explanation || "",
@@ -1558,14 +1558,14 @@ app.post("/api/cerdas-cermat/errors/diagnose", (req, res) => {
 });
 
 // ============================================================================
-// ISOLATED PROVIDER BENCHMARK ENDPOINT (DeepSeek V4.1 Flash)
+// ISOLATED PROVIDER BENCHMARK ENDPOINT (DeepSeek V4 Flash)
 // Not connected to production cascade LOCAL -> GROQ -> GEMINI
 // ============================================================================
 app.post("/api/benchmark/deepseek", async (req, res) => {
   if (!req.body || typeof req.body !== "object") {
     return res.status(400).json({
       answer: "",
-      model: process.env.BANGUNWEB_MODEL || "deepseek-v4.1-flash",
+      model: process.env.BANGUNWEB_MODEL || "deepseek-v4-flash",
       provider: "bangunweb",
       latencyMs: 0,
       success: false,
@@ -1580,7 +1580,7 @@ app.post("/api/benchmark/deepseek", async (req, res) => {
   if (typeof question !== "string" || question.trim().length === 0) {
     return res.status(400).json({
       answer: "",
-      model: process.env.BANGUNWEB_MODEL || "deepseek-v4.1-flash",
+      model: process.env.BANGUNWEB_MODEL || "deepseek-v4-flash",
       provider: "bangunweb",
       latencyMs: 0,
       success: false,
@@ -1661,7 +1661,7 @@ app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
       }).catch(() => null)
     : null;
 
-  // Direct live call to DeepSeek V4.1 Flash via BangunWeb Router:
+  // Direct live call to DeepSeek V4 Flash via BangunWeb Router:
   // Enriched with live Web/Google search context when handling tebak-tebakan/wordplay.
   const result = await queryBangunWebDeepSeek({
     question: cleanQuestion,
@@ -1696,14 +1696,14 @@ app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
         : result.httpStatus === 401
         ? "AUTH_ERROR"
         : "PROVIDER_ERROR",
-      error: result.error || "DeepSeek V4.1 Flash gagal merespons.",
+      error: result.error || "DeepSeek V4 Flash gagal merespons.",
       httpStatus: result.httpStatus,
       isTimeout: Boolean(result.isTimeout),
       data: {
         question: cleanQuestion,
         engine: "DEEPSEEK",
         modelUsed: result.model,
-        providerDisplay: "DEEPSEEK V4.1 FLASH",
+        providerDisplay: "DEEPSEEK V4 FLASH",
         providerLatencyMs: result.latencyMs,
         latencyMs: result.latencyMs + (riddleWeb?.latencyMs || 0),
         fallbackUsed: false,
@@ -1740,7 +1740,7 @@ app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
       providerLatencyMs: result.latencyMs,
       timestamp: new Date().toISOString(),
       modelUsed: result.model,
-      providerDisplay: "DEEPSEEK V4.1 FLASH",
+      providerDisplay: "DEEPSEEK V4 FLASH",
       engine: "DEEPSEEK",
       fallbackUsed: false,
       cached: false,

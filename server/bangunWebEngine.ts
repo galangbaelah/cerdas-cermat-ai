@@ -1,5 +1,5 @@
 /**
- * BANGUNWEB DEEPSEEK V4.1 FLASH — ISOLATED BENCHMARK ENGINE
+ * BANGUNWEB DEEPSEEK V4 FLASH — ISOLATED BENCHMARK ENGINE
  * Location: server/bangunWebEngine.ts
  *
  * Strictly isolated benchmark provider (NOT connected to production cascade
@@ -28,7 +28,7 @@ import { UniversalQuestionIR } from "./types/universalQuestionIR";
 import { enforceRequestedTargetUnit } from "../src/utils/questionTargetGuard";
 
 export const DEFAULT_BANGUNWEB_BASE_URL = "https://router.bangunweb.com/v1";
-export const DEFAULT_BANGUNWEB_MODEL = "deepseek-v4.1-flash";
+export const DEFAULT_BANGUNWEB_MODEL = "deepseek-v4-flash";
 export const DEFAULT_BANGUNWEB_TIMEOUT_MS = 8000;
 export const MAX_BANGUNWEB_RETRIES = 1;
 
@@ -439,7 +439,7 @@ function postProcessCerdasCermatOutput(
 }
 
 /**
- * Executes a single controlled benchmark query against DeepSeek V4.1 Flash
+ * Executes a single controlled benchmark query against DeepSeek V4 Flash
  * via BangunWeb OpenAI-compatible router.
  */
 export async function queryBangunWebDeepSeek(

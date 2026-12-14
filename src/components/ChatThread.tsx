@@ -274,7 +274,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
   const totalMs = result.totalLatencyMs ?? result.latencyMs;
   const isDeepSeek = result.engine === 'DEEPSEEK';
   const engineLabel = isDeepSeek
-    ? result.providerDisplay || 'DEEPSEEK V4.1 FLASH'
+    ? result.providerDisplay || 'DEEPSEEK V4 FLASH'
     : getProviderDisplayName(result.engine);
   const sourceLabel = getExecutionSourceLabel(result.engine, result.cached, result.liveApi);
   const tokenSummary = formatTokenUsage(result);
@@ -505,7 +505,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
               result.previousFastAnswer &&
               !result.alternativeAnswer && (
                 <p className="text-xs text-[#10A37F]">
-                  Dikoreksi otomatis oleh DeepSeek V4.1 Flash (jawaban awal: &ldquo;{result.previousFastAnswer}&rdquo;)
+                  Dikoreksi otomatis oleh DeepSeek V4 Flash (jawaban awal: &ldquo;{result.previousFastAnswer}&rdquo;)
                 </p>
               )}
           </>
@@ -797,7 +797,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
         <div className="w-full max-w-2xl mx-auto text-center space-y-6">
           <div className="space-y-2">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#ECECEC]">
-              {deepSeekOnlyMode ? 'DeepSeek V4.1 Flash Siap' : 'Mau jawab soal apa hari ini?'}
+              {deepSeekOnlyMode ? 'DeepSeek V4 Flash Siap' : 'Mau jawab soal apa hari ini?'}
             </h1>
             <p className="text-sm text-[#8E8E8E] max-w-lg mx-auto leading-relaxed">
               {deepSeekOnlyMode
@@ -920,7 +920,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
               ) : (
                 <div className="text-base sm:text-lg font-semibold text-[#B4B4B4]">
                   {deepSeekOnlyMode
-                    ? 'Menunggu DeepSeek V4.1 Flash...'
+                    ? 'Menunggu DeepSeek V4 Flash...'
                     : requestTiming?.duelMode
                     ? 'Mengadu Groq vs DeepSeek...'
                     : 'Mencari jawaban tercepat...'}
@@ -935,7 +935,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                   {streamingPreview?.providerDisplay ||
                     streamingPreview?.engine ||
                     (deepSeekOnlyMode
-                      ? 'DEEPSEEK V4.1 FLASH'
+                      ? 'DEEPSEEK V4 FLASH'
                       : requestTiming?.duelMode
                       ? 'GROQ vs DEEPSEEK'
                       : 'MULTI-ENGINE')}

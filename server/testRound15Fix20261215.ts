@@ -62,8 +62,8 @@ async function chain(
 
 async function main() {
   // --- Version / cache sync ---
-  check("versi aplikasi 1.3.4", APP_VERSION_NUMBER, "1.3.4");
-  check("cache version naik .18", ENGINE_CACHE_VERSION, "20261215.18");
+  check("versi aplikasi 1.3.5", APP_VERSION_NUMBER, "1.3.5");
+  check("cache version naik .19", ENGINE_CACHE_VERSION, "20261215.19");
   check("cache client == server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
 
   // --- 1. Marsupial temporal qualifiers ---
@@ -168,7 +168,7 @@ async function main() {
   check("ketat di luar pola engine LOCAL (nol eksternal)", strictUnknown.engine, "LOCAL");
   check("ketat verifyEligible false", strictUnknown.verifyEligible, false);
   check("ketat mode label", strictUnknown.mode, "LOKAL KETAT");
-  check("gate tolak cache AI", isStrictLocalResult({ engine: "LOCAL", modelUsed: "deepseek-v4.1-flash", confidence: 100, cached: true, answer: "X" }), false);
+  check("gate tolak cache AI", isStrictLocalResult({ engine: "LOCAL", modelUsed: "deepseek-v4-flash", confidence: 100, cached: true, answer: "X" }), false);
   check("gate terima cache solver deterministik", isStrictLocalResult({ engine: "LOCAL", modelUsed: "local-deterministic-engine", confidence: 100, cached: true, answer: "162" }), true);
   check("gate tolak relasional", isStrictLocalResult({ engine: "LOCAL", modelUsed: "local-relational-engine", confidence: 100, cached: false, answer: "Ganymede" }), false);
   check("gate tolak riddle", isStrictLocalResult({ engine: "LOCAL", modelUsed: "local-riddle-engine", confidence: 100, cached: false, answer: "X" }), false);

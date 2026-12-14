@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.3.4';
+export const APP_VERSION_NUMBER = '1.3.5';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.3.5',
+    date: '15 Desember 2026',
+    title: 'DeepSeek V4 Flash Jadi Prioritas di Atas Groq',
+    highlights: [
+      'Model DeepSeek diganti dari deepseek-v4.1-flash ke deepseek-v4-flash berdasarkan tes 50 soal acak: 50/50 benar, rata-rata 1,91 detik/soal, 940 token (v4.1: 49/50, 2,47 detik, 3.019 token).',
+      'Routing AUTO kini DeepSeek dulu untuk soal eksternal (faktual, pilihan ganda, tebak-tebakan); Groq menjadi fallback bila DeepSeek gagal/timeout, Gemini tetap terakhir. Timeout DeepSeek soal sederhana dibatasi 3,5 detik agar fallback cepat.',
+      'Label engine menampilkan DEEPSEEK V4 FLASH secara jujur di semua jalur termasuk duel dan verify.',
+    ],
+  },
   {
     version: 'v1.3.4',
     date: '15 Desember 2026',
