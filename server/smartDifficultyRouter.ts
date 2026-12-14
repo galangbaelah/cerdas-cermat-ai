@@ -90,6 +90,19 @@ export function classifyQuestionDifficulty(
     return { tier: "SMART_COMPLEX", reason: "Pertanyaan dengan batasan jumlah item diarahkan ke DeepSeek untuk presisi kardinalitas." };
   }
 
+  // 5c. Relational multi-hop: the asked attribute belongs to an intermediate entity
+  // ("ibu kota provinsi tempat Danau Singkarak berada", "mata uang resmi negara tempat
+  // kota Marrakech berada", "di benua mana negara yang beribu kota di Lima").
+  // Small fast models frequently answer the intermediate entity or a near-miss
+  // ("Padang Panjang" instead of "Padang"), so route these to DeepSeek. Local
+  // solvers still run before this router, so graph-covered cases stay instant.
+  if (
+    /\b(?:ibu\s*kota|ibukota|mata\s+uang|benua|bahasa\s+resmi|presiden|gubernur|wali\s*kota)\b[^?]*\b(?:tempat|berada|terletak|beribu\s*kota)\b/i.test(clean) ||
+    /\bdi\s+benua\s+(?:mana|apa)\b[^?]*\bnegara\s+yang\b/i.test(clean)
+  ) {
+    return { tier: "SMART_COMPLEX", reason: "Soal relasional multi-hop (atribut entitas perantara) diarahkan ke DeepSeek." };
+  }
+
   // 6. Long prompts (> 165 chars) or dense multi-sentence questions (>= 3 sentences) -> usually nuanced
   const sentenceCount = clean.split(/[.!?]+/).filter((s) => s.trim().length > 3).length;
   if (clean.length > 165 || sentenceCount >= 3) {

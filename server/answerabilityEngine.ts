@@ -91,6 +91,11 @@ const HALLUCINATION_BAIT_PATTERNS: Array<{ pattern: RegExp; reason: string }> = 
     reason: "Perang Dunia Ketiga tidak pernah terjadi dalam sejarah (anakronisme faktual).",
   },
   {
+    // As of 2026 no human has landed on Mars; revisit if a crewed landing occurs.
+    pattern: /\bmanusia\s+(?:pertama\s+kali\s+)?(?:mendarat|menginjak(?:kan)?\s+kaki|tiba)\s+(?:di\s+)?(?:planet\s+)?mars\b/i,
+    reason: "Belum ada manusia yang mendarat di Planet Mars; baru wahana tanpa awak yang mendarat di sana.",
+  },
+  {
     pattern: /\b(?:anak|istri|suami|orang\s+tua)\s+(?:dari\s+)?(?:pohon\s+beringin|gunung\s+everest|sungai\s+amazon|batu\s+granit)\b/i,
     reason: "Entitas geografis atau alamiah bukan organisme dengan relasi kekerabatan manusia.",
   },
@@ -122,6 +127,11 @@ const UNKNOWABLE_PRECISION_PATTERNS = [
   /\bberapa\s+tetes\s+air\s+(?:persis|di\s+sungai|di\s+laut|di\s+samudra)\b/i,
   /\bberapa\s+helai\s+rambut\s+(?:persis|tepat|di\s+kepala)\b/i,
   /\bberapa\s+detik\s+persis\s+umur\s+(?:albert\s+einstein|soekarno|napoleon)\b/i,
+  // Exact live headcount ("jumlah penduduk Indonesia secara tepat pada hari ini"):
+  // only projections exist, never an exact same-day figure. Requires both an
+  // exactness marker and a "right now" marker, so census-year questions still answer.
+  /\b(?:jumlah\s+penduduk|populasi|jumlah\s+warga)\b[^?]*\b(?:secara\s+tepat|tepat|persis|eksak)\b[^?]*\b(?:hari\s+ini|saat\s+ini|sekarang|detik\s+ini)\b/i,
+  /\b(?:jumlah\s+penduduk|populasi|jumlah\s+warga)\b[^?]*\b(?:hari\s+ini|saat\s+ini|detik\s+ini)\b[^?]*\b(?:secara\s+tepat|tepat|persis|eksak)\b/i,
 ];
 
 /**

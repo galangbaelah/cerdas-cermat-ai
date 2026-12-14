@@ -12,7 +12,8 @@
     "test:patch18": "tsx server/testPatch18.ts",
     "test:stress": "tsx server/fullIntegrationStressTest.ts",
     "lint": "tsc --noEmit",
-    "test:pin-auth": "tsx server/testPinAuthSecurity.ts"
+    "test:pin-auth": "tsx server/testPinAuthSecurity.ts",
+    "test:benchmark-fix": "tsx server/testBenchmarkFix20261214.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
