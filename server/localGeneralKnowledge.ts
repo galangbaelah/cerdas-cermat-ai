@@ -1019,6 +1019,64 @@ const CITY_REGION_BANK: Record<string, string> = {
   "johannesburg": "Gauteng",
   "cape town": "Western Cape",
   "pretoria": "Gauteng",
+  // Capitals under department/province systems (general knowledge bank).
+  "sucre": "Chuquisaca",
+  "la paz": "La Paz",
+  "montevideo": "Montevideo",
+  "tegucigalpa": "Francisco Morazan",
+  "managua": "Managua",
+  "guatemala city": "Guatemala",
+  "kota guatemala": "Guatemala",
+  "san salvador": "San Salvador",
+  "san jose": "San Jose",
+  "panama city": "Panama",
+  "kota panama": "Panama",
+  "santo domingo": "Distrito Nacional",
+  "port-au-prince": "Ouest",
+  "kingston": "Paroki Kingston",
+  "havana": "Havana",
+  "addis ababa": "Addis Ababa",
+  "accra": "Greater Accra",
+  "luanda": "Luanda",
+  "maputo": "Kota Maputo",
+  "lusaka": "Lusaka",
+  "harare": "Harare",
+  "windhoek": "Khomas",
+  "gaborone": "South-East",
+  "antananarivo": "Analamanga",
+  "kampala": "Kampala",
+  "kigali": "Kota Kigali",
+  "dakar": "Dakar",
+  "khartoum": "Khartoum",
+  "kabul": "Kabul",
+  "colombo": "Provinsi Barat",
+  "male": "Male",
+  "thimphu": "Distrik Thimphu",
+  "pyongyang": "Pyongyang",
+  "dili": "Dili",
+  "suva": "Divisi Tengah",
+  "port moresby": "Distrik Ibu Kota Nasional",
+  "riyadh": "Provinsi Riyadh",
+  "abu dhabi": "Abu Dhabi",
+  "manama": "Kegubernuran Ibu Kota",
+  "sanaa": "Sanaa",
+  "astana": "Astana",
+  "tashkent": "Tashkent",
+  "bratislava": "Region Bratislava",
+  "ljubljana": "Slovenia Tengah",
+  "zagreb": "Kota Zagreb",
+  "belgrade": "Kota Beograd",
+  "sarajevo": "Kanton Sarajevo",
+  "skopje": "Skopje",
+  "tirana": "Tirana",
+  "sofia": "Kota Sofia",
+  "bucharest": "Bukares",
+  "minsk": "Kota Minsk",
+  "vilnius": "Vilnius",
+  "riga": "Riga",
+  "tallinn": "Harju",
+  "dublin": "County Dublin",
+  "valletta": "Region Selatan",
 };
 for (const [prov, capital] of Object.entries(PROVINSI_IBUKOTA)) {
   const key = capital.toLowerCase().replace(/\s*\([^)]*\)/g, "").trim();
@@ -1032,7 +1090,11 @@ export function solveCityRegion(text: string): MathResult | null {
   const clean = text.toLowerCase().trim().replace(/\(objek:[^)]*\)/gi, "").trim();
   // Structural shape only: "<city> (berada|terletak) di (provinsi|wilayah|
   // negara bagian|prefektur|distrik|county|oblast) apa" and variants.
-  if (!/\b(?:provinsi|wilayah|negara\s+bagian|prefektur|distrik|county|oblast|kegubernuran|komunitas|daerah)\s+apa\b/.test(clean)) return null;
+  const regionTarget = "(?:departemen|provinsi|wilayah|negara\s+bagian|prefektur|distrik|county|oblast|kegubernuran|komunitas|daerah|region|kanton|paroki|divisi)";
+  const asksRegion =
+    new RegExp(`\\b${regionTarget}\\s+(?:apa|mana)\\b`).test(clean) ||
+    new RegExp(`\\b${regionTarget}\\s+apa\\s+yang\\s+(?:menaungi|meliputi|mencakup|menjadi\\s+tempat)\\b`).test(clean);
+  if (!asksRegion) return null;
   if (/\b(?:ibu\s*kota|negara\s+apa|benua\s+apa|pulau\s+apa)\b/.test(clean)) return null;
   const cities = Object.keys(CITY_REGION_BANK).sort((a, b) => b.length - a.length);
   for (const city of cities) {
@@ -4196,7 +4258,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
 
   // Gunung tertinggi di dunia dan Indonesia:
   if (clean.includes("gunung") && (clean.includes("tertinggi") || clean.includes("paling tinggi")) && !hasSuperlativeOrdinal) {
-    if (/\b(?:indonesia|papua)\b/i.test(clean) && !/\b(?:jawa|sumatera|sumatra|sulawesi|kalimantan|bali|lombok|ntb|ntt)\b/i.test(clean)) {
+    if (/\b(?:indonesia|papua)\b/i.test(clean) && !/\b(?:jawa|sumatera|sumatra|sulawesi|kalimantan|bali|lombok|ntb|ntt|nusa\s+tenggara|maluku|papua\s+(?:barat|tengah|pegunungan|selatan))\b/i.test(clean)) {
       if (clean.includes("berapi") || clean.includes("api") || clean.includes("aktif")) {
         return formatOptionAnswer(
           "Gunung Kerinci (3.805 mdpl)",
@@ -4260,7 +4322,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
         options
       );
     }
-    if (clean.includes("sulawesi")) {
+    if (/\bsulawesi\b(?!\s+(?:utara|selatan|tengah|tenggara|barat))/.test(clean)) {
       return formatOptionAnswer(
         "Gunung Latimojong / Rantemario (3.478 mdpl)",
         "Gunung tertinggi di Pulau Sulawesi adalah Gunung Latimojong (Puncak Rantemario) di Sulawesi Selatan (3.478 mdpl).",
@@ -4268,7 +4330,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
         options
       );
     }
-    if (clean.includes("sumatera") || clean.includes("sumatra")) {
+    if (/\b(?:sumatera|sumatra)\b(?!\s+(?:utara|barat|selatan))/.test(clean)) {
       return formatOptionAnswer(
         "Gunung Kerinci (3.805 mdpl)",
         "Gunung tertinggi di Pulau Sumatera adalah Gunung Kerinci (3.805 mdpl).",
@@ -4276,8 +4338,14 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
         options
       );
     }
+    // Any named scope narrower than the world (province, island, country,
+    // continent) must not fall through to the world peak: the validator
+    // then rejects Everest and the province bank below never runs
+    // (live: "Sebutkan gunung tertinggi di Nusa Tenggara Timur!" -> null,
+    // because "nusa tenggara timur" was missing from this list while the
+    // abbreviation "ntt" was present).
     const otherMountainScope =
-      /\b(?:jawa\s+(?:tengah|barat|timur)|kalimantan|bali|lombok|ntb|ntt|maluku|australia|oseania|antartika|jepang|cina|tiongkok|inggris|swiss|korea|berapi|mars|tata\s+surya|planet|bulan|bawah\s+laut|asia\s+tenggara|ke-?[2-9]|kedua|ketiga|selain)\b/i.test(
+      /\b(?:aceh|sumatera|sumatra|riau|jambi|bengkulu|lampung|banten|jakarta|jawa\s+(?:tengah|barat|timur)|yogyakarta|kalimantan|sulawesi|gorontalo|bali|lombok|nusa\s+tenggara|ntb|ntt|maluku|papua|flores|timor|seram|halmahera|bangka|belitung|kepulauan|provinsi|kabupaten|pulau|australia|oseania|antartika|afrika|eropa|amerika|asia\s+tenggara|jepang|cina|tiongkok|india|pakistan|nepal|inggris|britania|prancis|spanyol|jerman|italia|swiss|austria|rusia|korea|turki|iran|filipina|malaysia|vietnam|thailand|myanmar|bolivia|peru|ekuador|argentina|chile|chili|brasil|meksiko|kanada|amerika\s+serikat|selandia\s+baru|kenya|tanzania|etiopia|mesir|maroko|berapi|mars|tata\s+surya|planet|bulan|bawah\s+laut|ke-?[2-9]|kedua|ketiga|selain)\b/i.test(
         clean
       );
     if (!otherMountainScope) {
@@ -4319,6 +4387,9 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       [/\bsulawesi barat\b/i, "Gunung Gandang Dewata", "Gunung tertinggi di Sulawesi Barat adalah Gunung Gandang Dewata (3.037 mdpl)."],
       [/\bsulawesi selatan\b/i, "Gunung Latimojong", "Gunung tertinggi di Sulawesi Selatan adalah Gunung Latimojong (3.478 mdpl)."],
       [/\bpapua barat\b/i, "Gunung Arfak", "Gunung tertinggi di Papua Barat adalah Gunung Arfak (2.955 mdpl)."],
+      [/\bsulawesi tengah\b/i, "Gunung Sojol", "Gunung tertinggi di Sulawesi Tengah adalah Gunung Sojol (3.030 mdpl)."],
+      [/\bsulawesi tenggara\b/i, "Gunung Mekongga", "Gunung tertinggi di Sulawesi Tenggara adalah Gunung Mekongga (2.620 mdpl)."],
+      [/\bgorontalo\b/i, "Gunung Tilongkabila", "Gunung tertinggi di Gorontalo adalah Gunung Tilongkabila (2.200 mdpl)."],
       [/\bpapua\b/i, "Puncak Jaya", "Gunung tertinggi di Papua adalah Puncak Jaya (4.884 mdpl)."],
     ];
     for (const [re, answer, explanation] of provincePeaks) {

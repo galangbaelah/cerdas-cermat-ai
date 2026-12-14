@@ -5,11 +5,22 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.3.1';
+export const APP_VERSION_NUMBER = '1.3.2';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '14 Desember 2026';
+export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.3.2',
+    date: '15 Desember 2026',
+    title: 'Rantai Follow-up Utuh, Puncak Provinsi & Target Danau',
+    highlights: [
+      'Rantai follow-up tidak lagi putus di ibu kota yang belum ada di bank: tipe jawaban disimpulkan dari kata tanya soal sebelumnya, jadi "kota tersebut" merujuk ibu kota terakhir dan "negara tersebut" negara yang sedang dibahas, bukan sebutan negara lama.',
+      'Solver wilayah kini mengenal target departemen (kota -> departemen/provinsi/wilayah) dengan bank ibu kota dunia yang lebih umum; kota tak dikenal tetap diteruskan ke AI.',
+      'Gunung tertinggi per provinsi dijawab lokal sesuai lingkupnya (mis. Nusa Tenggara Timur, Kalimantan Barat, Sulawesi Utara) tanpa dibajak puncak dunia/pulau; lingkup pulau tetap dijawab puncak pulaunya.',
+      'Danau terbesar per benua dijawab nama danaunya: kandidat perbandingan disaring menurut kelas target dan validator menolak jawaban berupa benua/lingkup soal.',
+    ],
+  },
   {
     version: 'v1.3.1',
     date: '14 Desember 2026',
