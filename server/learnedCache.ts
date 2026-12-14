@@ -12,6 +12,19 @@ import fs from "fs";
 import path from "path";
 import type { EngineAnswerResult } from "./aiEngine";
 
+/**
+ * Engine cache version. Bump this whenever answering behaviour changes
+ * (routing, solvers, validators, prompts) so answers cached by a previous
+ * deployment are never served again. Evidence 2026-12-14: after a fix went
+ * live, previously-asked questions still returned the old wrong answers
+ * labelled CACHE from this persistent disk cache (14-day TTL), while
+ * reworded variants were answered correctly by the new code.
+ * Every semantic cache key is prefixed with ENGINE_CACHE_KEY_PREFIX, and
+ * persisted entries without the current prefix are dropped on load.
+ */
+export const ENGINE_CACHE_VERSION = "20261214.1";
+export const ENGINE_CACHE_KEY_PREFIX = `ENG:${ENGINE_CACHE_VERSION}:`;
+
 const LEARNED_CACHE_DIR = path.resolve(process.cwd(), "server/data");
 const LEARNED_CACHE_FILE = path.join(LEARNED_CACHE_DIR, "learned_answers.json");
 const MAX_LEARNED_ENTRIES = 1500;
@@ -39,6 +52,10 @@ function initOnce(): void {
     if (!parsed || typeof parsed !== "object") return;
     const now = Date.now();
     for (const [k, v] of Object.entries(parsed)) {
+      // Drop entries written by an older engine deployment (see
+      // ENGINE_CACHE_VERSION): they may hold answers the current code
+      // would no longer produce.
+      if (!k.startsWith(ENGINE_CACHE_KEY_PREFIX)) continue;
       const rec = v as LearnedCacheRecord;
       if (
         rec &&
