@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.3.1",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -27,7 +27,9 @@
     "test:round8-fix": "tsx server/testRound8Fix20261214.ts",
     "test:round9-fix": "tsx server/testRound9Fix20261214.ts",
     "test:round10-fix": "tsx server/testRound10Fix20261214.ts",
-    "test:round11-fix": "tsx server/testRound11Fix20261214.ts"
+    "test:round11-fix": "tsx server/testRound11Fix20261214.ts",
+    "test:round12-fix": "tsx server/testRound12Fix20261214.ts",
+    "test:local-all": "npm run test:cache-version && npm run test:pin-auth && npm run test:benchmark-fix && npm run test:context-resolver && npm run test:audit-fix && npm run test:engine-boost && npm run test:hard-benchmark-fix && npm run test:round3-fix && npm run test:round4-fix && npm run test:round5-fix && npm run test:round6-fix && npm run test:round7-fix && npm run test:round8-fix && npm run test:round9-fix && npm run test:round10-fix && npm run test:round11-fix && npm run test:round12-fix"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

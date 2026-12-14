@@ -810,6 +810,10 @@ export function extractQuestionFrame(raw: string, parsed?: ParsedQuestion): Ques
     answerType = "PLACE";
   } else if (/\b(di mana|dimana|di kota|kota mana|provinsi apa|kabupaten apa|pulau apa|benua apa)\b/i.test(lower)) {
     answerType = "PLACE";
+  } else if (
+    /\b(?:bilangan|angka)\b[^?]*\b(?:prima|genap|ganjil|bulat|asli|cacah|satu-satunya|terkecil|terbesar|pertama|terakhir)\b/i.test(lower)
+  ) {
+    answerType = "NUMBER";
   } else if (isMathQuestion(rawQuestion) || /\b(berapa|berapakah|hitunglah)\b/i.test(lower)) {
     answerType = "NUMBER";
   } else if (/\b(kapan|tanggal\s+berapa|pada\s+tanggal|tahun\s+berapa)\b/i.test(lower)) {

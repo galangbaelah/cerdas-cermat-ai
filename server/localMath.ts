@@ -371,8 +371,13 @@ export function normalizeLatexAndSymbols(text: string): string {
     .replace(/\s+plus\s+/gi, " + ")
     .replace(/\s+dikurangi\s+/gi, " - ")
     .replace(/\s+kurang(?!\s+(?:dari|lebih)\b)\s+/gi, " - ")
-    .replace(/\s+minus\s+/gi, " - ")
-    .replace(/\s+pangkat\s+/gi, " ^ ");
+    .replace(/\s+minus\s+/gi, " - ");
+  // Roots BEFORE 'pangkat' -> '^' so "akar pangkat 3 dari 27" is not mangled
+  // (parity with src/utils/mathSolver.ts). Only when a number follows.
+  s = s.replace(/\bakar\s+pangkat\s+(?:3|tiga)\s+(?:dari\s+)?(?:\(\s*(\d+(?:\.\d+)?)\s*\)|(\d+(?:\.\d+)?))/gi, (_, p1, p2) => `cbrt(${p1 || p2})`);
+  s = s.replace(/\bakar\s+kubik\s+(?:dari\s+)?(?:\(\s*(\d+(?:\.\d+)?)\s*\)|(\d+(?:\.\d+)?))/gi, (_, p1, p2) => `cbrt(${p1 || p2})`);
+  s = s.replace(/\bakar\s+(?!pangkat\s+(?:[4-9]|\d{2,}|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)\b)(?:pangkat\s+(?:2|dua)\s+|kuadrat\s+)?(?:dari\s+)?(?:\(\s*(\d+(?:\.\d+)?)\s*\)|(\d+(?:\.\d+)?))/gi, (_, p1, p2) => `sqrt(${p1 || p2})`);
+  s = s.replace(/\s+pangkat\s+/gi, " ^ ");
 
   s = s.replace(/(\d+)\s*!\s*\(\s*\1\s+faktorial\s*\)/gi, "$1!");
   s = s.replace(/\b(\d+)\s+faktorial\b/gi, "$1!");
@@ -5184,12 +5189,50 @@ export function solveRound9Deterministic(text: string): MathResult | null {
   );
 }
 
+/**
+ * Boolean equality verification: "Apakah 2 + 2 sama dengan 5?" -> "Tidak".
+ * Both sides must be pure arithmetic; open questions ("... sama dengan
+ * berapa?") never match because the right side must evaluate to a number.
+ */
+export function solveBooleanEquality(rawQuestion: string): MathResult | null {
+  if (!rawQuestion) return null;
+  const m = rawQuestion.trim().match(
+    /^(?:apakah|benarkah)\s+(?:hasil\s+(?:dari\s+)?)?(.+?)\s+(?:sama\s+dengan|=|adalah|ialah)\s+(.+?)\s*\??$/i
+  );
+  if (!m) return null;
+  const evalSide = (side: string): number | null => {
+    const expr = extractMathExpression(side) ?? (/^[\d\s+\-*/().,%]+$/.test(side.trim()) ? side.trim() : null);
+    if (!expr) return null;
+    try {
+      const frac = evaluateArithmeticToFraction(expr);
+      return frac === null ? null : Number(frac.num) / Number(frac.den);
+    } catch { return null; }
+  };
+  const left = evalSide(m[1]);
+  const right = evalSide(m[2]);
+  if (left === null || right === null) return null;
+  const equal = Math.abs(left - right) < 1e-9;
+  return {
+    answer: equal ? "Ya" : "Tidak",
+    category: "MATEMATIKA",
+    confidence: 1,
+    explanation: `${m[1].trim()} = ${left}, ${equal ? "sama dengan" : "tidak sama dengan"} ${right}.`,
+    engine: "LOCAL",
+    latencyMs: 0,
+  };
+}
+
 export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   if (!rawQuestion || typeof rawQuestion !== "string") return null;
 
   // 0. Extract multiple choice options if present (A, B, C, D)
   const { cleanQuestion, options } = extractMultipleChoice(rawQuestion);
   const targetQuestion = cleanQuestion || rawQuestion;
+
+  // 0a. Boolean equality first, else the plain-arithmetic answer conflicts
+  // with the correct Ya/Tidak in semanticVerifier Step 10b.
+  const boolEq = solveBooleanEquality(targetQuestion);
+  if (boolEq) return boolEq;
 
   // 0b. Chained Percentage Calculation:
   // Pattern 1: "40% × 750 + 15%", "40% * 750 + 15%", "40% dari 750 lalu ditambah 15%"
