@@ -155,6 +155,80 @@ export const CHEMICAL_ELEMENT_NORMALIZATIONS: Record<string, string> = {
   "calcium carbonate": "Kalsium karbonat",
 };
 
+
+// Official language per country (general knowledge bank, shared with the
+// local multi-hop solver in localGeneralKnowledge.ts). Keys are lowercase
+// Indonesian country names; values are the full "Bahasa ..." answer so a
+// bare country name can never pass as a language (live v1.3.2:
+// "Bahasa resmi negara beribu kota Warsawa?" answered "Polandia").
+export const COUNTRY_OFFICIAL_LANGUAGE: Record<string, string> = {
+  "indonesia": "Bahasa Indonesia", "malaysia": "Bahasa Melayu",
+  "singapura": "Bahasa Inggris, Melayu, Mandarin, dan Tamil",
+  "thailand": "Bahasa Thai", "thailan": "Bahasa Thai",
+  "filipina": "Bahasa Filipino dan Inggris", "brunei darussalam": "Bahasa Melayu",
+  "brunei": "Bahasa Melayu", "vietnam": "Bahasa Vietnam", "laos": "Bahasa Lao",
+  "kamboja": "Bahasa Khmer", "myanmar": "Bahasa Burma",
+  "timor leste": "Bahasa Tetum dan Portugis", "jepang": "Bahasa Jepang",
+  "korea selatan": "Bahasa Korea", "korea utara": "Bahasa Korea",
+  "china": "Bahasa Mandarin", "tiongkok": "Bahasa Mandarin",
+  "india": "Bahasa Hindi dan Inggris", "arab saudi": "Bahasa Arab",
+  "turki": "Bahasa Turki", "amerika serikat": "Bahasa Inggris",
+  "inggris": "Bahasa Inggris", "britania raya": "Bahasa Inggris",
+  "prancis": "Bahasa Prancis", "jerman": "Bahasa Jerman",
+  "italia": "Bahasa Italia", "rusia": "Bahasa Rusia",
+  "belanda": "Bahasa Belanda", "australia": "Bahasa Inggris",
+  "mesir": "Bahasa Arab", "brasil": "Bahasa Portugis", "brazil": "Bahasa Portugis",
+  "kanada": "Bahasa Inggris dan Prancis",
+  "papua nugini": "Bahasa Tok Pisin, Hiri Motu, dan Inggris",
+  "pakistan": "Bahasa Urdu dan Inggris", "bangladesh": "Bahasa Bengali",
+  "nepal": "Bahasa Nepali", "sri lanka": "Bahasa Sinhala dan Tamil",
+  "bhutan": "Bahasa Dzongkha", "maladewa": "Bahasa Dhivehi",
+  "afganistan": "Bahasa Pashto dan Dari", "iran": "Bahasa Persia (Farsi)",
+  "irak": "Bahasa Arab dan Kurdi", "mongolia": "Bahasa Mongolia",
+  "kazakhstan": "Bahasa Kazakh dan Rusia", "uzbekistan": "Bahasa Uzbek",
+  "azerbaijan": "Bahasa Azerbaijan", "georgia": "Bahasa Georgia",
+  "armenia": "Bahasa Armenia", "yordania": "Bahasa Arab",
+  "lebanon": "Bahasa Arab", "suriah": "Bahasa Arab", "qatar": "Bahasa Arab",
+  "kuwait": "Bahasa Arab", "oman": "Bahasa Arab", "yaman": "Bahasa Arab",
+  "bahrain": "Bahasa Arab", "uni emirat arab": "Bahasa Arab",
+  "spanyol": "Bahasa Spanyol", "portugal": "Bahasa Portugis",
+  "yunani": "Bahasa Yunani",
+  "swiss": "Bahasa Jerman, Prancis, Italia, dan Romansh",
+  "swedia": "Bahasa Swedia", "norwegia": "Bahasa Norwegia",
+  "denmark": "Bahasa Denmark", "finlandia": "Bahasa Finlandia dan Swedia",
+  "polandia": "Bahasa Polandia", "austria": "Bahasa Jerman",
+  "belgia": "Bahasa Belanda, Prancis, dan Jerman",
+  "irlandia": "Bahasa Irlandia dan Inggris", "islandia": "Bahasa Islandia",
+  "hongaria": "Bahasa Hongaria", "ceko": "Bahasa Ceko",
+  "ukraina": "Bahasa Ukraina", "selandia baru": "Bahasa Inggris dan Maori",
+  "fiji": "Bahasa Inggris, Fiji, dan Hindi Fiji",
+  "argentina": "Bahasa Spanyol", "chili": "Bahasa Spanyol",
+  "chile": "Bahasa Spanyol", "peru": "Bahasa Spanyol",
+  "kolombia": "Bahasa Spanyol", "venezuela": "Bahasa Spanyol",
+  "meksiko": "Bahasa Spanyol",
+  "afrika selatan": "Bahasa Inggris, Zulu, Xhosa, dan Afrikaans",
+  "nigeria": "Bahasa Inggris", "kenya": "Bahasa Swahili dan Inggris",
+  "etiopia": "Bahasa Amharik", "maroko": "Bahasa Arab dan Amazigh",
+  "aljazair": "Bahasa Arab dan Tamazight", "tunisia": "Bahasa Arab",
+  "libya": "Bahasa Arab", "sudan": "Bahasa Arab dan Inggris",
+  "ghana": "Bahasa Inggris", "tanzania": "Bahasa Swahili dan Inggris",
+  "angola": "Bahasa Portugis", "zambia": "Bahasa Inggris",
+  "zimbabwe": "Bahasa Inggris, Shona, dan Ndebele",
+  "madagaskar": "Bahasa Malagasi dan Prancis",
+  "bolivia": "Bahasa Spanyol", "ekuador": "Bahasa Spanyol",
+  "uruguay": "Bahasa Spanyol", "paraguay": "Bahasa Spanyol dan Guarani",
+  "kuba": "Bahasa Spanyol", "panama": "Bahasa Spanyol",
+  "guatemala": "Bahasa Spanyol", "honduras": "Bahasa Spanyol",
+  "nikaragua": "Bahasa Spanyol", "kosta rika": "Bahasa Spanyol",
+  "el salvador": "Bahasa Spanyol", "dominika": "Bahasa Spanyol",
+  "haiti": "Bahasa Prancis dan Kreol Haiti", "jamaika": "Bahasa Inggris",
+  "mozambik": "Bahasa Portugis", "namibia": "Bahasa Inggris",
+  "botswana": "Bahasa Inggris dan Tswana", "uganda": "Bahasa Inggris dan Swahili",
+  "rwanda": "Bahasa Kinyarwanda, Inggris, dan Prancis",
+  "senegal": "Bahasa Prancis", "kamerun": "Bahasa Prancis dan Inggris",
+  "taiwan": "Bahasa Mandarin",
+};
+
 // Known Spacecraft Missions vs Lander/Rover
 const SPACECRAFT_DISAMBIGUATION: Record<string, { mission: string; lander?: string; rover?: string; target: string }> = {
   "chandrayaan-3": { mission: "Chandrayaan-3", lander: "Vikram", rover: "Pragyan", target: "Kutub Selatan Bulan" },
@@ -390,9 +464,14 @@ export function validateAndTransformAnswer(
 
 
   // --------------------------------------------------------------------------
-  // RULE 1c: HIGHEST-PEAK COUNTRY MISMATCH — a world-famous peak cannot be
-  // the highest mountain of a country it is not in (live: Australia ->
-  // Everest). Reject so routing can fall through instead of serving it.
+  // RULE 1c: HIGHEST-PEAK SCOPE MISMATCH — a world-famous peak cannot be
+  // the highest mountain of a scope it is not in (live: Australia ->
+  // Everest). The scope kind matters: a continent scope validates
+  // against the peak's continent, an island/province scope against the
+  // island/province, and only a country scope against the country.
+  // Treating every "di X" scope as a country rejected the correct
+  // continent peaks (live v1.3.2: Denali for Amerika Utara, Everest for
+  // Asia, Kilimanjaro for Afrika all rejected -> escalated to AI).
   // --------------------------------------------------------------------------
   if (/\b(?:gunung|puncak)\b/i.test(qClean) && /\b(?:tertinggi|paling\s+tinggi)\b/i.test(qClean)) {
     const PEAK_COUNTRIES: Record<string, string[]> = {
@@ -410,6 +489,30 @@ export function validateAndTransformAnswer(
       "puncak jaya": ["indonesia"],
       "semeru": ["indonesia"],
       "kerinci": ["indonesia"],
+      "logan": ["kanada"],
+      "sajama": ["bolivia"],
+      "chimborazo": ["ekuador"],
+      "vinson": [],
+      "latimojong": ["indonesia"],
+      "mutis": ["indonesia"],
+      "klabat": ["indonesia"],
+      "arfak": ["indonesia"],
+      "niut": ["indonesia"],
+    };
+    const PEAK_CONTINENTS: Record<string, string[]> = {
+      "everest": ["asia"], "k2": ["asia"], "kangchenjunga": ["asia"],
+      "fuji": ["asia"], "kinabalu": ["asia"],
+      "kilimanjaro": ["afrika"],
+      "denali": ["amerika utara"], "logan": ["amerika utara"],
+      "aconcagua": ["amerika selatan"], "sajama": ["amerika selatan"],
+      "chimborazo": ["amerika selatan"],
+      "elbrus": ["eropa"], "mont blanc": ["eropa"],
+      "kosciuszko": ["oseania", "australia"],
+      "puncak jaya": ["oseania"],
+      "vinson": ["antartika"],
+      "semeru": ["asia"], "kerinci": ["asia"], "latimojong": ["asia"],
+      "mutis": ["asia"], "klabat": ["asia"], "arfak": ["oseania", "asia"],
+      "niut": ["asia"],
     };
     // Island scope beats country scope: the highest peak of an island
     // shared by several countries may sit in another country (Kinabalu
@@ -429,10 +532,42 @@ export function validateAndTransformAnswer(
       "mutis": ["timor"],
       "inerie": ["flores"],
     };
+    const continentScope =
+      /\bbenua\s+(amerika\s+utara|amerika\s+selatan|asia|afrika|eropa|oseania|antark?tika|australia)\b/.exec(qClean)?.[1] ||
+      /\bdi\s+(amerika\s+utara|amerika\s+selatan|asia|afrika|eropa|oseania|antark?tika)\b/.exec(qClean)?.[1] ||
+      null;
+    const provinceOrIslandScope =
+      /\b(?:provinsi|pulau|kabupaten|aceh|sumatera|sumatra|riau|jambi|bengkulu|lampung|banten|jakarta|jawa|yogyakarta|kalimantan|sulawesi|gorontalo|bali|lombok|nusa\s+tenggara|ntb|ntt|maluku|papua|flores|timor|seram|halmahera|bangka|belitung)\b/i.test(qClean);
+    // An uncertain headline never overrides a banked continent peak.
+    if (
+      continentScope &&
+      /^(?:tidak\s+pasti|tidak\s+dapat\s+dipastikan|belum\s+dapat\s+dipastikan)\b/i.test(ansClean)
+    ) {
+      return {
+        isValid: false,
+        detectedEntityType: requestedType,
+        originalAnswer: candidateAnswer,
+        reason: `Uncertain headline rejected: highest peak of ${continentScope} is a banked fact.`,
+      };
+    }
     for (const [peak, countries] of Object.entries(PEAK_COUNTRIES)) {
       if (ansClean.includes(peak)) {
         const islands = PEAK_ISLANDS[peak] || [];
         if (islands.some((i) => qClean.includes(i))) continue;
+        if (continentScope) {
+          const scopeKey = continentScope === "antarktika" ? "antartika" : continentScope;
+          const continents = PEAK_CONTINENTS[peak] || [];
+          if (continents.length > 0 && !continents.includes(scopeKey)) {
+            return {
+              isValid: false,
+              detectedEntityType: requestedType,
+              originalAnswer: candidateAnswer,
+              reason: `Peak-continent mismatch: "${candidateAnswer}" is not in ${continentScope}.`,
+            };
+          }
+          continue;
+        }
+        if (provinceOrIslandScope) continue;
         const mentioned = countries.some((c) => qClean.includes(c));
         const asksWorld = /\b(?:dunia|bumi|planet)\b/i.test(qClean);
         const asksCountry = /\bdi\s+(?:negara\s+)?[a-z]/.test(qClean) && !asksWorld;
@@ -492,6 +627,80 @@ export function validateAndTransformAnswer(
           };
         }
       }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // RULE 1e: TARGET-CLASS CONTRACTS — language / region / currency.
+  // The answer must be an instance of the class asked about, never the
+  // containing country (live v1.3.2: language of Warsawa's country ->
+  // "Polandia"; region of Dodoma -> "Tanzania"). A bare country name for
+  // a language target is transformed via the official-language bank when
+  // known, otherwise rejected; for region/currency targets it is
+  // rejected so routing falls through instead of serving the container.
+  // --------------------------------------------------------------------------
+  {
+    const bareAns = ansClean.replace(/^[a-h]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
+    const isBareCountry = Object.prototype.hasOwnProperty.call(COUNTRY_OFFICIAL_LANGUAGE, bareAns);
+
+    const asksLanguage =
+      /\bbahasa\s+(?:resmi|nasional)\b/i.test(qClean) ||
+      /\bbahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\b/i.test(qClean) ||
+      /\bbahasa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\s+di\s+negara\b/i.test(qClean);
+    if (asksLanguage && !/\bbahasa\s+(?:daerah|isyarat|pemrograman)\b/i.test(qClean)) {
+      if (isBareCountry) {
+        return {
+          isValid: true,
+          transformedAnswer: COUNTRY_OFFICIAL_LANGUAGE[bareAns],
+          detectedEntityType: requestedType,
+          originalAnswer: candidateAnswer,
+          reason: `Language target: bare country "${candidateAnswer}" resolved to its official language.`,
+        };
+      }
+      // "Bahasa <country>" where the country's language has another name
+      // (Bahasa Tanzania / Bahasa Brasil / Bahasa Austria) -> bank value.
+      const bahasaCountry = bareAns.match(/^bahasa\s+(.+)$/)?.[1]?.trim();
+      if (
+        bahasaCountry &&
+        Object.prototype.hasOwnProperty.call(COUNTRY_OFFICIAL_LANGUAGE, bahasaCountry) &&
+        COUNTRY_OFFICIAL_LANGUAGE[bahasaCountry].toLowerCase() !== bareAns
+      ) {
+        return {
+          isValid: true,
+          transformedAnswer: COUNTRY_OFFICIAL_LANGUAGE[bahasaCountry],
+          detectedEntityType: requestedType,
+          originalAnswer: candidateAnswer,
+          reason: `Language target: "${candidateAnswer}" is not a language name; resolved via official-language bank.`,
+        };
+      }
+    }
+
+    const asksRegion =
+      /\b(?:wilayah|provinsi|departemen|region|negara\s+bagian|prefektur|distrik|county|oblast|kegubernuran|kanton|paroki|divisi|komunitas)\s+(?:apa|mana|manakah|apakah)\b/i.test(qClean) &&
+      !/\bapa\s+saja\b/i.test(qClean);
+    if (asksRegion && isBareCountry) {
+      // A region may share the country's name when the city does too
+      // ("Panama City berada di provinsi apa?" -> "Panama").
+      const citySharesCountryName =
+        qClean.includes(`${bareAns} city`) || qClean.includes(`kota ${bareAns}`);
+      if (!citySharesCountryName) {
+        return {
+          isValid: false,
+          detectedEntityType: requestedType,
+          originalAnswer: candidateAnswer,
+          reason: `Region target: candidate "${candidateAnswer}" is a country, not a region.`,
+        };
+      }
+    }
+
+    const asksCurrency = /\bmata\s+uang\b/i.test(qClean);
+    if (asksCurrency && isBareCountry) {
+      return {
+        isValid: false,
+        detectedEntityType: requestedType,
+        originalAnswer: candidateAnswer,
+        reason: `Currency target: candidate "${candidateAnswer}" is a country, not a currency.`,
+      };
     }
   }
 

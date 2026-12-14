@@ -800,9 +800,9 @@ export function solveMultiHopRelational(frame: QuestionFrame): RelationalTargetR
     };
   }
 
-  // Mountain Superlatives on Earth by continent (Kilimanjaro, Elbrus, Aconcagua)
+  // Mountain Superlatives on Earth by continent (all continents)
   if (
-    (frame.targetClass === "MOUNTAIN" || /\bgunung\b/i.test(q)) &&
+    (frame.targetClass === "MOUNTAIN" || /\b(?:gunung|puncak)\b/i.test(q)) &&
     (frame.constraints?.superlative === "HIGHEST" || /tertinggi|paling\s+tinggi/i.test(q)) &&
     !/\b(?:pegunungan|ke-?[2-9]|kedua|ketiga|keempat|berapi|aktif)\b/i.test(q)
   ) {
@@ -846,6 +846,28 @@ export function solveMultiHopRelational(frame: QuestionFrame): RelationalTargetR
           : "Gunung tertinggi di Benua Amerika Selatan adalah Gunung Aconcagua (6.961 mdpl) di Argentina.",
         category: "GEOGRAFI",
       };
+    }
+    const continentPeaks: Array<[RegExp, string, string, string]> = [
+      [/\bamerika\s+utara\b/i, "Amerika Utara", "Gunung Denali", "Amerika Serikat"],
+      [/\basia\b(?!\s+tenggara)/i, "Asia", "Gunung Everest", "Nepal dan Tiongkok"],
+      [/\bbenua\s+australia\b/i, "Australia", "Gunung Kosciuszko", "Australia"],
+      [/\boseania\b/i, "Oseania", "Puncak Jaya (Carstensz Pyramid)", "Indonesia"],
+      [/\bantark?tika\b/i, "Antarktika", "Gunung Vinson (Vinson Massif)", "Antarktika"],
+    ];
+    for (const [re, continent, peak, country] of continentPeaks) {
+      if (re.test(q)) {
+        return {
+          isRelational: true,
+          subject: continent,
+          relation: isAskingCountry ? "LOCATION_COUNTRY" : "HIGHEST_MOUNTAIN",
+          targetClass: isAskingCountry ? "COUNTRY" : "MOUNTAIN",
+          answer: isAskingCountry ? country : peak,
+          explanation: isAskingCountry
+            ? `Gunung tertinggi di Benua ${continent} (${peak}) terletak di negara ${country}.`
+            : `Gunung tertinggi di Benua ${continent} adalah ${peak}.`,
+          category: "GEOGRAFI",
+        };
+      }
     }
   }
 

@@ -5,11 +5,22 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.3.2';
+export const APP_VERSION_NUMBER = '1.3.3';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.3.3',
+    date: '15 Desember 2026',
+    title: 'Kelas Target Hewan, Puncak per Benua, Bahasa & Wilayah',
+    highlights: [
+      'Superlatif hewan kini menyaring kelas targetnya: hewan berkantung terbesar dijawab Kanguru Merah (bukan Paus Biru), primata/karnivora/herbivora/amfibi dijawab kelasnya, dan kelas tak dikenal diteruskan ke AI.',
+      'Puncak tertinggi semua benua dijawab lokal (Amerika Utara Denali, Asia Everest, Oseania Puncak Jaya, Antarktika Vinson) untuk redaksi gunung maupun puncak; validator tidak lagi mengira lingkup benua/provinsi sebagai negara.',
+      'Bahasa resmi negara beribu kota X dijawab bahasanya (Warsawa -> Bahasa Polandia) lewat rantai ibu kota -> negara -> bahasa; jawaban nama negara untuk target bahasa/wilayah/mata uang ditolak validator.',
+      'Solver kota -> wilayah diperluas ke region Afrika dan ibu kota lain (Dodoma -> Wilayah Dodoma); rantai follow-up Tanzania utuh lokal sampai tinggi Kilimanjaro.',
+    ],
+  },
   {
     version: 'v1.3.2',
     date: '15 Desember 2026',

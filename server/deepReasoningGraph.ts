@@ -701,6 +701,100 @@ export const ENTITY_GRAPH: Record<string, DeepEntity> = {
     attributes: { area_sqkm: 92090, population_m: 10 },
     relations: { CAPITAL: "Lisboa", CONTINENT: "Eropa", CURRENCY: "Euro", LANGUAGE: "Bahasa Portugis" },
   },
+  // Countries that capital-city entities point to via LOCATED_IN but that
+  // were missing from the graph: traversal stopped at the country name
+  // string and answered it for language/currency targets (live v1.3.2:
+  // Warsawa -> "polandia" for the official-language question).
+  "polandia": {
+    id: "polandia", name: "Polandia", aliases: ["polandia", "poland"], type: "COUNTRY",
+    attributes: { area_sqkm: 312696, population_m: 38 },
+    relations: { CAPITAL: "Warsawa", CONTINENT: "Eropa", CURRENCY: "Zloty", LANGUAGE: "Bahasa Polandia" },
+  },
+  "swedia": {
+    id: "swedia", name: "Swedia", aliases: ["swedia", "sweden"], type: "COUNTRY",
+    attributes: { area_sqkm: 450295, population_m: 10 },
+    relations: { CAPITAL: "Stockholm", CONTINENT: "Eropa", CURRENCY: "Krona Swedia", LANGUAGE: "Bahasa Swedia" },
+  },
+  "norwegia": {
+    id: "norwegia", name: "Norwegia", aliases: ["norwegia", "norway"], type: "COUNTRY",
+    attributes: { area_sqkm: 323802, population_m: 5 },
+    relations: { CAPITAL: "Oslo", CONTINENT: "Eropa", CURRENCY: "Krone Norwegia", LANGUAGE: "Bahasa Norwegia" },
+  },
+  "finlandia": {
+    id: "finlandia", name: "Finlandia", aliases: ["finlandia", "finland"], type: "COUNTRY",
+    attributes: { area_sqkm: 338424, population_m: 6 },
+    relations: { CAPITAL: "Helsinki", CONTINENT: "Eropa", CURRENCY: "Euro", LANGUAGE: "Bahasa Finlandia dan Swedia" },
+  },
+  "denmark": {
+    id: "denmark", name: "Denmark", aliases: ["denmark"], type: "COUNTRY",
+    attributes: { area_sqkm: 43094, population_m: 6 },
+    relations: { CAPITAL: "Kopenhagen", CONTINENT: "Eropa", CURRENCY: "Krone Denmark", LANGUAGE: "Bahasa Denmark" },
+  },
+  "irlandia": {
+    id: "irlandia", name: "Irlandia", aliases: ["irlandia", "ireland"], type: "COUNTRY",
+    attributes: { area_sqkm: 70273, population_m: 5 },
+    relations: { CAPITAL: "Dublin", CONTINENT: "Eropa", CURRENCY: "Euro", LANGUAGE: "Bahasa Irlandia dan Inggris" },
+  },
+  "islandia": {
+    id: "islandia", name: "Islandia", aliases: ["islandia", "iceland"], type: "COUNTRY",
+    attributes: { area_sqkm: 103000, population_m: 0 },
+    relations: { CAPITAL: "Reykjavik", CONTINENT: "Eropa", CURRENCY: "Krona Islandia", LANGUAGE: "Bahasa Islandia" },
+  },
+  "kuba": {
+    id: "kuba", name: "Kuba", aliases: ["kuba", "cuba"], type: "COUNTRY",
+    attributes: { area_sqkm: 109884, population_m: 11 },
+    relations: { CAPITAL: "Havana", CONTINENT: "Amerika Utara", CURRENCY: "Peso Kuba", LANGUAGE: "Bahasa Spanyol" },
+  },
+  "selandia_baru": {
+    id: "selandia_baru", name: "Selandia Baru", aliases: ["selandia baru", "new zealand"], type: "COUNTRY",
+    attributes: { area_sqkm: 270467, population_m: 5 },
+    relations: { CAPITAL: "Wellington", CONTINENT: "Oseania", CURRENCY: "Dolar Selandia Baru", LANGUAGE: "Bahasa Inggris dan Maori" },
+  },
+  "iran": {
+    id: "iran", name: "Iran", aliases: ["iran"], type: "COUNTRY",
+    attributes: { area_sqkm: 1648195, population_m: 89 },
+    relations: { CAPITAL: "Teheran", CONTINENT: "Asia", CURRENCY: "Rial Iran", LANGUAGE: "Bahasa Persia (Farsi)" },
+  },
+  "irak": {
+    id: "irak", name: "Irak", aliases: ["irak", "iraq"], type: "COUNTRY",
+    attributes: { area_sqkm: 438317, population_m: 44 },
+    relations: { CAPITAL: "Baghdad", CONTINENT: "Asia", CURRENCY: "Dinar Irak", LANGUAGE: "Bahasa Arab dan Kurdi" },
+  },
+  "qatar": {
+    id: "qatar", name: "Qatar", aliases: ["qatar"], type: "COUNTRY",
+    attributes: { area_sqkm: 11586, population_m: 3 },
+    relations: { CAPITAL: "Doha", CONTINENT: "Asia", CURRENCY: "Riyal Qatar", LANGUAGE: "Bahasa Arab" },
+  },
+  "pakistan": {
+    id: "pakistan", name: "Pakistan", aliases: ["pakistan"], type: "COUNTRY",
+    attributes: { area_sqkm: 881913, population_m: 240 },
+    relations: { CAPITAL: "Islamabad", CONTINENT: "Asia", CURRENCY: "Rupee Pakistan", LANGUAGE: "Bahasa Urdu dan Inggris" },
+  },
+  "bangladesh": {
+    id: "bangladesh", name: "Bangladesh", aliases: ["bangladesh"], type: "COUNTRY",
+    attributes: { area_sqkm: 147570, population_m: 173 },
+    relations: { CAPITAL: "Dhaka", CONTINENT: "Asia", CURRENCY: "Taka", LANGUAGE: "Bahasa Bengali" },
+  },
+  "laos": {
+    id: "laos", name: "Laos", aliases: ["laos"], type: "COUNTRY",
+    attributes: { area_sqkm: 236800, population_m: 8 },
+    relations: { CAPITAL: "Vientiane", CONTINENT: "Asia", CURRENCY: "Kip", LANGUAGE: "Bahasa Lao" },
+  },
+  "timor_leste": {
+    id: "timor_leste", name: "Timor Leste", aliases: ["timor leste", "east timor"], type: "COUNTRY",
+    attributes: { area_sqkm: 14950, population_m: 1 },
+    relations: { CAPITAL: "Dili", CONTINENT: "Asia", CURRENCY: "Dolar Amerika Serikat", LANGUAGE: "Bahasa Tetum dan Portugis" },
+  },
+  "taiwan": {
+    id: "taiwan", name: "Taiwan", aliases: ["taiwan"], type: "COUNTRY",
+    attributes: { area_sqkm: 36193, population_m: 24 },
+    relations: { CAPITAL: "Taipei", CONTINENT: "Asia", CURRENCY: "Dolar Taiwan Baru", LANGUAGE: "Bahasa Mandarin" },
+  },
+  "antartika": {
+    id: "antartika", name: "Antarktika", aliases: ["antartika", "antarctica"], type: "CONTINENT",
+    attributes: { area_sqkm: 14200000 },
+    relations: {},
+  },
   "chili": {
     id: "chili",
     name: "Chili",
@@ -3122,7 +3216,7 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
       if (
         (q.includes("mamalia") || q.includes("hewan") || q.includes("binatang")) &&
         (q.includes("terbesar") || q.includes("paling besar") || q.includes("ukuran tubuh")) &&
-        !/\b(?:darat|burung|ikan|reptil|serangga|amfibi|otak|gigi|telinga)\b/i.test(q) &&
+        !/\b(?:darat|burung|ikan|reptil|serangga|amfibi|otak|gigi|telinga|berkantung|berkantong|marsupial|marsupialia|primata|karnivora|herbivora|omnivora|nokturnal|ular|penyu|kura-kura|kadal|biawak|pemakan|indonesia|asia|afrika|eropa|amerika|australia|oseania|antark?tika|provinsi|pulau)\b/i.test(q) &&
         !hasOrdinalBeyondFirst
       ) {
         return {
@@ -3171,6 +3265,33 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
             hopCount: 1,
             engine: "COMPARISON",
           };
+        }
+        // Highest peak per continent (all continents). Country scopes are
+        // handled by COUNTRY_HIGHEST_PEAK below; "Australia" alone is the
+        // country there, while Oseania's peak is Puncak Jaya.
+        const CONTINENT_HIGHEST_PEAK: Array<[RegExp, string, string]> = [
+          [/\bamerika\s+utara\b/i, "Gunung Denali", "6.190 m"],
+          [/\bamerika\s+selatan\b/i, "Gunung Aconcagua", "6.961 m"],
+          [/\beropa\b/i, "Gunung Elbrus", "5.642 m"],
+          [/\basia\b(?!\s+tenggara)/i, "Gunung Everest", "8.848 m"],
+          [/\bbenua\s+australia\b/i, "Gunung Kosciuszko", "2.228 m"],
+          [/\boseania\b/i, "Puncak Jaya (Carstensz Pyramid)", "4.884 m"],
+          [/\bantark?tika\b/i, "Gunung Vinson (Vinson Massif)", "4.892 m"],
+        ];
+        if (!hasOrdinalBeyondFirst && !isVolcanoQuery) {
+          for (const [re, peak, height] of CONTINENT_HIGHEST_PEAK) {
+            if (re.test(q)) {
+              return {
+                answer: peak,
+                confidence: 1.0,
+                explanation: `Gunung tertinggi di benua tersebut adalah ${peak} (${height}).`,
+                category: "KOMPARASI",
+                reasoningChain: ["Dimensi: Ketinggian gunung per benua", `${peak}: ${height}`],
+                hopCount: 1,
+                engine: "COMPARISON",
+              };
+            }
+          }
         }
         if (q.includes("jepang") && !hasOrdinalBeyondFirst) {
           return {

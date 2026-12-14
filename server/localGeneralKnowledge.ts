@@ -14,7 +14,7 @@
 import { MathResult } from "./localMath";
 import { resolveTemporalFact, getReferenceDate } from "./temporalEngine";
 import { solveRelationalTarget } from "./relationalTargetClassifier";
-import { validateAndTransformAnswer } from "./entityValidator";
+import { validateAndTransformAnswer, COUNTRY_OFFICIAL_LANGUAGE } from "./entityValidator";
 import { detectOptionStructure, isWhApakahQuery } from "./quizUtils";
 
 // ============================================================================
@@ -1076,6 +1076,46 @@ const CITY_REGION_BANK: Record<string, string> = {
   "riga": "Riga",
   "tallinn": "Harju",
   "dublin": "County Dublin",
+  // African administrative regions (wilayah/region system) + more capitals.
+  "dodoma": "Wilayah Dodoma",
+  "arusha": "Wilayah Arusha",
+  "mwanza": "Wilayah Mwanza",
+  "dar es salaam": "Wilayah Dar es Salaam",
+  "mbeya": "Wilayah Mbeya",
+  "mombasa": "County Mombasa",
+  "kisumu": "County Kisumu",
+  "lagos": "Negara Bagian Lagos",
+  "abuja": "Wilayah Ibu Kota Federal",
+  "alexandria": "Kegubernuran Aleksandria",
+  "aleksandria": "Kegubernuran Aleksandria",
+  "rabat": "Rabat-Sale-Kenitra",
+  "casablanca": "Casablanca-Settat",
+  "tunis": "Kegubernuran Tunis",
+  "aljir": "Provinsi Aljir",
+  "tripoli": "Distrik Tripoli",
+  "warsawa": "Mazovia",
+  "stockholm": "County Stockholm",
+  "oslo": "Oslo",
+  "helsinki": "Uusimaa",
+  "kopenhagen": "Region Ibu Kota",
+  "praha": "Praha",
+  "budapest": "Budapest",
+  "wina": "Wina",
+  "brussel": "Region Ibu Kota Brussel",
+  "lisbon": "Region Lisbon",
+  "lisboa": "Region Lisbon",
+  "athena": "Attica",
+  "ankara": "Provinsi Ankara",
+  "kyiv": "Kota Kyiv",
+  "islamabad": "Wilayah Ibu Kota Islamabad",
+  "dhaka": "Divisi Dhaka",
+  "kathmandu": "Provinsi Bagmati",
+  "teheran": "Provinsi Teheran",
+  "baghdad": "Kegubernuran Baghdad",
+  "doha": "Kotamadya Doha",
+  "kuwait city": "Kegubernuran Al Asimah",
+  "wellington": "Region Wellington",
+  "auckland": "Region Auckland",
   "valletta": "Region Selatan",
 };
 for (const [prov, capital] of Object.entries(PROVINSI_IBUKOTA)) {
@@ -1090,12 +1130,14 @@ export function solveCityRegion(text: string): MathResult | null {
   const clean = text.toLowerCase().trim().replace(/\(objek:[^)]*\)/gi, "").trim();
   // Structural shape only: "<city> (berada|terletak) di (provinsi|wilayah|
   // negara bagian|prefektur|distrik|county|oblast) apa" and variants.
-  const regionTarget = "(?:departemen|provinsi|wilayah|negara\s+bagian|prefektur|distrik|county|oblast|kegubernuran|komunitas|daerah|region|kanton|paroki|divisi)";
+  const regionTarget = "(?:departemen|provinsi|wilayah|negara\\s+bagian|prefektur|distrik|county|oblast|kegubernuran|komunitas|daerah|region|kanton|paroki|divisi)";
   const asksRegion =
-    new RegExp(`\\b${regionTarget}\\s+(?:apa|mana)\\b`).test(clean) ||
+    new RegExp(`\\b${regionTarget}\\s+(?:apa|mana|manakah|apakah)\\b`).test(clean) ||
+    new RegExp(`\\b${regionTarget}\\s+tempat\\b`).test(clean) ||
     new RegExp(`\\b${regionTarget}\\s+apa\\s+yang\\s+(?:menaungi|meliputi|mencakup|menjadi\\s+tempat)\\b`).test(clean);
   if (!asksRegion) return null;
   if (/\b(?:ibu\s*kota|negara\s+apa|benua\s+apa|pulau\s+apa)\b/.test(clean)) return null;
+  if (/\b(?:bahasa|mata\s+uang)\b/.test(clean)) return null; // language/currency target, not region
   const cities = Object.keys(CITY_REGION_BANK).sort((a, b) => b.length - a.length);
   for (const city of cities) {
     const re = new RegExp(`\\b${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
@@ -1113,6 +1155,343 @@ export function solveCityRegion(text: string): MathResult | null {
   }
   return null; // unknown city -> escalate, never guess
 }
+
+
+// ============================================================================
+// ROUND-14 GENERAL SOLVERS
+// Class-target gates: the qualifier in the question decides the candidate
+// class. Unknown/ambiguous qualifiers escalate (return "ESCALATE" where a
+// later generic default would otherwise false-positive).
+// ============================================================================
+
+const CAPITAL_ALIASES: Record<string, string> = {
+  lisboa: "portugal", warsaw: "polandia", washington: "amerika serikat",
+  "washington dc": "amerika serikat", kiev: "ukraina", peking: "tiongkok",
+  saigon: "vietnam", rangoon: "myanmar", bombay: "india",
+};
+
+/** Capital -> country -> language/currency multi-hop (general bank). */
+function solveCapitalMultiHop(clean: string, options?: Record<string, string>): MathResult | null {
+  const asksLanguage =
+    (/\bbahasa\s+(?:resmi|nasional)\b/.test(clean) ||
+      /\bbahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\b/.test(clean) ||
+      /\bbahasa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\s+di\s+negara\b/.test(clean)) &&
+    !/\bbahasa\s+(?:daerah|isyarat|pemrograman)\b/.test(clean) &&
+    !clean.includes("pbb");
+  const asksCurrency = /\bmata\s+uang\b/.test(clean);
+  if (!asksLanguage && !asksCurrency) return null;
+
+  // Resolve the country: capital identifier first ("beribu kota Warsawa"),
+  // then a directly named country ("bahasa resmi Polandia").
+  let countryKey: string | null = null;
+  const capitals = Object.entries(NEGARA_INFO)
+    .map(([key, info]) => ({ key, capital: info.ibukota.toLowerCase().replace(/\s*\([^)]*\)/g, "").trim() }))
+    .sort((a, b) => b.capital.length - a.capital.length);
+  for (const { key, capital } of capitals) {
+    if (capital && new RegExp(`\\b${capital.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(clean)) {
+      countryKey = key;
+      break;
+    }
+  }
+  if (!countryKey) {
+    for (const [alias, key] of Object.entries(CAPITAL_ALIASES)) {
+      if (new RegExp(`\\b${alias}\\b`).test(clean)) { countryKey = key; break; }
+    }
+  }
+  if (!countryKey) {
+    const countries = Object.keys(NEGARA_INFO).sort((a, b) => b.length - a.length);
+    for (const key of countries) {
+      if (new RegExp(`\\b${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(clean)) {
+        countryKey = key;
+        break;
+      }
+    }
+  }
+  if (!countryKey) return null; // unknown capital/country -> escalate
+  const display = countryKey.replace(/\b\w/g, (c) => c.toUpperCase());
+  if (asksLanguage) {
+    const language = COUNTRY_OFFICIAL_LANGUAGE[countryKey];
+    if (!language) return null;
+    return formatOptionAnswer(language, `Bahasa resmi ${display} adalah ${language}.`, "GEOGRAFI", options);
+  }
+  const currency = NEGARA_INFO[countryKey]?.mataUang;
+  if (!currency) return null;
+  return formatOptionAnswer(currency, `Mata uang ${display} adalah ${currency}.`, "GEOGRAFI", options);
+}
+
+/**
+ * Animal superlative with class filter. Returns a result for known
+ * classes, "ESCALATE" for animal-superlative questions whose class or
+ * scope is unknown/ambiguous (so no generic default can hijack them),
+ * and null when the question is not an animal superlative at all.
+ */
+function solveAnimalSuperlative(clean: string, options?: Record<string, string>): MathResult | "ESCALATE" | null {
+  if (!/\b(?:terbesar|paling\s+besar)\b/.test(clean)) return null;
+  const classToken =
+    /\b(?:hewan|binatang|satwa|makhluk\s+hidup|mamalia|burung|ikan|reptil|kadal|biawak|amfibi|serangga|primata|karnivora|herbivora|omnivora|marsupial|marsupialia|berkantung|berkantong|invertebrata|ular|penyu|kura-kura)\b/;
+  if (!classToken.test(clean)) return null;
+  if (/\b(?:bukan|kecuali|selain|tidak\s+termasuk)\b/.test(clean)) return null; // negation MCQ solvers
+  if (/\b(?:kedua|ketiga|keempat|kelima|ke-?[2-9])\b/.test(clean)) return "ESCALATE";
+  // Regional scope changes the answer (kasuari in Indonesia, not unta):
+  // escalate rather than serve the world record.
+  if (/\b(?:indonesia|asia|afrika|eropa|amerika|australia|oseania|antartika|kalimantan|jawa|sumatera|sumatra|sulawesi|papua|bali|provinsi|pulau|negara)\b/.test(clean)) {
+    return "ESCALATE";
+  }
+  // Unknown qualifier words (nokturnal, berkaki empat, ...) mean the
+  // class is narrower than the bank: escalate, never default.
+  const STOP = new Set([
+    "apa", "apakah", "manakah", "mana", "sebutkan", "nama", "namanya", "adalah",
+    "yang", "di", "ke", "dari", "dunia", "bumi", "saat", "ini", "pernah",
+    "hidup", "terbesar", "paling", "besar", "hewan", "binatang", "satwa",
+    "makhluk", "mamalia", "burung", "ikan", "reptil", "kadal", "biawak",
+    "amfibi", "serangga", "primata", "karnivora", "herbivora", "omnivora",
+    "marsupial", "marsupialia", "berkantung", "berkantong", "invertebrata",
+    "ular", "penyu", "kura", "darat", "laut", "lautan", "air", "tawar",
+    "terbang", "tanpa", "tulang", "belakang", "pemakan", "daging",
+    "tumbuhan", "tanaman", "segala", "jenis", "kelompok", "golongan",
+  ]);
+  const leftover = clean
+    .replace(/[?!.,:;()]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w && !STOP.has(w));
+  if (leftover.length > 0) return "ESCALATE";
+
+  const ans = (answer: string, explanation: string) =>
+    formatOptionAnswer(answer, explanation, "BIOLOGI", options);
+  const darat = /\bdarat\b/.test(clean);
+  const laut = /\b(?:laut|lautan)\b/.test(clean);
+
+  if (/\b(?:berkantung|berkantong|marsupial|marsupialia)\b/.test(clean)) {
+    if (laut) return "ESCALATE";
+    return ans("Kanguru Merah (Macropus rufus)", "Hewan berkantung (marsupial) terbesar di dunia adalah Kanguru Merah.");
+  }
+  if (/\bprimata\b/.test(clean)) {
+    return ans("Gorila", "Primata terbesar di dunia adalah Gorila.");
+  }
+  if (/\bkarnivora\b/.test(clean) || /\bpemakan\s+daging\b/.test(clean)) {
+    if (!darat) return "ESCALATE"; // orca vs land carnivore ambiguity
+    return ans("Beruang Kutub", "Karnivora darat terbesar di dunia adalah Beruang Kutub.");
+  }
+  if (/\bherbivora\b/.test(clean) || /\bpemakan\s+(?:tumbuhan|tanaman)\b/.test(clean)) {
+    if (laut) return "ESCALATE";
+    return ans("Gajah Afrika (Loxodonta africana)", "Herbivora darat terbesar di dunia adalah Gajah Afrika.");
+  }
+  if (/\bomnivora\b/.test(clean)) return "ESCALATE";
+  if (/\bamfibi\b/.test(clean)) {
+    return ans("Salamander Raksasa Tiongkok", "Amfibi terbesar di dunia adalah Salamander Raksasa Tiongkok.");
+  }
+  if (/\bserangga\b/.test(clean) || /\bular\b/.test(clean)) return "ESCALATE";
+  if (/\bpenyu\b/.test(clean)) {
+    return ans("Penyu Belimbing", "Penyu terbesar di dunia adalah Penyu Belimbing.");
+  }
+  if (/\bkura-kura\b/.test(clean)) {
+    return ans("Kura-kura Galapagos", "Kura-kura terbesar di dunia adalah Kura-kura Galapagos.");
+  }
+  if (/\b(?:kadal|biawak)\b/.test(clean)) {
+    return ans("Komodo (Varanus komodoensis)", "Kadal/biawak terbesar di dunia adalah Komodo.");
+  }
+  if (/\breptil\b/.test(clean)) {
+    if (darat) return "ESCALATE";
+    return ans("Buaya Muara (Crocodylus porosus)", "Reptil terbesar di dunia adalah Buaya Muara.");
+  }
+  if (/\bburung\b/.test(clean)) {
+    if (/\bterbang\b/.test(clean)) return "ESCALATE";
+    return ans("Burung Unta (Struthio camelus)", "Burung terbesar di dunia adalah Burung Unta.");
+  }
+  if (/\bikan\b/.test(clean)) {
+    if (/\bair\s+tawar\b/.test(clean)) return "ESCALATE";
+    return ans("Hiu Paus (Rhincodon typus)", "Ikan terbesar di dunia adalah Hiu Paus.");
+  }
+  if (/\binvertebrata\b/.test(clean) || /\btanpa\s+tulang\s+belakang\b/.test(clean)) {
+    return ans("Cumi-Cumi Kolosal", "Invertebrata terbesar di dunia adalah Cumi-Cumi Kolosal.");
+  }
+  if (/\bmamalia\b/.test(clean)) {
+    if (darat) return ans("Gajah Afrika (Loxodonta africana)", "Mamalia darat terbesar di dunia adalah Gajah Afrika.");
+    return ans("Paus Biru (Balaenoptera musculus)", "Mamalia terbesar di dunia adalah Paus Biru.");
+  }
+  // hewan / binatang / satwa / makhluk hidup without a narrower class
+  if (darat) return ans("Gajah Afrika (Loxodonta africana)", "Hewan darat terbesar di dunia adalah Gajah Afrika.");
+  return ans("Paus Biru (Balaenoptera musculus)", "Hewan terbesar di dunia adalah Paus Biru.");
+}
+
+/** Highest peak per continent (all continents, gunung/puncak phrasings). */
+function solveContinentPeak(clean: string, options?: Record<string, string>): MathResult | "ESCALATE" | null {
+  if (!/\b(?:gunung|puncak)\b/.test(clean)) return null;
+  if (!/\b(?:tertinggi|paling\s+tinggi)\b/.test(clean)) return null;
+  const scope =
+    /\bbenua\s+(amerika\s+utara|amerika\s+selatan|asia|afrika|eropa|oseania|antark?tika|australia)\b/.exec(clean)?.[1] ||
+    /\bdi\s+(amerika\s+utara|amerika\s+selatan|asia|afrika|eropa|oseania|antark?tika)\b/.exec(clean)?.[1] ||
+    null;
+  if (!scope) return null;
+  if (scope === "asia" && /\basia\s+(?:tenggara|selatan|timur|barat|tengah)\b/.test(clean)) return "ESCALATE";
+  // Country-target and narrower-scope forms belong to other solvers.
+  if (/\bnegara\s+(?:apa|mana|manakah)\b/.test(clean)) return null;
+  if (/\b(?:kedua|ketiga|keempat|kelima|ke-?[2-9]|berapi|aktif|selain|setelah)\b/.test(clean)) {
+    return "ESCALATE";
+  }
+  const PEAKS: Record<string, [string, string]> = {
+    "amerika utara": ["Gunung Denali (Mount McKinley)", "Puncak tertinggi di Benua Amerika Utara adalah Gunung Denali di Alaska (6.190 mdpl)."],
+    "amerika selatan": ["Gunung Aconcagua", "Puncak tertinggi di Benua Amerika Selatan adalah Gunung Aconcagua di Argentina (6.961 mdpl)."],
+    "afrika": ["Gunung Kilimanjaro", "Puncak tertinggi di Benua Afrika adalah Gunung Kilimanjaro di Tanzania (5.895 mdpl)."],
+    "eropa": ["Gunung Elbrus", "Puncak tertinggi di Benua Eropa adalah Gunung Elbrus di Rusia (5.642 mdpl)."],
+    "asia": ["Gunung Everest (8.848 mdpl)", "Puncak tertinggi di Benua Asia adalah Gunung Everest (8.848 mdpl)."],
+    "australia": ["Gunung Kosciuszko", "Puncak tertinggi di Benua Australia adalah Gunung Kosciuszko (2.228 mdpl)."],
+    "oseania": ["Puncak Jaya (Carstensz Pyramid)", "Puncak tertinggi di Oseania adalah Puncak Jaya di Papua (4.884 mdpl)."],
+    "antarktika": ["Gunung Vinson (Vinson Massif)", "Puncak tertinggi di Benua Antarktika adalah Gunung Vinson (4.892 mdpl)."],
+  };
+  const hit = PEAKS[scope === "antartika" ? "antarktika" : scope];
+  if (!hit) return "ESCALATE";
+  return formatOptionAnswer(hit[0], hit[1], "GEOGRAFI", options);
+}
+
+const SI_DERIVED_UNITS: Record<string, [string, string]> = {
+  "tekanan": ["Pascal", "Pa"], "gaya": ["Newton", "N"],
+  "energi": ["Joule", "J"], "usaha": ["Joule", "J"],
+  "daya": ["Watt", "W"], "frekuensi": ["Hertz", "Hz"],
+  "muatan listrik": ["Coulomb", "C"], "tegangan listrik": ["Volt", "V"],
+  "beda potensial": ["Volt", "V"], "hambatan listrik": ["Ohm", "Ω"],
+  "resistansi": ["Ohm", "Ω"], "kapasitansi": ["Farad", "F"],
+  "fluks magnet": ["Weber", "Wb"], "induktansi": ["Henry", "H"],
+  "iluminansi": ["Lux", "lx"], "panjang": ["meter", "m"],
+  "massa": ["kilogram", "kg"], "waktu": ["sekon (detik)", "s"],
+  "suhu": ["Kelvin", "K"], "kuat arus": ["ampere", "A"],
+  "arus listrik": ["ampere", "A"], "intensitas cahaya": ["candela", "cd"],
+  "jumlah zat": ["mol", "mol"],
+};
+
+function solveSiUnit(clean: string, options?: Record<string, string>): MathResult | null {
+  if (/\b(?:alat\s+ukur|dimensi|rumus|darah)\b/.test(clean)) return null;
+  const asksUnit =
+    /\bsatuan(?:nya)?\b/.test(clean) &&
+    (/\b(?:si|internasional)\b/.test(clean) ||
+      /\bsatuan(?:nya)?\s+(?:adalah|apa)\b/.test(clean) ||
+      /\bsatuan\s+(?:si\s+|internasional\s+)?(?:untuk\s+)?[a-z]/.test(clean));
+  if (!asksUnit) return null;
+  const keys = Object.keys(SI_DERIVED_UNITS).sort((a, b) => b.length - a.length);
+  for (const key of keys) {
+    if (new RegExp(`\\b${key}\\b`).test(clean)) {
+      const [unit, symbol] = SI_DERIVED_UNITS[key];
+      return formatOptionAnswer(
+        `${unit} (${symbol})`,
+        `Satuan Internasional (SI) untuk besaran ${key} adalah ${unit} (simbol: ${symbol}).`,
+        "FISIKA",
+        options
+      );
+    }
+  }
+  return null;
+}
+
+function solveAnatomyAndDiet(clean: string, options?: Record<string, string>): MathResult | null {
+  const ans = (answer: string, explanation: string) =>
+    formatOptionAnswer(answer, explanation, "BIOLOGI", options);
+  if (/\btulang\b/.test(clean) && /\b(?:terpanjang|paling\s+panjang)\b/.test(clean)) {
+    if (/\b(?:burung|ikan|hewan|gajah|paus)\b/.test(clean)) return null;
+    return ans("Tulang Paha (Femur)", "Tulang terpanjang di tubuh manusia adalah tulang paha (femur).");
+  }
+  if (/\btulang\b/.test(clean) && /\b(?:terkecil|paling\s+kecil)\b/.test(clean)) {
+    if (/\b(?:burung|ikan|hewan)\b/.test(clean)) return null;
+    return ans("Tulang Sanggurdi (Stapes)", "Tulang terkecil di tubuh manusia adalah tulang sanggurdi (stapes) di telinga tengah.");
+  }
+  if (/\borgan\s+pendengaran\b/.test(clean) || /\borgan\s+(?:yang\s+)?(?:berfungsi\s+)?(?:untuk\s+)?mendengar\b/.test(clean)) {
+    return ans("Telinga", "Organ pendengaran manusia adalah telinga.");
+  }
+  if (/\btelinga\b/.test(clean) && /\b(?:menangkap|menerima)\s+getaran\b/.test(clean)) {
+    return ans("Gendang Telinga (Membran Timpani)", "Bagian telinga yang menangkap getaran suara adalah gendang telinga (membran timpani).");
+  }
+  if (/\bpemakan\s+(?:tumbuhan|tanaman|daun)\b/.test(clean) && /\bdisebut\b/.test(clean)) {
+    return ans("Herbivora", "Hewan pemakan tumbuhan disebut herbivora.");
+  }
+  if (/\bpemakan\s+daging\b/.test(clean) && /\bdisebut\b/.test(clean)) {
+    return ans("Karnivora", "Hewan pemakan daging disebut karnivora.");
+  }
+  if (/\bpemakan\s+segala\b/.test(clean) && /\bdisebut\b/.test(clean)) {
+    return ans("Omnivora", "Hewan pemakan segala disebut omnivora.");
+  }
+  if (/\bherbivora\b/.test(clean) && /\b(?:memakan|makan)\s+apa\b/.test(clean)) {
+    return ans("Tumbuhan", "Hewan herbivora memakan tumbuhan.");
+  }
+  if (/\bkarnivora\b/.test(clean) && /\b(?:memakan|makan)\s+apa\b/.test(clean)) {
+    return ans("Daging", "Hewan karnivora memakan daging.");
+  }
+  if (/\bomnivora\b/.test(clean) && /\b(?:memakan|makan)\s+apa\b/.test(clean)) {
+    return ans("Tumbuhan dan daging", "Hewan omnivora memakan tumbuhan dan daging.");
+  }
+  return null;
+}
+
+const NOVEL_AUTHORS: Record<string, string> = {
+  "salah asuhan": "Abdul Muis", "siti nurbaya": "Marah Rusli",
+  "layar terkembang": "Sutan Takdir Alisjahbana",
+  "tenggelamnya kapal van der wijck": "Hamka",
+  "di bawah lindungan ka'bah": "Hamka",
+  "bumi manusia": "Pramoedya Ananta Toer", "atheis": "Achdiat Karta Mihardja",
+  "belenggu": "Armijn Pane", "robohnya surau kami": "A.A. Navis",
+  "azab dan sengsara": "Merari Siregar", "max havelaar": "Multatuli",
+  "sengsara membawa nikmat": "Tulis Sutan Sati",
+  "harimau harimau": "Mochtar Lubis", "jalan tak ada ujung": "Mochtar Lubis",
+  "burung-burung manyar": "Y.B. Mangunwijaya",
+  "ronggeng dukuh paruk": "Ahmad Tohari", "laskar pelangi": "Andrea Hirata",
+  "negeri 5 menara": "Ahmad Fuadi",
+  "ayat-ayat cinta": "Habiburrahman El Shirazy",
+  "perahu kertas": "Dewi Lestari",
+};
+
+const KINGDOM_RULERS: Record<string, { pendiri?: string; terkenal?: string; pertama?: string }> = {
+  "tarumanegara": { pendiri: "Jayasingawarman", terkenal: "Purnawarman", pertama: "Jayasingawarman" },
+  "kutai": { pendiri: "Kudungga", terkenal: "Mulawarman", pertama: "Kudungga" },
+  "majapahit": { pendiri: "Raden Wijaya", terkenal: "Hayam Wuruk", pertama: "Raden Wijaya" },
+  "sriwijaya": { pendiri: "Dapunta Hyang Sri Jayanasa", terkenal: "Balaputradewa", pertama: "Dapunta Hyang Sri Jayanasa" },
+  "singasari": { pendiri: "Ken Arok", terkenal: "Kertanegara", pertama: "Ken Arok" },
+  "singosari": { pendiri: "Ken Arok", terkenal: "Kertanegara", pertama: "Ken Arok" },
+  "kediri": { pendiri: "Jayabaya", terkenal: "Jayabaya" },
+  "mataram islam": { pendiri: "Panembahan Senopati", terkenal: "Sultan Agung", pertama: "Panembahan Senopati" },
+  "demak": { pendiri: "Raden Patah", terkenal: "Raden Patah", pertama: "Raden Patah" },
+  "pajajaran": { pendiri: "Sri Baduga Maharaja (Prabu Siliwangi)", terkenal: "Sri Baduga Maharaja (Prabu Siliwangi)" },
+  "mataram kuno": { pendiri: "Sanjaya", pertama: "Sanjaya" },
+  "banten": { pendiri: "Sultan Hasanuddin", terkenal: "Sultan Ageng Tirtayasa", pertama: "Sultan Hasanuddin" },
+};
+
+function solveLiteratureAndKingdom(clean: string, options?: Record<string, string>): MathResult | null {
+  if (/\b(?:penulis|pengarang|ditulis|karya)\b/.test(clean)) {
+    const titles = Object.keys(NOVEL_AUTHORS).sort((a, b) => b.length - a.length);
+    for (const title of titles) {
+      if (clean.includes(title)) {
+        return formatOptionAnswer(
+          NOVEL_AUTHORS[title],
+          `Novel "${title.replace(/\b\w/g, (c) => c.toUpperCase())}" ditulis oleh ${NOVEL_AUTHORS[title]}.`,
+          "SASTRA",
+          options
+        );
+      }
+    }
+  }
+  const kind = /\bpendiri\b|\bdidirikan\s+oleh\b/.test(clean)
+    ? "pendiri"
+    : /\braja\s+pertama\b/.test(clean)
+      ? "pertama"
+      : /\braja\s+(?:terkenal|terbesar|termasyhur)\b/.test(clean)
+        ? "terkenal"
+        : null;
+  if (kind && /\bkerajaan\b/.test(clean)) {
+    const names = Object.keys(KINGDOM_RULERS).sort((a, b) => b.length - a.length);
+    for (const name of names) {
+      if (new RegExp(`\\b${name}\\b`).test(clean)) {
+        const ruler = KINGDOM_RULERS[name][kind];
+        if (!ruler) return null;
+        const label = kind === "pendiri" ? "Pendiri" : kind === "pertama" ? "Raja pertama" : "Raja terkenal";
+        return formatOptionAnswer(
+          ruler,
+          `${label} Kerajaan ${name.replace(/\b\w/g, (c) => c.toUpperCase())} adalah ${ruler}.`,
+          "SEJARAH INDONESIA",
+          options
+        );
+      }
+    }
+  }
+  return null;
+}
+
 
 function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<string, string>): MathResult | null {
   if (!text || typeof text !== "string") return null;
@@ -1133,6 +1512,22 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
 
   const cityRegionRes = solveCityRegion(clean);
   if (cityRegionRes) return formatOptionAnswer(cityRegionRes.answer, cityRegionRes.explanation, cityRegionRes.category, options);
+
+  // Round-14 class-target gates (before generic defaults can hijack).
+  const capitalMultiHopRes = solveCapitalMultiHop(clean, options);
+  if (capitalMultiHopRes) return capitalMultiHopRes;
+  const animalSuperlativeRes = solveAnimalSuperlative(clean, options);
+  if (animalSuperlativeRes === "ESCALATE") return null;
+  if (animalSuperlativeRes) return animalSuperlativeRes;
+  const continentPeakRes = solveContinentPeak(clean, options);
+  if (continentPeakRes === "ESCALATE") return null;
+  if (continentPeakRes) return continentPeakRes;
+  const siUnitRes = solveSiUnit(clean, options);
+  if (siUnitRes) return siUnitRes;
+  const anatomyDietRes = solveAnatomyAndDiet(clean, options);
+  if (anatomyDietRes) return anatomyDietRes;
+  const literatureKingdomRes = solveLiteratureAndKingdom(clean, options);
+  if (literatureKingdomRes) return literatureKingdomRes;
 
   // Special negation queries with known categorical exceptions
   if (
@@ -5929,6 +6324,10 @@ const CATEGORY_BANKS: Record<string, string[]> = {
   planet: ["merkurius", "venus", "bumi", "mars", "jupiter", "saturnus", "uranus", "neptunus"],
   reptil: ["ular", "buaya", "kadal", "komodo", "tokek", "cicak", "kura-kura", "penyu", "biawak", "bunglon", "iguana"],
   amfibi: ["katak", "kodok", "salamander"],
+  "alat musik tiup": ["seruling", "suling", "trompet", "terompet", "klarinet", "saksofon", "harmonika", "recorder", "tuba", "trombon", "oboe", "fagot"],
+  "alat musik petik": ["gitar", "kecapi", "harpa", "ukulele", "banjo", "mandolin", "sasando"],
+  "alat musik gesek": ["biola", "viola", "cello", "kontrabas", "rebab"],
+  "alat musik pukul": ["drum", "gendang", "kendang", "kolintang", "gong", "tamborin"],
   serangga: ["kupu-kupu", "lebah", "semut", "belalang", "nyamuk", "lalat", "kumbang", "capung", "jangkrik", "rayap", "kecoa", "ulat", "ngengat", "tawon", "kutu"],
 };
 // Non-category known items: classified so they can be the single outlier,
@@ -5955,6 +6354,10 @@ const KNOWN_OTHER_ITEMS: Record<string, string> = {
 CATEGORY_BANKS.hewan = [
   ...CATEGORY_BANKS.mamalia, ...CATEGORY_BANKS.burung, ...CATEGORY_BANKS.ikan,
   ...CATEGORY_BANKS.reptil, ...CATEGORY_BANKS.amfibi, ...CATEGORY_BANKS.serangga,
+];
+CATEGORY_BANKS["alat musik"] = [
+  ...CATEGORY_BANKS["alat musik tiup"], ...CATEGORY_BANKS["alat musik petik"],
+  ...CATEGORY_BANKS["alat musik gesek"], ...CATEGORY_BANKS["alat musik pukul"],
 ];
 
 const ITEM_CATEGORIES = new Map<string, Set<string>>();
@@ -6074,7 +6477,7 @@ export function solveNegationMembership(text: string): MathResult | null {
   // --- General category membership ---
   const categoryNames = Object.keys(CATEGORY_BANKS).sort((a, b) => b.length - a.length);
   const catMatch = head.match(
-    new RegExp(`\\b(?:bukan|tidak\\s+termasuk|kecuali|selain|merupakan|termasuk|adalah|kelompok|jenis|golongan)\\s+(?:termasuk\\s+)?(?:kelompok\\s+|jenis\\s+|golongan\\s+)?(${categoryNames.join("|")})\\b`)
+    new RegExp(`\\b(?:bukan|tidak\\s+termasuk|kecuali|selain|merupakan|termasuk|adalah|kelompok|jenis|golongan)\\s+(?:merupakan\\s+|termasuk\\s+)?(?:kelompok\\s+|jenis\\s+|golongan\\s+)?(${categoryNames.join("|")})\\b`)
   );
   if (!catMatch) return null;
   const category = catMatch[1];
