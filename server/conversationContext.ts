@@ -171,7 +171,7 @@ export function inferEntityType(name: string): "PERSON" | "COUNTRY" | "CITY" | "
     return "UNKNOWN";
   }
   const countries = ["jerman", "indonesia", "amerika serikat", "jepang", "inggris", "prancis", "italia", "polandia", "spanyol", "belanda", "kanada", "australia", "rusia", "mesir", "india", "tanzania", "brazil", "brasil", "china", "tiongkok", "korea selatan", "afrika selatan", "peru", "kolombia", "maroko", "chili", "paraguay", "ekuador", "islandia", "yunani", "swiss", "vatikan"];
-  const cities = ["berlin", "jakarta", "tokyo", "london", "paris", "roma", "warsawa", "warsaw", "madrid", "amsterdam", "ottawa", "canberra", "moskow", "kairo", "new delhi", "pretoria", "cape town", "lima", "bogota", "rabat", "santiago", "asuncion", "quito", "reykjavik", "athena", "bern", "ulm", "salzburg", "palangka raya", "blitar"];
+  const cities = ["berlin", "jakarta", "tokyo", "london", "paris", "roma", "warsawa", "warsaw", "madrid", "amsterdam", "ottawa", "canberra", "moskow", "kairo", "new delhi", "pretoria", "cape town", "lima", "bogota", "rabat", "santiago", "asuncion", "quito", "reykjavik", "athena", "bern", "ulm", "salzburg", "palangka raya", "blitar", "kuwait city", "panama city", "mexico city", "tunis"];
   const orgs = ["singasari", "majapahit", "mataram", "sriwijaya", "tarumanegara", "pbb", "who", "unesco", "imf", "bpupki", "ppki"];
   // Continents/regions are multi-word capitalized like person names ("Amerika
   // Selatan"); without this they fall through to the PERSON heuristic below and
@@ -179,7 +179,7 @@ export function inferEntityType(name: string): "PERSON" | "COUNTRY" | "CITY" | "
   const continents = ["amerika selatan", "amerika utara", "amerika tengah", "amerika latin", "asia", "asia tenggara", "asia timur", "asia selatan", "asia barat", "asia tengah", "afrika", "eropa", "oseania", "antartika", "australasia", "eurasia"];
   if (continents.includes(lower) || lower.startsWith("benua ")) return "UNKNOWN";
   const planets = ["merkurius", "venus", "bumi", "mars", "jupiter", "saturnus", "uranus", "neptunus", "pluto"];
-  const mountains = ["everest", "k2", "kilimanjaro", "fuji", "rinjani", "semeru", "bromo", "jayawijaya", "elbrus", "aconcagua", "puncak jaya", "kerinci", "agung", "merapi", "lawu", "slamet", "ciremai", "tambora", "latimojong", "binaiya", "leuser", "dempo", "raung", "kelud", "ijen", "batur", "klabat", "soputan", "gamalama", "trikora", "mandala", "krakatau", "galunggung", "papandayan", "tangkuban perahu"];
+  const mountains = ["everest", "k2", "kilimanjaro", "fuji", "rinjani", "semeru", "bromo", "jayawijaya", "elbrus", "aconcagua", "puncak jaya", "kerinci", "agung", "merapi", "lawu", "slamet", "ciremai", "tambora", "latimojong", "binaiya", "leuser", "dempo", "raung", "kelud", "ijen", "batur", "klabat", "soputan", "gamalama", "trikora", "mandala", "krakatau", "galunggung", "papandayan", "tangkuban perahu", "logan", "kosciuszko", "kinabalu", "rantemario", "denali", "apo", "hallasan", "fansipan"];
 
   if (planets.includes(lower) || lower.startsWith("planet ")) return "PLANET";
   if (mountains.includes(lower) || lower.startsWith("gunung ") || lower.startsWith("puncak ")) return "MOUNTAIN";
@@ -330,7 +330,10 @@ export function detectUnanchoredAnaphor(rawQuestion: string): boolean {
   if (!hasNamedPlanet && /\b(?:planet\s+tersebut|planet\s+itu)\b/i.test(lower)) {
     return true;
   }
-  if (!hasNamedMountain && /\b(?:gunung\s+tersebut|gunung\s+itu)\b/i.test(lower)) {
+  if (!hasNamedMountain && /\b(?:gunung|puncak)\s+(?:tersebut|itu)\b/i.test(lower)) {
+    return true;
+  }
+  if (/\b(?:sungai|danau|pulau|benua)\s+(?:tersebut|itu)\b/i.test(lower)) {
     return true;
   }
   if (/\b(?:filmnya|film\s+(?:tersebut|itu))\b/i.test(lower) && !explicitEntities.some((e) => e.type === "CREATIVE_WORK" || e.type === "ORGANIZATION")) {
@@ -654,31 +657,49 @@ export function resolveFollowUpQuery(
     };
   }
 
-  if (/\b(?:gunung\s+tersebut|gunung\s+itu)\b/i.test(lower)) {
-    let mountainAnchor = (ctx.activeEntity?.type === "MOUNTAIN" ? ctx.activeEntity.name : "") || (inferEntityType(prevAnswer) === "MOUNTAIN" ? prevAnswer : "");
-    if (!mountainAnchor && ctx.history) {
+  // Synonym demonstratives map to the most recent entity of the matching
+  // type: "puncak itu" is the last mountain (not a stale city/person),
+  // "sungai itu" the last river, "danau itu" the last lake, etc.
+  const demonstrativeTypes: Array<{ re: RegExp; label: string; answerRe: RegExp; entityType?: string }> = [
+    { re: /\b(?:gunung|puncak)\s+(?:tersebut|itu)\b/i, label: "gunung", answerRe: /^(?:gunung|puncak)\s+\S+/i, entityType: "MOUNTAIN" },
+    { re: /\bsungai\s+(?:tersebut|itu)\b/i, label: "sungai", answerRe: /^sungai\s+\S+/i },
+    { re: /\bdanau\s+(?:tersebut|itu)\b/i, label: "danau", answerRe: /^danau\s+\S+/i },
+    { re: /\bpulau\s+(?:tersebut|itu)\b/i, label: "pulau", answerRe: /^(?:pulau\s+)?(?:jawa|sumatera|sumatra|kalimantan|sulawesi|papua|bali|lombok|honshu|hokkaido|kyushu|shikoku|luzon|mindanao|timor|seram|halmahera|flores|madura)\b/i },
+    { re: /\bbenua\s+(?:tersebut|itu)\b/i, label: "benua", answerRe: /^(?:benua\s+)?(?:asia|afrika|eropa|amerika\s+(?:utara|selatan|tengah)|australia|oseania|antartika)\b/i },
+  ];
+  for (const demo of demonstrativeTypes) {
+    if (!demo.re.test(lower)) continue;
+    let anchor = "";
+    if (demo.entityType && ctx.activeEntity?.type === demo.entityType) anchor = ctx.activeEntity.name;
+    if (!anchor && demo.answerRe.test((prevAnswer || "").trim())) anchor = prevAnswer.trim();
+    if (!anchor && demo.entityType && inferEntityType(prevAnswer) === demo.entityType) anchor = prevAnswer.trim();
+    if (!anchor && ctx.history) {
       for (let i = ctx.history.length - 1; i >= 0; i--) {
         const h = ctx.history[i];
-        if (h.entity && h.entity.type === "MOUNTAIN") { mountainAnchor = h.entity.name; break; }
-        if (inferEntityType(h.answer || "") === "MOUNTAIN") { mountainAnchor = (h.answer || "").trim(); break; }
-        const inQuestion = resolveAllEntities(h.question || "").find((e) => e.type === "MOUNTAIN");
-        if (inQuestion) { mountainAnchor = inQuestion.name; break; }
+        const ans = (h.answer || "").trim();
+        if (demo.entityType && h.entity && h.entity.type === demo.entityType) { anchor = h.entity.name; break; }
+        if (demo.answerRe.test(ans)) { anchor = ans; break; }
+        if (demo.entityType && inferEntityType(ans) === demo.entityType) { anchor = ans; break; }
+        if (demo.entityType) {
+          const inQuestion = resolveAllEntities(h.question || "").find((e) => e.type === demo.entityType);
+          if (inQuestion) { anchor = inQuestion.name; break; }
+        }
       }
     }
-    if (!mountainAnchor) {
+    if (!anchor) {
       if (detectUnanchoredAnaphor(rawQuestion)) {
         return {
           resolvedQuestion: rawQuestion,
           isFollowUp: false,
           hasUnresolvedAnaphor: true,
-          unresolvedReason: "Rujukan 'gunung tersebut' tidak memiliki anteseden gunung dalam konteks percakapan.",
+          unresolvedReason: `Rujukan '${demo.label} tersebut' tidak memiliki anteseden ${demo.label} dalam konteks percakapan.`,
         };
       }
       return { resolvedQuestion: rawQuestion, isFollowUp: false };
     }
-    const resolved = q.replace(/\b(?:gunung\s+tersebut|gunung\s+itu)\b/gi, mountainAnchor);
+    const resolved = q.replace(new RegExp(demo.re.source, "gi"), anchor);
     return {
-      resolvedQuestion: `${resolved} (Objek: ${mountainAnchor})`,
+      resolvedQuestion: `${resolved} (Objek: ${anchor})`,
       referentEntity: ctx.activeEntity,
       isFollowUp: true,
     };

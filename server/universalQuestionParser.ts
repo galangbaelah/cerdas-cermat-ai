@@ -71,6 +71,14 @@ export function detectAnswerType(rawQuestion: string): UniversalAnswerType {
     if (/\b(?:pulau\s+apa|di\s+pulau\s+mana|nama\s+pulau|pulaunya)\b/i.test(text)) {
       return "PLACE";
     }
+    // COUNTRY head wins over the capital identifier: "Ibu kota negara mana
+    // ... yaitu Kuwait City?" asks for the country, not the city.
+    if (
+      /\b(?:(?:di\s+)?negara\s+(?:mana|manakah|apa|apakah|asal)|nama\s+negara|negaranya|negara\s+pemilik|negara\s+yang\s+memiliki)\b/i.test(text) ||
+      (/\bnegara\s+(?:tempat|lokasi)\b/i.test(text) && !/\bibu\s*kota\s+(?:dari\s+)?negara\s+(?:tempat|lokasi)\b/i.test(text))
+    ) {
+      return "COUNTRY";
+    }
     // CITY only when the capital/city itself is the target, never for the
     // identifier form "beribu kota X" / "negara yang beribu kota X".
     const capitalIsIdentifierOnly =

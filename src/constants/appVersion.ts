@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.2.4';
+export const APP_VERSION_NUMBER = '1.2.5';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.2.5',
+    date: '14 Desember 2026',
+    title: 'Solver Lingkaran, Pilihan Ganda Numerik & Konteks Sinonim',
+    highlights: [
+      'Keliling/luas lingkaran dan pilihan ganda numerik (kelipatan/prima/genap/ganjil) dijawab solver lokal sesuai target; parser ekspresi tidak lagi menjawab pecahan mentah dari soal.',
+      'Bank gunung tertinggi per pulau Indonesia dan kerajaan Islam per wilayah menghormati kualifier daerahnya.',
+      'Follow-up sinonim ("puncak itu", "sungai itu", "danau itu") merujuk entitas terakhir sejenis, dan target negara dari kota bernama mirip (Kuwait City) dijawab negaranya.',
+    ],
+  },
   {
     version: 'v1.2.4',
     date: '14 Desember 2026',
