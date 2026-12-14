@@ -459,6 +459,14 @@ function isValidArithmeticString(expr: string): boolean {
 export function extractMathExpression(raw: string): string | null {
   if (!raw || typeof raw !== "string") return null;
 
+  // Target guard: geometry/option-list questions must be answered by their
+  // target solvers, never by evaluating a fraction lifted from the question
+  // text ("π=22/7" -> "22/7", "bukan kelipatan 3: 12, ..." -> "3/12").
+  if (/\b(?:keliling|luas|volume|lingkaran|segitiga|persegi|balok|kubus|tabung|kerucut|manakah|kelipatan|bilangan\s+prima|genap|ganjil)\b/i.test(raw)
+      && !/^\s*[\d\s\+\-\*\/×÷\(\)\.\,=\?]+$/.test(raw)) {
+    return null;
+  }
+
   // Pre-convert multiplication 'x'/'X' and strip trailing empty "=" / "= ?" / "= berapa?"
   // so pure arithmetic like "250 x 9 - 228 + 4 =" is never mistaken for an algebraic equation
   const algebraicProbe = raw

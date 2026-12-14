@@ -608,6 +608,49 @@ export const ENTITY_GRAPH: Record<string, DeepEntity> = {
     attributes: { area_sqkm: 1221037, population_m: 60 },
     relations: { CAPITAL: "Pretoria", CONTINENT: "Afrika", CURRENCY: "Rand", LANGUAGE: "Bahasa Inggris, Zulu, Xhosa, Afrikaans" },
   },
+  // Countries whose capital shares the country name (Kuwait City -> Kuwait):
+  // city nodes below carry LOCATED_IN so a COUNTRY target traverses instead
+  // of echoing the city.
+  "kuwait": {
+    id: "kuwait",
+    name: "Kuwait",
+    aliases: ["kuwait"],
+    type: "COUNTRY",
+    attributes: { area_sqkm: 17818, population_m: 4.3 },
+    relations: { CAPITAL: "Kuwait City", CONTINENT: "Asia", CURRENCY: "Dinar Kuwait", LANGUAGE: "Bahasa Arab" },
+  },
+  "panama": {
+    id: "panama",
+    name: "Panama",
+    aliases: ["panama"],
+    type: "COUNTRY",
+    attributes: { area_sqkm: 75417, population_m: 4.5 },
+    relations: { CAPITAL: "Panama City", CONTINENT: "Amerika Utara", CURRENCY: "Balboa", LANGUAGE: "Bahasa Spanyol" },
+  },
+  "meksiko": {
+    id: "meksiko",
+    name: "Meksiko",
+    aliases: ["meksiko", "mexico"],
+    type: "COUNTRY",
+    attributes: { area_sqkm: 1964375, population_m: 129 },
+    relations: { CAPITAL: "Mexico City", CONTINENT: "Amerika Utara", CURRENCY: "Peso Meksiko", LANGUAGE: "Bahasa Spanyol" },
+  },
+  "tunisia": {
+    id: "tunisia",
+    name: "Tunisia",
+    aliases: ["tunisia"],
+    type: "COUNTRY",
+    attributes: { area_sqkm: 163610, population_m: 12 },
+    relations: { CAPITAL: "Tunis", CONTINENT: "Afrika", CURRENCY: "Dinar Tunisia", LANGUAGE: "Bahasa Arab" },
+  },
+  "aljazair": {
+    id: "aljazair",
+    name: "Aljazair",
+    aliases: ["aljazair", "algeria"],
+    type: "COUNTRY",
+    attributes: { area_sqkm: 2381741, population_m: 45 },
+    relations: { CAPITAL: "Aljir", CONTINENT: "Afrika", CURRENCY: "Dinar Aljazair", LANGUAGE: "Bahasa Arab" },
+  },
 
   // --- CITIES ---
   "tokyo": {
@@ -697,6 +740,30 @@ export const ENTITY_GRAPH: Record<string, DeepEntity> = {
     type: "CITY",
     attributes: { population_m: 0.8 },
     relations: { LOCATED_IN: "tanzania", CONTINENT: "Afrika" },
+  },
+  "kuwait_city": {
+    id: "kuwait_city",
+    name: "Kuwait City",
+    aliases: ["kuwait city", "kota kuwait"],
+    type: "CITY",
+    attributes: { population_m: 3.0 },
+    relations: { LOCATED_IN: "kuwait", CONTINENT: "Asia" },
+  },
+  "panama_city": {
+    id: "panama_city",
+    name: "Panama City",
+    aliases: ["panama city", "kota panama"],
+    type: "CITY",
+    attributes: { population_m: 1.5 },
+    relations: { LOCATED_IN: "panama", CONTINENT: "Amerika Utara" },
+  },
+  "tunis": {
+    id: "tunis",
+    name: "Tunis",
+    aliases: ["tunis"],
+    type: "CITY",
+    attributes: { population_m: 1.1 },
+    relations: { LOCATED_IN: "tunisia", CONTINENT: "Afrika" },
   },
 
   // --- ISLAND CITIES (general knowledge: city -> island) ---
@@ -2942,6 +3009,36 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
             hopCount: 1,
             engine: "COMPARISON",
           };
+        }
+        // Highest peak per Indonesian island (general knowledge). Without
+        // this, island qualifiers fell through to AI, which ignored them
+        // (live: Kalimantan -> Muria, a mountain in Java).
+        const ISLAND_HIGHEST_PEAK: Array<[RegExp, string, string, string]> = [
+          [/\bkalimantan\b/i, "Gunung Kinabalu", "4.095 mdpl", "Kalimantan"],
+          [/\bsulawesi\b/i, "Gunung Latimojong (Puncak Rantemario)", "3.478 mdpl", "Sulawesi"],
+          [/\bpapua\b/i, "Puncak Jaya (Carstensz Pyramid)", "4.884 mdpl", "Papua"],
+          [/\bbali\b/i, "Gunung Agung", "3.031 mdpl", "Bali"],
+          [/\blombok\b/i, "Gunung Rinjani", "3.726 mdpl", "Lombok"],
+          [/\bflores\b/i, "Gunung Inerie", "2.245 mdpl", "Flores"],
+          [/\btimor\b/i, "Gunung Mutis", "2.427 mdpl", "Timor"],
+          [/\bseram\b/i, "Gunung Binaiya", "3.027 mdpl", "Seram"],
+          [/\bhalmahera\b/i, "Gunung Gamkonora", "1.635 mdpl", "Halmahera"],
+          [/\bbangka\b/i, "Gunung Maras", "699 mdpl", "Bangka"],
+        ];
+        if (!hasOrdinalBeyondFirst && !isVolcanoQuery) {
+          for (const [re, peak, height, island] of ISLAND_HIGHEST_PEAK) {
+            if (re.test(q)) {
+              return {
+                answer: peak,
+                confidence: 1.0,
+                explanation: `Gunung tertinggi di Pulau ${island} adalah ${peak} (${height}).`,
+                category: "KOMPARASI",
+                reasoningChain: [`Dimensi: Ketinggian gunung pulau ${island}`, `${peak}: ${height}`],
+                hopCount: 1,
+                engine: "COMPARISON",
+              };
+            }
+          }
         }
         if (/\b(?:indonesia)\b/i.test(q) && !hasOrdinalBeyondFirst && !/\b(?:jawa|sulawesi|kalimantan|bali|lombok|ntb|ntt|maluku)\b/i.test(q)) {
           if (isVolcanoQuery) {

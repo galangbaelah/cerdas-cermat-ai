@@ -552,6 +552,38 @@ const CULTURE_CIVICS_RULES: Array<{
     explanation: 'Raja Mulawarman tercatat pada Prasasti Yupa di Kerajaan Kutai.',
     category: 'SEJARAH',
   },
+  // Kerajaan Islam per wilayah: kualifier wilayah wajib dihormati —
+  // "pertama di Jawa" adalah Demak, bukan Samudera Pasai (Sumatera).
+  {
+    pattern: /kerajaan\s+islam\s+pertama\s+(?:di\s+)?(?:pulau\s+)?jawa/i,
+    answer: 'Kerajaan Demak',
+    explanation: 'Kerajaan Demak (awal abad ke-16) adalah kerajaan Islam pertama di Pulau Jawa.',
+    category: 'SEJARAH',
+  },
+  {
+    pattern: /kerajaan\s+islam\s+pertama\s+(?:di\s+)?(?:pulau\s+)?(?:sumatera|sumatra|aceh)/i,
+    answer: 'Kerajaan Samudera Pasai',
+    explanation: 'Kerajaan Samudera Pasai di Aceh (abad ke-13) adalah kerajaan Islam pertama di Sumatera.',
+    category: 'SEJARAH',
+  },
+  {
+    pattern: /kerajaan\s+islam\s+pertama\s+(?:di\s+)?(?:pulau\s+)?kalimantan/i,
+    answer: 'Kerajaan Banjar',
+    explanation: 'Kerajaan Banjar di Kalimantan Selatan menjadi kerajaan Islam pertama di Kalimantan (abad ke-16).',
+    category: 'SEJARAH',
+  },
+  {
+    pattern: /kerajaan\s+islam\s+pertama\s+(?:di\s+)?(?:pulau\s+)?sulawesi/i,
+    answer: 'Kerajaan Gowa-Tallo',
+    explanation: 'Kerajaan Gowa-Tallo di Sulawesi Selatan memeluk Islam pada awal abad ke-17 dan menjadi kerajaan Islam pertama yang berpengaruh di Sulawesi.',
+    category: 'SEJARAH',
+  },
+  {
+    pattern: /kerajaan\s+islam\s+terbesar\s+(?:di\s+)?(?:pulau\s+)?jawa/i,
+    answer: 'Kesultanan Mataram',
+    explanation: 'Kesultanan Mataram adalah kerajaan Islam terbesar di Pulau Jawa.',
+    category: 'SEJARAH',
+  },
   {
     pattern: /kerajaan\s+islam\s+pertama\s+(?:di\s+)?(?:indonesia|nusantara)/i,
     answer: 'Kerajaan Samudera Pasai',

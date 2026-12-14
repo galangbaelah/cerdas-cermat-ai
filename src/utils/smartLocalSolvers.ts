@@ -1224,6 +1224,101 @@ function solveSyllogism(raw: string, lower: string): SmartSolverHit | null {
 }
 
 // ============================================================================
+// GEOMETRI LINGKARAN & PILIHAN GANDA NUMERIK
+// Soal berisi pecahan/π ("π=22/7") atau daftar opsi ("bukan kelipatan 3:
+// 12, 18, 25, atau 30") tidak boleh dijawab parser ekspresi mentah yang
+// mengambil pecahan dari soal ("22/7", "3/12=1/4"). Solver ini menjawab
+// targetnya langsung; guard di mathSolver/localMath menolak sisanya.
+// ============================================================================
+
+function solveCircleGeometry(raw: string, lower: string): SmartSolverHit | null {
+  if (!/\blingkaran\b/.test(lower)) return null;
+  const asksCircumference = /\bkeliling(?:nya)?\b/.test(lower);
+  const asksArea = /\bluas(?:nya)?\b/.test(lower);
+  if (!asksCircumference && !asksArea) return null;
+  const radiusMatch = lower.match(/jari[-\s]?jari(?:nya)?\s*(?:=|adalah|sebesar)?\s*(\d+(?:[.,]\d+)?)/);
+  const diameterMatch = lower.match(/diameter(?:nya)?\s*(?:=|adalah|sebesar)?\s*(\d+(?:[.,]\d+)?)/);
+  let r: number | null = null;
+  if (radiusMatch) r = parseNum(radiusMatch[1]);
+  else if (diameterMatch) r = parseNum(diameterMatch[1]) / 2;
+  if (r === null || !(r > 0)) return null;
+  const piMatch = lower.match(/(?:π|pi)\s*=\s*(\d+)\s*\/\s*(\d+)/) || lower.match(/(?:π|pi)\s*=\s*(\d+(?:[.,]\d+)?)/);
+  const pi = piMatch ? (piMatch[2] ? Number(piMatch[1]) / Number(piMatch[2]) : parseNum(piMatch[1])) : Math.PI;
+  const unitMatch = lower.match(/\b(cm|mm|m|km|dm)\b/);
+  const unit = unitMatch ? unitMatch[1] : '';
+  if (asksCircumference) {
+    const value = 2 * pi * r;
+    return {
+      answer: `${fmtNum(value)}${unit ? ` ${unit}` : ''}`,
+      explanation: `Keliling lingkaran = 2 × π × r = 2 × ${fmtNum(pi)} × ${fmtNum(r)} = ${fmtNum(value)}${unit ? ` ${unit}` : ''}.`,
+      category: 'MATEMATIKA',
+    };
+  }
+  const value = pi * r * r;
+  return {
+    answer: `${fmtNum(value)}${unit ? ` ${unit}²` : ''}`,
+    explanation: `Luas lingkaran = π × r² = ${fmtNum(pi)} × ${fmtNum(r)}² = ${fmtNum(value)}${unit ? ` ${unit}²` : ''}.`,
+    category: 'MATEMATIKA',
+  };
+}
+
+function isPrimeOption(n: number): boolean {
+  if (!Number.isInteger(n) || n < 2) return false;
+  for (let i = 2; i * i <= n; i++) if (n % i === 0) return false;
+  return true;
+}
+
+function solveNumericOptions(raw: string, lower: string): SmartSolverHit | null {
+  // Daftar opsi numerik: "...: 12, 18, 25, atau 30" / "... 2, 3, 5, 9, atau 11"
+  const listMatch = lower.match(/:\s*([\d\s,\.]+?)(?:\s+atau\s+|\s*,\s*atau\s+)(\d+(?:[.,]\d+)?)\s*\??$/)
+    || lower.match(/\b(?:adalah|yaitu)\s+([\d\s,\.]+?)(?:\s+atau\s+)(\d+(?:[.,]\d+)?)\s*\??$/);
+  if (!listMatch) return null;
+  const options = `${listMatch[1]}, ${listMatch[2]}`
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x) => parseNum(x.replace(/\.$/, '')));
+  if (options.length < 3 || options.some((n) => !Number.isFinite(n))) return null;
+
+  const negated = /\b(?:bukan|kecuali|tidak\s+termasuk|selain)\b/.test(lower);
+  let predicate: ((n: number) => boolean) | null = null;
+  let label = '';
+  const multipleMatch = lower.match(/kelipatan\s+(\d+)/);
+  const factorMatch = lower.match(/faktor\s+(?:dari\s+)?(\d+)/);
+  if (multipleMatch) {
+    const k = Number(multipleMatch[1]);
+    predicate = (n) => Number.isInteger(n) && n % k === 0;
+    label = `kelipatan ${k}`;
+  } else if (factorMatch) {
+    const k = Number(factorMatch[1]);
+    predicate = (n) => Number.isInteger(n) && n !== 0 && k % n === 0;
+    label = `faktor dari ${k}`;
+  } else if (/\bprima\b/.test(lower)) {
+    predicate = isPrimeOption;
+    label = 'bilangan prima';
+  } else if (/\bgenap\b/.test(lower)) {
+    predicate = (n) => Number.isInteger(n) && n % 2 === 0;
+    label = 'bilangan genap';
+  } else if (/\bganjil\b/.test(lower)) {
+    predicate = (n) => Number.isInteger(n) && Math.abs(n % 2) === 1;
+    label = 'bilangan ganjil';
+  } else if (/\bkuadrat\b/.test(lower)) {
+    predicate = (n) => n >= 0 && Number.isInteger(Math.sqrt(n));
+    label = 'bilangan kuadrat';
+  }
+  if (!predicate) return null;
+  const matches = options.filter((n) => (negated ? !predicate!(n) : predicate!(n)));
+  if (matches.length !== 1) return null;
+  return {
+    answer: fmtNum(matches[0]),
+    explanation: negated
+      ? `Dari opsi ${options.map(fmtNum).join(', ')}, yang bukan ${label} adalah ${fmtNum(matches[0])}.`
+      : `Dari opsi ${options.map(fmtNum).join(', ')}, yang merupakan ${label} adalah ${fmtNum(matches[0])}.`,
+    category: 'MATEMATIKA',
+  };
+}
+
+// ============================================================================
 // UNIFIED ENTRY POINT
 // ============================================================================
 
@@ -1231,9 +1326,16 @@ export function solveSmartLocalSolvers(question: string): SmartSolverHit | null 
   const raw = (question || '').trim();
   if (!raw || raw.length < 4 || raw.length > 260) return null;
   if (/(?:^|\s)[a-e][\.\:\)]\s+/i.test(raw)) return null;
-  if (UNSAFE_SOLVER_PATTERN.test(raw)) return null;
 
   const lower = raw.toLowerCase().replace(/\s+/g, ' ');
+
+  // Target-aware solvers run before the negation guard: numeric-option
+  // questions legitimately contain "bukan" and must not fall through to
+  // the raw expression parser.
+  const targeted = solveCircleGeometry(raw, lower) || solveNumericOptions(raw, lower);
+  if (targeted) return targeted;
+
+  if (UNSAFE_SOLVER_PATTERN.test(raw)) return null;
 
   return (
     solveSyllogism(raw, lower) ||

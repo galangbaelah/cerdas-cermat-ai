@@ -530,6 +530,14 @@ function isStrictArithmeticString(expr: string): boolean {
 export function extractMathExpression(raw: string): string | null {
   if (!raw || typeof raw !== "string") return null;
 
+  // Target guard: geometry/option-list questions must be answered by their
+  // target solvers, never by evaluating a fraction lifted from the question
+  // text ("π=22/7" -> "22/7", "bukan kelipatan 3: 12, ..." -> "3/12").
+  if (/\b(?:keliling|luas|volume|lingkaran|segitiga|persegi|balok|kubus|tabung|kerucut|manakah|kelipatan|bilangan\s+prima|genap|ganjil)\b/i.test(raw)
+      && !/^\s*[\d\s\+\-\*\/×÷\(\)\.\,=\?]+$/.test(raw)) {
+    return null;
+  }
+
   const algebraicProbe = raw
     .replace(/(\d|\))\s*[xX]\s*(?=\d|\()/g, "$1 * ")
     .replace(/(\d|\))\s+[xX]\s+(?=-\d)/g, "$1 * ")
