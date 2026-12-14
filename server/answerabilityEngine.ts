@@ -96,7 +96,7 @@ const HALLUCINATION_BAIT_PATTERNS: Array<{ pattern: RegExp; reason: string }> = 
     // landing occurs. Structural gate: a human subject (manusia/astronaut/
     // antariksawan/orang) + a landing verb + a non-Earth planet. Uncrewed
     // probes ("wahana/rover mendarat di Mars") must NOT match.
-    pattern: /\b(?:manusia|astronaut|antariksawan|orang)\s+(?:pertama\s+(?:kali\s+)?)?(?:yang\s+)?(?:mendarat|menginjak(?:kan)?\s+kaki|menjejak(?:kan)?\s+kaki|tiba|sampai)\s+(?:di\s+)?(?:planet\s+)?(?:merkurius|venus|mars|jupiter|saturnus|uranus|neptunus)\b/i,
+    pattern: /\b(?:manusia|astronaut|antariksawan|orang)\s+(?:pertama\s+(?:kali\s+)?)?(?:yang\s+)?(?:mendarat|menginjak(?:kan)?(?:\s+kaki)?|menjejak(?:kan)?(?:\s+kaki)?|mengunjungi|mendatangi|berjalan(?:\s+di)?|tiba|sampai)\s+(?:di\s+|ke\s+)?(?:planet\s+)?(?:merkurius|venus|mars|jupiter|saturnus|uranus|neptunus)\b|\b(?:planet\s+)?(?:merkurius|venus|mars|jupiter|saturnus|uranus|neptunus)\s+(?:pertama\s+(?:kali\s+)?)?(?:diinjak|dijejak|dikunjungi|didatangi)\s+(?:oleh\s+)?(?:manusia|astronaut|antariksawan|orang)\b/i,
     reason: "Belum ada manusia yang mendarat di planet selain Bumi; baru wahana tanpa awak yang mendarat di sana.",
   },
   {

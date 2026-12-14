@@ -5,11 +5,22 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.2.8';
+export const APP_VERSION_NUMBER = '1.2.9';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.2.9',
+    date: '14 Desember 2026',
+    title: 'Alias Negara, Graf Multi-Hop & Bank Faktual Umum',
+    highlights: [
+      'Negasi keanggotaan negara kini mengenali alias Indonesia/Inggris (Etiopia/Ethiopia, Chili/Chile) dan redaksi adjektival "negara Afrika"; opsi tak dikenal atau ambigu tetap eskalasi.',
+      'Graf multi-hop diperluas: ibu kota Lisboa dan negara Amerika Selatan/Afrika lain terhubung ke bahasa/mata uang/benua, landmark seperti Opera Sydney dan Menara Petronas dikenali.',
+      'Tinggi puncak menerima redaksi "berapa ketinggian ... dalam meter" dan bank puncak tertinggi per negara diperluas.',
+      'Pola organ tubuh, zat hijau daun, dan budaya (wayang/angklung) dijawab lokal; segitiga dengan satuan "sentimeter persegi" tidak lagi tertukar bangun persegi.',
+    ],
+  },
   {
     version: 'v1.2.8',
     date: '14 Desember 2026',
