@@ -1,0 +1,1060 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  QuizMode,
+  QuizResult,
+  QuotaErrorState,
+  ClipboardOutputStatus,
+  RequestTimingState,
+  DuelCandidate,
+} from '../types';
+import {
+  Check,
+  Copy,
+  Zap,
+  AlertTriangle,
+  Star,
+  CheckCircle2,
+  Volume2,
+  VolumeX,
+  ShieldAlert,
+  Clock,
+  XCircle,
+  Loader2,
+  ExternalLink,
+  Scale,
+  MessageSquareWarning,
+  Image as ImageIcon,
+  Music,
+  Award,
+} from 'lucide-react';
+import { speakText, stopSpeaking } from '../utils/audioAlerts';
+import { detectTrapQuestion } from '../utils/trapDetector';
+import {
+  validateFinalOutput,
+  safeCopyToClipboard,
+  DiscordCopyFormat,
+  formatAnswerForDiscord,
+} from '../utils/clipboardOutput';
+import { getExecutionSourceLabel, getProviderDisplayName } from '../utils/responseTimer';
+import { authFetch } from '../utils/authSession';
+import { buildWrongAnswerChatReport, buildErrorChatReport } from '../utils/chatDiagnosticReport';
+import { saveLearnedCorrection } from '../utils/customKnowledgeStore';
+import { AI_SPECIALIZED_PRESETS } from '../constants/modePresets';
+
+interface ChatThreadProps {
+  messages: QuizResult[];
+  mode: QuizMode;
+  onSelectMode: (mode: QuizMode) => void;
+  onUseSampleQuestion: (sample: string) => void;
+  isLoading: boolean;
+  liveElapsedMs: number;
+  streamingPreview: {
+    answer: string;
+    engine?: string;
+    providerDisplay?: string;
+    complete?: boolean;
+  } | null;
+  requestTiming: RequestTimingState | null;
+  onCancelRequest: () => void;
+  deepSeekOnlyMode: boolean;
+  quotaError: QuotaErrorState | null;
+  clipboardStatus: ClipboardOutputStatus;
+  discordCopyFormat: DiscordCopyFormat;
+  onToggleTag: (id: string, tag: 'favorite' | 'passed' | 'review') => void;
+  onSelectDuelCandidate: (resultId: string, candidate: DuelCandidate) => void;
+  onErrorReported: () => void;
+}
+
+const WELCOME_SAMPLES: Record<QuizMode, string[]> = {
+  AUTO: [
+    'Apakah ibu kota negara Indonesia?',
+    'Berapa hasil dari 17 x 8?',
+    'Berapa jumlah provinsi di Indonesia saat ini?',
+    'Manakah kata baku yang benar: Apotek atau Apotik?',
+  ],
+  NORMAL: [
+    'Apakah ibu kota negara Indonesia?',
+    'Siapakah presiden pertama Republik Indonesia?',
+    'Gas apa yang paling banyak terkandung di atmosfer bumi?',
+    'Ibu kota negara Australia adalah apa?',
+  ],
+  'PILIHAN GANDA': [
+    'Manakah planet terdekat dari Matahari? A. Venus B. Merkurius C. Mars D. Jupiter',
+    'Organ tubuh manusia yang memompa darah adalah: A. Hati B. Ginjal C. Jantung D. Paru-paru',
+  ],
+  MATEMATIKA: [
+    'Berapa hasil dari 17 x 8?',
+    'Akar kuadrat dari 1024 dibagi 4',
+    'Jika 3x + 12 = 33, berapakah nilai x?',
+    'Sebuah angka dibagi 2 lalu ditambah 10 menjadi 25. Berapa angka tersebut?',
+  ],
+  'TEBAK-TEBAKAN': [
+    'Berapa banyak hewan yang dibawa Musa ke dalam bahtera?',
+    'Ada berapa bulan dalam setahun yang memiliki 28 hari?',
+    'Jika Anda menyalip pelari posisi kedua, Anda di posisi ke berapa?',
+  ],
+  'SOAL GAMBAR': [
+    'Hewan apa yang menjadi ikon pada lambang negara Indonesia?',
+    'Bendera negara mana yang berwarna merah putih dengan bulan sabit & bintang?',
+  ],
+  'TEBAK LIRIK': [
+    'Hati-hati di jalan, melaju di jalan yang tak berujung...',
+    'Is this the real life, is this just fantasy, caught in a landslide...',
+  ],
+  'TEBAK LOGO': [
+    'Logo burung biru atau tanda centang hijau bulat dengan tiga garis suara hitam',
+    'Logo huruf G berwarna merah, kuning, hijau, biru',
+  ],
+};
+
+function formatPerformanceSeconds(ms: number): string {
+  const safeMs = Number.isFinite(ms) ? Math.max(0, Math.round(ms)) : 0;
+  return `${(safeMs / 1000).toFixed(2)}s`;
+}
+
+function formatTokenUsage(result: {
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+}): string | null {
+  if (typeof result.promptTokens === 'number' && typeof result.completionTokens === 'number') {
+    return `${result.promptTokens}/${result.completionTokens} tok`;
+  }
+  if (typeof result.totalTokens === 'number') {
+    return `${result.totalTokens} tok`;
+  }
+  return null;
+}
+
+interface AssistantTurnProps {
+  result: QuizResult;
+  isLatest: boolean;
+  clipboardStatus: ClipboardOutputStatus;
+  discordCopyFormat: DiscordCopyFormat;
+  onToggleTag: (id: string, tag: 'favorite' | 'passed' | 'review') => void;
+  onSelectDuelCandidate: (resultId: string, candidate: DuelCandidate) => void;
+  onErrorReported: () => void;
+}
+
+const AssistantTurn: React.FC<AssistantTurnProps> = ({
+  result,
+  isLatest,
+  clipboardStatus,
+  discordCopyFormat,
+  onToggleTag,
+  onSelectDuelCandidate,
+  onErrorReported,
+}) => {
+  const [copied, setCopied] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [reportingError, setReportingError] = useState(false);
+  const [errorReported, setErrorReported] = useState(false);
+  const [chatReportCopied, setChatReportCopied] = useState(false);
+  const [showCorrectionBox, setShowCorrectionBox] = useState(false);
+  const [expectedAnswerInput, setExpectedAnswerInput] = useState('');
+  const [savingCorrection, setSavingCorrection] = useState(false);
+  const [correctionSaved, setCorrectionSaved] = useState(false);
+
+  useEffect(() => {
+    if (isLatest && clipboardStatus === 'COPIED') {
+      setCopied(true);
+      const timer = setTimeout(() => setCopied(false), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [isLatest, clipboardStatus, result.id]);
+
+  const handleCopy = async () => {
+    if (!result.answer) return;
+    const validated = validateFinalOutput(result.answer, result.category);
+    if (!validated.isValid) return;
+
+    const formatted = formatAnswerForDiscord(validated.sanitizedAnswer, discordCopyFormat, result.category);
+    const success = await safeCopyToClipboard(formatted);
+    if (success) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleSpeak = () => {
+    if (!result.answer) return;
+    if (isSpeaking) {
+      stopSpeaking();
+      setIsSpeaking(false);
+      return;
+    }
+    setIsSpeaking(true);
+    speakText(result.answer, () => setIsSpeaking(false));
+  };
+
+  const handleReportWrong = async () => {
+    if (reportingError) return;
+    setShowCorrectionBox(true);
+    if (errorReported) return;
+    setReportingError(true);
+    try {
+      await authFetch('/api/cerdas-cermat/errors/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: result.question,
+          aiAnswer: result.answer,
+          engine: result.engine,
+          model: result.modelUsed,
+          category: result.category,
+          parsedQuestion: result.parsedQuestion,
+          latencyMs: result.latencyMs,
+          metadata: {
+            mode: result.mode,
+            detectedType: result.detectedType,
+          },
+        }),
+      });
+      setErrorReported(true);
+      onErrorReported();
+    } catch (err) {
+      console.error('Failed to report wrong answer:', err);
+    } finally {
+      setReportingError(false);
+    }
+  };
+
+  const handleCopyChatReport = async (overrideExpected?: string) => {
+    const report = buildWrongAnswerChatReport({
+      result,
+      expectedAnswer: overrideExpected ?? expectedAnswerInput,
+    });
+    const ok = await safeCopyToClipboard(report);
+    if (ok) {
+      setChatReportCopied(true);
+      window.setTimeout(() => setChatReportCopied(false), 2500);
+    }
+  };
+
+  const handleSaveCorrectionAndCopy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingCorrection) return;
+    const cleanExpected = expectedAnswerInput.trim();
+    if (!cleanExpected) {
+      await handleCopyChatReport('');
+      return;
+    }
+
+    setSavingCorrection(true);
+    try {
+      saveLearnedCorrection(result.question, cleanExpected);
+      await authFetch('/api/cerdas-cermat/errors/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: result.question,
+          aiAnswer: result.answer,
+          expectedAnswer: cleanExpected,
+          engine: result.engine,
+          model: result.modelUsed,
+          category: result.category,
+          parsedQuestion: result.parsedQuestion,
+          latencyMs: result.latencyMs,
+          metadata: {
+            mode: result.mode,
+            detectedType: result.detectedType,
+          },
+        }),
+      }).catch(() => {});
+      setErrorReported(true);
+      setCorrectionSaved(true);
+      onErrorReported();
+      await handleCopyChatReport(cleanExpected);
+    } finally {
+      setSavingCorrection(false);
+    }
+  };
+
+  const totalMs = result.totalLatencyMs ?? result.latencyMs;
+  const isDeepSeek = result.engine === 'DEEPSEEK';
+  const engineLabel = isDeepSeek
+    ? result.providerDisplay || 'DEEPSEEK V4.1 FLASH'
+    : getProviderDisplayName(result.engine);
+  const sourceLabel = getExecutionSourceLabel(result.engine, result.cached, result.liveApi);
+  const tokenSummary = formatTokenUsage(result);
+  const hasDistinctExplanation =
+    Boolean(result.explanation && result.explanation.trim().length > 0) &&
+    result.explanation!.trim().toLowerCase() !== (result.answer || '').trim().toLowerCase();
+
+  const clientTrap = detectTrapQuestion(result.question);
+  const isTrap = result.isTrapQuestion || Boolean(result.trapWarning) || clientTrap.isTrap;
+  const isFastTypingChallenge =
+    result.category === 'CHALLENGE KETIK CEPAT' || result.category === 'TEBAK KATA TERBALIK';
+
+  const consensusNote =
+    result.verificationStatus === 'VERIFYING'
+      ? 'Mengecek konsensus...'
+      : result.consensusStatus === 'AGREED' ||
+        (result.verificationStatus === 'VERIFIED' && !result.consensusStatus)
+      ? 'Konsensus 2 AI'
+      : result.consensusStatus === 'TIE_BROKEN'
+      ? `Juri 2-vs-1 (${result.judgeProvider || 'Ke-3'})`
+      : result.consensusStatus === 'SPLIT'
+      ? '2 AI berbeda'
+      : result.verificationStatus === 'CORRECTED'
+      ? 'Dikoreksi DeepSeek'
+      : null;
+
+  return (
+    <div
+      id={isLatest ? 'answer-result-card' : undefined}
+      className="flex items-start gap-3.5 sm:gap-4"
+    >
+      {/* Assistant Avatar */}
+      <div className="w-8 h-8 rounded-full bg-[#10A37F]/15 border border-[#10A37F]/35 flex items-center justify-center shrink-0 mt-0.5">
+        <Zap className="w-4 h-4 text-[#10A37F]" />
+      </div>
+
+      <div className="flex-1 min-w-0 space-y-3">
+        {/* Contextual Alerts */}
+        {isFastTypingChallenge && (
+          <div
+            id={isLatest ? 'chat-challenge-alert' : undefined}
+            className="px-3.5 py-2 rounded-xl bg-[#2A2A2A] border border-white/[0.1] flex items-center gap-2 text-xs text-[#ECECEC]"
+          >
+            <Zap className="w-3.5 h-3.5 text-[#10A37F] shrink-0" />
+            <span>Tantangan ketik cepat terdeteksi — siap disalin.</span>
+          </div>
+        )}
+
+        {isTrap && (
+          <div
+            id={isLatest ? 'trap-question-alert' : undefined}
+            className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-200"
+          >
+            <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-semibold text-amber-300">
+                {result.trapWarning?.split(':')[0] || clientTrap.warningTitle || 'Soal Jebakan Terdeteksi'}:
+              </span>{' '}
+              <span>
+                {result.trapWarning?.split(':')[1]?.trim() ||
+                  clientTrap.warningDetail ||
+                  'Premis pertanyaan diperiksa untuk menghindari jebakan.'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Primary Scannable Answer */}
+        <div
+          id={isLatest ? 'main-answer-text' : undefined}
+          className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-[1.15] text-[#ECECEC] break-words"
+        >
+          {result.answer && result.answer.trim().length > 0 ? (
+            result.answer
+          ) : (
+            <span className="inline-flex items-center gap-2 text-amber-300 text-xl sm:text-2xl font-bold">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              Tidak Dapat Dipastikan
+            </span>
+          )}
+        </div>
+
+        {/* Optional Concise Explanation */}
+        {hasDistinctExplanation && (
+          <p className="text-sm text-[#B4B4B4] leading-relaxed max-w-2xl">
+            {result.explanation}
+          </p>
+        )}
+
+        {/* Duel 2 AI Comparison Cards */}
+        {result.duelCandidates && result.duelCandidates.length >= 2 ? (
+          <div
+            id={isLatest ? 'duel-comparison-panel' : undefined}
+            className="pt-2 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span
+                className={`inline-flex items-center gap-1.5 font-medium ${
+                  result.consensusStatus === 'AGREED'
+                    ? 'text-[#10A37F]'
+                    : result.consensusStatus === 'TIE_BROKEN'
+                    ? 'text-[#ECECEC]'
+                    : 'text-amber-300'
+                }`}
+              >
+                <Scale className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {result.consensusStatus === 'AGREED'
+                    ? '2 AI Sepakat · Jawaban sudah disalin otomatis'
+                    : result.consensusStatus === 'TIE_BROKEN'
+                    ? `Beda Pendapat · Juri ${result.judgeProvider || 'Ke-3'} memilih opsi di bawah`
+                    : '2 AI Beda Pendapat — Pilih 1 kandidat untuk langsung disalin'}
+                </span>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {result.duelCandidates.map((cand) => {
+                const isSelected = result.selectedDuelCandidateId === cand.id;
+                const candLatencySec = (Math.max(0, cand.latencyMs) / 1000).toFixed(2);
+                return (
+                  <button
+                    key={cand.id}
+                    id={isLatest ? `duel-candidate-${cand.id}` : undefined}
+                    type="button"
+                    onClick={() => onSelectDuelCandidate(result.id, cand)}
+                    className={`text-left rounded-xl p-3 border transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
+                      isSelected
+                        ? 'bg-[#2F2F2F] border-[#10A37F]/60'
+                        : 'bg-[#2A2A2A] border-white/[0.08] hover:border-white/[0.2] hover:bg-[#2F2F2F]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#8E8E8E]">
+                      <span className="font-semibold text-[#ECECEC] truncate">
+                        {cand.providerDisplay}
+                        {cand.isJudgeWinner && (
+                          <span className="text-[#10A37F] font-sans font-semibold"> · Pilihan Juri</span>
+                        )}
+                      </span>
+                      <span className="shrink-0">{candLatencySec}s</span>
+                    </div>
+
+                    <div className="text-base font-bold text-[#ECECEC] break-words leading-snug">
+                      {cand.answer}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06] text-[11px]">
+                      <span className="text-[#8E8E8E] truncate">
+                        {cand.agreed ? 'Kompak sama' : `Kandidat ${cand.id}`}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 font-medium whitespace-nowrap ${
+                          isSelected && isLatest && clipboardStatus === 'COPIED'
+                            ? 'text-[#10A37F]'
+                            : 'text-[#ECECEC]'
+                        }`}
+                      >
+                        {isSelected && isLatest && clipboardStatus === 'COPIED' ? (
+                          <>
+                            <Check className="w-3 h-3" />
+                            <span>Dipilih &amp; Disalin</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" />
+                            <span>Pilih &amp; Salin</span>
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <>
+            {result.alternativeAnswer && (
+              <div
+                id={isLatest ? 'consensus-comparison-strip' : undefined}
+                className="pt-2 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs text-[#8E8E8E]"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Scale className="w-3.5 h-3.5 text-[#B4B4B4]" />
+                  <span>
+                    Kandidat lain ({result.alternativeProvider || 'AI'}):{' '}
+                    <strong className="text-[#ECECEC]">{result.alternativeAnswer}</strong>
+                  </span>
+                </span>
+                <div className="flex items-center gap-2">
+                  {result.judgeProvider && (
+                    <span className="text-[#10A37F] font-medium">Juri: {result.judgeProvider}</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const formatted = formatAnswerForDiscord(
+                        result.alternativeAnswer!,
+                        discordCopyFormat,
+                        result.category
+                      );
+                      void safeCopyToClipboard(formatted);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#2A2A2A] hover:bg-[#343434] border border-white/[0.08] text-[11px] font-medium text-[#ECECEC] cursor-pointer whitespace-nowrap"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Salin Alternatif</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {result.verificationStatus === 'CORRECTED' &&
+              result.previousFastAnswer &&
+              !result.alternativeAnswer && (
+                <p className="text-xs text-[#10A37F]">
+                  Dikoreksi otomatis oleh DeepSeek V4.1 Flash (jawaban awal: &ldquo;{result.previousFastAnswer}&rdquo;)
+                </p>
+              )}
+          </>
+        )}
+
+        {/* Grounding Sources */}
+        {result.webSearchResults && result.webSearchResults.length > 0 && (
+          <div
+            id={isLatest ? 'answer-grounding-sources' : undefined}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#8E8E8E]"
+          >
+            <span className="font-medium text-[#B4B4B4]">
+              {result.searchEngineUsed === 'WIKIPEDIA' ? 'Referensi Wikipedia:' : 'Referensi Web:'}
+            </span>
+            {result.webSearchResults.slice(0, 2).map((src, idx) => (
+              <a
+                key={`${src.url}-${idx}`}
+                href={src.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[#ECECEC] hover:underline truncate max-w-[260px]"
+                title={src.content}
+              >
+                <span className="truncate">{src.title}</span>
+                <ExternalLink className="w-3 h-3 shrink-0 text-[#8E8E8E]" />
+              </a>
+            ))}
+          </div>
+        )}
+
+        {/* ChatGPT-style Inline Action Row */}
+        <div className="pt-1 flex flex-wrap items-center gap-1 text-xs text-[#8E8E8E]">
+          <button
+            id={isLatest ? 'btn-copy-answer' : undefined}
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC] transition-colors cursor-pointer"
+            title="Salin jawaban"
+          >
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[#10A37F]" />
+                <span className="text-[#10A37F]">Disalin</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                <span>Salin</span>
+              </>
+            )}
+          </button>
+
+          <button
+            id={isLatest ? 'btn-speak-answer' : undefined}
+            type="button"
+            onClick={handleSpeak}
+            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+              isSpeaking
+                ? 'bg-white text-[#171717] font-medium'
+                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC]'
+            }`}
+            title={isSpeaking ? 'Hentikan suara' : 'Bacakan jawaban'}
+          >
+            {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            <span>{isSpeaking ? 'Stop' : 'Suara'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleTag(result.id, 'favorite')}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+              result.tag === 'favorite'
+                ? 'bg-amber-400/15 text-amber-300'
+                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC]'
+            }`}
+            title="Tandai Favorit"
+          >
+            <Star className={`w-3.5 h-3.5 ${result.tag === 'favorite' ? 'fill-current' : ''}`} />
+            <span className="hidden sm:inline">Favorit</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleTag(result.id, 'passed')}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+              result.tag === 'passed'
+                ? 'bg-[#10A37F]/15 text-[#10A37F]'
+                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC]'
+            }`}
+            title="Tandai Lolos"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Lolos</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleTag(result.id, 'review')}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+              result.tag === 'review'
+                ? 'bg-rose-500/15 text-rose-300'
+                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC]'
+            }`}
+            title="Tandai Review"
+          >
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Review</span>
+          </button>
+
+          <button
+            id={isLatest ? 'btn-report-wrong-answer' : undefined}
+            type="button"
+            onClick={handleReportWrong}
+            disabled={reportingError}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+              errorReported
+                ? 'bg-rose-500/15 text-rose-300'
+                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-rose-300'
+            }`}
+            title="Laporkan jawaban salah & isi jawaban benar"
+          >
+            <span>{errorReported ? 'Tercatat Salah' : reportingError ? 'Mencatat...' : 'Salah?'}</span>
+          </button>
+
+          <button
+            id={isLatest ? 'btn-copy-chat-report' : undefined}
+            type="button"
+            onClick={() => void handleCopyChatReport()}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+              chatReportCopied
+                ? 'text-[#10A37F]'
+                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC]'
+            }`}
+            title="Salin detail soal & jawaban ini ke clipboard"
+          >
+            {chatReportCopied ? <Check className="w-3.5 h-3.5" /> : <MessageSquareWarning className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{chatReportCopied ? 'Tersalin' : 'Salin Laporan'}</span>
+          </button>
+        </div>
+
+        {/* Optional Quick Correction Form */}
+        {showCorrectionBox && (
+          <form
+            id={isLatest ? 'wrong-answer-correction-box' : undefined}
+            onSubmit={handleSaveCorrectionAndCopy}
+            className="rounded-xl bg-[#2A2A2A] border border-white/[0.1] p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs"
+          >
+            <input
+              id={isLatest ? 'input-expected-answer' : undefined}
+              type="text"
+              value={expectedAnswerInput}
+              onChange={(e) => {
+                setExpectedAnswerInput(e.target.value);
+                if (correctionSaved) setCorrectionSaved(false);
+              }}
+              placeholder="Jawaban yang seharusnya (opsional)..."
+              className="flex-1 rounded-lg bg-[#212121] border border-white/[0.1] focus:border-white/30 px-2.5 py-1.5 text-xs text-[#ECECEC] placeholder:text-[#8E8E8E] focus:outline-none"
+            />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                id={isLatest ? 'btn-save-correction-copy' : undefined}
+                type="submit"
+                disabled={savingCorrection}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-neutral-200 text-[#171717] font-semibold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {savingCorrection
+                  ? 'Menyimpan...'
+                  : correctionSaved
+                  ? 'Tersimpan'
+                  : expectedAnswerInput.trim()
+                  ? 'Simpan Koreksi (0ms)'
+                  : 'Salin ke Chat'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCorrectionBox(false)}
+                className="px-2 py-1.5 rounded-lg hover:bg-white/[0.06] text-[11px] text-[#8E8E8E] hover:text-[#ECECEC] cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Quiet Zero-Pill Inline Metadata Line */}
+        <div
+          id={isLatest ? 'answer-response-timer' : undefined}
+          className="text-[11px] font-mono tabular-nums text-[#8E8E8E] flex flex-wrap items-center gap-x-2 gap-y-0.5"
+        >
+          <span id={isLatest ? 'engine-badge' : undefined} title={result.modelUsed || engineLabel}>
+            {engineLabel}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span
+            id={isLatest ? 'answer-response-seconds' : undefined}
+            title={`Total ${Math.round(totalMs)} ms`}
+          >
+            {formatPerformanceSeconds(totalMs)}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>{result.category}</span>
+          {tokenSummary && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span id={isLatest ? 'answer-token-usage' : undefined}>{tokenSummary}</span>
+            </>
+          )}
+          <span aria-hidden="true">·</span>
+          <span>{result.cached ? 'CACHE' : sourceLabel === 'API' ? 'LIVE API' : sourceLabel}</span>
+          {result.fallbackUsed && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-amber-300">FALLBACK</span>
+            </>
+          )}
+          {consensusNote && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className={result.verificationStatus === 'VERIFYING' ? 'text-[#ECECEC]' : 'text-[#10A37F]'}>
+                {consensusNote}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const ChatThread: React.FC<ChatThreadProps> = ({
+  messages,
+  mode,
+  onSelectMode,
+  onUseSampleQuestion,
+  isLoading,
+  liveElapsedMs,
+  streamingPreview,
+  requestTiming,
+  onCancelRequest,
+  deepSeekOnlyMode,
+  quotaError,
+  clipboardStatus,
+  discordCopyFormat,
+  onToggleTag,
+  onSelectDuelCandidate,
+  onErrorReported,
+}) => {
+  const bottomAnchorRef = useRef<HTMLDivElement>(null);
+  const [errorCopied, setErrorCopied] = useState(false);
+
+  const hasErrorState = Boolean(
+    quotaError ||
+      (requestTiming &&
+        (requestTiming.status === 'ERROR' ||
+          requestTiming.status === 'TIMEOUT' ||
+          requestTiming.status === 'CANCELLED'))
+  );
+
+  useEffect(() => {
+    bottomAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length, isLoading, streamingPreview?.answer, quotaError?.message, requestTiming?.status]);
+
+  const handleCopyErrorReport = async (kind: 'QUOTA' | 'API_ERROR' | 'TIMEOUT') => {
+    const report = buildErrorChatReport({
+      kind,
+      question: requestTiming?.question,
+      errorMessage: quotaError?.message || requestTiming?.errorMessage,
+      detail: quotaError?.detail,
+      engine: requestTiming?.engine,
+      modelUsed: requestTiming?.modelUsed,
+      httpStatus: kind === 'QUOTA' ? 429 : requestTiming?.httpStatus,
+      latencyMs: requestTiming?.totalLatencyMs ?? liveElapsedMs,
+    });
+    const ok = await safeCopyToClipboard(report);
+    if (ok) {
+      setErrorCopied(true);
+      window.setTimeout(() => setErrorCopied(false), 2500);
+    }
+  };
+
+  // EMPTY / WELCOME STATE (ChatGPT Style Centered Start)
+  if (messages.length === 0 && !isLoading && !hasErrorState) {
+    const samples = WELCOME_SAMPLES[mode] || WELCOME_SAMPLES.AUTO;
+    return (
+      <div
+        id="answer-result-empty"
+        className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-10"
+      >
+        <div className="w-full max-w-2xl mx-auto text-center space-y-6">
+          <div className="space-y-2">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#ECECEC]">
+              {deepSeekOnlyMode ? 'DeepSeek V4.1 Flash Siap' : 'Mau jawab soal apa hari ini?'}
+            </h1>
+            <p className="text-sm text-[#8E8E8E] max-w-lg mx-auto leading-relaxed">
+              {deepSeekOnlyMode
+                ? 'Mode pengujian langsung aktif. Semua soal dikirim ke API DeepSeek tanpa cache.'
+                : 'Tempel soal Discord dengan Ctrl+V, tekan / untuk mengetik, atau Alt+M untuk Mode Mini.'}
+            </p>
+          </div>
+
+          {/* 3 Specialized Preset Chips */}
+          <div id="ai-preset-buttons-strip" className="flex flex-wrap items-center justify-center gap-2">
+            {AI_SPECIALIZED_PRESETS.map((preset) => {
+              const isActive = mode === preset.id;
+              const Icon =
+                preset.id === 'SOAL GAMBAR'
+                  ? ImageIcon
+                  : preset.id === 'TEBAK LIRIK'
+                  ? Music
+                  : Award;
+              return (
+                <button
+                  key={preset.id}
+                  id={`btn-preset-${preset.id.toLowerCase().replace(/\s+/g, '-')}`}
+                  type="button"
+                  onClick={() => onSelectMode(isActive ? 'AUTO' : preset.id)}
+                  title={preset.description}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-white text-[#171717] border-white font-semibold'
+                      : 'bg-[#2A2A2A] hover:bg-[#323232] border-white/[0.08] text-[#ECECEC]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Clickable Sample Prompts */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left pt-2">
+            {samples.slice(0, 4).map((sample, idx) => (
+              <button
+                key={idx}
+                id={`sample-question-${idx}`}
+                type="button"
+                onClick={() => onUseSampleQuestion(sample)}
+                className="p-3.5 rounded-2xl bg-[#2A2A2A]/75 hover:bg-[#2F2F2F] border border-white/[0.07] hover:border-white/[0.15] text-xs sm:text-[13px] text-[#D4D4D4] hover:text-[#ECECEC] transition-colors cursor-pointer leading-snug line-clamp-2"
+              >
+                {sample}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-6 pb-8 space-y-8">
+      {/* Rendered Conversation Turns */}
+      {messages.map((item, index) => {
+        const isLatest = !isLoading && !hasErrorState && index === messages.length - 1;
+        return (
+          <div key={item.id} className="space-y-5">
+            {/* User Question Bubble (Right-aligned ChatGPT Style) */}
+            <div className="flex justify-end">
+              <div className="max-w-[85%] sm:max-w-[78%] rounded-2xl bg-[#2F2F2F] border border-white/[0.06] px-4 py-3 text-sm sm:text-[15px] text-[#ECECEC] leading-relaxed space-y-2.5">
+                {item.imagePreview && (
+                  <img
+                    src={item.imagePreview}
+                    alt="Gambar soal"
+                    className="max-h-48 rounded-xl object-contain border border-white/[0.08]"
+                  />
+                )}
+                <p className="whitespace-pre-wrap break-words">{item.question}</p>
+              </div>
+            </div>
+
+            {/* Assistant Answer Block */}
+            <AssistantTurn
+              result={item}
+              isLatest={isLatest}
+              clipboardStatus={clipboardStatus}
+              discordCopyFormat={discordCopyFormat}
+              onToggleTag={onToggleTag}
+              onSelectDuelCandidate={onSelectDuelCandidate}
+              onErrorReported={onErrorReported}
+            />
+          </div>
+        );
+      })}
+
+      {/* Pending / Streaming Turn */}
+      {isLoading && (
+        <div id="answer-result-loading" className="space-y-5">
+          {requestTiming?.question && (
+            <div className="flex justify-end">
+              <div className="max-w-[85%] sm:max-w-[78%] rounded-2xl bg-[#2F2F2F] border border-white/[0.06] px-4 py-3 text-sm sm:text-[15px] text-[#ECECEC] leading-relaxed">
+                <p className="whitespace-pre-wrap break-words">{requestTiming.question}</p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-start gap-3.5 sm:gap-4">
+            <div className="w-8 h-8 rounded-full bg-[#10A37F]/15 border border-[#10A37F]/35 flex items-center justify-center shrink-0 mt-0.5">
+              <Loader2 className="w-4 h-4 text-[#10A37F] animate-spin" />
+            </div>
+
+            <div className="flex-1 min-w-0 space-y-3">
+              {streamingPreview?.answer ? (
+                <div
+                  id="streaming-live-answer"
+                  className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-[1.15] text-[#ECECEC] break-words"
+                >
+                  {streamingPreview.answer}
+                  {!streamingPreview.complete && (
+                    <span className="inline-block w-1.5 h-7 ml-1.5 align-middle bg-[#10A37F] animate-pulse rounded-sm" />
+                  )}
+                </div>
+              ) : (
+                <div className="text-base sm:text-lg font-semibold text-[#B4B4B4]">
+                  {deepSeekOnlyMode
+                    ? 'Menunggu DeepSeek V4.1 Flash...'
+                    : requestTiming?.duelMode
+                    ? 'Mengadu Groq vs DeepSeek...'
+                    : 'Mencari jawaban tercepat...'}
+                </div>
+              )}
+
+              <div
+                id="answer-response-timer"
+                className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-[#8E8E8E]"
+              >
+                <span>
+                  {streamingPreview?.providerDisplay ||
+                    streamingPreview?.engine ||
+                    (deepSeekOnlyMode
+                      ? 'DEEPSEEK V4.1 FLASH'
+                      : requestTiming?.duelMode
+                      ? 'GROQ vs DEEPSEEK'
+                      : 'MULTI-ENGINE')}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span id="live-timer-counter" className="inline-flex items-center gap-1 text-[#ECECEC]">
+                  <Clock className="w-3 h-3" />
+                  {formatPerformanceSeconds(liveElapsedMs)}
+                </span>
+                <button
+                  id="btn-cancel-request"
+                  type="button"
+                  onClick={onCancelRequest}
+                  className="ml-1 px-2.5 py-0.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 font-sans text-[11px] font-medium text-rose-300 transition-colors cursor-pointer"
+                >
+                  Batalkan
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quota Exhausted Turn */}
+      {!isLoading && quotaError && (
+        <div id="answer-result-quota-error" className="space-y-4">
+          {requestTiming?.question && (
+            <div className="flex justify-end">
+              <div className="max-w-[85%] rounded-2xl bg-[#2F2F2F] border border-white/[0.06] px-4 py-3 text-sm text-[#ECECEC]">
+                {requestTiming.question}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-start gap-3.5 sm:gap-4">
+            <div className="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4 h-4 text-amber-400" />
+            </div>
+
+            <div className="flex-1 min-w-0 rounded-2xl bg-[#2A2A2A] border border-amber-500/30 p-4 space-y-2.5">
+              <div className="text-base font-bold text-[#ECECEC]">{quotaError.message}</div>
+              <p className="text-xs text-[#B4B4B4] leading-relaxed">{quotaError.detail}</p>
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[#8E8E8E]">
+                <span>
+                  HTTP 429 · {formatPerformanceSeconds(requestTiming?.totalLatencyMs ?? liveElapsedMs)}
+                </span>
+                <button
+                  id="btn-copy-error-to-chat"
+                  type="button"
+                  onClick={() => void handleCopyErrorReport('QUOTA')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#212121] hover:bg-[#343434] border border-white/[0.1] font-sans text-[11px] font-medium text-[#ECECEC] cursor-pointer"
+                >
+                  {errorCopied ? <Check className="w-3 h-3 text-[#10A37F]" /> : <Copy className="w-3 h-3" />}
+                  <span>{errorCopied ? 'Tersalin ke Chat' : 'Salin Error ke Chat'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error / Timeout / Cancelled Turn */}
+      {!isLoading &&
+        !quotaError &&
+        requestTiming &&
+        (requestTiming.status === 'ERROR' ||
+          requestTiming.status === 'TIMEOUT' ||
+          requestTiming.status === 'CANCELLED') && (
+          <div id="answer-result-request-status" className="space-y-4">
+            {requestTiming.question && (
+              <div className="flex justify-end">
+                <div className="max-w-[85%] rounded-2xl bg-[#2F2F2F] border border-white/[0.06] px-4 py-3 text-sm text-[#ECECEC]">
+                  {requestTiming.question}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-start gap-3.5 sm:gap-4">
+              <div
+                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border ${
+                  requestTiming.status === 'CANCELLED'
+                    ? 'bg-[#2A2A2A] border-white/[0.1] text-[#8E8E8E]'
+                    : 'bg-rose-500/15 border-rose-500/35 text-rose-400'
+                }`}
+              >
+                {requestTiming.status === 'CANCELLED' ? (
+                  <XCircle className="w-4 h-4" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4" />
+                )}
+              </div>
+
+              <div
+                className={`flex-1 min-w-0 rounded-2xl bg-[#2A2A2A] border p-4 space-y-2 ${
+                  requestTiming.status === 'CANCELLED' ? 'border-white/[0.08]' : 'border-rose-500/30'
+                }`}
+              >
+                <div className="text-base font-bold text-[#ECECEC]">
+                  {requestTiming.status === 'CANCELLED'
+                    ? 'Permintaan Dibatalkan'
+                    : requestTiming.status === 'TIMEOUT'
+                    ? 'Waktu Respons Habis'
+                    : 'Permintaan Gagal Diproses'}
+                </div>
+                {requestTiming.errorMessage && (
+                  <p className="text-xs text-[#B4B4B4] leading-relaxed">{requestTiming.errorMessage}</p>
+                )}
+                <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[#8E8E8E]">
+                  <span>
+                    {requestTiming.httpStatus ? `HTTP ${requestTiming.httpStatus}` : requestTiming.status} ·{' '}
+                    {formatPerformanceSeconds(requestTiming.totalLatencyMs)}
+                  </span>
+                  {requestTiming.status !== 'CANCELLED' && (
+                    <button
+                      id="btn-copy-error-to-chat"
+                      type="button"
+                      onClick={() =>
+                        void handleCopyErrorReport(
+                          requestTiming.status === 'TIMEOUT' ? 'TIMEOUT' : 'API_ERROR'
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#212121] hover:bg-[#343434] border border-white/[0.1] font-sans text-[11px] font-medium text-[#ECECEC] cursor-pointer"
+                    >
+                      {errorCopied ? <Check className="w-3 h-3 text-[#10A37F]" /> : <Copy className="w-3 h-3" />}
+                      <span>{errorCopied ? 'Tersalin ke Chat' : 'Salin Error ke Chat'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+      <div ref={bottomAnchorRef} />
+    </div>
+  );
+};

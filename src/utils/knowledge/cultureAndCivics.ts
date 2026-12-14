@@ -396,7 +396,7 @@ const CULTURE_CIVICS_RULES: Array<{
 }> = [
   // #2 PPKn, UUD 1945 & Garuda Pancasila
   {
-    pattern: /jumlah\s+bulu\s+(?:pada\s+)?sayap\s+(?:burung\s+)?garuda/i,
+    pattern: /jumlah\s+bulu\s+(?:(?:pada|di)\s+)?(?:(?:masing-masing|setiap|tiap|tiap-tiap)\s+)?sayap\s+(?:burung\s+)?garuda/i,
     answer: '17 helai',
     explanation: 'Masing-masing sayap Garuda Pancasila memiliki 17 helai bulu (tanggal 17 Proklamasi).',
     category: 'PPKN',
@@ -575,6 +575,18 @@ const CULTURE_CIVICS_RULES: Array<{
     pattern: /pahlawan\s+(?:yang\s+)?dijuluki\s+ayam\s+jantan\s+dari\s+timur/i,
     answer: 'Sultan Hasanuddin',
     explanation: 'Sultan Hasanuddin dari Kerajaan Gowa-Tallo dijuluki Ayam Jantan dari Timur oleh Belanda.',
+    category: 'SEJARAH',
+  },
+  {
+    pattern: /^(?!.*(?:kapan|tanggal|tahun|siapa\s+yang\s+membawa|bukan|kecuali|selain)).*(?:soekarno.*hatta|hatta.*soekarno).*(?:dibawa|diamankan|diculik|disembunyikan).*(?:pemuda|sebelum\s+proklamasi).*(?:mana|kota|daerah|tempat)/i,
+    answer: 'Rengasdengklok',
+    explanation: 'Menjelang Proklamasi (16 Agustus 1945), golongan pemuda mengamankan Soekarno dan Mohammad Hatta ke Rengasdengklok, Karawang, Jawa Barat.',
+    category: 'SEJARAH',
+  },
+  {
+    pattern: /^(?!.*(?:kapan|tanggal|bukan|kecuali|selain)).*(?:siapa|tokoh).*(?:arek-arek\s+surabaya|pertempuran\s+surabaya).*(?:pidato|radio|10\s+november|november\s+1945)/i,
+    answer: 'Bung Tomo (Sutomo)',
+    explanation: 'Bung Tomo (Sutomo) membangkitkan semangat juang arek-arek Surabaya melalui pidato radio pada November 1945.',
     category: 'SEJARAH',
   },
 

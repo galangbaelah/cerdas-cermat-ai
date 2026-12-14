@@ -7,6 +7,7 @@ import { solveIndonesianTimezone } from "./temporalEngine";
 import { extractQuestionFrame } from "./questionUnderstanding";
 import { solveMultiHopRelational } from "./relationalTargetClassifier";
 import { processDeepReasoningGraph } from "./deepReasoningGraph";
+import { isProviderHealthy } from "./providerHealth";
 
 export type EngineType = "LOCAL" | "GROQ" | "GEMINI" | "DEEPSEEK";
 
@@ -227,10 +228,11 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
   }
 
   const groqAvailable = input.groqAvailable !== undefined ? input.groqAvailable : isGroqAvailable();
+  const groqHealthy = input.groqAvailable !== undefined ? groqAvailable : groqAvailable && isProviderHealthy("GROQ");
 
   // 3. ELSE IF riddle detected -> GROQ (Ultra-fast LLM with Riddle Rules)
   if (cleanQuestion && isRiddleQuestion(cleanQuestion)) {
-    return groqAvailable ? "GROQ" : "GEMINI";
+    return groqHealthy ? "GROQ" : "GEMINI";
   }
 
   // 4. Cultural / Regional Indonesian Languages -> GEMINI
@@ -239,7 +241,7 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
   }
 
   // 5. ELSE (Faktual / Pilihan Ganda non-math) -> GROQ (with GEMINI fallback)
-  if (groqAvailable) {
+  if (groqHealthy) {
     return "GROQ";
   }
 

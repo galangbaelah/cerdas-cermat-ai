@@ -20,6 +20,7 @@ import { parseOptionsFromQuestion, extractRequestedCardinality, deteksi_multiple
 import { classifyTemporal, TemporalCategory } from "./temporalEngine";
 import { isMathQuestion } from "./localMath";
 import { isBooleanLiteral } from "./autoRouter";
+import { isWhApakahQuery } from "./knowledgeEngine";
 import { analyzeTranslationQuery, resolveTranslationSense } from "./semanticTranslation";
 import { detectRiddle } from "./riddleEngine";
 
@@ -205,10 +206,14 @@ export function detectNegation(text: string): boolean {
   if (!text || typeof text !== "string") return false;
   const lower = text.toLowerCase();
 
+  const isPleonasticSingleNegationMcq =
+    /\b(?:yang|manakah\s+yang)\s+(?:bukan|tidak|tak)\s+(?:termasuk|merupakan|golongan|bagian)\b[^:\n]*\bkecuali\s*:/i.test(lower);
+
   // Double negation check: e.g. "bukan ... kecuali" -> positive
-  const isDoubleNegated =
+  const isDoubleNegated = !isPleonasticSingleNegationMcq && (
     /\b(?:bukan|tidak|tak|bukanlah)\b.*\b(?:kecuali|selain)\b/i.test(lower) ||
-    /\b(?:kecuali|selain)\b.*\b(?:termasuk|merupakan|ialah|adalah|yang\s+benar)\b/i.test(lower);
+    /\b(?:kecuali|selain)\b.*\b(?:termasuk|merupakan|ialah|adalah|yang\s+benar)\b/i.test(lower)
+  );
 
   if (isDoubleNegated) return false;
 
@@ -779,10 +784,13 @@ export function extractQuestionFrame(raw: string, parsed?: ParsedQuestion): Ques
   // 4. AnswerType
   let answerType: QuestionFrame["answerType"] = "UNKNOWN";
 
-  const isBooleanInterrogative =
-    /\b(?:apakah|benarkah|apakah benar|is it true that|benar atau salah|true or false)\b/i.test(lower) ||
-    /apakah\s+[a-zA-Z0-9'"`]+\??$/i.test(lower) ||
+  const hasExplicitBoolClaim =
+    /\b(?:benarkah|apakah\s+benar|is\s+it\s+true\s+that|benar\s+atau\s+salah|betul\s+atau\s+salah|true\s+or\s+false)\b/i.test(lower) ||
     /\b(?:adalah\s+benar\s+bahwa|apakah\s+benar\s+bahwa)\b/i.test(lower);
+  const isBooleanInterrogative =
+    hasExplicitBoolClaim ||
+    (!isWhApakahQuery(lower) &&
+      (/\bapakah\b/i.test(lower) || /apakah\s+[a-zA-Z0-9'"`]+\??$/i.test(lower)));
 
   if (isBooleanInterrogative) {
     answerType = "BOOLEAN";

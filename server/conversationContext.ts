@@ -193,7 +193,7 @@ export function detectUnanchoredAnaphor(rawQuestion: string): boolean {
   if (
     !hasNamedPerson &&
     !isGeometryDimensionQuery &&
-    /\b(?:berapa\s+(?:usianya|umurnya|tingginya|beratnya|nomor(?:nya)?|nomor\s+(?:sepatu|telepon|hp|rekening|rumah|wa|whatsapp|induk|punggung)nya)|usianya|umurnya|nomornya|nomor\s+teleponnya)\b/i.test(lower)
+    /\b(?:berapa\s+(?:usianya|umurnya|tingginya|beratnya|nomornya|nomor\s*[?!.]*\s*$|nomor\s+(?:sepatu|telepon|hp|rekening|rumah|wa|whatsapp|induk|punggung)nya)|usianya|umurnya|nomornya|nomor\s+teleponnya)\b/i.test(lower)
   ) {
     return true;
   }

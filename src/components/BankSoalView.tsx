@@ -171,19 +171,19 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
   };
 
   return (
-    <div className="rounded-[20px] bg-[#111720] border border-white/[0.08] p-5 sm:p-7 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-6">
+    <div className="rounded-2xl bg-[#2A2A2A] border border-white/[0.08] p-5 sm:p-7 space-y-6">
       {/* Header & Export Buttons */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-white/[0.08]">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-[#00D5F2]/12 border border-[#00D5F2]/25 flex items-center justify-center shrink-0">
-              <Bookmark className="w-4 h-4 text-[#00D5F2]" />
+            <span className="w-8 h-8 rounded-lg bg-[#212121] border border-white/[0.08] flex items-center justify-center shrink-0">
+              <Bookmark className="w-4 h-4 text-[#ECECEC]" />
             </span>
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#F5F7FA]">
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#ECECEC]">
               Bank Soal &amp; Catatan Uji
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-[#929CAA] mt-1">
+          <p className="text-xs sm:text-sm text-[#8E8E8E] mt-1">
             Kelola riwayat pertanyaan produksi, tandai akurasi, dan ekspor catatan lengkap.
           </p>
         </div>
@@ -194,9 +194,9 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             type="button"
             onClick={handleExportText}
             disabled={history.length === 0}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/[0.08] hover:border-[#00D5F2]/40 text-xs font-medium text-[#F5F7FA] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#212121] hover:bg-[#343434] border border-white/[0.08] hover:border-white/[0.2] text-xs font-medium text-[#ECECEC] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <FileText className="w-4 h-4 text-[#00D5F2]" />
+            <FileText className="w-4 h-4 text-[#B4B4B4]" />
             <span>Ekspor .TXT</span>
           </button>
 
@@ -205,9 +205,9 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             type="button"
             onClick={handleExportJSON}
             disabled={history.length === 0}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/[0.08] hover:border-[#00D5F2]/40 text-xs font-medium text-[#F5F7FA] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#212121] hover:bg-[#343434] border border-white/[0.08] hover:border-white/[0.2] text-xs font-medium text-[#ECECEC] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <Download className="w-4 h-4 text-[#00D5F2]" />
+            <Download className="w-4 h-4 text-[#B4B4B4]" />
             <span>Ekspor JSON</span>
           </button>
 
@@ -233,8 +233,8 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
           onClick={() => setSubTab('riwayat')}
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
             subTab === 'riwayat'
-              ? 'bg-[#00D5F2] text-[#080B10] border-[#00D5F2]'
-              : 'bg-[#161D27] text-[#929CAA] border-white/[0.08] hover:text-[#F5F7FA]'
+              ? 'bg-white text-[#171717] border-white'
+              : 'bg-[#212121] text-[#B4B4B4] border-white/[0.08] hover:text-[#ECECEC]'
           }`}
         >
           <Bookmark className="w-4 h-4" />
@@ -250,8 +250,8 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
           }}
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
             subTab === 'kisikisi'
-              ? 'bg-[#16D99A] text-[#080B10] border-[#16D99A]'
-              : 'bg-[#161D27] text-[#929CAA] border-white/[0.08] hover:text-[#F5F7FA]'
+              ? 'bg-[#10A37F] text-white border-[#10A37F]'
+              : 'bg-[#212121] text-[#B4B4B4] border-white/[0.08] hover:text-[#ECECEC]'
           }`}
         >
           <BookOpen className="w-4 h-4" />
@@ -262,15 +262,15 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
       {subTab === 'kisikisi' ? (
         <div className="space-y-6">
           {/* #19 Import Kisi-Kisi Pribadi */}
-          <div className="rounded-2xl bg-[#161D27] border border-white/[0.08] p-4 sm:p-5 space-y-3">
+          <div className="rounded-2xl bg-[#212121] border border-white/[0.08] p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm sm:text-base font-semibold text-[#F5F7FA] flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-[#00D5F2]" />
+                <h3 className="text-sm sm:text-base font-semibold text-[#ECECEC] flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[#ECECEC]" />
                   Import Kisi-Kisi Pribadi (Cocok Otomatis 0 ms)
                 </h3>
-                <p className="text-xs text-[#929CAA] mt-0.5">
-                  Tempel daftar kisi-kisi lomba (1 baris per soal) memakai pemisah <code className="text-[#00D5F2]">|</code>, <code className="text-[#00D5F2]">=</code>, atau Tab. Dicocokkan instan (termasuk kalimat mirip) sebelum memanggil AI.
+                <p className="text-xs text-[#8E8E8E] mt-0.5">
+                  Tempel daftar kisi-kisi lomba (1 baris per soal) memakai pemisah <code className="text-[#10A37F]">|</code>, <code className="text-[#10A37F]">=</code>, atau Tab. Dicocokkan instan (termasuk kalimat mirip) sebelum memanggil AI.
                 </p>
               </div>
               {kisiList.length > 0 && (
@@ -296,7 +296,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
               }}
               rows={4}
               placeholder={'Contoh:\nSiapa ketua panitia sembilan? | Ir. Soekarno\nIbu kota Kalimantan Utara | Tanjung Selor\nRumus asam sulfat = H2SO4'}
-              className="w-full rounded-xl bg-[#0D131C] border border-white/[0.08] focus:border-[#00D5F2]/50 px-3.5 py-2.5 text-xs sm:text-sm text-[#F5F7FA] placeholder-[#636E7E] focus:outline-none font-mono"
+              className="w-full rounded-xl bg-[#171717] border border-white/[0.08] focus:border-white/30 px-3.5 py-2.5 text-xs sm:text-sm text-[#ECECEC] placeholder-[#6B6B6B] focus:outline-none font-mono"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -305,13 +305,13 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                 type="button"
                 onClick={handleBulkImportKisi}
                 disabled={!bulkInput.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00D5F2] hover:bg-[#22E0FB] text-[#080B10] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-[#E5E5E5] text-[#171717] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Plus className="w-4 h-4" />
                 <span>Simpan Kisi-Kisi (0 ms)</span>
               </button>
               {importNotice && (
-                <span className="text-xs text-[#16D99A] font-medium">{importNotice}</span>
+                <span className="text-xs text-[#10A37F] font-medium">{importNotice}</span>
               )}
             </div>
 
@@ -320,11 +320,11 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                 {kisiList.map((entry) => (
                   <div
                     key={entry.id}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-[#0D131C] border border-white/[0.06] px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-xl bg-[#171717] border border-white/[0.06] px-3.5 py-2.5 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="text-[#929CAA] truncate">{entry.question}</div>
-                      <div className="text-[#16D99A] font-semibold mt-0.5">{entry.answer}</div>
+                      <div className="text-[#B4B4B4] truncate">{entry.question}</div>
+                      <div className="text-[#10A37F] font-semibold mt-0.5">{entry.answer}</div>
                     </div>
                     <button
                       type="button"
@@ -332,7 +332,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                         deleteCustomKisiKisiItem(entry.id);
                         refreshCustomStores();
                       }}
-                      className="p-1.5 rounded-lg text-[#636E7E] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                      className="p-1.5 rounded-lg text-[#8E8E8E] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                       title="Hapus"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -344,15 +344,15 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
           </div>
 
           {/* #18 Koreksi Prioritas (Belajar dari Koreksi) */}
-          <div className="rounded-2xl bg-[#161D27] border border-white/[0.08] p-4 sm:p-5 space-y-3">
+          <div className="rounded-2xl bg-[#212121] border border-white/[0.08] p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm sm:text-base font-semibold text-[#F5F7FA] flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#16D99A]" />
+                <h3 className="text-sm sm:text-base font-semibold text-[#ECECEC] flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#10A37F]" />
                   Memori Koreksi Prioritas (Anti Salah 2 Kali)
                 </h3>
-                <p className="text-xs text-[#929CAA] mt-0.5">
-                  Otomatis terisi saat Anda mengoreksi jawaban di panel &quot;Lapor Salah&quot;, atau tambah manual di bawah ini. Selalu diprioritaskan pertama dalam 0 ms.
+                <p className="text-xs text-[#8E8E8E] mt-0.5">
+                  Otomatis terisi saat Anda mengoreksi jawaban di panel &quot;Salah?&quot;, atau tambah manual di bawah ini. Selalu diprioritaskan pertama dalam 0 ms.
                 </p>
               </div>
               {correctionList.length > 0 && (
@@ -375,20 +375,20 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                 value={quickCorrQ}
                 onChange={(e) => setQuickCorrQ(e.target.value)}
                 placeholder="Pertanyaan..."
-                className="sm:col-span-6 rounded-xl bg-[#0D131C] border border-white/[0.08] px-3 py-2 text-xs sm:text-sm text-[#F5F7FA] placeholder-[#636E7E] focus:outline-none focus:border-[#16D99A]/50"
+                className="sm:col-span-6 rounded-xl bg-[#171717] border border-white/[0.08] px-3 py-2 text-xs sm:text-sm text-[#ECECEC] placeholder-[#6B6B6B] focus:outline-none focus:border-[#10A37F]/60"
               />
               <input
                 type="text"
                 value={quickCorrA}
                 onChange={(e) => setQuickCorrA(e.target.value)}
                 placeholder="Jawaban benar..."
-                className="sm:col-span-4 rounded-xl bg-[#0D131C] border border-white/[0.08] px-3 py-2 text-xs sm:text-sm text-[#F5F7FA] placeholder-[#636E7E] focus:outline-none focus:border-[#16D99A]/50"
+                className="sm:col-span-4 rounded-xl bg-[#171717] border border-white/[0.08] px-3 py-2 text-xs sm:text-sm text-[#ECECEC] placeholder-[#6B6B6B] focus:outline-none focus:border-[#10A37F]/60"
               />
               <button
                 type="button"
                 onClick={handleAddQuickCorrection}
                 disabled={!quickCorrQ.trim() || !quickCorrA.trim()}
-                className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#16D99A] hover:bg-[#2CE5AB] text-[#080B10] text-xs font-semibold cursor-pointer disabled:opacity-40"
+                className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#10A37F] hover:bg-[#13B88E] text-white text-xs font-semibold cursor-pointer disabled:opacity-40"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Kunci</span>
@@ -396,19 +396,19 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             </div>
 
             {correctionList.length === 0 ? (
-              <p className="text-xs text-[#636E7E] py-2">
-                Belum ada koreksi tersimpan. Koreksi dari panel Lapor Salah otomatis muncul di sini.
+              <p className="text-xs text-[#8E8E8E] py-2">
+                Belum ada koreksi tersimpan. Koreksi dari jawaban di thread otomatis muncul di sini.
               </p>
             ) : (
               <div className="space-y-2 max-h-60 overflow-y-auto">
                 {correctionList.map((entry) => (
                   <div
                     key={entry.id}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-[#0D131C] border border-[#16D99A]/20 px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-xl bg-[#171717] border border-[#10A37F]/25 px-3.5 py-2.5 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="text-[#929CAA] truncate">{entry.question}</div>
-                      <div className="text-[#16D99A] font-semibold mt-0.5">{entry.answer}</div>
+                      <div className="text-[#B4B4B4] truncate">{entry.question}</div>
+                      <div className="text-[#10A37F] font-semibold mt-0.5">{entry.answer}</div>
                     </div>
                     <button
                       type="button"
@@ -416,7 +416,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                         deleteLearnedCorrection(entry.id);
                         refreshCustomStores();
                       }}
-                      className="p-1.5 rounded-lg text-[#636E7E] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                      className="p-1.5 rounded-lg text-[#8E8E8E] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                       title="Hapus"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -437,8 +437,8 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             onClick={() => setFilterTag('all')}
             className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer border tabular-nums ${
               filterTag === 'all'
-                ? 'bg-[#00D5F2] text-[#080B10] border-[#00D5F2] font-semibold'
-                : 'bg-[#161D27] border-white/[0.08] text-[#929CAA] hover:text-[#F5F7FA]'
+                ? 'bg-white text-[#171717] border-white font-semibold'
+                : 'bg-[#212121] border-white/[0.08] text-[#B4B4B4] hover:text-[#ECECEC]'
             }`}
           >
             Semua ({counts.all})
@@ -449,8 +449,8 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             onClick={() => setFilterTag('favorite')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer border tabular-nums ${
               filterTag === 'favorite'
-                ? 'bg-amber-400 text-[#080B10] border-amber-400 font-semibold'
-                : 'bg-[#161D27] border-white/[0.08] text-amber-300 hover:border-amber-400/40'
+                ? 'bg-amber-400 text-[#171717] border-amber-400 font-semibold'
+                : 'bg-[#212121] border-white/[0.08] text-amber-300 hover:border-amber-400/40'
             }`}
           >
             <Star className="w-3.5 h-3.5 fill-current" />
@@ -462,8 +462,8 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             onClick={() => setFilterTag('passed')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer border tabular-nums ${
               filterTag === 'passed'
-                ? 'bg-[#16D99A] text-[#080B10] border-[#16D99A] font-semibold'
-                : 'bg-[#161D27] border-white/[0.08] text-[#16D99A] hover:border-[#16D99A]/40'
+                ? 'bg-[#10A37F] text-white border-[#10A37F] font-semibold'
+                : 'bg-[#212121] border-white/[0.08] text-[#10A37F] hover:border-[#10A37F]/40'
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -476,7 +476,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer border tabular-nums ${
               filterTag === 'review'
                 ? 'bg-rose-500 text-white border-rose-500 font-semibold'
-                : 'bg-[#161D27] border-white/[0.08] text-rose-300 hover:border-rose-400/40'
+                : 'bg-[#212121] border-white/[0.08] text-rose-300 hover:border-rose-400/40'
             }`}
           >
             <AlertTriangle className="w-3.5 h-3.5" />
@@ -485,28 +485,28 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
         </div>
 
         <div className="relative min-w-[220px]">
-          <Search className="w-4 h-4 text-[#929CAA] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#8E8E8E] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari soal / jawaban..."
-            className="w-full bg-[#0B0F16] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F5F7FA] placeholder:text-[#636E7E] focus:outline-none focus:border-[#00D5F2]/60"
+            className="w-full bg-[#171717] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs text-[#ECECEC] placeholder:text-[#6B6B6B] focus:outline-none focus:border-white/30"
           />
         </div>
       </div>
 
       {/* Question List */}
       {filteredList.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl bg-[#0B0F16] border border-white/[0.06] flex flex-col items-center justify-center min-h-[240px]">
-          <FileText className="w-8 h-8 text-[#929CAA]/40 mb-3" />
-          <p className="text-[#F5F7FA] text-sm font-medium">
+        <div className="p-12 text-center rounded-2xl bg-[#212121] border border-white/[0.06] flex flex-col items-center justify-center min-h-[240px]">
+          <FileText className="w-8 h-8 text-[#8E8E8E]/50 mb-3" />
+          <p className="text-[#ECECEC] text-sm font-medium">
             {searchQuery
               ? 'Tidak ada soal yang cocok dengan pencarian.'
               : 'Belum ada soal tersimpan di kategori ini.'}
           </p>
-          <span className="text-xs text-[#929CAA] mt-1">
-            Ajukan soal melalui Konsol untuk menyimpannya secara otomatis di Bank Soal.
+          <span className="text-xs text-[#8E8E8E] mt-1">
+            Ajukan soal melalui Konsol Chat untuk menyimpannya secara otomatis di Bank Soal.
           </span>
         </div>
       ) : (
@@ -519,21 +519,22 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             return (
               <div
                 key={item.id}
-                className="p-4 sm:p-5 rounded-2xl bg-[#161D27] border border-white/[0.07] hover:border-white/[0.14] transition-colors flex flex-col gap-3"
+                className="p-4 sm:p-5 rounded-2xl bg-[#212121] border border-white/[0.07] hover:border-white/[0.14] transition-colors flex flex-col gap-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                    <span className="text-[#929CAA] font-semibold">#{idx + 1}</span>
-                    <span className="px-2 py-0.5 rounded bg-[#111720] text-[#F5F7FA] border border-white/[0.08]">
-                      {item.mode}
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-[#111720] text-[#00D5F2] border border-white/[0.08]">
-                      {item.category}
-                    </span>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums text-[#8E8E8E]">
+                    <span className="text-[#ECECEC] font-semibold">#{idx + 1}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#B4B4B4]">{item.mode}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#B4B4B4]">{item.category}</span>
                     {item.engine && (
-                      <span className="px-2 py-0.5 rounded bg-[#0E2424] text-[#16D99A] border border-[#16D99A]/25 tabular-nums">
-                        {item.engine} ({((item.totalLatencyMs ?? item.latencyMs) / 1000).toFixed(2)}s)
-                      </span>
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[#10A37F]">
+                          {item.engine} ({((item.totalLatencyMs ?? item.latencyMs) / 1000).toFixed(2)}s)
+                        </span>
+                      </>
                     )}
                   </div>
 
@@ -544,7 +545,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                       className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                         isFav
                           ? 'bg-amber-400/20 text-amber-300 border-amber-400/50'
-                          : 'bg-[#111720] text-[#929CAA] border-white/[0.08] hover:text-amber-300'
+                          : 'bg-[#2A2A2A] text-[#8E8E8E] border-white/[0.08] hover:text-amber-300'
                       }`}
                       title="Tandai Favorit"
                     >
@@ -556,8 +557,8 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                       onClick={() => onToggleTag(item.id, 'passed')}
                       className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                         isPass
-                          ? 'bg-[#16D99A]/20 text-[#16D99A] border-[#16D99A]/50'
-                          : 'bg-[#111720] text-[#929CAA] border-white/[0.08] hover:text-[#16D99A]'
+                          ? 'bg-[#10A37F]/20 text-[#10A37F] border-[#10A37F]/50'
+                          : 'bg-[#2A2A2A] text-[#8E8E8E] border-white/[0.08] hover:text-[#10A37F]'
                       }`}
                       title="Tandai Lolos"
                     >
@@ -570,7 +571,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                       className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                         isRev
                           ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
-                          : 'bg-[#111720] text-[#929CAA] border-white/[0.08] hover:text-rose-300'
+                          : 'bg-[#2A2A2A] text-[#8E8E8E] border-white/[0.08] hover:text-rose-300'
                       }`}
                       title="Tandai Perlu Review"
                     >
@@ -580,7 +581,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onDeleteHistoryItem(item.id)}
-                      className="p-1.5 rounded-lg bg-[#111720] text-[#929CAA] border border-white/[0.08] hover:text-rose-300 hover:border-rose-500/40 transition-colors cursor-pointer ml-1"
+                      className="p-1.5 rounded-lg bg-[#2A2A2A] text-[#8E8E8E] border border-white/[0.08] hover:text-rose-300 hover:border-rose-500/40 transition-colors cursor-pointer ml-1"
                       title="Hapus soal ini"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -588,14 +589,14 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                   </div>
                 </div>
 
-                <div className="text-sm sm:text-base font-medium text-[#F5F7FA] leading-snug">
+                <div className="text-sm sm:text-base font-medium text-[#ECECEC] leading-snug">
                   {item.question}
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#0B0F16] border border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="p-3.5 rounded-xl bg-[#171717] border border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <span className="text-[11px] text-[#929CAA] block">Jawaban:</span>
-                    <span className="text-base sm:text-lg font-bold text-[#00D5F2]">
+                    <span className="text-[11px] text-[#8E8E8E] block">Jawaban:</span>
+                    <span className="text-base sm:text-lg font-bold text-[#10A37F]">
                       {item.answer}
                     </span>
                   </div>
@@ -604,12 +605,12 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCopyAnswer(item.id, item.answer)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#161D27] border border-white/[0.08] text-xs text-[#F5F7FA] hover:border-white/[0.16] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2A2A2A] border border-white/[0.08] text-xs text-[#ECECEC] hover:border-white/[0.2] transition-colors cursor-pointer"
                     >
                       {copiedId === item.id ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-[#16D99A]" />
-                          <span className="text-[#16D99A]">Disalin</span>
+                          <Check className="w-3.5 h-3.5 text-[#10A37F]" />
+                          <span className="text-[#10A37F]">Disalin</span>
                         </>
                       ) : (
                         <span>Salin</span>
@@ -619,7 +620,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectQuestion(item.question, item.mode)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#00D5F2]/12 border border-[#00D5F2]/35 text-xs font-medium text-[#00D5F2] hover:bg-[#00D5F2]/20 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-[#E5E5E5] text-xs font-semibold text-[#171717] transition-colors cursor-pointer"
                     >
                       <span>Uji Ulang</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -628,7 +629,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                 </div>
 
                 {item.explanation && (
-                  <p className="text-xs text-[#929CAA] leading-relaxed">
+                  <p className="text-xs text-[#B4B4B4] leading-relaxed">
                     {item.explanation}
                   </p>
                 )}

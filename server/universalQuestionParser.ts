@@ -20,6 +20,7 @@ import { analyzeAmbiguity } from "./ambiguityEngine";
 import { evaluateAnswerability } from "./answerabilityEngine";
 import { parseOptionsFromQuestion } from "./quizUtils";
 import { isMathQuestion } from "./localMath";
+import { isWhApakahQuery } from "./knowledgeEngine";
 
 function cleanString(str: string): string {
 
@@ -132,7 +133,10 @@ export function detectAnswerType(rawQuestion: string): UniversalAnswerType {
   }
   const hasAlternativeOrChoice =
     /\batau\b/i.test(q.replace(/\b(?:benar\s+atau\s+salah|betul\s+atau\s+salah|ya\s+atau\s+tidak|true\s+or\s+false)\b/gi, ""));
-  if (/\b(?:apakah|benarkah|betulkah)\b/i.test(q) && !hasAlternativeOrChoice) {
+  if (
+    (/\b(?:benarkah|betulkah)\b/i.test(q) || (/\bapakah\b/i.test(q) && !isWhApakahQuery(q))) &&
+    !hasAlternativeOrChoice
+  ) {
     return "BOOLEAN";
   }
   if (/\b(?:apa\s+arti|terjemahan|artinya|dalam\s+bahasa)\b/i.test(q)) {
@@ -177,6 +181,7 @@ export function classifyExpectedAnswerType(rawQuestion: string): ExpectedAnswerT
   if (
     !hasAlternativeOrChoice &&
     /\b(?:apakah|benarkah|betulkah|benar\s+atau\s+salah|betul\s+atau\s+salah|true\s+or\s+false)\b/i.test(q) &&
+    !isWhApakahQuery(q) &&
     !/\b(?:apakah\s+yang|apakah\s+nama|apakah\s+fungsi|apakah\s+tujuan|apakah\s+peran|apakah\s+arti|apakah\s+makna)\b/i.test(q) &&
     !/\b(?:[a-z]+\s+apakah\s+yang)\b/i.test(q) &&
     !/\b(?:kota|hewan|zat|benda|negara|organ|bagian|sel|jaringan|pulau|tokoh|pahlawan|planet|bahasa|mata\s+uang|benua|senyawa|unsur|satuan|gunung|danau|sungai|selat|perjanjian)\s+(?:[a-z]+\s+)?apakah\b/i.test(q) &&

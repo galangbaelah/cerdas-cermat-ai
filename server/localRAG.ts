@@ -63,7 +63,9 @@ export function retrieveLocalContext(question: string): string | null {
     q.includes("linggajati") || q.includes("linggarjati") ||
     q.includes("renville") || q.includes("roem-royen") ||
     q.includes("roem royen") || q.includes("kmb") ||
-    q.includes("konferensi meja bundar") || q.includes("agresi militer")
+    q.includes("konferensi meja bundar") || q.includes("agresi militer") ||
+    q.includes("den haag") || q.includes("kedaulatan ris") ||
+    (q.includes("perjanjian") && q.includes("belanda") && /(?:1946|1947|1948|1949)/.test(q))
   ) {
     matchedFacts.push(
       "PERJANJIAN DIPLOMASI KEMERDEKAAN RI:\n" +
@@ -91,19 +93,22 @@ export function retrieveLocalContext(question: string): string | null {
     );
   }
 
-  // 5. Tokoh & Detil Proklamasi Kemerdekaan
+  // 5. Tokoh & Detil Proklamasi Kemerdekaan & Peristiwa Sekitarnya
   if (
     q.includes("proklamasi") || q.includes("rengasdengklok") ||
     q.includes("sayuti melik") || q.includes("fatmawati") ||
-    q.includes("latief hendraningrat") || q.includes("bengawan solo")
+    q.includes("latief hendraningrat") || q.includes("bengawan solo") ||
+    q.includes("arek-arek surabaya") || q.includes("bung tomo")
   ) {
     matchedFacts.push(
-      "SEJARAH PROKLAMASI 17 AGUSTUS 1945:\n" +
+      "SEJARAH PROKLAMASI 17 AGUSTUS 1945 & PERISTIWA TERKAIT:\n" +
+      "- Peristiwa Rengasdengklok (16 Agustus 1945): Sebelum proklamasi kemerdekaan, Ir. Soekarno dan Drs. Mohammad Hatta dibawa/diamankan oleh para pemuda (Sukarni, Wikana, Chaerul Saleh) ke Rengasdengklok (Karawang, Jawa Barat).\n" +
       "- Naskah Proklamasi: Ditulis tangan oleh Ir. Soekarno, dirumuskan bersama Moh. Hatta dan Achmad Soebardjo di rumah Laksamana Maeda.\n" +
       "- Pengetik Naskah: Sayuti Melik (dengan beberapa perubahan kata seperti 'tempoh' jadi 'tempo').\n" +
       "- Penjahit Bendera Pusaka Merah Putih: Ibu Fatmawati.\n" +
       "- Pengibar Bendera Pertama: Latief Hendraningrat dan Suhud Sastro Kusumo.\n" +
-      "- Lokasi Pembacaan: Jalan Pegangsaan Timur No. 56, Jakarta (pukul 10.00 WIB)."
+      "- Lokasi Pembacaan Teks Proklamasi: Jalan Pegangsaan Timur No. 56, Jakarta (pukul 10.00 WIB).\n" +
+      "- Pertempuran Surabaya (10 November 1945): Bung Tomo (Sutomo) membangkitkan semangat arek-arek Surabaya melalui pidato radio."
     );
   }
 

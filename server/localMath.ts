@@ -369,6 +369,7 @@ export function normalizeLatexAndSymbols(text: string): string {
     .replace(/\s+minus\s+/gi, " - ")
     .replace(/\s+pangkat\s+/gi, " ^ ");
 
+  s = s.replace(/(\d+)\s*!\s*\(\s*\1\s+faktorial\s*\)/gi, "$1!");
   s = s.replace(/\b(\d+)\s+faktorial\b/gi, "$1!");
   s = s.replace(/\bfaktorial\s+(?:dari\s+)?(\d+)\b/gi, "$1!");
   s = s.replace(/\\binom\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}/g, "comb($1, $2)");
@@ -503,7 +504,24 @@ export function extractMathExpression(raw: string): string | null {
     .replace(/^(?:nilai(?:\s+dari)?)\s+/i, "");
 
   directCandidate = cleanExpressionEnds(directCandidate);
-  if (isValidArithmeticString(directCandidate)) return directCandidate;
+  if (isValidArithmeticString(directCandidate)) {
+    try {
+      if (evaluateArithmeticToFraction(directCandidate) !== null) {
+        return directCandidate;
+      }
+    } catch {
+      // Fall through to balanced/sub-expression/standalone extractors
+    }
+  }
+
+  const isYearRangeArtifact = (cand: string): boolean => {
+    const stripped = cand.replace(/^\(|\)$/g, "").trim();
+    if (!/^(?:1\d{3}|20\d{2})\s*-\s*(?:1\d{3}|20\d{2})$/.test(stripped)) return false;
+    if (/\b(?:hitung|hasil|selisih|kurang|dikurangi|berapa\s+lama|berapa\s+tahun)\b/i.test(raw) || /=/.test(raw)) {
+      return false;
+    }
+    return !/\s-\s/.test(stripped) || /\b(?:tahun|periode|masa|era|perang|siapa(?:kah)?|di\s+mana|kapan|apa\s+nama|pahlawan|tokoh|raja|sultan|presiden)\b/i.test(raw);
+  };
 
   // Balanced-parenthesis arithmetic extractor (handles nested expressions like "((25 / 100) * 800)" inside sentences)
   let bestBalanced: string | null = null;
@@ -516,8 +534,14 @@ export function extractMathExpression(raw: string): string | null {
           depth--;
           if (depth === 0) {
             const slice = cleanExpressionEnds(normalized.slice(i, j + 1));
-            if (isValidArithmeticString(slice) && (!bestBalanced || slice.length > bestBalanced.length)) {
-              bestBalanced = slice;
+            if (isValidArithmeticString(slice) && !isYearRangeArtifact(slice) && (!bestBalanced || slice.length > bestBalanced.length)) {
+              try {
+                if (evaluateArithmeticToFraction(slice) !== null) {
+                  bestBalanced = slice;
+                }
+              } catch {
+                // Ignore non-evaluable prose parentheticals
+              }
             }
             break;
           }
@@ -534,7 +558,7 @@ export function extractMathExpression(raw: string): string | null {
 
   while ((match = subExprRegex.exec(normalized)) !== null) {
     const candidate = cleanExpressionEnds(match[0]);
-    if (isValidArithmeticString(candidate)) {
+    if (isValidArithmeticString(candidate) && !isYearRangeArtifact(candidate)) {
       if (!bestCandidate || candidate.length > bestCandidate.length) {
         bestCandidate = candidate;
       }
@@ -1887,7 +1911,7 @@ function solveRootsAndPowers(text: string): MathResult | null {
     };
   }
 
-  const sqrtMatch = clean.match(/(?:(?:akar(?:\s+kuadrat)?\s+(?:dari\s+)?(\d+(?:\.\d+)?))|\\sqrt\{(\d+(?:\.\d+)?)\})/i);
+  const sqrtMatch = clean.match(/(?:(?:akar(?:\s+(?:kuadrat|pangkat\s+(?:2|dua)))?\s+(?:dari\s+)?(\d+(?:\.\d+)?))|\\sqrt(?:\[2\])?\{(\d+(?:\.\d+)?)\})/i);
   if (sqrtMatch) {
     const num = parseFloat(sqrtMatch[1] || sqrtMatch[2]);
     const res = Math.sqrt(num);
@@ -1941,35 +1965,52 @@ function solveGeometry(text: string): MathResult | null {
     }
   }
 
-  // Persegi Panjang
-  const luasPP = clean.match(/luas\s+persegi\s+panjang.*panjang\s+(\d+(?:\.\d+)?).*lebar\s+(\d+(?:\.\d+)?)/i);
-  if (luasPP) {
-    const p = parseFloat(luasPP[1]);
-    const l = parseFloat(luasPP[2]);
-    const ans = p * l;
-    return {
-      answer: ans.toString(),
-      category: "MATEMATIKA",
-      confidence: 1,
-      explanation: `Luas persegi panjang = ${p} * ${l} = ${ans}`,
-      engine: "LOCAL",
-      latencyMs: 0,
-    };
-  }
-
-  const kelilingPP = clean.match(/keliling\s+persegi\s+panjang.*panjang\s+(\d+(?:\.\d+)?).*lebar\s+(\d+(?:\.\d+)?)/i);
-  if (kelilingPP) {
-    const p = parseFloat(kelilingPP[1]);
-    const l = parseFloat(kelilingPP[2]);
-    const ans = 2 * (p + l);
-    return {
-      answer: ans.toString(),
-      category: "MATEMATIKA",
-      confidence: 1,
-      explanation: `Keliling persegi panjang = 2 * (${p} + ${l}) = ${ans}`,
-      engine: "LOCAL",
-      latencyMs: 0,
-    };
+  // Persegi Panjang (supports both "luas persegi panjang..." and "Sebuah persegi panjang memiliki panjang 14 cm dan lebar 6 cm. Berapa luasnya?")
+  const isComplexRectStory =
+    /\b(harga|biaya|rp\.?|keliling\s+dan\s+luas|luas\s+dan\s+keliling|diketahui\s+(?:luas|keliling)|perbandingan|selisih|dipagari|ditanami|ubin|keramik|paving|pot|tiang|pohon)\b/i.test(
+      clean
+    );
+  if (clean.includes("persegi panjang") && !isComplexRectStory) {
+    const dimRectMatch =
+      clean.match(/panjang\s*(?:nya|=|:)?\s*(\d+(?:[.,]\d+)?)\s*(mm|cm|dm|meter|m|km)?[\s\S]*?\blebar\s*(?:nya|=|:)?\s*(\d+(?:[.,]\d+)?)\s*(mm|cm|dm|meter|m|km)?/i) ||
+      clean.match(/lebar\s*(?:nya|=|:)?\s*(\d+(?:[.,]\d+)?)\s*(mm|cm|dm|meter|m|km)?[\s\S]*?\bpanjang\s*(?:nya|=|:)?\s*(\d+(?:[.,]\d+)?)\s*(mm|cm|dm|meter|m|km)?/i);
+    if (dimRectMatch) {
+      const isLengthFirst = /^\s*panjang/i.test(dimRectMatch[0]);
+      const p = parseFloat((isLengthFirst ? dimRectMatch[1] : dimRectMatch[3]).replace(",", "."));
+      const uP = (isLengthFirst ? dimRectMatch[2] : dimRectMatch[4] || "").toLowerCase();
+      const l = parseFloat((isLengthFirst ? dimRectMatch[3] : dimRectMatch[1]).replace(",", "."));
+      const uL = (isLengthFirst ? dimRectMatch[4] : dimRectMatch[2] || "").toLowerCase();
+      const sameOrSingleUnit = !uP || !uL || uP === uL;
+      const unitNorm = (uP || uL) === "meter" ? "m" : (uP || uL);
+      if (sameOrSingleUnit && !isNaN(p) && !isNaN(l)) {
+        if (/\bluas(?:nya)?\b/i.test(clean) && !/\bkeliling(?:nya)?\b/i.test(clean)) {
+          const ans = Math.round(p * l * 10000) / 10000;
+          const isExplicitSentence = /luasnya|memiliki\s+panjang/i.test(clean);
+          const display = unitNorm && isExplicitSentence ? `${ans} ${unitNorm}²` : ans.toString();
+          return {
+            answer: display,
+            category: "MATEMATIKA",
+            confidence: 1,
+            explanation: `Luas persegi panjang = ${p} * ${l} = ${display}`,
+            engine: "LOCAL",
+            latencyMs: 0,
+          };
+        }
+        if (/\bkeliling(?:nya)?\b/i.test(clean) && !/\bluas(?:nya)?\b/i.test(clean)) {
+          const ans = Math.round(2 * (p + l) * 10000) / 10000;
+          const isExplicitSentence = /kelilingnya|memiliki\s+panjang/i.test(clean);
+          const display = unitNorm && isExplicitSentence ? `${ans} ${unitNorm}` : ans.toString();
+          return {
+            answer: display,
+            category: "MATEMATIKA",
+            confidence: 1,
+            explanation: `Keliling persegi panjang = 2 * (${p} + ${l}) = ${display}`,
+            engine: "LOCAL",
+            latencyMs: 0,
+          };
+        }
+      }
+    }
   }
 
   // Segitiga
@@ -2232,19 +2273,28 @@ function solveGeometry(text: string): MathResult | null {
     return r % 7 === 0 ? 22 / 7 : Math.PI;
   };
 
-  // Kubus (Volume)
-  const volKubus = clean.match(/volume\s+kubus.*(?:sisi|rusuk)\s+(\d+(?:[.,]\d+)?)\s*(mm|cm|dm|meter|m)?/i);
+  // Kubus (Volume — supports both "volume kubus..." and "Sebuah kubus memiliki panjang rusuk 5 cm. Berapa volumenya?")
+  const volKubus =
+    clean.includes("kubus") && /\bvolume(?:nya)?\b/i.test(clean) && !clean.includes("luas permukaan")
+      ? clean.match(/(?:sisi|rusuk)(?:\s+(?:sepanjang|adalah|=|:))?\s+(\d+(?:[.,]\d+)?)\s*(mm|cm|dm|meter|m)?/i)
+      : null;
   if (volKubus && !isComplexVolumeStory) {
     const s = parseFloat(volKubus[1].replace(",", "."));
     const unit = (volKubus[2] || "").toLowerCase();
     const fill = extractFillMultiplier(clean);
     const rawVol = s * s * s * fill.factor;
     const formatted = formatVolumeWithTargetUnit(rawVol, unit, clean);
+    const hasExplicitTargetUnit = Boolean(formatted.unitLabel);
+    const normUnit = unit === "meter" ? "m" : unit;
+    const displayAns =
+      !hasExplicitTargetUnit && normUnit && /\bvolumenya\b/i.test(clean)
+        ? `${formatted.display} ${normUnit}³`
+        : formatted.display;
     return {
-      answer: formatted.display,
+      answer: displayAns,
       category: "MATEMATIKA",
       confidence: 1,
-      explanation: `Volume kubus = ${fill.label ? `${fill.label} × ` : ""}${s}^3 = ${formatted.display}`,
+      explanation: `Volume kubus = ${fill.label ? `${fill.label} × ` : ""}${s}^3 = ${displayAns}`,
       engine: "LOCAL",
       latencyMs: 0,
     };
@@ -2386,22 +2436,31 @@ function solveStatistics(text: string): MathResult | null {
 
   // Guard: Speed, combined/weighted averages, given target mean ("adalah 80"), unknowns (x, y), frequency tables, or story units
   if (
-    /\b(?:kecepatan(?:\s+rata-rata)?|km\/jam|total\s+jarak|jarak\s+yang\s+ditempuh|rata-ratanya|gabungan|ditambah\s+\d+\s+(?:siswa|orang|anak|nilai)|menjadi\s+\d+|nilai\s+(?:siswa|orang|anak)\s+(?:baru|tersebut|ke-\d+)|(?:siswa|orang|anak|kotak|karung|paket|benda)\s+(?:adalah|seberat|berbobot)|frekuensi|tabel|diganti|tertulis|hilang|disisipkan|diambil)\b/i.test(
+    /\b(?:kecepatan(?:\s+rata-rata)?|km\/jam|total\s+jarak|jarak\s+yang\s+ditempuh|rata-ratanya\s+(?:menjadi|adalah|=|sebesar|naik|turun)|gabungan|ditambah\s+\d+\s+(?:siswa|orang|anak|nilai)|menjadi\s+\d+|nilai\s+(?:siswa|orang|anak)\s+(?:baru|tersebut|ke-\d+)|(?:siswa|orang|anak|kotak|karung|paket|benda)\s+(?:adalah(?!\s+\d+(?:[.,]\d+)?\s*,)|seberat|berbobot)|frekuensi|tabel|diganti|tertulis|hilang|disisipkan|diambil)\b/i.test(
       clean
     ) ||
     /\b(?:rata-rata|mean|median|modus|jangkauan)\b[^.?]{0,60}\b(?:adalah|sama\s+dengan|=|sebesar)\s*\d+/i.test(clean) ||
-    /\b[a-z]\b/i.test(clean.replace(/\b(?:rata-rata|mean|median|modus|jangkauan|range|dari|data|angka|bilangan|nilai|adalah|berapakah|berapa|tentukan|hitunglah|carilah|dan|nya)\b/gi, ""))
+    /\b[a-z]\b/i.test(clean.replace(/\b(?:rata-rata|mean|median|modus|jangkauan|range|dari|data|angka|bilangan|nilai|ujian|seorang|siswa|murid|adalah|berapakah|berapa|tentukan|hitunglah|carilah|dan|nya)\b/gi, ""))
   ) {
     return null;
   }
 
-  if (/\b(?:rata-rata|mean)\b/i.test(clean)) {
-    const afterPart = clean.replace(/.*?(?:rata-rata|mean)/i, "");
-    const rawMatches = afterPart.match(/\b\d+(?:[.,]\d+)?\b/g);
+  if (/\b(?:rata-rata|mean)(?:nya)?\b/i.test(clean)) {
+    const afterPart = clean.replace(/.*?\b(?:rata-rata|mean)(?:nya)?\b/i, "");
+    const beforePart = clean.replace(/\b(?:rata-rata|mean)(?:nya)?\b[\s\S]*/i, "");
+    const afterMatches = afterPart.match(/\b\d+(?:[.,]\d+)?\b/g);
+    const beforeMatches = beforePart.match(/\b\d+(?:[.,]\d+)?\b/g);
+    const rawMatches =
+      afterMatches && afterMatches.length >= 2
+        ? afterMatches
+        : beforeMatches && beforeMatches.length >= 2 && !/\b(?:ke-\d+|pertama|kedua|ketiga|keempat|kelima)\b/i.test(beforePart)
+        ? beforeMatches
+        : null;
+    const matchContext = afterMatches && afterMatches.length >= 2 ? afterPart : beforePart;
     if (rawMatches && rawMatches.length >= 2) {
       let nums = rawMatches.map((n) => parseFloat(n.replace(",", "."))).filter((n) => !isNaN(n));
       // Only slice first number if question explicitly says "dari N angka: ..." or "N buah data:"
-      if (nums.length > 2 && /(?:dari\s+\d+\s+(?:angka|data|bilangan)|sebanyak\s+\d+)/i.test(afterPart) && nums[0] === nums.length - 1) {
+      if (nums.length > 2 && /(?:dari\s+\d+\s+(?:angka|data|bilangan)|sebanyak\s+\d+)/i.test(matchContext) && nums[0] === nums.length - 1) {
         nums = nums.slice(1);
       }
       const sum = nums.reduce((acc, v) => acc + v, 0);
@@ -2680,6 +2739,127 @@ function solveOneVarEquationString(eqStr: string): { varName: string; valueNum: 
     ansStr = Number.isInteger(val) ? String(val) : String(Math.round(val * 1000000) / 1000000);
   }
   return { varName, valueNum: B / A, answerStr: ansStr };
+}
+
+function solveSequentialNumberPuzzle(text: string): MathResult | null {
+  const raw = normalizeIndonesianNumbers(text).trim();
+  const lower = raw.toLowerCase();
+
+  // Trigger only for single unknown number/angka/bilangan sequential word problems
+  const hasUnknownNumberTrigger =
+    /(?:(?:ada\s+)?(?:sebuah|suatu)\s+(?:angka|bilangan)\b|(?:jika|bila|apabila)\s+(?:suatu|sebuah|ada)?\s*(?:angka|bilangan)(?:\s+(?:tersebut|itu))?\s+(?:dibagi|dikali|dikalikan|ditambah|dijumlah|dijumlahkan|dikurangi|dikurang)\b|\b(?:angka|bilangan)\s+(?:tersebut|itu)\s+(?:dibagi|dikali|dikalikan|ditambah|dijumlah|dijumlahkan|dikurangi|dikurang)\b)/i.test(
+      lower
+    );
+  if (!hasUnknownNumberTrigger) return null;
+
+  // Guard out multi-variable, powers/roots, percentages, comparisons, or self-referential ops
+  if (
+    /\b(kuadrat|pangkat|akar|persen|dua\s+bilangan|dua\s+angka|bilangan\s+pertama|bilangan\s+kedua|angka\s+pertama|angka\s+kedua|x\s+dan\s+y|a\s+dan\s+b|selisih\s+kedua|jumlah\s+kedua|perbandingan|rata-rata|umur|usia|lebih\s+besar|lebih\s+kecil)\b|%/i.test(
+      lower
+    )
+  ) {
+    return null;
+  }
+  if (
+    /\b(?:ditambah|dikurang(?:i)?|dikali(?:kan)?|dibagi(?:kan)?)\s+(?:dengan\s+|oleh\s+)?(?:angka|bilangan|dirinya)\s*(?:tersebut|itu|sendiri)\b/i.test(
+      lower
+    )
+  ) {
+    return null;
+  }
+
+  // Locate final result clause ("menjadi 25", "hasilnya 25", "hasilnya adalah 25", "= 25")
+  const resultMatches = Array.from(
+    lower.matchAll(
+      /(?:menjadi|sama\s+dengan|bernilai|=|(?:dan\s+)?hasil(?:\s*nya)?(?:\s+(?:akhir(?:nya)?|adalah|menjadi|sama\s+dengan|=))?)\s*(?:adalah\s+)?(-?\d+(?:\.\d+)?)\b(?!\s*(?:%|persen|\*|\/|\+|ditambah|dikurang|dikali|dibagi))/gi
+    )
+  );
+  if (resultMatches.length === 0) return null;
+
+  const lastResult = resultMatches[resultMatches.length - 1];
+  if (lastResult.index === undefined) return null;
+
+  const targetNum = parseFloat(lastResult[1]);
+  if (!Number.isFinite(targetNum)) return null;
+
+  const afterResult = lower.slice(lastResult.index + lastResult[0].length);
+  if (
+    /\b(?:ditambah|dijumlah|dikurang|dikali|dibagi)\b|[+\-*/=]|\d/.test(afterResult)
+  ) {
+    return null;
+  }
+
+  const opsSegment = lower.slice(0, lastResult.index);
+  const opRegex =
+    /\b(ditambah(?:kan)?(?:\s+dengan)?|dijumlah(?:kan)?(?:\s+dengan)?|dikurang(?:i)?(?:\s+dengan|\s+oleh)?|dikali(?:kan)?(?:\s+dengan)?|dibagi(?:kan)?(?:\s+dengan|\s+oleh)?)\s+(-?\d+(?:\.\d+)?)\b/gi;
+
+  type StepOp = { op: "+" | "-" | "*" | "/"; val: number; rawVal: string };
+  const steps: StepOp[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = opRegex.exec(opsSegment)) !== null) {
+    const verb = m[1].toLowerCase();
+    const val = parseFloat(m[2]);
+    if (!Number.isFinite(val)) return null;
+    let op: StepOp["op"] = "+";
+    if (verb.startsWith("ditambah") || verb.startsWith("dijumlah")) op = "+";
+    else if (verb.startsWith("dikurang")) op = "-";
+    else if (verb.startsWith("dikali")) op = "*";
+    else if (verb.startsWith("dibagi")) op = "/";
+    steps.push({ op, val, rawVal: m[2] });
+  }
+
+  if (steps.length === 0 || steps.length > 6) return null;
+
+  // Ensure every number inside opsSegment belonged strictly to an extracted step
+  const allNumbersInSegment = opsSegment.match(/-?\d+(?:\.\d+)?/g) || [];
+  if (allNumbersInSegment.length !== steps.length) {
+    return null;
+  }
+
+  try {
+    const targetFrac = Fraction.fromNumber(targetNum);
+    let cur = targetFrac;
+    for (let i = steps.length - 1; i >= 0; i--) {
+      const st = steps[i];
+      const vFrac = Fraction.fromNumber(st.val);
+      if (st.op === "+") cur = cur.sub(vFrac);
+      else if (st.op === "-") cur = cur.add(vFrac);
+      else if (st.op === "*") {
+        if (vFrac.num === 0n) return null;
+        cur = cur.div(vFrac);
+      } else if (st.op === "/") {
+        if (vFrac.num === 0n) return null;
+        cur = cur.mul(vFrac);
+      }
+    }
+
+    // Forward verification
+    let check = cur;
+    for (const st of steps) {
+      const vFrac = Fraction.fromNumber(st.val);
+      if (st.op === "+") check = check.add(vFrac);
+      else if (st.op === "-") check = check.sub(vFrac);
+      else if (st.op === "*") check = check.mul(vFrac);
+      else check = check.div(vFrac);
+    }
+    if (check.num !== targetFrac.num || check.den !== targetFrac.den) {
+      return null;
+    }
+
+    const ans = cur.toString();
+    const stepDesc = steps.map((s) => `${s.op} ${s.rawVal}`).join(", ");
+    return {
+      answer: ans,
+      category: "MATEMATIKA",
+      confidence: 1,
+      explanation: `Operasi berantai (${stepDesc}) = ${targetNum} -> dibalik dari hasil: angka awal = ${ans}.`,
+      engine: "LOCAL",
+      latencyMs: 0,
+      isFraction: cur.den !== 1n,
+    };
+  } catch {
+    return null;
+  }
 }
 
 function solveAlgebra(text: string): MathResult | null {
@@ -4797,6 +4977,10 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   if (!res && /\b(keliling|luas|volume|lingkaran|jari-jari|diameter|kubus|balok|tabung|kerucut|bola|prisma|limas|persegi|segitiga)\b/i.test(targetQuestion)) {
     res = solveGeometry(targetQuestion);
   }
+
+  // 4c. Sequential Unknown-Number Word Problems ("Ada sebuah angka. Jika angka tersebut dibagi 2, hasilnya ditambah 10 menjadi 25")
+  // Must run BEFORE extractMathExpression so partial sub-strings like "2 + 10" are never hijacked.
+  if (!res) res = solveSequentialNumberPuzzle(targetQuestion);
 
   // 5. Core Arithmetic, Fractions, Roots, Factorials in Expressions (-1x8!, 5! + 3!, 2,5 + 3,5)
   if (!res) {

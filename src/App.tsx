@@ -2,11 +2,11 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { QuizMode, QuizResult, QuizStats, QuotaErrorState, ClipboardOutputStatus, RequestTimingState, DuelCandidate } from './types';
 import { DashboardHeader } from './components/DashboardHeader';
+import { ChatSidebar } from './components/ChatSidebar';
+import { ChatThread } from './components/ChatThread';
 import { QuestionInput } from './components/QuestionInput';
-import { AnswerResult } from './components/AnswerResult';
 import { BankSoalView } from './components/BankSoalView';
 import { ErrorReviewPanel } from './components/ErrorReviewPanel';
-import { TokenBalanceMonitor } from './components/TokenBalanceMonitor';
 import { FormulaCalculatorView } from './components/FormulaCalculatorView';
 import { MiniSplitMode, MiniModeVariant, PipNoticeInfo } from './components/MiniSplitMode';
 import { optimizeImageForQuiz } from './utils/imageOptimizer';
@@ -46,11 +46,14 @@ export default function App() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [currentResult, setCurrentResult] = useState<QuizResult | null>(null);
+  const [threadMessages, setThreadMessages] = useState<QuizResult[]>([]);
   const [history, setHistory] = useState<QuizResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quotaError, setQuotaError] = useState<QuotaErrorState | null>(null);
   const [activeTab, setActiveTab] = useState<'console' | 'rumus' | 'bank'>('console');
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [isErrorPanelOpen, setIsErrorPanelOpen] = useState(false);
   const [errorCount, setErrorCount] = useState(0);
 
@@ -302,9 +305,6 @@ export default function App() {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
           setHistory(parsed);
-          if (parsed.length > 0 && !currentResult && !deepSeekOnlyMode) {
-            setCurrentResult(parsed[0]);
-          }
         }
       }
     } catch {
@@ -516,9 +516,33 @@ export default function App() {
       setRequestTiming(null);
       setLiveElapsedMs(0);
       setClipboardStatus('IDLE');
+      setThreadMessages([]);
       setCurrentResult(next ? deepSeekHistory[0] || null : history[0] || null);
       return next;
     });
+  };
+
+  const handleNewChat = () => {
+    setActiveTab('console');
+    setThreadMessages([]);
+    setCurrentResult(null);
+    setError(null);
+    setQuotaError(null);
+    setRequestTiming(null);
+    setLiveElapsedMs(0);
+    setClipboardStatus('IDLE');
+    window.setTimeout(() => {
+      (document.getElementById('question-textarea') as HTMLTextAreaElement | null)?.focus();
+    }, 30);
+  };
+
+  const handleSelectHistoryItem = (item: QuizResult) => {
+    setActiveTab('console');
+    setError(null);
+    setQuotaError(null);
+    setRequestTiming(null);
+    setCurrentResult(item);
+    setThreadMessages([item]);
   };
 
   const handleCancelRequest = () => {
@@ -629,6 +653,7 @@ export default function App() {
             question: queryToSubmit,
           });
           setCurrentResult(instantResult);
+          setThreadMessages((prev) => [...prev, instantResult].slice(-50));
           saveHistory([instantResult, ...history]);
           setQuestion('');
           soundEffects.playSuccessDing();
@@ -924,6 +949,7 @@ export default function App() {
         });
 
         setCurrentResult(dsResult);
+        setThreadMessages((prev) => [...prev, dsResult].slice(-50));
         setDeepSeekHistory((prev) => [dsResult, ...prev].slice(0, 50));
         setQuestion('');
         soundEffects.playSuccessDing();
@@ -1090,6 +1116,7 @@ export default function App() {
       });
 
       setCurrentResult(result);
+      setThreadMessages((prev) => [...prev, result].slice(-50));
       saveHistory([result, ...history]);
       if (
         !activeImage &&
@@ -1130,22 +1157,27 @@ export default function App() {
               setCurrentResult((prev) =>
                 prev && prev.id === resultIdSnapshot ? { ...prev, verificationStatus: null } : prev
               );
+              setThreadMessages((prev) =>
+                prev.map((m) => (m.id === resultIdSnapshot ? { ...m, verificationStatus: null } : m))
+              );
               return;
             }
 
             const vData = verifyJson.data;
             if (vData.agreed) {
+              const patchAgreed = (m: QuizResult): QuizResult => ({
+                ...m,
+                verificationStatus: 'VERIFIED',
+                consensusStatus: vData.consensusStatus || 'AGREED',
+                consensusProviders: Array.isArray(vData.consensusProviders)
+                  ? vData.consensusProviders
+                  : ['GROQ', 'DEEPSEEK V4.1 FLASH'],
+              });
               setCurrentResult((prev) =>
-                prev && prev.id === resultIdSnapshot
-                  ? {
-                      ...prev,
-                      verificationStatus: 'VERIFIED',
-                      consensusStatus: vData.consensusStatus || 'AGREED',
-                      consensusProviders: Array.isArray(vData.consensusProviders)
-                        ? vData.consensusProviders
-                        : ['GROQ', 'DEEPSEEK V4.1 FLASH'],
-                    }
-                  : prev
+                prev && prev.id === resultIdSnapshot ? patchAgreed(prev) : prev
+              );
+              setThreadMessages((prev) =>
+                prev.map((m) => (m.id === resultIdSnapshot ? patchAgreed(m) : m))
               );
               return;
             }
@@ -1167,6 +1199,9 @@ export default function App() {
                 ...(Array.isArray(vData.webSearchResults) ? { webSearchResults: vData.webSearchResults } : {}),
               };
               setCurrentResult((prev) => (prev && prev.id === resultIdSnapshot ? keptResult : prev));
+              setThreadMessages((prev) =>
+                prev.map((m) => (m.id === resultIdSnapshot ? keptResult : m))
+              );
               setHistory((prevHist) => {
                 const updated = prevHist.map((item) => (item.id === resultIdSnapshot ? keptResult : item));
                 try {
@@ -1183,6 +1218,9 @@ export default function App() {
             if (!verifiedValidation.isValid || !verifiedValidation.sanitizedAnswer) {
               setCurrentResult((prev) =>
                 prev && prev.id === resultIdSnapshot ? { ...prev, verificationStatus: 'VERIFIED' } : prev
+              );
+              setThreadMessages((prev) =>
+                prev.map((m) => (m.id === resultIdSnapshot ? { ...m, verificationStatus: 'VERIFIED' } : m))
               );
               return;
             }
@@ -1211,6 +1249,9 @@ export default function App() {
             };
 
             setCurrentResult((prev) => (prev && prev.id === resultIdSnapshot ? upgradedResult : prev));
+            setThreadMessages((prev) =>
+              prev.map((m) => (m.id === resultIdSnapshot ? upgradedResult : m))
+            );
             setHistory((prevHist) => {
               const updated = prevHist.map((item) => (item.id === resultIdSnapshot ? upgradedResult : item));
               try {
@@ -1242,6 +1283,9 @@ export default function App() {
             if (thisRequestId === activeRequestIdRef.current) {
               setCurrentResult((prev) =>
                 prev && prev.id === resultIdSnapshot ? { ...prev, verificationStatus: null } : prev
+              );
+              setThreadMessages((prev) =>
+                prev.map((m) => (m.id === resultIdSnapshot ? { ...m, verificationStatus: null } : m))
               );
             }
           });
@@ -1389,6 +1433,9 @@ export default function App() {
       return item;
     });
     saveHistory(updated);
+    setThreadMessages((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, tag: item.tag === tag ? null : tag } : item))
+    );
     if (currentResult && currentResult.id === id) {
       setCurrentResult({
         ...currentResult,
@@ -1401,7 +1448,10 @@ export default function App() {
     const cleanCandidateAnswer = candidate.answer.trim();
     if (!cleanCandidateAnswer) return;
 
-    const category = currentResult?.category || 'FAKTUAL';
+    const targetRes =
+      threadMessages.find((m) => m.id === resultId) ||
+      (currentResult?.id === resultId ? currentResult : null);
+    const category = targetRes?.category || 'FAKTUAL';
     const validated = validateFinalOutput(cleanCandidateAnswer, category);
     const chosenAnswer = validated.isValid && validated.sanitizedAnswer
       ? validated.sanitizedAnswer
@@ -1421,6 +1471,7 @@ export default function App() {
     if (currentResult && currentResult.id === resultId) {
       setCurrentResult(patchItem(currentResult));
     }
+    setThreadMessages((prev) => prev.map(patchItem));
     saveHistory(history.map(patchItem));
 
     const formatted = formatAnswerForDiscord(chosenAnswer, discordCopyFormatRef.current, category);
@@ -1435,6 +1486,7 @@ export default function App() {
   const handleDeleteHistoryItem = (id: string) => {
     const updated = history.filter((item) => item.id !== id);
     saveHistory(updated);
+    setThreadMessages((prev) => prev.filter((item) => item.id !== id));
     if (currentResult && currentResult.id === id) {
       setCurrentResult(updated[0] || null);
     }
@@ -1442,6 +1494,7 @@ export default function App() {
 
   const handleClearHistory = () => {
     saveHistory([]);
+    setThreadMessages([]);
     setCurrentResult(null);
   };
 
@@ -1906,158 +1959,190 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#080B10] text-[#F5F7FA] flex flex-col font-sans antialiased selection:bg-[#00D5F2] selection:text-[#080B10] overflow-x-hidden">
-      {/* Top Navigation Header */}
-      <DashboardHeader
-        stats={stats}
-        currentMode={mode}
-        onSelectMode={(newMode) => {
-          setMode(newMode);
-          if (quotaError) setQuotaError(null);
-        }}
+    <div className="h-screen bg-[#212121] text-[#ECECEC] flex font-sans antialiased selection:bg-white/20 selection:text-white overflow-hidden">
+      {/* ChatGPT-style Left History & Navigation Sidebar */}
+      <ChatSidebar
+        isOpen={isSidebarOpen}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        onCollapseDesktop={() => setIsSidebarOpen(false)}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        onNewChat={handleNewChat}
+        history={deepSeekOnlyMode ? deepSeekHistory : history}
+        activeResultId={currentResult?.id ?? null}
+        onSelectHistoryItem={handleSelectHistoryItem}
+        onDeleteHistoryItem={handleDeleteHistoryItem}
+        onClearHistory={handleClearHistory}
         bankCount={history.length}
-        disabled={isLoading}
         errorCount={errorCount}
         onOpenErrorPanel={() => setIsErrorPanelOpen(true)}
         deepSeekOnlyMode={deepSeekOnlyMode}
         onToggleDeepSeekOnly={handleToggleDeepSeekOnly}
-        miniMode={miniMode}
-        onToggleMiniMode={handleToggleMiniMode}
+        disabled={isLoading}
         onLockApp={handleLockApp}
       />
 
-      {/* Main Content Workspace */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
-        {/* Isolated DeepSeek Only Live Test Banner */}
+      {/* Right Main ChatGPT Workspace Column */}
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        <DashboardHeader
+          stats={stats}
+          currentMode={mode}
+          onSelectMode={(newMode) => {
+            setMode(newMode);
+            if (quotaError) setQuotaError(null);
+          }}
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          disabled={isLoading}
+          deepSeekOnlyMode={deepSeekOnlyMode}
+          miniMode={miniMode}
+          onToggleMiniMode={handleToggleMiniMode}
+          onLockApp={handleLockApp}
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={() => {
+            if (window.innerWidth < 1024) {
+              setIsMobileSidebarOpen((prev) => !prev);
+            } else {
+              setIsSidebarOpen((prev) => !prev);
+            }
+          }}
+          onNewChat={handleNewChat}
+        />
+
+        {/* Isolated DeepSeek Only Banner */}
         {deepSeekOnlyMode && (
           <div
             id="deepseek-only-mode-banner"
-            className="bg-[#111720] border border-[#00D5F2]/35 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+            className="bg-[#171717] border-b border-white/[0.08] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
           >
-            <div className="flex flex-wrap items-center gap-2 text-[#F5F7FA]">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#00D5F2]">
-                <span className="w-2 h-2 rounded-full bg-[#00D5F2]" />
-                DeepSeek Only Live Test Mode
-              </span>
+            <div className="flex flex-wrap items-center gap-2 text-[#ECECEC]">
+              <span className="font-semibold text-[#10A37F]">DeepSeek Only Live Test Mode</span>
               <span aria-hidden="true" className="text-white/20">·</span>
-              <span className="text-[#929CAA]">
-                Provider: <strong className="text-[#F5F7FA]">DEEPSEEK V4.1 FLASH</strong> (tanpa LOCAL, GROQ, GEMINI, fallback, atau cache)
+              <span className="text-[#8E8E8E]">
+                Provider: <strong className="text-[#ECECEC]">DEEPSEEK V4.1 FLASH</strong> (tanpa LOCAL, GROQ, GEMINI, atau cache)
               </span>
             </div>
             <button
               type="button"
               disabled={isLoading}
               onClick={handleToggleDeepSeekOnly}
-              className="px-3 py-1.5 rounded-xl bg-[#161D27] hover:bg-[#1D2633] text-[#F5F7FA] border border-white/[0.10] font-medium text-xs transition-colors cursor-pointer shrink-0"
+              className="px-2.5 py-1 rounded-lg bg-[#2A2A2A] hover:bg-[#343434] text-[#ECECEC] border border-white/[0.1] font-medium text-[11px] transition-colors cursor-pointer shrink-0"
             >
-              Nonaktifkan Mode Uji
+              Nonaktifkan
             </button>
           </div>
         )}
 
-        {/* Dynamic View: Console (Answer First 2-Column) vs Bank Soal */}
         {activeTab === 'console' ? (
-          <div className="space-y-5">
-            {/* 2-Column Main Layout: Question Left (5 cols), Answer Right (7 cols) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              <section
-                id="section-question-input"
-                aria-label="Input Pertanyaan"
-                className="lg:col-span-5 flex flex-col"
-              >
-                <QuestionInput
-                  question={question}
-                  setQuestion={(val) => {
-                    setQuestion(val);
-                    if (quotaError) setQuotaError(null);
-                  }}
-                  mode={mode}
-                  onSelectMode={(newMode) => {
-                    setMode(newMode);
-                    if (quotaError) setQuotaError(null);
-                  }}
-                  selectedImage={selectedImage}
-                  selectedImageFile={selectedImageFile}
-                  onSelectImage={handleSelectImage}
-                  onRemoveImage={handleRemoveImage}
-                  onSubmit={handleSubmit}
-                  onCancel={handleCancelRequest}
-                  isLoading={isLoading}
-                  error={error}
-                  autoSubmitOnPaste={autoSubmitOnPaste}
-                  onToggleAutoSubmitOnPaste={handleToggleAutoSubmitOnPaste}
-                  autoVerifyDeepSeek={autoVerifyDeepSeek}
-                  onToggleAutoVerifyDeepSeek={handleToggleAutoVerifyDeepSeek}
-                  duelMode={duelMode}
-                  onToggleDuelMode={handleToggleDuelMode}
-                  autoSpeak={autoSpeak}
-                  onToggleAutoSpeak={handleToggleAutoSpeak}
-                  autoFocusClipboard={autoFocusClipboard}
-                  onToggleAutoFocusClipboard={() => void handleToggleAutoFocusClipboard()}
-                  focusClipboardError={focusClipboardError}
-                  onDismissFocusClipboardError={() => setFocusClipboardError(null)}
-                  discordCopyFormat={discordCopyFormat}
-                  onSelectDiscordCopyFormat={handleSelectDiscordCopyFormat}
-                  onScreenCapture={handleScreenCapture}
-                  deepSeekOnlyMode={deepSeekOnlyMode}
-                  instantPreview={instantPreview}
-                />
-              </section>
+          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            {/* Scrollable Conversation Thread */}
+            <main
+              ref={resultRef}
+              id="section-answer-result"
+              aria-label="Percakapan Cerdas Cermat AI"
+              className="flex-1 overflow-y-auto flex flex-col"
+            >
+              <ChatThread
+                messages={threadMessages}
+                mode={mode}
+                onSelectMode={(newMode) => {
+                  setMode(newMode);
+                  if (quotaError) setQuotaError(null);
+                }}
+                onUseSampleQuestion={(sample) => {
+                  setQuestion(sample);
+                  window.setTimeout(() => {
+                    (document.getElementById('question-textarea') as HTMLTextAreaElement | null)?.focus();
+                  }, 20);
+                }}
+                isLoading={isLoading}
+                liveElapsedMs={liveElapsedMs}
+                streamingPreview={streamingPreview}
+                requestTiming={requestTiming}
+                onCancelRequest={handleCancelRequest}
+                deepSeekOnlyMode={deepSeekOnlyMode}
+                quotaError={quotaError}
+                clipboardStatus={clipboardStatus}
+                discordCopyFormat={discordCopyFormat}
+                onToggleTag={handleToggleTag}
+                onSelectDuelCandidate={handleSelectDuelCandidate}
+                onErrorReported={fetchErrorCount}
+              />
+            </main>
 
-              <section
-                ref={resultRef}
-                id="section-answer-result"
-                aria-label="Area Hasil Jawaban"
-                className="lg:col-span-7 flex flex-col"
-              >
-                <AnswerResult
-                  result={currentResult}
-                  isLoading={isLoading}
-                  liveElapsedMs={liveElapsedMs}
-                  streamingPreview={streamingPreview}
-                  requestTiming={requestTiming}
-                  onCancelRequest={handleCancelRequest}
-                  deepSeekOnlyMode={deepSeekOnlyMode}
-                  quotaError={quotaError}
-                  onToggleTag={handleToggleTag}
-                  clipboardStatus={clipboardStatus}
-                  autoCopy={autoCopy}
-                  onToggleAutoCopy={handleToggleAutoCopy}
-                  discordCopyFormat={discordCopyFormat}
-                  onSelectDuelCandidate={handleSelectDuelCandidate}
-                  onErrorReported={fetchErrorCount}
-                />
-              </section>
-            </div>
-
-            {/* Horizontal Token Balance Monitor */}
-            <TokenBalanceMonitor />
+            {/* Bottom Floating ChatGPT Composer */}
+            <section id="section-question-input" aria-label="Input Pertanyaan" className="shrink-0 bg-[#212121]">
+              <QuestionInput
+                question={question}
+                setQuestion={(val) => {
+                  setQuestion(val);
+                  if (quotaError) setQuotaError(null);
+                }}
+                mode={mode}
+                onSelectMode={(newMode) => {
+                  setMode(newMode);
+                  if (quotaError) setQuotaError(null);
+                }}
+                selectedImage={selectedImage}
+                selectedImageFile={selectedImageFile}
+                onSelectImage={handleSelectImage}
+                onRemoveImage={handleRemoveImage}
+                onSubmit={handleSubmit}
+                onCancel={handleCancelRequest}
+                isLoading={isLoading}
+                error={error}
+                autoCopy={autoCopy}
+                onToggleAutoCopy={handleToggleAutoCopy}
+                autoSubmitOnPaste={autoSubmitOnPaste}
+                onToggleAutoSubmitOnPaste={handleToggleAutoSubmitOnPaste}
+                autoVerifyDeepSeek={autoVerifyDeepSeek}
+                onToggleAutoVerifyDeepSeek={handleToggleAutoVerifyDeepSeek}
+                duelMode={duelMode}
+                onToggleDuelMode={handleToggleDuelMode}
+                autoSpeak={autoSpeak}
+                onToggleAutoSpeak={handleToggleAutoSpeak}
+                autoFocusClipboard={autoFocusClipboard}
+                onToggleAutoFocusClipboard={() => void handleToggleAutoFocusClipboard()}
+                focusClipboardError={focusClipboardError}
+                onDismissFocusClipboardError={() => setFocusClipboardError(null)}
+                discordCopyFormat={discordCopyFormat}
+                onSelectDiscordCopyFormat={handleSelectDiscordCopyFormat}
+                onScreenCapture={handleScreenCapture}
+                deepSeekOnlyMode={deepSeekOnlyMode}
+                instantPreview={instantPreview}
+              />
+            </section>
           </div>
-        ) : activeTab === 'rumus' ? (
-          <FormulaCalculatorView
-            discordCopyFormat={discordCopyFormat}
-            onSendToConsole={(sampleQ) => {
-              setQuestion(sampleQ);
-              setMode('MATEMATIKA');
-              setActiveTab('console');
-            }}
-          />
         ) : (
-          <BankSoalView
-            history={history}
-            onSelectQuestion={(q, m) => {
-              setQuestion(q);
-              if (m) setMode(m);
-              setActiveTab('console');
-            }}
-            onToggleTag={handleToggleTag}
-            onClearHistory={handleClearHistory}
-            onDeleteHistoryItem={handleDeleteHistoryItem}
-          />
+          <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div className="max-w-5xl mx-auto">
+              {activeTab === 'rumus' ? (
+                <FormulaCalculatorView
+                  discordCopyFormat={discordCopyFormat}
+                  onSendToConsole={(sampleQ) => {
+                    setQuestion(sampleQ);
+                    setMode('MATEMATIKA');
+                    setActiveTab('console');
+                  }}
+                />
+              ) : (
+                <BankSoalView
+                  history={history}
+                  onSelectQuestion={(q, m) => {
+                    setQuestion(q);
+                    if (m) setMode(m);
+                    setActiveTab('console');
+                  }}
+                  onToggleTag={handleToggleTag}
+                  onClearHistory={handleClearHistory}
+                  onDeleteHistoryItem={handleDeleteHistoryItem}
+                />
+              )}
+            </div>
+          </main>
         )}
-      </main>
+      </div>
 
       {/* Error Review & Diagnostic Modal */}
       <ErrorReviewPanel

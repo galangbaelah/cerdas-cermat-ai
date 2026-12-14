@@ -191,6 +191,33 @@ export const CLEAN_PASS_THROUGH_SET = new Set<string>([
   "animal", "animals", "plant", "plants", "mammal", "mammals", "reptile", "bird", "fish", "insect", "human",
   "japan", "france", "germany", "italy", "spain", "england", "united", "states", "china", "russia", "egypt", "brazil", "india", "turkey", "canada",
   "mean", "meaning", "translate", "translation", "english", "indonesian", "true", "false",
+
+  // Valid KBBI vocabulary protected from false fuzzy corrections (Priority 1 + common quiz words)
+  "kapal", "ketua", "pelangi", "lirik", "berupa", "tangan",
+  "layar", "badan", "pengawas", "obat", "gedung", "opera", "atap", "atapnya", "berbentuk",
+  "kadal", "raksasa", "purba", "daun", "lontar", "tepung", "sagu", "nangka", "muda", "santan",
+  "raket", "kok", "pewayangan", "satuan", "kromosom", "resipien", "benang", "putik",
+  "telegraf", "nirkabel", "patih", "konstantinopel", "utsmaniyah", "menguap", "mengembun",
+  "menyerap", "bermuatan", "membentuk", "memainkan", "pihak", "bapak", "bulu", "sayap",
+  "pantai", "makam", "marmer", "putih", "kuning", "hijau", "biru", "hitam", "coklat",
+  "jingga", "ungu", "ujian", "siswa", "buku", "harga", "diskon", "jam", "menit", "detik",
+  "rusuk", "miring", "atmosfer", "radiasi", "sinar", "berbahaya", "pembakaran", "jenazah",
+  "umat", "novel", "tiup", "bambu", "beregu", "putra", "putri", "kejuaraan", "bulutangkis",
+  "sila", "dasawarsa", "lembaga", "kemanusiaan", "kekurangan", "gangguan", "penglihatan",
+  "pembekuan", "terluka", "perubahan", "wujud", "besaran", "potensial", "inti", "subatomik",
+  "netral", "penghasil", "serbuk", "sari", "betina", "kelamin", "tiga", "dua", "empat", "lima",
+  "enam", "tujuh", "delapan", "sembilan", "sepuluh", "seratus", "seribu", "mineral", "logam",
+  "hemoglobin", "permukaan", "efek", "kaca", "ekstrem", "vulkanik", "puncak", "kapitan",
+  "wanita", "gigih", "melawan", "koperasi", "pendidikan", "organisasi", "pergerakan",
+  "konferensi", "maritim", "nusantara", "berpusat", "mengucapkan", "penjelajah", "pelayarannya",
+  "membuka", "kontak", "insinyur", "menyempurnakan", "penggerak", "industri", "jatuh",
+  "pidato", "membangkitkan", "semangat", "magma", "lava", "mendingin", "membeku", "batuan",
+  "beku", "sedimen", "metamorf", "kapur", "berkembang", "biak", "melahirkan", "vivipar",
+  "ovipar", "ovovivipar", "bercorak", "islam", "hindu", "buddha", "taman", "dijuluki",
+  "julukan", "dibacakan", "diperingati", "digunakan", "disajikan", "terbuat", "diselenggarakan",
+  "diucapkan", "dimainkan", "melakukan", "membantu", "mengukur", "menyimpan", "mengendalikan",
+  "menerima", "pari", "utara", "barat", "timur", "malam", "siang", "pagi", "sore",
+  "anak", "orang", "guru", "murid", "meja", "kursi", "pintu", "dinding", "jalan", "mobil", "kereta",
 ]);
 
 // Curated fuzzy correction targets with semantic intent isolation
@@ -410,6 +437,21 @@ export interface FuzzyMatchResult {
   distance: number;
 }
 
+function isSubsequence(sub: string, full: string): boolean {
+  if (sub.length > full.length) return false;
+  let si = 0;
+  for (let fi = 0; fi < full.length && si < sub.length; fi++) {
+    if (sub[si] === full[fi]) si++;
+  }
+  return si === sub.length;
+}
+
+function hasHeavyConsonantCluster(word: string): boolean {
+  // Ignore common valid Indonesian/loan clusters (ng, ny, sy, kh, str, skr) when checking for abnormal vowel-drop
+  const stripped = word.replace(/ng|ny|sy|kh|str|skr/g, "X");
+  return /[bcdfghjklmnpqrstvwxyzX]{3,}/i.test(stripped);
+}
+
 /**
  * Resolves a single unknown lowercase/mixed token using conservative fuzzy matching.
  * Returns null if token is already clean, likely an unseen proper name, or ambiguous.
@@ -423,11 +465,11 @@ export function fuzzyMatchSingleToken(
   const lower = rawToken.toLowerCase();
   if (lower.length <= 2) return null;
   if (CLEAN_PASS_THROUGH_SET.has(lower)) return null;
-  // Never mutate short ALL-CAPS acronyms/tags (e.g. APP, BOT, PBB, ASEAN)
+  // Never mutate short ALL-CAPS acronyms/tags (e.g. APP, BOT, PBB, ASEAN) or chemical symbols
   if (/^[A-Z]{2,5}$/.test(rawToken)) return null;
 
-  // Indonesian inflectional suffix guard (-nya, -kah, -lah, -pun, -mu, -ku):
-  // If root exists in CLEAN_PASS_THROUGH_SET (e.g. "bedanya" -> "beda", "sinilah" -> "sini"), NEVER mutate!
+  // Indonesian inflectional suffix guard (-nya, -kah, -lah, -pun):
+  // If root exists in CLEAN_PASS_THROUGH_SET (e.g. "bedanya" -> "beda", "atapnya" -> "atap"), NEVER mutate!
   for (const sfx of ["nya", "kah", "lah", "pun"]) {
     if (lower.length > sfx.length + 2 && lower.endsWith(sfx)) {
       const root = lower.slice(0, -sfx.length);
@@ -436,7 +478,6 @@ export function fuzzyMatchSingleToken(
   }
 
   // Guard capitalized mid-sentence proper nouns (e.g. unseen person name "Raka", "Wijaya", "Kurniawan")
-  // UNLESS the whole query is shouting uppercase or length/skeleton is a super-tight match (e.g. "Jepng")
   const isTitleCaseMid =
     !opts.isSentenceStart &&
     rawToken.length >= 2 &&
@@ -444,7 +485,7 @@ export function fuzzyMatchSingleToken(
     rawToken[0] <= "Z" &&
     rawToken.slice(1) === rawToken.slice(1).toLowerCase();
 
-  // 1. Stretched/repeated letter deduplication exact match (e.g. "lmpuu" -> "lmpu", "pnemuu" -> "pnemu", "gravitassii" -> "gravitasi")
+  // 1. Stretched/repeated letter deduplication exact match (e.g. "lmpuu" -> "lmpu", "pnemuu" -> "pnemu", "bummii" -> "bumi")
   const collapsed = collapseRepeatedLetters(lower);
   const collapsedHits = COLLAPSED_INDEX.get(collapsed);
   if (collapsedHits && collapsedHits.length === 1 && !isAmbiguousConfusable(lower, collapsedHits[0].canonical)) {
@@ -457,13 +498,14 @@ export function fuzzyMatchSingleToken(
     };
   }
 
-  // 2. Vowel-drop Consonant Skeleton match (e.g. "jepng" -> "Jepang", "sgtg" -> "segitiga", "lmpuu" -> "lampu", "presdn" -> "presiden")
+  // 2. Vowel-drop Consonant Skeleton match (e.g. "jepng" -> "Jepang", "sgtg" -> "segitiga", "presdn" -> "presiden")
+  // STRICT: Only accept SKELETON when input is a strictly shorter ordered subsequence of target (genuine vowel drop),
+  // preventing vowel-changed valid words like "pelangi" -> "peluang" or "berupa" -> "berapa".
   const skel = consonantSkeleton(lower);
   const minSkelLen = opts.allowShortSkeleton ? 3 : 3;
   if (skel.length >= minSkelLen) {
     const skHits = SKELETON_INDEX.get(skel);
     if (skHits) {
-      // Filter out short lowercase common words colliding with Proper Case cities/people (e.g. "prss" != "Paris")
       const filteredHits = skHits.filter(
         (hit) => !(rawToken === lower && lower.length <= 4 && hit.preserveCase)
       );
@@ -471,8 +513,12 @@ export function fuzzyMatchSingleToken(
         const hit = filteredHits[0];
         const lenDelta = Math.abs(hit.canonical.length - collapsed.length);
         const validLength3 = skel.length >= 4 || (collapsed[0] === hit.canonical[0] && lenDelta <= 3);
+        const strictVowelDropEvidence =
+          collapsed.length < hit.canonical.length &&
+          isSubsequence(collapsed, hit.canonical);
         if (
           validLength3 &&
+          strictVowelDropEvidence &&
           !isAmbiguousConfusable(lower, hit.canonical) &&
           (!isTitleCaseMid || hit.preserveCase !== undefined)
         ) {
@@ -495,6 +541,8 @@ export function fuzzyMatchSingleToken(
         const hit = khHits[0];
         if (
           hit.canonical.length >= 6 &&
+          khNorm.length < hit.canonical.length &&
+          isSubsequence(khNorm, hit.canonical) &&
           Math.abs(hit.canonical.length - khNorm.length) <= 3 &&
           !isAmbiguousConfusable(khNorm, hit.canonical) &&
           (!isTitleCaseMid || hit.preserveCase !== undefined)
@@ -517,6 +565,9 @@ export function fuzzyMatchSingleToken(
   const maxAllowed = lower.length <= 4 ? 1 : lower.length <= 8 ? 2 : 3;
   const isInputActiveMe = /^me(?:m|n|ng|ny)?[a-z]{3,}$/.test(lower);
   const isInputPassiveDi = /^di[a-z]{3,}$/.test(lower);
+  const isInitialClusterMissingPrefix = /^[bcdfghjklmnpqrstvwxyz]{2}[aeiou]/i.test(collapsed);
+  const inputHasCluster = hasHeavyConsonantCluster(collapsed);
+
   let best: LexiconEntry | null = null;
   let bestDist = maxAllowed + 1;
   let runnerUpDist = maxAllowed + 1;
@@ -547,24 +598,42 @@ export function fuzzyMatchSingleToken(
     // Never turn an Indonesian "-nya" suffixed noun/adj (e.g. "bedanya") into an unrelated base word ("belanda")
     if (lower.endsWith("nya") && !entry.canonical.endsWith("nya") && d >= 2) continue;
 
-    // For edit distance >= 2, prevent mutating unseen valid words into unrelated words (e.g. "kalium"->"helium", "terkenal"->"terkecil"):
-    // Require matching initial character AND at least one strong structural signal:
-    // (a) identical consonant skeleton, (b) exact transposition/anagram, (c) pure dropped-letter subsequence, or (d) very high bigram overlap (>=0.72).
+    const isExactAnagram =
+      collapsed.length === entry.canonical.length &&
+      collapsed.split("").sort().join("") === entry.canonical.split("").sort().join("");
+
+    // Guard short (<= 4 char) pronounceable unstretched tokens without consonant clusters (e.g. "toko"->"tokoh", "buka"->"bukan")
+    if (lower.length <= 4 && collapsed === lower && !inputHasCluster && !isExactAnagram) {
+      continue;
+    }
+
+    // Guard against same-length 1-character substitution on normal unstretched words
+    // (prevents "kapal"->"kapan", "ketua"->"kedua", "berupa"->"berapa", etc.),
+    // while preserving adjacent transpositions like "teleopn"->"telepon" and "oksiegn"->"oksigen"
+    if (d === 1 && collapsed === lower && lower.length === entry.canonical.length && !isExactAnagram) {
+      continue;
+    }
+
+    // For edit distance >= 2, require strong typo evidence (never rewrite clean words via weak similarity):
+    // (a) exact transposition/anagram ("saipa", "perisden", "seigtiga", "fotosintessi"),
+    // (b) same consonant skeleton + dropped subsequence,
+    // (c) dropped-letter subsequence with length >= 6 or obvious consonant cluster ("matari", "mbagi", "khtulistiwa"),
+    // (d) stretched-letter typo with high bigram overlap.
     if (d >= 2) {
       if (lower[0] !== entry.canonical[0]) continue;
       const sameSkeleton = consonantSkeleton(lower) === entry.skeleton;
-      const isAnagramSwap =
-        collapsed.length === entry.canonical.length &&
-        collapsed.split("").sort().join("") === entry.canonical.split("").sort().join("");
-      let isDroppedSubseq = false;
-      if (collapsed.length < entry.canonical.length && entry.canonical.length - collapsed.length <= 2) {
-        let ci = 0;
-        for (let ei = 0; ei < entry.canonical.length && ci < collapsed.length; ei++) {
-          if (collapsed[ci] === entry.canonical[ei]) ci++;
-        }
-        isDroppedSubseq = ci === collapsed.length;
-      }
-      if (!sameSkeleton && !isAnagramSwap && !isDroppedSubseq && bigramDice(lower, entry.canonical) < 0.72) {
+      const isDroppedSubseq =
+        collapsed.length < entry.canonical.length &&
+        entry.canonical.length - collapsed.length <= 2 &&
+        isSubsequence(collapsed, entry.canonical);
+
+      const strongEvidence =
+        isExactAnagram ||
+        (sameSkeleton && isDroppedSubseq) ||
+        (isDroppedSubseq && (collapsed.length >= 6 || inputHasCluster || isInitialClusterMissingPrefix)) ||
+        (collapsed !== lower && bigramDice(collapsed, entry.canonical) >= 0.78);
+
+      if (!strongEvidence) {
         continue;
       }
     }

@@ -1249,6 +1249,11 @@ function detectTargetRelationPath(q: string, startEntity?: DeepEntity | null): s
     }
   }
 
+  const asksContinentTarget =
+    /\b(?:di\s+)?benua\s+(?:apa|apakah|mana|manakah|tempat|asal)\b/.test(norm) ||
+    /\b(?:terletak|berada|ada|mengalir|bagian)\s+(?:di|dari)\s+benua\b/.test(norm) ||
+    /^benua\s+[a-z\s]+\??$/.test(norm);
+
   const asksExplicitLocationOrGeo =
     /\b(?:di\s+)?negara\s+(?:mana|manakah|apa|apakah|tempat|lokasi|di\s+mana)\b/.test(norm) ||
     /\bnegara\s+yang\s+(?:memiliki|terdapat)\b/.test(norm) ||
@@ -1257,7 +1262,8 @@ function detectTargetRelationPath(q: string, startEntity?: DeepEntity | null): s
     /\b(?:kota\s+tempat|kota\s+lokasi|nama\s+kota|kota\s+asal|kota\s+kelahiran|terletak\s+di\s+kota|berada\s+di\s+kota|terdapat\s+di\s+kota|berkedudukan\s+di\s+kota|in\s+which\s+city|what\s+city)\b/.test(norm) ||
     /^(?:kota)\s+(?:yang\s+(?:terletak|berada|menjadi)|di\s+mana|dimana)\b/.test(norm) ||
     /\b(?:di\s+)?(?:provinsi|kabupaten|pulau)\s+(?:mana|manakah|apa|apakah|tempat)\b/.test(norm) ||
-    /\b(?:ibu\s*kota|ibukota|benua|mata\s+uang|bahasa\s+(?:resmi|nasional))\b/.test(norm);
+    /\b(?:ibu\s*kota|ibukota|mata\s+uang|bahasa\s+(?:resmi|nasional))\b/.test(norm) ||
+    asksContinentTarget;
 
   // 0a. Temporal, measurement, or explanatory questions without explicit geo target must NOT collapse to CITY/LOCATED_IN
   const asksTemporalMeasureOrReason =
@@ -1332,8 +1338,12 @@ function detectTargetRelationPath(q: string, startEntity?: DeepEntity | null): s
     return ["LOCATED_IN", "CAPITAL"];
   }
 
-  // 2. Continent of country of landmark / lake / mountain (e.g. "Benua tempat Danau Baikal", "Benua Kilimanjaro")
-  if (/\bbenua\b/.test(norm)) {
+  // 2. Continent of country of landmark / lake / mountain (e.g. "Benua tempat Danau Baikal", "Di benua mana Kilimanjaro?")
+  // Guard: Do NOT hijack explorer/desert/animal queries that merely mention "Benua Asia" or "Benua Amerika" as a context clause!
+  if (
+    asksContinentTarget &&
+    !/\b(?:siapa|siapakah|penjelajah|pelayaran|gurun|sungai|danau|gunung|hewan|binatang)\b/.test(norm)
+  ) {
     if (startEntity?.relations?.CONTINENT) {
       return ["CONTINENT"];
     }
@@ -1694,11 +1704,18 @@ export function resolveUntilTargetType(
           }
         }
 
-        if (isVicePresident || isSpecificOrdinal || isDurationOrNumber || isOfficeRole || isSuccessionQuery || /\b(?:perdana\s+menteri|pm)\b/.test(norm)) {
+        // Non-governmental/educational/exploration historical roles must NOT default to FIRST_PRESIDENT
+        const isNonStateFounderOrExplorer =
+          /\b(?:taman\s+siswa|bapak\s+pendidikan|bapak\s+koperasi|budi\s+utomo|boedi\s+oetomo|muhammadiyah|nahdlatul\s+ulama|sarekat\s+islam|indische\s+partij|bpupki|ppki|organisasi|pergerakan\s+nasional|partai|sekolah|perguruan|penjelajah|pelayaran|pelukis|komponis|novelis|penulis|penyair)\b/.test(
+            norm
+          );
+        if (isVicePresident || isSpecificOrdinal || isDurationOrNumber || isOfficeRole || isSuccessionQuery || isNonStateFounderOrExplorer || /\b(?:perdana\s+menteri|pm)\b/.test(norm)) {
           return null;
         }
 
-        const asksFirst = /\b(?:pertama|ke-1|ke\s+1|pendiri|awal|merdeka|1945|1789)\b/.test(norm);
+        const asksFirst =
+          /\b(?:pertama|ke-1|ke\s+1|awal|merdeka|1945|1789)\b/.test(norm) ||
+          (/\bpendiri\b/.test(norm) && /\b(?:negara|republik|bangsa)\b/.test(norm));
 
         if (isCurrentPresident && !asksFirst && !/\b(?:perdana\s+menteri|pm)\b/.test(norm)) {
           if (current.id === "indonesia" || current.name === "Indonesia") {
@@ -2037,6 +2054,27 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
   }
 
   finalAnswer = canonicalizeLexicalAnswer(finalAnswer);
+
+  // Strict WHO/PERSON vs PLACE/CONTINENT compatibility guard (prevents returning "Eropa" for explorer/person queries)
+  const normLower = norm.toLowerCase();
+  const isWhoPersonQuery =
+    universalIR?.answerType === "PERSON" ||
+    (/^(?:siapa|siapakah)\b/i.test(normLower) &&
+      !/\b(?:negara|kota|kerajaan|dinasti|peradaban|organisasi|partai|perusahaan|tim|klub)\b/i.test(normLower));
+  const lastRel = relPath[relPath.length - 1];
+  const nonPersonRelations = new Set(["CONTINENT", "LOCATED_IN", "CAPITAL", "CITY", "KABUPATEN", "REGION", "PROVINCE", "CURRENCY", "LANGUAGE", "ISLAND"]);
+  const continentLiteralSet = new Set(["asia", "eropa", "afrika", "australia", "amerika utara", "amerika selatan", "antartika"]);
+
+  if (isWhoPersonQuery) {
+    const curType = typeof current !== "string" ? String(current.type || "").toUpperCase() : "";
+    if (
+      nonPersonRelations.has(lastRel) ||
+      continentLiteralSet.has(finalAnswer.toLowerCase()) ||
+      ["CONTINENT", "COUNTRY", "CITY", "REGION", "PROVINCE", "MOUNTAIN", "RIVER", "LAKE", "LANDMARK"].includes(curType)
+    ) {
+      return null;
+    }
+  }
 
   return {
     answer: finalAnswer,
@@ -2448,7 +2486,11 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
           engine: "COMPARISON",
         };
       }
-      if (dimension === "AREA" && q.includes("benua") && !/\bnegara\b/i.test(q)) {
+      const isNonContinentAreaSubject =
+        /\b(?:negara|provinsi|kota|kabupaten|kecamatan|desa|pulau|kepulauan|gurun|padang\s+pasir|hutan|danau|sungai|laut|selat|teluk|gunung|pegunungan|lembah|air\s+terjun|suku|hewan|binatang)\b/i.test(
+          q
+        );
+      if (dimension === "AREA" && q.includes("benua") && !isNonContinentAreaSubject) {
         if (hasOrdinalBeyondSecond) return null;
         if (operator === "MIN" || q.includes("terkecil") || q.includes("paling kecil") || q.includes("sempit")) {
           return {

@@ -15,6 +15,7 @@ import {
   format_pg_multiple,
 } from "./quizUtils";
 import { enforceRequestedTargetUnit } from "../src/utils/questionTargetGuard";
+import { isModelHealthy, setModelCooldown } from "./providerHealth";
 
 // Centralized Groq Model Configuration (Active & Available on current API key)
 export const GROQ_PRIMARY_MODEL = "qwen/qwen3.8-27b";
@@ -22,6 +23,10 @@ export const GROQ_FALLBACK_MODELS = [
   "openai/gpt-oss-120b",
   "openai/gpt-oss-20b",
 ];
+
+export function areStrongGroqModelsRateLimited(): boolean {
+  return !isModelHealthy(GROQ_PRIMARY_MODEL) && !isModelHealthy(GROQ_FALLBACK_MODELS[0]);
+}
 
 export const GROQ_REQUEST_TIMEOUT_MS = 2500;
 export const GROQ_MAX_COMPLETION_TOKENS = 280;
@@ -254,7 +259,7 @@ export async function cek_multiple_exhaustive(
   const userPrompt = `${question}\n\nInstruksi: ${cardInstruction}\nJawab HANYA huruf-huruf opsi yang benar dipisahkan koma (contoh: A, C atau A, B, D atau B). Tanpa teks atau penjelasan lain.`;
 
   for (const m of modelsToTry) {
-    if (tried.has(m)) continue;
+    if (tried.has(m) || !isModelHealthy(m)) continue;
     tried.add(m);
     try {
       const completion = await client.chat.completions.create(
@@ -281,8 +286,15 @@ export async function cek_multiple_exhaustive(
         }
         return format_pg_multiple(letters, options);
       }
-    } catch {
-      // try next fallback model
+    } catch (err: any) {
+      const is429 =
+        err?.status === 429 ||
+        String(err?.message || "").includes("429") ||
+        String(err?.message || "").includes("rate limit");
+      if (is429) {
+        const retryAfterMs = parseRetryAfterMs(err);
+        setModelCooldown(m, Math.min(60_000, Math.max(15_000, retryAfterMs ?? 20_000)));
+      }
     }
   }
 
@@ -362,9 +374,10 @@ export async function processGroqQuery(options: {
   retrievedContext?: string | null;
   questionIR?: UniversalQuestionIR | null;
   maxTimeoutMs?: number;
+  allowWeakFallback?: boolean;
   onPartialAnswer?: (partial: string, complete: boolean, modelUsed: string) => void;
 }): Promise<GroqAnswerResult> {
-  const { question, mode = "AUTO", retrievedContext, questionIR, maxTimeoutMs, onPartialAnswer } = options;
+  const { question, mode = "AUTO", retrievedContext, questionIR, maxTimeoutMs, allowWeakFallback = true, onPartialAnswer } = options;
   const client = getGroqClient();
   const requestTimeoutMs = maxTimeoutMs ? Math.min(GROQ_REQUEST_TIMEOUT_MS, Math.max(500, maxTimeoutMs)) : GROQ_REQUEST_TIMEOUT_MS;
 
@@ -390,13 +403,24 @@ export async function processGroqQuery(options: {
 
   const selectedMode = (mode || "AUTO").toUpperCase();
   const systemPrompt = buildGroqSystemInstruction(selectedMode, retrievedContext, questionIR);
-  const modelsToTry = [GROQ_PRIMARY_MODEL, ...GROQ_FALLBACK_MODELS];
+  const allGroqModels = allowWeakFallback
+    ? [GROQ_PRIMARY_MODEL, ...GROQ_FALLBACK_MODELS]
+    : [GROQ_PRIMARY_MODEL, ...GROQ_FALLBACK_MODELS.filter((m) => m !== "openai/gpt-oss-20b")];
+  const modelsToTry = allGroqModels.filter((m) => isModelHealthy(m));
+  if (modelsToTry.length === 0) {
+    throw new GroqEngineError(
+      "Semua model Groq sedang dalam cooldown rate-limit (HTTP 429).",
+      GroqErrorType.RATE_LIMIT,
+      429,
+      true
+    );
+  }
 
   let lastError: any = null;
 
   for (let i = 0; i < modelsToTry.length; i++) {
     const currentModel = modelsToTry[i];
-    const isFallback = i > 0;
+    const isFallback = currentModel !== GROQ_PRIMARY_MODEL;
 
     try {
       console.log(`[GROQ ENGINE] Invoking model: ${currentModel} (fallback=${isFallback})`);
@@ -693,7 +717,10 @@ export async function processGroqQuery(options: {
         String(err?.message || "").includes("tokens per minute");
 
       if (is429) {
-        console.warn(`[GROQ ENGINE] Model ${currentModel} rate limit (HTTP 429). Fast failover to next model.`);
+        const retryAfterMs = parseRetryAfterMs(err);
+        const cooldownMs = Math.min(60_000, Math.max(15_000, retryAfterMs ?? 20_000));
+        setModelCooldown(currentModel, cooldownMs);
+        console.warn(`[GROQ ENGINE] Model ${currentModel} rate limit (HTTP 429). Fast failover to next model (cooldown=${cooldownMs}ms).`);
       } else {
         console.warn(`[GROQ ENGINE] Model ${currentModel} failed:`, err?.message || err);
       }

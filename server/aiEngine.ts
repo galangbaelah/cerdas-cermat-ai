@@ -5,7 +5,7 @@ import { solveLocalMath, solveDeterministicMath, isMathQuestion } from "./localM
 import { solveUnifiedKnowledge, isIntentCompatible } from "./knowledgeEngine";
 import { solveLocalGeneralKnowledge } from "./localGeneralKnowledge";
 import { routeQuestion, EngineType, isRiddleQuestion, isBooleanLiteral } from "./autoRouter";
-import { processGroqQuery, isGroqAvailable } from "./groqEngine";
+import { processGroqQuery, isGroqAvailable, areStrongGroqModelsRateLimited } from "./groqEngine";
 import { retrieveLocalContext } from "./localRAG";
 import { detectTrapQuestion } from "./trapDetector";
 import { detectChatChallenge } from "./chatChallengeDetector";
@@ -80,7 +80,36 @@ import { solveBrowserWordMath } from "../src/utils/browserWordMath";
 import { enforceRequestedTargetUnit } from "../src/utils/questionTargetGuard";
 import { executeWikiSearch, shouldAttemptWikiLookup } from "./wikiSearch";
 import { searchWebForUnseenRiddle, searchWebContextForQuery } from "./riddleWebSearch";
-import { getLearnedCache, setLearnedCache, clearLearnedCacheInMemory } from "./learnedCache";
+import {
+  buildSemanticCacheKey,
+  getSemanticCache,
+  getLearnedSemanticCache,
+  recordSemanticCacheMiss,
+  setSemanticCache,
+  cacheWithSemanticTtl,
+  clearAllSemanticCache,
+  invalidateSemanticCache,
+  updateSemanticCacheEntry,
+  getSemanticCacheStats,
+} from "./semanticCache";
+import { validateSmartAnswer, guardAnswerReliability } from "./answerReliabilityAndValidator";
+import {
+  recordProviderOutcome,
+  isProviderHealthy,
+  setModelCooldown,
+  isModelHealthy,
+  recordRouteDecision,
+  getRouterTelemetry,
+  resetProviderHealth,
+} from "./providerHealth";
+
+export {
+  invalidateSemanticCache,
+  updateSemanticCacheEntry,
+  getSemanticCacheStats,
+  getRouterTelemetry,
+  resetProviderHealth,
+};
 
 // Centralized model configuration
 export const PRIMARY_MODEL = "gemini-flash-lite-latest";
@@ -276,6 +305,10 @@ export interface EngineAnswerResult {
   /** Job ID for parallel pre-fired server-side DeepSeek verification */
   verifyJobId?: string;
   routingReason?: string;
+  cacheType?: "EXACT" | "SEMANTIC" | "LEARNED_SEMANTIC";
+  reliabilityVerified?: boolean;
+  reliabilityReason?: string;
+  validationModified?: boolean;
 }
 
 // Parallel Pre-Fired DeepSeek Verification Registry (starts DeepSeek in parallel with Groq so verify completes ~300ms faster)
@@ -332,152 +365,38 @@ export function consumePreFiredVerification(jobId?: string): Promise<BangunWebBe
   return job.promise;
 }
 
-// In-Memory Local Cache
-interface CacheEntry {
-  data: EngineAnswerResult;
-  timestamp: number;
-  ttlMs?: number;
-}
-
-const CACHE_TTL_MS = 60 * 60 * 1000; // 1 Hour TTL
-const MAX_CACHE_SIZE = 1000;
-const localCache = new Map<string, CacheEntry>();
-
 // Inflight request deduplication map
 const inflightRequests = new Map<string, Promise<EngineAnswerResult>>();
 
-function normalizeCacheQuestionKey(raw: string): string {
-  const base = (raw || "").trim().toLowerCase().replace(/\s+/g, " ");
-  // Keep exact text for quoted fast-typing challenges or multiple-choice option sets
-  if (base.includes('"') || base.includes("'") || /(?:^|\s)[a-e][\.\:\)]\s+/i.test(base)) {
-    return base;
-  }
-  const stripped = base
-    .replace(/^(?:apakah|apa|siapakah|siapa|berapakah|berapa|dimanakah|di\s+manakah|di\s+mana|manakah|tolong\s+jawab|sebutkan)\s+/i, "")
-    .replace(/\s*(?:adalah|merupakan|itu|ya|dong)\s*\?*$/i, "")
-    .replace(/[?!.]+$/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return stripped.length >= 4 ? stripped : base;
-}
-
-function createCacheKey(mode: string, question: string, image?: { mimeType: string; data: string } | null): string {
-  const normMode = (mode || "AUTO").toUpperCase().trim();
-  const normQ = normalizeCacheQuestionKey(question || "");
-
-  // Scope-aware cache key for temporal queries (Section 9)
-  const temporal = classifyTemporal(question || "");
-  let scopeSuffix = "";
-  if (temporal.scope) {
-    const s = temporal.scope;
-    scopeSuffix = `:${s.domain || "GEN"}|${s.series || "ALL"}|${s.gender || "DEF"}|${s.metric || "VAL"}`;
-  }
-
-  if (image && image.data) {
-    // Generate hash from image base64 data to safely identify identical images
-    const imgHash = crypto.createHash("sha256").update(image.data.slice(0, 10000)).digest("hex").slice(0, 16);
-    return `${normMode}:${normQ}${scopeSuffix}:img_${imgHash}`;
-  }
-  return `${normMode}:${normQ}${scopeSuffix}`;
+function createCacheKey(
+  mode: string,
+  question: string,
+  image?: { mimeType: string; data: string } | null,
+  contextSignature?: string
+): string {
+  return buildSemanticCacheKey({ mode, question, image, contextSignature });
 }
 
 function getFromCache(key: string, questionText?: string): EngineAnswerResult | null {
-  // Never serve cached production data during simulation, and never serve simulation data in production (Bug #4)
-  if (isSimulationActive()) {
-    return null;
-  }
-  const entry = localCache.get(key);
-  if (!entry) return null;
-  const maxAge = entry.ttlMs ?? CACHE_TTL_MS;
-  if (Date.now() - entry.timestamp > maxAge) {
-    localCache.delete(key);
-    return null;
-  }
-  // Temporal state invalidation:
-  // If an entry is cached for this question, ensure temporal status hasn't rolled forward.
-  if (questionText) {
-    const temporal = classifyTemporal(questionText);
-    // If the event was previously unresolved (empty/NO ANSWER), but is now resolved/historical:
-    if (!temporal.isFutureUnresolved && (entry.data.detectedType === "TEMPORAL_FUTURE_UNRESOLVED" || !entry.data.answer)) {
-      localCache.delete(key);
-      return null;
-    }
-  }
-  return {
-    ...entry.data,
-    cached: true,
-    latencyMs: 1,
-    providerLatencyMs: undefined,
-    searchLatencyMs: undefined,
-  };
+  return getSemanticCache(key, questionText);
 }
 
-function setInCache(key: string, data: EngineAnswerResult, ttlMs: number = CACHE_TTL_MS): void {
-  // Never cache simulation results in persistent production cache (Bug #4)
-  if (isSimulationActive()) {
-    return;
-  }
-  // Never cache unresolved future events or empty answers (Section 10)
-  if (!data.answer || data.detectedType === "TEMPORAL_FUTURE_UNRESOLVED") {
-    return;
-  }
-  if (localCache.size >= MAX_CACHE_SIZE) {
-    // Evict oldest item
-    const firstKey = localCache.keys().next().value;
-    if (firstKey) localCache.delete(firstKey);
-  }
-  localCache.set(key, { data, timestamp: Date.now(), ttlMs });
+function setInCache(key: string, data: EngineAnswerResult, ttlMs?: number): void {
+  setSemanticCache(key, data, ttlMs, data.question);
 }
 
-function cacheWithTemporalTtl(key: string, data: EngineAnswerResult, questionText: string): void {
-  // Never cache unresolved future events or empty answers (Section 10)
-  if (!data.answer || data.detectedType === "TEMPORAL_FUTURE_UNRESOLVED") {
-    return;
-  }
-  const temporal = classifyTemporal(questionText);
-  if (temporal.category === "TEMPORAL_FUTURE_UNRESOLVED" || temporal.isFutureUnresolved) {
-    return;
-  }
-
-  // Adaptive TTL configuration (Section 10)
-  let ttlMs = CACHE_TTL_MS; // default 1 hour
-
-  if (temporal.scope?.domain === "FINANCE" || /\b(harga|kurs|saham|bitcoin|btc)\b/i.test(questionText)) {
-    // Price / Financial Market: 30 seconds
-    ttlMs = 30 * 1000;
-  } else if (temporal.scope?.domain === "SPORTS" && /\b(skor|live|pertandingan|klasemen|ranking saat ini)\b/i.test(questionText)) {
-    // Live scores / rankings: 60 seconds
-    ttlMs = 60 * 1000;
-  } else if (temporal.category === "TEMPORAL_CURRENT") {
-    // Current office holders / current states: 5 minutes
-    ttlMs = 5 * 60 * 1000;
-  } else if (temporal.category === "TEMPORAL_LATEST") {
-    // Latest champions / releases: 15 minutes
-    ttlMs = 15 * 60 * 1000;
-  } else if (temporal.category === "TEMPORAL_HISTORICAL" || temporal.category === "TEMPORAL_STATIC") {
-    // Completed historical events & static facts: 24 hours
-    ttlMs = 24 * 60 * 60 * 1000;
-  }
-
-  setInCache(key, data, ttlMs);
-
-  // Persist static, high-confidence, non-local answers to disk across server restarts
-  // NEVER persist unresolved anaphoric follow-ups (e.g. "Siapakah wakilnya?")
-  if (
-    !isSimulationActive() &&
-    ttlMs >= 24 * 60 * 60 * 1000 &&
-    !/:img_/i.test(key) &&
-    data.engine !== "LOCAL" &&
-    !detectUnanchoredAnaphor(questionText)
-  ) {
-    setLearnedCache(key, data);
-  }
+function cacheWithTemporalTtl(
+  key: string,
+  data: EngineAnswerResult,
+  questionText: string,
+  hasContextDependency = false
+): void {
+  cacheWithSemanticTtl(key, data, questionText, hasContextDependency);
 }
 
 export function clearCache(): void {
-  localCache.clear();
   inflightRequests.clear();
-  clearLearnedCacheInMemory();
+  clearAllSemanticCache(true);
 }
 
 export interface PartialAnswerStreamEvent {
@@ -566,6 +485,82 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       result.confidence = Math.max(result.confidence, verification.confidence);
     }
   }
+
+  // SMART ANSWER VALIDATOR & FINAL ANSWER RELIABILITY GUARD (Feature Expansion)
+  if (!result.cached && result.knowledgeGapStatus !== "EXTERNAL_FAILURE") {
+    const rawQ = (options.question || result.question || "").trim();
+    const isSpecialized =
+      (options.mode || "").toUpperCase() === "TEBAK LIRIK" ||
+      (options.mode || "").toUpperCase() === "TEBAK LOGO" ||
+      ((options.mode || "").toUpperCase() === "SOAL GAMBAR" && Boolean(options.image));
+    const isRiddleQ = Boolean(rawQ && !isSpecialized && isRiddleQuestion(rawQ));
+
+    let smartVal = undefined;
+    if (!options.image && rawQ && result.answer && !isDeterministicLocal) {
+      smartVal = validateSmartAnswer({
+        question: rawQ,
+        answer: result.answer,
+        category: result.category,
+        engine: result.engine,
+        confidence: result.confidence,
+        isSpecializedAiMode: isSpecialized,
+        isRiddle: isRiddleQ,
+      });
+      if (smartVal.modified && smartVal.sanitizedAnswer) {
+        result.answer = smartVal.sanitizedAnswer;
+        result.validationModified = true;
+      }
+    }
+
+    const reliability = guardAnswerReliability({
+      question: rawQ,
+      answer: result.answer,
+      category: result.category,
+      engine: result.engine,
+      confidence: result.confidence,
+      detectedType: result.detectedType,
+      knowledgeGapStatus: result.knowledgeGapStatus,
+      isSpecializedAiMode: isSpecialized,
+      isRiddle: isRiddleQ,
+      validationResult: smartVal,
+    });
+
+    result.reliabilityVerified = reliability.reliable;
+    if (reliability.reason) {
+      result.reliabilityReason = reliability.reason;
+    }
+
+    if (reliability.overridden && reliability.finalAnswer) {
+      console.warn(`[RELIABILITY GUARD] Adjusted answer "${result.answer}" -> "${reliability.finalAnswer}" (${reliability.reason})`);
+      result.answer = reliability.finalAnswer;
+      if (!reliability.reliable) {
+        result.knowledgeGapStatus = "INSUFFICIENT_EVIDENCE";
+      }
+    }
+
+    // Keep Semantic Cache synchronized with final reliability/validation status
+    if (!options.image && rawQ && !options.simulateGroqError && !options.simulateApiFailure) {
+      const resolvedQ = (result.question || "").trim();
+      if (!result.reliabilityVerified) {
+        invalidateSemanticCache(rawQ, options.mode || "AUTO");
+        if (resolvedQ && resolvedQ !== rawQ) {
+          invalidateSemanticCache(resolvedQ, options.mode || "AUTO");
+        }
+      } else if (result.validationModified || reliability.overridden) {
+        updateSemanticCacheEntry(resolvedQ || rawQ, result, options.mode || "AUTO");
+      }
+    }
+  }
+
+  recordRouteDecision({
+    timestamp: new Date().toISOString(),
+    questionPreview: (options.question || result.question || "").slice(0, 60),
+    selectedEngine: result.engine,
+    reason: result.routingReason || result.gapReason || result.modelUsed,
+    cacheHit: Boolean(result.cached),
+    latencyMs: result.latencyMs,
+    fallbackUsed: result.fallbackUsed,
+  });
 
   if (result.answer && options.sessionId) {
     const cleanAns = result.answer.replace(/^[A-H]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
@@ -874,14 +869,42 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     return finalResult;
   }
   const cleanQuestion = followUp.resolvedQuestion;
-  const cacheKey = createCacheKey(selectedMode, cleanQuestion, image);
+  const hasContextDependency = Boolean(followUp.isFollowUp);
+  const contextSignature = hasContextDependency
+    ? [
+        sessionCtx?.activeEntity?.canonicalId || "",
+        sessionCtx?.activeLocation?.canonicalId || "",
+        followUp.referentEntity?.canonicalId || "",
+        followUp.resolvedQuestion === normalizedText ? (sessionCtx?.previousAnswer || "").slice(0, 30) : "",
+      ]
+        .filter(Boolean)
+        .join("|")
+    : undefined;
+  const cacheKey = createCacheKey(selectedMode, cleanQuestion, image, contextSignature);
 
-  // 1. Check Local Cache
+  // 1. Check Semantic Memory Cache & Persistent Learned Cache (0-1ms fast path)
   const cachedResult = getFromCache(cacheKey, cleanQuestion);
   if (cachedResult) {
-    console.log(`[AI ENGINE] Cache Hit for key: "${cleanQuestion.slice(0, 40)}" (${Date.now() - startTime}ms)`);
+    console.log(`[AI ENGINE] Semantic Cache Hit (${cachedResult.cacheType || "EXACT"}) for "${cleanQuestion.slice(0, 40)}" (${Date.now() - startTime}ms)`);
     return cachedResult;
   }
+
+  if (
+    !image &&
+    !simulateGroqError &&
+    !simulateApiFailure &&
+    !isSimulationActive() &&
+    !isFreshnessQuery(cleanQuestion) &&
+    !hasContextDependency
+  ) {
+    const persistedHit = getLearnedSemanticCache(cacheKey);
+    if (persistedHit) {
+      console.log(`[LEARNED SEMANTIC CACHE HIT] Served persistent answer (${Date.now() - startTime}ms): "${cleanQuestion.slice(0, 40)}"`);
+      return persistedHit;
+    }
+  }
+
+  recordSemanticCacheMiss();
 
   // 2. Check Inflight Request Deduplication
   const existingInflight = inflightRequests.get(cacheKey);
@@ -1997,44 +2020,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
   }
 
   if (localOnly) {
-    if (
-      !image &&
-      !simulateGroqError &&
-      !simulateApiFailure &&
-      !isSimulationActive() &&
-      !isFreshnessQuery(cleanQuestion)
-    ) {
-      const persistedHit = getLearnedCache(cacheKey);
-      if (persistedHit) {
-        console.log(
-          `[LEARNED CACHE HIT] Served persistent answer (${Date.now() - startTime}ms): "${cleanQuestion.slice(0, 40)}"`
-        );
-        setInCache(cacheKey, persistedHit, 24 * 60 * 60 * 1000);
-        return persistedHit;
-      }
-    }
     return null;
   }
 
   // 4. Wrap execution in inflight promise to prevent duplicate external calls
   const executionPromise = (async (): Promise<EngineAnswerResult> => {
-    if (
-      !image &&
-      !simulateGroqError &&
-      !simulateApiFailure &&
-      !isSimulationActive() &&
-      !isFreshnessQuery(cleanQuestion)
-    ) {
-      const persistedHit = getLearnedCache(cacheKey);
-      if (persistedHit) {
-        console.log(
-          `[LEARNED CACHE HIT] Served persistent answer (${Date.now() - startTime}ms): "${cleanQuestion.slice(0, 40)}"`
-        );
-        setInCache(cacheKey, persistedHit, 24 * 60 * 60 * 1000);
-        return persistedHit;
-      }
-    }
-
     let fallbackUsed = false;
     let fallbackFrom: EngineType | undefined = undefined;
     let retrievedContext = retrieveLocalContext(cleanQuestion) || "";
@@ -2234,7 +2224,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
 
       if (searchEngineUsed === "NONE" && shouldAttemptWikiLookup(cleanQuestion)) {
         const remainingForWiki = Math.max(600, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
-        const wikiRes = await executeWikiSearch(cleanQuestion, { timeoutMs: Math.min(2000, remainingForWiki) });
+        const wikiRes = await executeWikiSearch(cleanQuestion, { timeoutMs: Math.min(1200, remainingForWiki) });
         if (wikiRes.success && wikiRes.results.length > 0) {
           searchEngineUsed = "WIKIPEDIA";
           searchLatencyMs = wikiRes.latencyMs;
@@ -2325,18 +2315,22 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       }
     }
 
+    const isGroqCooldownFailoverToDeepSeek =
+      difficulty.tier !== "SMART_COMPLEX" && areStrongGroqModelsRateLimited();
     if (
       !image &&
       !simulateGroqError &&
       !simulateApiFailure &&
       (searchEngineUsed !== "TAVILY" || isUnseenRiddleQuery) &&
-      difficulty.tier === "SMART_COMPLEX" &&
-      isBangunWebAvailable()
+      (difficulty.tier === "SMART_COMPLEX" || isGroqCooldownFailoverToDeepSeek) &&
+      isBangunWebAvailable() &&
+      isProviderHealthy("DEEPSEEK")
     ) {
       const remainingForDeepSeek = Math.min(6000, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
       if (remainingForDeepSeek > 1200) {
+        let dsCallStart = Date.now();
         try {
-          const dsCallStart = Date.now();
+          dsCallStart = Date.now();
           const dsResult = await queryBangunWebDeepSeek({
             question: cleanQuestion,
             mode: selectedMode,
@@ -2430,6 +2424,27 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               finalDsAnswer = normalizeMultipleChoiceAnswer(finalDsAnswer, cleanQuestion);
             }
 
+            const dsValidation = validateSmartAnswer({
+              question: cleanQuestion,
+              answer: finalDsAnswer,
+              category: dsResult.category || "FAKTUAL",
+              engine: "DEEPSEEK",
+              universalIR,
+              confidence: finalDsConfidence,
+              isSpecializedAiMode,
+              isRiddle: !isSpecializedAiMode && isRiddleQuestion(cleanQuestion),
+            });
+            if (dsValidation.modified && dsValidation.sanitizedAnswer) {
+              finalDsAnswer = dsValidation.sanitizedAnswer;
+            }
+
+            recordProviderOutcome({
+              engine: "DEEPSEEK",
+              latencyMs: dsProviderLatencyMs,
+              success: true,
+              isSimulated: simulateGroqError || simulateApiFailure,
+            });
+
             const latencyMs = Date.now() - startTime;
             const isRiddle = !isSpecializedAiMode && isRiddleQuestion(cleanQuestion);
             const finalResult: EngineAnswerResult = {
@@ -2454,11 +2469,14 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               modelUsed: finalDsModel,
               providerDisplay: "DEEPSEEK V4.1 FLASH",
               engine: "DEEPSEEK",
-              fallbackUsed: false,
+              fallbackUsed: isGroqCooldownFailoverToDeepSeek,
+              ...(isGroqCooldownFailoverToDeepSeek ? { fallbackFrom: "GROQ" as EngineType } : {}),
               cached: false,
               knowledgeGapStatus: "NEEDS_AI_FALLBACK",
               gapReason: searchEngineUsed === "WIKIPEDIA" ? "Diselesaikan via DeepSeek dengan referensi Wikipedia." : difficulty.reason,
-              routingReason: difficulty.reason,
+              routingReason: isGroqCooldownFailoverToDeepSeek
+                ? "Model utama Groq dalam cooldown 429 — dialihkan langsung ke DeepSeek."
+                : difficulty.reason,
               webSearchResults,
               searchEngineUsed,
               searchLatencyMs: searchLatencyMs > 0 ? searchLatencyMs : undefined,
@@ -2483,32 +2501,54 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             }
 
             console.log(`[SMART ROUTER -> DEEPSEEK] Answered (${latencyMs}ms) [${difficulty.reason}]: ${finalResult.answer}`);
-            cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+            cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion, hasContextDependency);
             return finalResult;
           }
+          recordProviderOutcome({
+            engine: "DEEPSEEK",
+            latencyMs: dsProviderLatencyMs,
+            success: false,
+            errorType: dsResult.httpStatus === 429 ? "RATE_LIMIT" : dsResult.error,
+            isSimulated: simulateGroqError || simulateApiFailure,
+          });
           console.warn(`[SMART ROUTER] DeepSeek returned empty/error (${dsResult.error}). Falling back to GROQ...`);
         } catch (dsErr: any) {
+          recordProviderOutcome({
+            engine: "DEEPSEEK",
+            latencyMs: Date.now() - dsCallStart,
+            success: false,
+            errorType: dsErr?.message || "DEEPSEEK_EXCEPTION",
+            isSimulated: simulateGroqError || simulateApiFailure,
+          });
           console.warn(`[SMART ROUTER] DeepSeek failed (${dsErr?.message}). Falling back to GROQ...`);
         }
       }
     }
 
     // JALUR 2: GROQ (Ultra-fast ~0.25s path for simple factual trivia or fallback from DeepSeek)
-    if (!image && (decidedEngine === "GROQ" || isGroqAvailable())) {
+    const canTryGroq =
+      !image &&
+      (decidedEngine === "GROQ" || isGroqAvailable()) &&
+      (simulateGroqError || simulateApiFailure || isProviderHealthy("GROQ"));
+    if (canTryGroq) {
       const remainingForGroq = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
       if (remainingForGroq <= 300) {
         console.warn(`[AI ENGINE] External budget exhausted (${Date.now() - startTime}ms) before Groq call. Skipping to fallback.`);
       } else {
+        let groqCallStart = Date.now();
         try {
           if (simulateGroqError || simulateApiFailure) {
             throw new Error("Simulated GROQ error: RATE_LIMIT / TEMPORARY_ERROR");
           }
 
           // PARALLEL PRE-FIRE VERIFICATION:
-          // When autoVerify is ON, start DeepSeek in parallel with Groq so background verification finishes ~300ms earlier!
+          // Only pre-fire DeepSeek when autoVerify is ON, DeepSeek is healthy, and query is ungrounded FAST_SIMPLE
           const canPreFireVerify =
             Boolean(autoVerify) &&
             isBangunWebAvailable() &&
+            isProviderHealthy("DEEPSEEK") &&
+            difficulty.tier === "FAST_SIMPLE" &&
+            !isMathOrCalculation &&
             !simulateGroqError &&
             !simulateApiFailure &&
             searchEngineUsed === "NONE";
@@ -2516,13 +2556,17 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             ? startPreFiredVerification(cleanQuestion, selectedMode)
             : undefined;
 
-          const groqCallStart = Date.now();
+          const hasStrongExternalAlternative =
+            (isBangunWebAvailable() && isProviderHealthy("DEEPSEEK")) ||
+            isProviderHealthy("GEMINI");
+          groqCallStart = Date.now();
           const groqResult = await processGroqQuery({
             question: cleanQuestion,
             mode: selectedMode,
             retrievedContext,
             questionIR: universalIR,
             maxTimeoutMs: remainingForGroq,
+            allowWeakFallback: !hasStrongExternalAlternative,
             onPartialAnswer: onPartialAnswer
               ? (partial, complete, modelUsed) => {
                   onPartialAnswer({
@@ -2644,6 +2688,31 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
           }
         }
 
+          const groqValidation = validateSmartAnswer({
+            question: cleanQuestion,
+            answer: groqResult.answer,
+            category: groqResult.category,
+            engine: groqFinalEngine,
+            universalIR,
+            confidence: groqResult.confidence,
+            isSpecializedAiMode,
+            isRiddle: !isSpecializedAiMode && isRiddleQuestion(cleanQuestion),
+          });
+          if (groqValidation.shouldEscalate && groqValidation.issues.length > 0) {
+            console.warn(`[SMART VALIDATOR] Groq answer "${groqResult.answer}" failed constraint check (${groqValidation.issues.join("; ")}). Escalating to Gemini...`);
+            throw new Error(`Smart validation failed: ${groqValidation.issues[0]}`);
+          }
+          if (groqValidation.modified && groqValidation.sanitizedAnswer) {
+            groqResult.answer = groqValidation.sanitizedAnswer;
+          }
+
+          recordProviderOutcome({
+            engine: groqFinalEngine,
+            latencyMs: groqProviderLatencyMs,
+            success: true,
+            isSimulated: simulateGroqError || simulateApiFailure,
+          });
+
         const latencyMs = Date.now() - startTime;
         const isRiddle = !isSpecializedAiMode && isRiddleQuestion(cleanQuestion);
         const finalResult: EngineAnswerResult = {
@@ -2705,9 +2774,16 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
           finalResult.isTrapQuestion = true;
           finalResult.trapWarning = `${trapCheck.warningTitle}: ${trapCheck.warningDetail}`;
         }
-        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion, hasContextDependency);
         return finalResult;
       } catch (groqErr: any) {
+        recordProviderOutcome({
+          engine: "GROQ",
+          latencyMs: Date.now() - groqCallStart,
+          success: false,
+          errorType: groqErr?.message || "GROQ_FAILURE",
+          isSimulated: simulateGroqError || simulateApiFailure,
+        });
         console.warn(`[AUTO ROUTER] Groq failed (${groqErr?.message}). Falling back to GEMINI for text question...`);
         fallbackUsed = true;
         fallbackFrom = "GROQ";
@@ -2819,10 +2895,13 @@ ATURAN UTAMA:
     let rawResponseText: string | null = null;
 
     if (!simulateApiFailure) {
-      const MAX_TOTAL_EXTERNAL_BUDGET_MS = 9000;
+      const MAX_TOTAL_EXTERNAL_BUDGET_MS = 10500;
+      const baseSequence = [PRIMARY_MODEL, ...FALLBACK_MODELS];
+      const healthyGeminiModels = baseSequence.filter((m) => isModelHealthy(m));
+      const activeGeminiSequence = healthyGeminiModels.length > 0 ? healthyGeminiModels : baseSequence;
 
       // Fallback loop over candidate models
-      for (let i = 0; i < modelSequence.length; i++) {
+      for (let i = 0; i < activeGeminiSequence.length; i++) {
         const elapsedSoFar = Date.now() - startTime;
         if (elapsedSoFar >= MAX_TOTAL_EXTERNAL_BUDGET_MS) {
           console.warn(`[AI ENGINE] Total time elapsed (${elapsedSoFar}ms) reached MAX_TOTAL_EXTERNAL_BUDGET_MS (${MAX_TOTAL_EXTERNAL_BUDGET_MS}ms). Breaking immediately to fast fallback.`);
@@ -2834,9 +2913,9 @@ ATURAN UTAMA:
           break;
         }
 
-        const model = modelSequence[i];
+        const model = activeGeminiSequence[i];
         attemptsCount++;
-        if (i > 0) fallbackUsed = true;
+        if (i > 0 || model !== PRIMARY_MODEL) fallbackUsed = true;
 
         // Retries within the same model
         let modelRetries = 0;
@@ -2844,8 +2923,8 @@ ATURAN UTAMA:
 
         while (modelRetries <= MAX_RETRIES_PER_MODEL) {
           const attemptStart = Date.now();
-          const remainingBudget = Math.max(800, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
-          const attemptTimeoutMs = Math.min(3500, remainingBudget);
+          const remainingBudget = Math.max(1000, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
+          const attemptTimeoutMs = Math.min(5500, remainingBudget);
 
           if (Date.now() - startTime >= MAX_TOTAL_EXTERNAL_BUDGET_MS) {
             break;
@@ -2886,12 +2965,14 @@ ATURAN UTAMA:
               throw classified;
             }
 
-            // If rate limited or quota exceeded, fast failover to the next model in sequence
+            // If rate limited, quota exceeded, or 503 unavailable, cool down this model and fast failover to the next model
             if (
               classified.type === GeminiErrorType.RATE_LIMIT ||
-              classified.type === GeminiErrorType.QUOTA_EXCEEDED
+              classified.type === GeminiErrorType.QUOTA_EXCEEDED ||
+              classified.statusCode === 503
             ) {
-              console.log(`[AI ENGINE] Model '${model}' rate-limited or quota exhausted. Fast failover to next model in sequence.`);
+              setModelCooldown(model, Math.min(30_000, Math.max(12_000, classified.retryAfterMs ?? 15_000)));
+              console.log(`[AI ENGINE] Model '${model}' rate-limited/unavailable. Fast failover to next model in sequence.`);
               break;
             }
 
@@ -2927,6 +3008,13 @@ ATURAN UTAMA:
 
     // If no model succeeded or API failure simulated
     if (!rawResponseText || simulateApiFailure) {
+      recordProviderOutcome({
+        engine: "GEMINI",
+        latencyMs: Date.now() - startTime,
+        success: false,
+        errorType: lastError?.type || "EXTERNAL_FAILURE",
+        isSimulated: simulateApiFailure || simulateGroqError,
+      });
       console.warn(
         `[AI ENGINE: KNOWLEDGE GAP RECOVERY] External AI failure handled gracefully (${lastError?.message || "All models failed"}). Returning failure-safe recovery.`
       );
@@ -3088,6 +3176,22 @@ ATURAN UTAMA:
         finalAnswer = "TIDAK PASTI";
       }
 
+      if (finalAnswer) {
+        const geminiValidation = validateSmartAnswer({
+          question: cleanQuestion,
+          answer: finalAnswer,
+          category: finalCategory,
+          engine: "GEMINI",
+          universalIR,
+          confidence: parsedData.confidence || 95,
+          isSpecializedAiMode,
+          isRiddle,
+        });
+        if (geminiValidation.modified && geminiValidation.sanitizedAnswer) {
+          finalAnswer = geminiValidation.sanitizedAnswer;
+        }
+      }
+
       if (universalIR && finalAnswer) {
         const contractCheck = verifyAnswerContract(finalAnswer, universalIR, parsedData.confidence || 95);
         geminiContractStatus = contractCheck.contractStatus;
@@ -3101,6 +3205,13 @@ ATURAN UTAMA:
         }
       }
     }
+
+    recordProviderOutcome({
+      engine: "GEMINI",
+      latencyMs: geminiProviderLatencyMs ?? (Date.now() - startTime),
+      success: true,
+      isSimulated: simulateApiFailure || simulateGroqError,
+    });
 
     const confidenceScore =
       typeof parsedData.confidence === "number" && !isNaN(parsedData.confidence)
@@ -3147,7 +3258,7 @@ ATURAN UTAMA:
     }
 
     // Save to Cache
-    cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+    cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion, hasContextDependency);
 
     return finalResult;
   })();

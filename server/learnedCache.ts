@@ -101,10 +101,14 @@ export function getLearnedCache(key: string): EngineAnswerResult | null {
 export function setLearnedCache(key: string, data: EngineAnswerResult): void {
   if (!key || !data?.answer) return;
   const trimmed = data.answer.trim();
-  if (!trimmed || /^tidak\s+pasti/i.test(trimmed)) return;
+  if (!trimmed || /^(?:tidak\s+pasti|ambigu|premise\s+mismatch)/i.test(trimmed)) return;
   if (data.engine === "LOCAL") return;
+  if (data.reliabilityVerified === false) return;
   if (typeof data.confidence === "number" && data.confidence < 85) return;
-  if (data.detectedType === "TEMPORAL_FUTURE_UNRESOLVED") return;
+  if (data.detectedType === "TEMPORAL_FUTURE_UNRESOLVED" || data.detectedType === "EXTERNAL_FAILURE") return;
+  if (data.knowledgeGapStatus === "EXTERNAL_FAILURE" || data.knowledgeGapStatus === "AMBIGUOUS" || data.knowledgeGapStatus === "INSUFFICIENT_EVIDENCE") {
+    return;
+  }
 
   bypassInMemory = false;
   initOnce();
@@ -124,8 +128,26 @@ export function setLearnedCache(key: string, data: EngineAnswerResult): void {
   scheduleFlush();
 }
 
+export function invalidateLearnedCache(key: string): boolean {
+  if (!key) return false;
+  initOnce();
+  const existed = learnedMap.delete(key);
+  if (existed) {
+    scheduleFlush();
+  }
+  return existed;
+}
+
+export function updateLearnedCache(key: string, data: EngineAnswerResult): boolean {
+  if (!key || !data?.answer) return false;
+  invalidateLearnedCache(key);
+  setLearnedCache(key, data);
+  return learnedMap.has(key);
+}
+
 export function clearLearnedCacheInMemory(): void {
   learnedMap.clear();
+  initialized = true;
   bypassInMemory = true;
 }
 

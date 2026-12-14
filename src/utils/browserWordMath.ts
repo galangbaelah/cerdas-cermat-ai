@@ -494,6 +494,106 @@ function solveFpbKpk(lower: string): BrowserWordMathHit | null {
   };
 }
 
+function solveSequentialNumberPuzzle(lower: string): BrowserWordMathHit | null {
+  const hasUnknownNumberTrigger =
+    /(?:(?:ada\s+)?(?:sebuah|suatu)\s+(?:angka|bilangan)\b|(?:jika|bila|apabila)\s+(?:suatu|sebuah|ada)?\s*(?:angka|bilangan)(?:\s+(?:tersebut|itu))?\s+(?:dibagi|dikali|dikalikan|ditambah|dijumlah|dijumlahkan|dikurangi|dikurang)\b|\b(?:angka|bilangan)\s+(?:tersebut|itu)\s+(?:dibagi|dikali|dikalikan|ditambah|dijumlah|dijumlahkan|dikurangi|dikurang)\b)/i.test(
+      lower
+    );
+  if (!hasUnknownNumberTrigger) return null;
+
+  if (
+    /\b(kuadrat|pangkat|akar|persen|dua\s+bilangan|dua\s+angka|bilangan\s+pertama|bilangan\s+kedua|angka\s+pertama|angka\s+kedua|x\s+dan\s+y|a\s+dan\s+b|selisih\s+kedua|jumlah\s+kedua|perbandingan|rata-rata|umur|usia|lebih\s+besar|lebih\s+kecil)\b|%/i.test(
+      lower
+    )
+  ) {
+    return null;
+  }
+  if (
+    /\b(?:ditambah|dikurang(?:i)?|dikali(?:kan)?|dibagi(?:kan)?)\s+(?:dengan\s+|oleh\s+)?(?:angka|bilangan|dirinya)\s*(?:tersebut|itu|sendiri)\b/i.test(
+      lower
+    )
+  ) {
+    return null;
+  }
+
+  const resultMatches = Array.from(
+    lower.matchAll(
+      /(?:menjadi|sama\s+dengan|bernilai|=|(?:dan\s+)?hasil(?:\s*nya)?(?:\s+(?:akhir(?:nya)?|adalah|menjadi|sama\s+dengan|=))?)\s*(?:adalah\s+)?(-?\d+(?:[.,]\d+)?)\b(?!\s*(?:%|persen|\*|\/|\+|ditambah|dikurang|dikali|dibagi))/gi
+    )
+  );
+  if (resultMatches.length === 0) return null;
+
+  const lastResult = resultMatches[resultMatches.length - 1];
+  if (lastResult.index === undefined) return null;
+
+  const targetNum = parseIndoNumber(lastResult[1]);
+  if (!Number.isFinite(targetNum)) return null;
+
+  const afterResult = lower.slice(lastResult.index + lastResult[0].length);
+  if (/\b(?:ditambah|dijumlah|dikurang|dikali|dibagi)\b|[+\-*/=]|\d/.test(afterResult)) {
+    return null;
+  }
+
+  const opsSegment = lower.slice(0, lastResult.index);
+  const opRegex =
+    /\b(ditambah(?:kan)?(?:\s+dengan)?|dijumlah(?:kan)?(?:\s+dengan)?|dikurang(?:i)?(?:\s+dengan|\s+oleh)?|dikali(?:kan)?(?:\s+dengan)?|dibagi(?:kan)?(?:\s+dengan|\s+oleh)?)\s+(-?\d+(?:[.,]\d+)?)\b/gi;
+
+  type StepOp = { op: '+' | '-' | '*' | '/'; val: number; rawVal: string };
+  const steps: StepOp[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = opRegex.exec(opsSegment)) !== null) {
+    const verb = m[1].toLowerCase();
+    const val = parseIndoNumber(m[2]);
+    if (!Number.isFinite(val)) return null;
+    let op: StepOp['op'] = '+';
+    if (verb.startsWith('ditambah') || verb.startsWith('dijumlah')) op = '+';
+    else if (verb.startsWith('dikurang')) op = '-';
+    else if (verb.startsWith('dikali')) op = '*';
+    else if (verb.startsWith('dibagi')) op = '/';
+    steps.push({ op, val, rawVal: m[2] });
+  }
+
+  if (steps.length === 0 || steps.length > 6) return null;
+
+  const allNumbersInSegment = opsSegment.match(/-?\d+(?:[.,]\d+)?/g) || [];
+  if (allNumbersInSegment.length !== steps.length) {
+    return null;
+  }
+
+  let cur = targetNum;
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const st = steps[i];
+    if (st.op === '+') cur -= st.val;
+    else if (st.op === '-') cur += st.val;
+    else if (st.op === '*') {
+      if (st.val === 0) return null;
+      cur /= st.val;
+    } else if (st.op === '/') {
+      if (st.val === 0) return null;
+      cur *= st.val;
+    }
+  }
+  if (!Number.isFinite(cur)) return null;
+
+  let check = cur;
+  for (const st of steps) {
+    if (st.op === '+') check += st.val;
+    else if (st.op === '-') check -= st.val;
+    else if (st.op === '*') check *= st.val;
+    else check /= st.val;
+  }
+  if (Math.abs(check - targetNum) > 1e-6) return null;
+
+  const ans = formatNum(cur);
+  if (!ans) return null;
+  const stepDesc = steps.map((s) => `${s.op} ${s.rawVal}`).join(', ');
+  return {
+    answer: ans,
+    explanation: `Operasi berantai (${stepDesc}) = ${formatNum(targetNum)} -> dibalik dari hasil: angka awal = ${ans}.`,
+    category: 'MATEMATIKA',
+  };
+}
+
 function solveSimpleLinearAlgebra(raw: string, lower: string): BrowserWordMathHit | null {
   // Guard multi-equation SPLDV or derived target ("berapa nilai dari 4x + 1?", "nilai 3x?")
   if ((raw.match(/=/g) || []).length !== 1) return null;
@@ -921,6 +1021,7 @@ export function solveBrowserWordMath(question: string): BrowserWordMathHit | nul
     solveMapScale(lower) ||
     solveTemperature(lower) ||
     solveFpbKpk(lower) ||
+    solveSequentialNumberPuzzle(lower) ||
     solveSimpleLinearAlgebra(raw, lower)
   );
 }

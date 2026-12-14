@@ -66,7 +66,7 @@ const INFORMAL_EXPANSIONS: Array<[RegExp, string]> = [
   [/\byg\b/gi, "yang"],
   [/\b(?:dr|dri)\b/gi, "dari"],
   [/\b(?:dgn|dngn|dg)\b/gi, "dengan"],
-  [/\b(?:utk|untk|bt)\b/gi, "untuk"],
+  [/\b(?:utk|untk|utuk|bt)\b/gi, "untuk"],
   [/\b(?:pd|pda)\b/gi, "pada"],
   [/\bkpd\b/gi, "kepada"],
   [/\bdlm\b/gi, "dalam"],
@@ -482,6 +482,22 @@ export function normalizeDiscordInput(rawText: string): NormalizedInputResult {
         if (!noiseTypes.includes("DISCORD_SLANG")) noiseTypes.push("DISCORD_SLANG");
       }
       return replacement;
+    });
+  }
+
+  // 8a. Context-gated shorthand for math root ("akr") and silver element ("prk")
+  if (/\b(?:pangkat|kuadrat|kubik|\d+)\b/i.test(expandedStem) && /\bakr\b/i.test(expandedStem)) {
+    expandedStem = expandedStem.replace(/\bakr\b/gi, (m) => {
+      corrections.push({ from: m, to: "akar", method: "SLANG" });
+      if (!noiseTypes.includes("DISCORD_SLANG")) noiseTypes.push("DISCORD_SLANG");
+      return "akar";
+    });
+  }
+  if (/\b(?:lambang|simbol|unsur|kimia|rumus|logam|nomor\s+atom)\b/i.test(expandedStem) && /\bprk\b/i.test(expandedStem)) {
+    expandedStem = expandedStem.replace(/\bprk\b/gi, (m) => {
+      corrections.push({ from: m, to: "perak", method: "SLANG" });
+      if (!noiseTypes.includes("DISCORD_SLANG")) noiseTypes.push("DISCORD_SLANG");
+      return "perak";
     });
   }
 

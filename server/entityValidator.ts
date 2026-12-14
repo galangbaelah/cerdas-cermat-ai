@@ -12,6 +12,8 @@
  * 7. Normalizes acronyms vs full names based on query intent
  */
 
+import { isWhApakahQuery } from "./quizUtils";
+
 export type RequestedEntityType =
   | "PERSON"
   | "COUNTRY"
@@ -141,6 +143,15 @@ export const CHEMICAL_ELEMENT_NORMALIZATIONS: Record<string, string> = {
   "mercury": "Raksa",
   "lead": "Timbal",
   "tin": "Timah",
+  "sulfuric acid": "Asam sulfat",
+  "sulphuric acid": "Asam sulfat",
+  "hydrochloric acid": "Asam klorida",
+  "nitric acid": "Asam nitrat",
+  "acetic acid": "Asam asetat",
+  "carbon dioxide": "Karbon dioksida",
+  "carbon monoxide": "Karbon monoksida",
+  "sodium chloride": "Natrium klorida",
+  "calcium carbonate": "Kalsium karbonat",
 };
 
 // Known Spacecraft Missions vs Lander/Rover
@@ -162,6 +173,7 @@ export function detectRequestedEntityType(question: string): RequestedEntityType
   // 1. Boolean queries
   if (
     /^(?:apakah|benarkah|adakah|is it true|betulkah)\b/i.test(clean) &&
+    !isWhApakahQuery(question) &&
     !/\b(?:siapa|negara|kota|tahun|berapa|mana)\b/i.test(clean)
   ) {
     return "BOOLEAN";
@@ -451,13 +463,16 @@ export function validateAndTransformAnswer(
   // RULE 3B: CHEMICAL ELEMENT & SUBSTANCE NORMALIZATION (IUPAC English -> KBBI)
   // --------------------------------------------------------------------------
   if (
-    qClean.includes("unsur") ||
-    qClean.includes("logam") ||
-    qClean.includes("lambang") ||
-    qClean.includes("simbol") ||
-    qClean.includes("kimia") ||
-    category === "KIMIA" ||
-    category === "SAINS_DAN_TEKNOLOGI"
+    !/\b(?:bahasa\s+inggris(?:nya)?|in\s+english|english)\b/i.test(qClean) &&
+    (qClean.includes("unsur") ||
+      qClean.includes("senyawa") ||
+      qClean.includes("rumus") ||
+      qClean.includes("logam") ||
+      qClean.includes("lambang") ||
+      qClean.includes("simbol") ||
+      qClean.includes("kimia") ||
+      category === "KIMIA" ||
+      category === "SAINS_DAN_TEKNOLOGI")
   ) {
     if (CHEMICAL_ELEMENT_NORMALIZATIONS[ansClean]) {
       return {
@@ -465,7 +480,7 @@ export function validateAndTransformAnswer(
         transformedAnswer: CHEMICAL_ELEMENT_NORMALIZATIONS[ansClean],
         detectedEntityType: requestedType,
         originalAnswer: candidateAnswer,
-        reason: `Normalized chemical element "${candidateAnswer}" to "${CHEMICAL_ELEMENT_NORMALIZATIONS[ansClean]}".`,
+        reason: `Normalized chemical element/compound "${candidateAnswer}" to "${CHEMICAL_ELEMENT_NORMALIZATIONS[ansClean]}".`,
       };
     }
   }

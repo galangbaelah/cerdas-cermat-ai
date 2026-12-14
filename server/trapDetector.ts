@@ -419,8 +419,10 @@ export function detectTrapQuestion(question: string): TrapCheckResult {
   }
 
   if (
-    (q.includes("presiden inggris") || q.includes("presiden britania") || q.includes("presiden uk")) &&
-    (q.includes("sekarang") || q.includes("saat ini") || q.includes("kini") || q.includes("siapa"))
+    (/\bpresiden\s+(?:pertama\s+|ke-?\d+\s+)?(?:negara\s+|kerajaan\s+)?(?:inggris|britania(?:\s+raya)?|uk)\b/i.test(q) ||
+      (/\bpresiden\b.*\b(?:inggris|britania\s+raya)\b/i.test(q) &&
+        (q.includes("sekarang") || q.includes("saat ini") || q.includes("kini") || q.includes("siapa") || /\b20\d{2}\b/.test(q)))) &&
+    !/\b(?:berkunjung|kunjungan|lawatan|ke\s+inggris|indonesia|amerika)\b/i.test(q)
   ) {
     return {
       isTrap: true,

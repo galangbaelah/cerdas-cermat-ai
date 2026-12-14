@@ -27,7 +27,8 @@ import {
 } from "./localGeneralKnowledge";
 
 import { extractMultipleChoice, solveNationalAndWorldAcronyms } from "./localMath";
-import { normalizeQuizLinguisticNoise, detectOptionStructure, solveLocalOptions } from "./quizUtils";
+import { normalizeQuizLinguisticNoise, detectOptionStructure, solveLocalOptions, isWhApakahQuery } from "./quizUtils";
+export { isWhApakahQuery };
 import { safeReverseGraphemes } from "./chatChallengeDetector";
 
 export interface UnifiedKnowledgeResult {
@@ -66,14 +67,23 @@ export function hasLocalKnowledgeAnswer(rawQuestion: string): boolean {
  * "Di kota mana markas PBB", or answering "Ayam Betutu" when asked about human digestion,
  * or answering "17 Agustus" when asked about constitutional articles).
  */
+
 export function isIntentCompatible(rawQuestion: string, answer: string, category: string): boolean {
   if (!rawQuestion || !answer) return false;
   const q = rawQuestion.toLowerCase();
   const a = answer.toLowerCase();
 
   // Rule 0: Boolean Interrogative Guard (Rule 4: Boolean Target)
-  // If user asks "apakah", "benarkah", "apakah benar", "betul atau salah", "benar atau salah", an entity answer like "Jakarta" or "Soekarno" is incompatible
-  const isBooleanInquiry = /\b(?:apakah|benarkah|apakah\s+benar|betul\s+atau\s+salah|benar\s+atau\s+salah|ya\s+atau\s+tidak)\b/i.test(q);
+  // If user asks "apakah", "benarkah", "apakah benar", "betul atau salah", "benar atau salah", an entity answer like "Jakarta" or "Soekarno" is incompatible.
+  // EXCEPTIONS:
+  // 1) Alternative choice questions ("Apakah ... mitosis atau meiosis?") expect one of the named choices, NOT ya/tidak.
+  // 2) Indonesian WH-interrogatives with "apakah" ("Pada bidang apakah...", "Disebut apakah...", "Apakah nama/arti/lambang/ibu kota...").
+  const isAlternativeChoice = /\b\w+\s+atau\s+\w+/i.test(q) && !/\b(?:ya\s+atau\s+tidak|benar\s+atau\s+salah|betul\s+atau\s+salah|true\s+or\s+false)\b/i.test(q);
+  const isWhApakah = isWhApakahQuery(q);
+  const isBooleanInquiry =
+    !isAlternativeChoice &&
+    !isWhApakah &&
+    /\b(?:apakah|benarkah|apakah\s+benar|betul\s+atau\s+salah|benar\s+atau\s+salah|ya\s+atau\s+tidak)\b/i.test(q);
   if (isBooleanInquiry && !rawQuestion.match(/^[A-E]\.\s+[^\n]+/gim)) {
     const isBoolAns = /^(?:ya|tidak|benar|salah|true|false)\b/i.test(a.trim());
     if (!isBoolAns) {
@@ -93,6 +103,17 @@ export function isIntentCompatible(rawQuestion: string, answer: string, category
       return false;
     }
     if (a.match(/\b(soekarno|hatta|soeharto|habibie|abdurrahman wahid|megawati|yudhoyono|jokowi|prabowo|gibran|mandela|washington|lincoln|einstein|newton|edison)\b/i)) {
+      return false;
+    }
+  }
+
+  // Rule 1b: Question asks for WHEN / YEAR / DATE ("kapan", "tahun berapa", "tanggal berapa")
+  const isTemporalInquiry = /\b(?:kapan|kapankah|tahun\s+berapa|pada\s+tahun\s+berapa|tanggal\s+berapa)\b/i.test(q);
+  if (isTemporalInquiry && !/\b(?:di\s+mana|kota\s+mana)\b/i.test(q)) {
+    const hasTemporalMarker =
+      /\d/.test(a) ||
+      /\b(?:januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|abad|masehi|sm|zaman|era|masa|tidak\s+pasti|belum)\b/i.test(a);
+    if (!hasTemporalMarker) {
       return false;
     }
   }
@@ -122,8 +143,18 @@ export function isIntentCompatible(rawQuestion: string, answer: string, category
     }
   }
 
-  // Rule 5: Question asks for ACRONYM EXPANSION ("apa kepanjangan dari X")
-  if (q.includes("apa kepanjangan") || q.includes("singkatan dari")) {
+  // Rule 5: Question asks for ACRONYM EXPANSION ("apa kepanjangan dari X" or "singkatan dari WHO/BPOM")
+  // vs asking FOR an acronym ("Apa singkatan dari Badan Pengawas Obat dan Makanan?" -> expects "BPOM")
+  const singkatanTargetMatch = q.match(/\bsingkatan\s+(?:resmi\s+)?dari\s+([^?.!]+)/i);
+  const singkatanTargetWords = singkatanTargetMatch
+    ? singkatanTargetMatch[1].trim().split(/\s+/).filter(Boolean)
+    : [];
+  const asksForExpansionViaSingkatan =
+    singkatanTargetWords.length === 1 && singkatanTargetWords[0].length <= 8;
+  const asksForAbbreviation =
+    /\bsingkatan\s+(?:resmi\s+)?dari\b/i.test(q) && singkatanTargetWords.length >= 2;
+
+  if ((q.includes("apa kepanjangan") || q.includes("kepanjangan dari") || asksForExpansionViaSingkatan) && !asksForAbbreviation) {
     if (a.trim().length <= 5 && !a.includes(" ")) {
       return false;
     }
@@ -204,7 +235,8 @@ export function isIntentCompatible(rawQuestion: string, answer: string, category
     if (category === "FAUNA" || category === "BIOLOGI" || a.match(/\b(paus|gajah|burung|ikan|buaya|kucing|anjing|komodo)\b/i)) {
       return false;
     }
-    if (a.match(/\b(telepon|lampu|radio|pesawat|televisi|komputer|mobil|sepeda|mesin)\b/i)) {
+    const isRoleDescription = /^(?:penemu|pencipta|perancang|pembuat|ilmuwan|tokoh|pelopor|bapak|ibu|penulis|pengarang|presiden|raja|kaisar|sultan)\b/i.test(a.trim());
+    if (!isRoleDescription && a.match(/\b(telepon|lampu|radio|pesawat|televisi|komputer|mobil|sepeda|mesin)\b/i)) {
       return false;
     }
     if (a.match(/\b(dki|jakarta|provinsi|kabupaten|kota|kecamatan|jalan|kelurahan|indonesia)\b/i) && !a.match(/\b(soekarno|hatta|kartini|sudirman|habibie|wahid|megawati|yudhoyono|jokowi|prabowo|silaban|soedarsono)\b/i)) {

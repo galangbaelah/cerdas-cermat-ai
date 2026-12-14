@@ -1810,6 +1810,28 @@ export function solveMusicQuery(norm: string, rawQuestion: string, options: Reco
     };
   }
 
+  // 1b. Clue: "Alat musik petik ... Pulau Rote / Nusa Tenggara Timur / daun lontar" -> Sasando
+  if (
+    (norm.includes("alat musik") || norm.includes("musik")) &&
+    (norm.includes("daun lontar") || norm.includes("rote") || norm.includes("nusa tenggara timur") || norm.includes("ntt")) &&
+    (norm.includes("petik") || norm.includes("dawai") || norm.includes("senar") || norm.includes("lontar"))
+  ) {
+    let ans = "Sasando";
+    for (const [optKey, optVal] of Object.entries(options)) {
+      if (normalizeQuery(optVal).includes("sasando")) {
+        ans = `${optKey}. ${optVal}`;
+        break;
+      }
+    }
+    return {
+      answer: ans,
+      category: "MUSIK",
+      confidence: 0.99,
+      explanation: "Sasando adalah alat musik petik dawai tradisional asal Pulau Rote, Nusa Tenggara Timur (NTT) yang terbuat dari daun lontar.",
+      matchedVia: "music_clue_sasando",
+    };
+  }
+
   // 2. Instrument lookups
   for (const item of MUSIC_DB) {
     const itemNames = [item.name.toLowerCase(), ...(item.aliases || []).map((a) => a.toLowerCase())];

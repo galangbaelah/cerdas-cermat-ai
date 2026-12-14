@@ -363,9 +363,13 @@ export function solveLocalOptions(
 
   const qLower = question.toLowerCase();
 
-  const isDoubleNegated =
+  const isPleonasticSingleNegationMcq =
+    /\b(?:yang|manakah\s+yang)\s+(?:bukan|tidak|tak)\s+(?:termasuk|merupakan|golongan|bagian)\b[^:\n]*\bkecuali\s*:/i.test(qLower);
+
+  const isDoubleNegated = !isPleonasticSingleNegationMcq && (
     /\b(?:bukan|tidak|tak|bukanlah)\b.*\b(?:kecuali|selain)\b/i.test(qLower) ||
-    /\b(?:kecuali|selain)\b.*\b(?:termasuk|merupakan|ialah|adalah|yang\s+benar)\b/i.test(qLower);
+    /\b(?:kecuali|selain)\b.*\b(?:termasuk|merupakan|ialah|adalah|yang\s+benar)\b/i.test(qLower)
+  );
 
   const isNegated = !isDoubleNegated && (
     /\b(?:bukan|tidak|tak|bukanlah|kecuali|selain|tanpa)\b/i.test(qLower) ||
@@ -1708,4 +1712,104 @@ export function normalizeQuizLinguisticNoise(text: string): string {
 
   return normalized;
 }
+
+/**
+ * Detects Indonesian WH-interrogative uses of "apakah" (e.g. "Unsur kimia apakah yang memiliki simbol W?",
+ * "Disebut apakah tumbuhan berbiji satu?", "Apakah yang dimaksud dengan...", "Apakah ibu kota Australia?")
+ * vs true Yes/No boolean inquiries ("Apakah paus adalah mamalia?", "Apakah matahari terbit dari timur?").
+ */
+export function isWhApakahQuery(rawQuestion: string): boolean {
+  if (!rawQuestion || typeof rawQuestion !== "string") return false;
+  const q = rawQuestion.toLowerCase().trim();
+  if (!/\bapakah\b/.test(q)) return false;
+
+  // Explicit true/false/yes-no instruction forces Boolean interpretation
+  if (
+    /\b(?:jawab\s+ya\s+atau\s+tidak|ya\s+atau\s+tidak|benar\s+atau\s+salah|betul\s+atau\s+salah|true\s+or\s+false)\b/i.test(
+      q
+    )
+  ) {
+    return false;
+  }
+
+  // Split into sentence/clause segments on punctuation
+  const clauses = q
+    .split(/[.!?;:,\-\n]+/)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  for (const clause of clauses) {
+    const match = clause.match(/\bapakah\b/);
+    if (!match || match.index === undefined) continue;
+
+    const before = clause.slice(0, match.index).trim();
+    const after = clause.slice(match.index + "apakah".length).trim();
+
+    // 1. "... apakah?" or "apakah itu/ini/aku/namanya?" -> WH
+    if (!after || /^(?:itu|ini|aku|kamu|dia|mereka|namanya|sebutannya|tersebut|ya)\s*$/i.test(after)) {
+      return true;
+    }
+
+    // 2. "... apakah yang/yg ..." or "apakah yang/yg ..." -> WH
+    if (/^(?:yang|yg)\b/i.test(after)) {
+      const strippedRel = after.replace(/\byang\s+(?:adalah|merupakan|sama\s+dengan)\b/gi, "");
+      const isRareCopulaClaim =
+        !before && /\b(?:adalah|merupakan|sama\s+dengan)\s+[a-z0-9]/i.test(strippedRel);
+      if (!isRareCopulaClaim) {
+        return true;
+      }
+    }
+
+    // 3. Verb, preposition, or category noun phrase directly before "apakah"
+    if (before) {
+      const isPureConnectorOrConditional =
+        /^(?:dan|atau|tapi|tetapi|namun|melainkan|lalu|kemudian|lantas|terus|maka|jadi|nah|soalnya|sebab|karena|padahal|sedangkan|sementara|walau|walaupun|meski|meskipun|sebenarnya|sesungguhnya|memang|emangnya|kalau\s+begitu|kira-kira)$/i.test(
+          before
+        ) ||
+        /^(?:jika|kalau|bila|apabila|misal|misalkan|andaikan|seandainya|menurut)\b/i.test(before);
+
+      if (!isPureConnectorOrConditional) {
+        if (
+          /\b(?:disebut|dinamakan|dijuluki|bernama|dikenal(?:\s+sebagai)?|diistilahkan|termasuk(?:\s+(?:ke\s+dalam|dalam|golongan|kelompok|jenis|kategori|kelas))?|tergolong|berupa|merupakan|adalah|yaitu|yakni|berarti|mengandung|menghasilkan|memiliki|menggunakan|memerlukan|membutuhkan|berfungsi(?:\s+(?:sebagai|untuk))?|berasal\s+dari|terdiri\s+(?:atas|dari)|dari|untuk|dengan|oleh|pada|di|ke|sebagai|menurut|berdasarkan)\s*$/i.test(
+            before
+          )
+        ) {
+          return true;
+        }
+
+        if (/^(?:pada|di|ke|dari|oleh|untuk|dalam|tentang|mengenai|sebagai|antara)\s+/i.test(before)) {
+          return true;
+        }
+
+        const classNounBeforeApakah =
+          /\b(?:bidang|kota|negara|provinsi|kabupaten|kecamatan|desa|pulau|benua|gunung|sungai|laut|samudra|samudera|selat|danau|teluk|gurun|lembah|hari|bulan|tahun|tanggal|zaman|era|abad|musim|jenis|macam|bagian|unsur(?:\s+kimia)?|senyawa(?:\s+kimia)?|zat(?:\s+kimia)?|gas(?:\s+mulia|\s+rumah\s+kaca)?|cairan|benda|organ(?:\s+tubuh|\s+pencernaan)?|sistem|alat(?:\s+musik|\s+ukur)?|mesin|bahan|warna|bentuk|hukum|teori|gaya|energi|satuan(?:\s+si|\s+baku)?|rumus(?:\s+kimia)?|bahasa(?:\s+daerah)?|agama|corak|aliran|cabang|ilmu|ilmuwan|mata\s+uang|lagu(?:\s+daerah|\s+kebangsaan|\s+wajib)?|tarian(?:\s+daerah|\s+tradisional)?|tari(?:\s+daerah|\s+tradisional)?|senjata(?:\s+tradisional)?|rumah(?:\s+adat)?|pakaian(?:\s+adat)?|suku(?:\s+bangsa)?|hewan|binatang|fauna|tumbuhan|tanaman|flora|buah|daun|bunga|akar|batang|biji|planet|bintang|peristiwa|kerajaan|kesultanan|dinasti|tokoh|pahlawan|pemimpin|penemu|penulis|pengarang|komponis|presiden|raja|sultan|kaisar|jabatan|organisasi|lembaga|penyakit|vitamin|hormon|enzim|golongan|kelompok|kelas|filum|ordo|famili|genus|spesies|istilah|sebutan|gelar|julukan|proses|reaksi|fenomena|mineral|batuan|logam(?:\s+cair|\s+mulia|\s+alkali)?|non[-\s]?logam|arah|nada|huruf|angka|bilangan|simbol(?:\s+kimia)?|lambang(?:\s+kimia)?|elemen(?:\s+kimia)?|ibu\s*kota|ibukota|[a-z]{3,}nya)(?:\s+(?:kimia|kimiawi|fisika|biologi|matematika|sejarah|geografi|ekonomi|alam|utama|primer|sekunder|dasar|pokok|cair|padat|gas|mulia|alkali|halogen|kuat|lemah|organik|anorganik|daerah|nasional|tradisional|internasional|terbesar|terkecil|terluas|terpanjang|tertinggi|terdalam|tertua|pertama|kedua|ketiga|keempat|kelima|bersejarah|menular|langka))*\s*$/i.test(
+            before
+          );
+        if (classNounBeforeApakah) {
+          return true;
+        }
+      }
+    }
+
+    // 4. Clause starts with "apakah <target noun> ..." without a top-level boolean predicate
+    if (
+      /^(?:nama|arti|makna|definisi|pengertian|kepanjangan|singkatan|akronim|fungsi|manfaat|kegunaan|tujuan|penyebab|faktor|akibat|dampak|perbedaan|persamaan|ciri|sifat|ibu\s*kota|ibukota|lambang|simbol|rumus|satuan|mata\s+uang|bahasa|warna|semboyan|istilah|sebutan|gelar|julukan|jenis|macam|bagian|unsur|senyawa|zat|elemen|materi|produk|komponen|struktur|proses|metode|cara|teknik|syarat|kriteria|tahap|urutan|posisi|peringkat|kecepatan|suhu|tekanan|massa|berat|tinggi|panjang|lebar|jarak|waktu|usia|umur|tanggal|bulan|tahun|hari|zaman|era|organ|sistem|alat|bahan|hukum|teori|gaya|energi|hasil|nilai|volume|luas|keliling|jawaban|kode|nomor|huruf|angka|bilangan|letak|lokasi|asal|penemu|pencipta|pendiri|penulis|pengarang|komponis|pemimpin|penjelajah|ilmuwan|tokoh|pahlawan|pejuang|raja|presiden|judul|lagu|tarian|senjata|rumah|pakaian|suku|agama|kitab|nabi|rasul|aksara|hewan|tumbuhan|penyakit|vitamin|hormon|enzim|mineral|batuan|logam|non[-\s]?logam|gas|cairan|benda|perangkat|planet|bintang|galaksi|negara|kota|pulau|benua|gunung|sungai|danau|selat|samudra|samudera|laut|teluk|lembah|gurun|kerajaan|kesultanan|dinasti|organisasi|lembaga|peristiwa)\b/i.test(
+        after
+      )
+    ) {
+      const withoutRelClause = after.replace(/\byang\s+[\s\S]*$/i, "");
+      const hasTopLevelBooleanPredicate =
+        /\b(?:adalah|merupakan|sama\s+dengan|termasuk|berarti|berupa|pasti|selalu|mungkin|wajib|harus|bisa|dapat|lebih\s+(?:besar|kecil|tinggi|rendah|banyak|sedikit|panjang|pendek)|kurang\s+dari|benar|salah|memiliki|mempunyai|punya|terdiri|terletak|berada|berasal|mengandung|menghasilkan|memerlukan|membutuhkan|menggunakan|bernapas|hidup|tumbuh|mengorbit|mengelilingi|berwarna|berbentuk|berjumlah|berwujud|berfungsi|menyebabkan|mengakibatkan|menunjukkan|mengalami|terjadi|berlangsung|menguap|mendidih|membeku|mencair|menghantarkan|ditemukan|diciptakan|dibuat|digunakan|disebut|dinamakan|dikenal)\b/i.test(
+          withoutRelClause
+        ) ||
+        /\b(?:ini|itu|tersebut)\s+(?:adalah|merupakan|sama\s+dengan|termasuk|berarti|benar|salah)\b/i.test(after);
+      if (!hasTopLevelBooleanPredicate) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 

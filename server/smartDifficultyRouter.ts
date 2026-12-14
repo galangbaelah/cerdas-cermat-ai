@@ -81,6 +81,15 @@ export function classifyQuestionDifficulty(
     return { tier: "SMART_COMPLEX", reason: "Materi khas Indonesia, peringkat bersyarat, atau uji premis tahun/entitas diarahkan ke DeepSeek." };
   }
 
+  // 5b. Explicit multi-item cardinality constraint ("sebutkan 3...", "2 contoh...") -> DeepSeek adheres more reliably to exact item counts
+  if (
+    !/\bke-?[1-8]\b/i.test(clean) &&
+    (/\b(?:sebutkan(?:lah)?|berikan(?:lah)?|tuliskan(?:lah)?|pilih(?:lah)?\s+tepat)\s+(?:nama\s+)?([2-8]|dua|tiga|empat|lima|enam|tujuh|delapan|two|three|four|five)\b/i.test(clean) ||
+      /\b([2-8]|dua|tiga|empat|lima)\s+(?:contoh|jenis|macam|hal|bagian|ciri|sifat|manfaat|fungsi|penyebab|dampak|faktor|unsur|komponen|negara|kota|pulau|provinsi|planet|organ|hewan|tumbuhan|tokoh|warna|sila|pilihan|jawaban)\b/i.test(clean))
+  ) {
+    return { tier: "SMART_COMPLEX", reason: "Pertanyaan dengan batasan jumlah item diarahkan ke DeepSeek untuk presisi kardinalitas." };
+  }
+
   // 6. Long prompts (> 165 chars) or dense multi-sentence questions (>= 3 sentences) -> usually nuanced
   const sentenceCount = clean.split(/[.!?]+/).filter((s) => s.trim().length > 3).length;
   if (clean.length > 165 || sentenceCount >= 3) {

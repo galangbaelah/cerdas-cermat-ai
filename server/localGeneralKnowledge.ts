@@ -15,6 +15,7 @@ import { MathResult } from "./localMath";
 import { resolveTemporalFact, getReferenceDate } from "./temporalEngine";
 import { solveRelationalTarget } from "./relationalTargetClassifier";
 import { validateAndTransformAnswer } from "./entityValidator";
+import { detectOptionStructure, isWhApakahQuery } from "./quizUtils";
 
 // ============================================================================
 // DATA TABLES
@@ -171,67 +172,291 @@ const RUMUS_KIMIA: Record<string, { rumus: string; namaKimia: string }> = {
 
 const LAMBANG_UNSUR: Record<string, { simbol: string; namaLatin: string }> = {
   "emas": { simbol: "Au", namaLatin: "Aurum" },
+  "aurum": { simbol: "Au", namaLatin: "Aurum" },
+  "gold": { simbol: "Au", namaLatin: "Aurum" },
   "perak": { simbol: "Ag", namaLatin: "Argentum" },
+  "argentum": { simbol: "Ag", namaLatin: "Argentum" },
+  "silver": { simbol: "Ag", namaLatin: "Argentum" },
   "tembaga": { simbol: "Cu", namaLatin: "Cuprum" },
+  "cuprum": { simbol: "Cu", namaLatin: "Cuprum" },
+  "copper": { simbol: "Cu", namaLatin: "Cuprum" },
   "besi": { simbol: "Fe", namaLatin: "Ferrum" },
+  "ferrum": { simbol: "Fe", namaLatin: "Ferrum" },
+  "iron": { simbol: "Fe", namaLatin: "Ferrum" },
   "timbal": { simbol: "Pb", namaLatin: "Plumbum" },
   "timbel": { simbol: "Pb", namaLatin: "Plumbum" },
+  "plumbum": { simbol: "Pb", namaLatin: "Plumbum" },
+  "lead": { simbol: "Pb", namaLatin: "Plumbum" },
   "raksa": { simbol: "Hg", namaLatin: "Hydrargyrum" },
   "merkuri": { simbol: "Hg", namaLatin: "Hydrargyrum" },
+  "mercury": { simbol: "Hg", namaLatin: "Hydrargyrum" },
+  "hydrargyrum": { simbol: "Hg", namaLatin: "Hydrargyrum" },
+  "air raksa": { simbol: "Hg", namaLatin: "Hydrargyrum" },
   "timah": { simbol: "Sn", namaLatin: "Stannum" },
+  "stannum": { simbol: "Sn", namaLatin: "Stannum" },
+  "tin": { simbol: "Sn", namaLatin: "Stannum" },
   "natrium": { simbol: "Na", namaLatin: "Natrium" },
+  "sodium": { simbol: "Na", namaLatin: "Natrium" },
   "kalium": { simbol: "K", namaLatin: "Kalium" },
+  "potassium": { simbol: "K", namaLatin: "Kalium" },
   "kalsium": { simbol: "Ca", namaLatin: "Calcium" },
+  "calcium": { simbol: "Ca", namaLatin: "Calcium" },
   "karbon": { simbol: "C", namaLatin: "Carbonium" },
+  "carbon": { simbol: "C", namaLatin: "Carbonium" },
   "belerang": { simbol: "S", namaLatin: "Sulfur" },
   "sulfur": { simbol: "S", namaLatin: "Sulfur" },
   "oksigen": { simbol: "O", namaLatin: "Oxygenium" },
+  "oxygen": { simbol: "O", namaLatin: "Oxygenium" },
   "hidrogen": { simbol: "H", namaLatin: "Hydrogenium" },
+  "hydrogen": { simbol: "H", namaLatin: "Hydrogenium" },
   "nitrogen": { simbol: "N", namaLatin: "Nitrogenium" },
   "helium": { simbol: "He", namaLatin: "Helium" },
+  "litium": { simbol: "Li", namaLatin: "Lithium" },
+  "lithium": { simbol: "Li", namaLatin: "Lithium" },
+  "berilium": { simbol: "Be", namaLatin: "Beryllium" },
+  "beryllium": { simbol: "Be", namaLatin: "Beryllium" },
+  "boron": { simbol: "B", namaLatin: "Borium" },
+  "fluor": { simbol: "F", namaLatin: "Fluorum" },
+  "fluorin": { simbol: "F", namaLatin: "Fluorum" },
+  "fluorine": { simbol: "F", namaLatin: "Fluorum" },
+  "neon": { simbol: "Ne", namaLatin: "Neon" },
+  "magnesium": { simbol: "Mg", namaLatin: "Magnesium" },
   "aluminium": { simbol: "Al", namaLatin: "Aluminium" },
-  "seng": { simbol: "Zn", namaLatin: "Zincum" },
+  "aluminum": { simbol: "Al", namaLatin: "Aluminium" },
+  "silikon": { simbol: "Si", namaLatin: "Silicium" },
+  "silicon": { simbol: "Si", namaLatin: "Silicium" },
   "fosfor": { simbol: "P", namaLatin: "Phosphorus" },
+  "phosphorus": { simbol: "P", namaLatin: "Phosphorus" },
+  "klor": { simbol: "Cl", namaLatin: "Chlorum" },
   "klorin": { simbol: "Cl", namaLatin: "Chlorum" },
+  "chlorine": { simbol: "Cl", namaLatin: "Chlorum" },
+  "argon": { simbol: "Ar", namaLatin: "Argon" },
+  "skandium": { simbol: "Sc", namaLatin: "Scandium" },
+  "titanium": { simbol: "Ti", namaLatin: "Titanium" },
+  "vanadium": { simbol: "V", namaLatin: "Vanadium" },
+  "krom": { simbol: "Cr", namaLatin: "Chromium" },
+  "kromium": { simbol: "Cr", namaLatin: "Chromium" },
+  "mangan": { simbol: "Mn", namaLatin: "Manganum" },
+  "kobalt": { simbol: "Co", namaLatin: "Cobaltum" },
+  "cobalt": { simbol: "Co", namaLatin: "Cobaltum" },
+  "nikel": { simbol: "Ni", namaLatin: "Niccolum" },
+  "nickel": { simbol: "Ni", namaLatin: "Niccolum" },
+  "seng": { simbol: "Zn", namaLatin: "Zincum" },
+  "zinc": { simbol: "Zn", namaLatin: "Zincum" },
+  "galium": { simbol: "Ga", namaLatin: "Gallium" },
+  "germanium": { simbol: "Ge", namaLatin: "Germanium" },
+  "arsen": { simbol: "As", namaLatin: "Arsenicum" },
+  "arsenik": { simbol: "As", namaLatin: "Arsenicum" },
+  "selenium": { simbol: "Se", namaLatin: "Selenium" },
+  "brom": { simbol: "Br", namaLatin: "Bromum" },
+  "bromin": { simbol: "Br", namaLatin: "Bromum" },
+  "bromine": { simbol: "Br", namaLatin: "Bromum" },
+  "kripton": { simbol: "Kr", namaLatin: "Krypton" },
+  "rubidium": { simbol: "Rb", namaLatin: "Rubidium" },
+  "stronsium": { simbol: "Sr", namaLatin: "Strontium" },
+  "itrium": { simbol: "Y", namaLatin: "Yttrium" },
+  "zirkonium": { simbol: "Zr", namaLatin: "Zirconium" },
+  "niobium": { simbol: "Nb", namaLatin: "Niobium" },
+  "molibdenum": { simbol: "Mo", namaLatin: "Molybdenum" },
+  "teknesium": { simbol: "Tc", namaLatin: "Technetium" },
+  "rutenium": { simbol: "Ru", namaLatin: "Ruthenium" },
+  "rodium": { simbol: "Rh", namaLatin: "Rhodium" },
+  "paladium": { simbol: "Pd", namaLatin: "Palladium" },
+  "kadmium": { simbol: "Cd", namaLatin: "Cadmium" },
+  "indium": { simbol: "In", namaLatin: "Indium" },
+  "antimon": { simbol: "Sb", namaLatin: "Stibium" },
+  "stibium": { simbol: "Sb", namaLatin: "Stibium" },
+  "telurium": { simbol: "Te", namaLatin: "Tellurium" },
+  "iodin": { simbol: "I", namaLatin: "Iodum" },
+  "yodium": { simbol: "I", namaLatin: "Iodum" },
+  "iodine": { simbol: "I", namaLatin: "Iodum" },
+  "xenon": { simbol: "Xe", namaLatin: "Xenon" },
+  "sesium": { simbol: "Cs", namaLatin: "Caesium" },
+  "cesium": { simbol: "Cs", namaLatin: "Caesium" },
+  "barium": { simbol: "Ba", namaLatin: "Barium" },
+  "lantanum": { simbol: "La", namaLatin: "Lanthanum" },
+  "serium": { simbol: "Ce", namaLatin: "Cerium" },
+  "praseodimium": { simbol: "Pr", namaLatin: "Praseodymium" },
+  "neodimium": { simbol: "Nd", namaLatin: "Neodymium" },
+  "neodymium": { simbol: "Nd", namaLatin: "Neodymium" },
+  "prometium": { simbol: "Pm", namaLatin: "Promethium" },
+  "samarium": { simbol: "Sm", namaLatin: "Samarium" },
+  "europium": { simbol: "Eu", namaLatin: "Europium" },
+  "gadolinium": { simbol: "Gd", namaLatin: "Gadolinium" },
+  "terbium": { simbol: "Tb", namaLatin: "Terbium" },
+  "disprosium": { simbol: "Dy", namaLatin: "Dysprosium" },
+  "holmium": { simbol: "Ho", namaLatin: "Holmium" },
+  "erbium": { simbol: "Er", namaLatin: "Erbium" },
+  "tulium": { simbol: "Tm", namaLatin: "Thulium" },
+  "iterbium": { simbol: "Yb", namaLatin: "Ytterbium" },
+  "lutesium": { simbol: "Lu", namaLatin: "Lutetium" },
+  "hafnium": { simbol: "Hf", namaLatin: "Hafnium" },
+  "tantalum": { simbol: "Ta", namaLatin: "Tantalum" },
   "tungsten": { simbol: "W", namaLatin: "Wolfram" },
   "wolfram": { simbol: "W", namaLatin: "Wolfram" },
+  "renium": { simbol: "Re", namaLatin: "Rhenium" },
+  "osmium": { simbol: "Os", namaLatin: "Osmium" },
+  "iridium": { simbol: "Ir", namaLatin: "Iridium" },
   "platina": { simbol: "Pt", namaLatin: "Platinum" },
-  "antimon": { simbol: "Sb", namaLatin: "Stibium" },
-  "magnesium": { simbol: "Mg", namaLatin: "Magnesium" },
-  "mangan": { simbol: "Mn", namaLatin: "Manganum" },
-  "nikel": { simbol: "Ni", namaLatin: "Niccolum" },
+  "platinum": { simbol: "Pt", namaLatin: "Platinum" },
+  "talium": { simbol: "Tl", namaLatin: "Thallium" },
+  "bismut": { simbol: "Bi", namaLatin: "Bismuthum" },
+  "polonium": { simbol: "Po", namaLatin: "Polonium" },
+  "astatin": { simbol: "At", namaLatin: "Astatinum" },
+  "radon": { simbol: "Rn", namaLatin: "Radon" },
+  "fransium": { simbol: "Fr", namaLatin: "Francium" },
+  "radium": { simbol: "Ra", namaLatin: "Radium" },
+  "aktinium": { simbol: "Ac", namaLatin: "Actinium" },
+  "torium": { simbol: "Th", namaLatin: "Thorium" },
+  "protaktinium": { simbol: "Pa", namaLatin: "Protactinium" },
   "uranium": { simbol: "U", namaLatin: "Uranium" },
+  "neptunium": { simbol: "Np", namaLatin: "Neptunium" },
+  "plutonium": { simbol: "Pu", namaLatin: "Plutonium" },
+  "amerisium": { simbol: "Am", namaLatin: "Americium" },
+  "kurium": { simbol: "Cm", namaLatin: "Curium" },
+  "berkelium": { simbol: "Bk", namaLatin: "Berkelium" },
+  "kalifornium": { simbol: "Cf", namaLatin: "Californium" },
+  "einsteinium": { simbol: "Es", namaLatin: "Einsteinium" },
+  "fermium": { simbol: "Fm", namaLatin: "Fermium" },
+  "mendelevium": { simbol: "Md", namaLatin: "Mendelevium" },
+  "nobelium": { simbol: "No", namaLatin: "Nobelium" },
+  "lawrensium": { simbol: "Lr", namaLatin: "Lawrencium" },
+  "ruterfordium": { simbol: "Rf", namaLatin: "Rutherfordium" },
+  "dubnium": { simbol: "Db", namaLatin: "Dubnium" },
+  "seaborgium": { simbol: "Sg", namaLatin: "Seaborgium" },
+  "bohrium": { simbol: "Bh", namaLatin: "Bohrium" },
+  "hasium": { simbol: "Hs", namaLatin: "Hassium" },
+  "meitnerium": { simbol: "Mt", namaLatin: "Meitnerium" },
+  "darmstadtium": { simbol: "Ds", namaLatin: "Darmstadtium" },
+  "roentgenium": { simbol: "Rg", namaLatin: "Roentgenium" },
+  "kopernisium": { simbol: "Cn", namaLatin: "Copernicium" },
+  "nihonium": { simbol: "Nh", namaLatin: "Nihonium" },
+  "flerovium": { simbol: "Fl", namaLatin: "Flerovium" },
+  "moskovium": { simbol: "Mc", namaLatin: "Moscovium" },
+  "livermorium": { simbol: "Lv", namaLatin: "Livermorium" },
+  "tenesin": { simbol: "Ts", namaLatin: "Tennessine" },
+  "oganeson": { simbol: "Og", namaLatin: "Oganesson" },
 };
 
 const SIMBOL_KE_UNSUR: Record<string, { nama: string; namaLatin: string }> = {
-  "w": { nama: "Tungsten (Wolfram)", namaLatin: "Wolfram" },
-  "au": { nama: "Emas", namaLatin: "Aurum" },
-  "ag": { nama: "Perak", namaLatin: "Argentum" },
-  "cu": { nama: "Tembaga", namaLatin: "Cuprum" },
-  "fe": { nama: "Besi", namaLatin: "Ferrum" },
-  "pb": { nama: "Timbal", namaLatin: "Plumbum" },
-  "hg": { nama: "Raksa (Merkuri)", namaLatin: "Hydrargyrum" },
-  "sn": { nama: "Timah", namaLatin: "Stannum" },
+  "h": { nama: "Hidrogen", namaLatin: "Hydrogenium" },
+  "he": { nama: "Helium", namaLatin: "Helium" },
+  "li": { nama: "Litium", namaLatin: "Lithium" },
+  "be": { nama: "Berilium", namaLatin: "Beryllium" },
+  "b": { nama: "Boron", namaLatin: "Borium" },
+  "c": { nama: "Karbon", namaLatin: "Carbonium" },
+  "n": { nama: "Nitrogen", namaLatin: "Nitrogenium" },
+  "o": { nama: "Oksigen", namaLatin: "Oxygenium" },
+  "f": { nama: "Fluorin", namaLatin: "Fluorum" },
+  "ne": { nama: "Neon", namaLatin: "Neon" },
   "na": { nama: "Natrium", namaLatin: "Natrium" },
+  "mg": { nama: "Magnesium", namaLatin: "Magnesium" },
+  "al": { nama: "Aluminium", namaLatin: "Aluminium" },
+  "si": { nama: "Silikon", namaLatin: "Silicium" },
+  "p": { nama: "Fosfor", namaLatin: "Phosphorus" },
+  "s": { nama: "Belerang (Sulfur)", namaLatin: "Sulfur" },
+  "cl": { nama: "Klorin", namaLatin: "Chlorum" },
+  "ar": { nama: "Argon", namaLatin: "Argon" },
   "k": { nama: "Kalium", namaLatin: "Kalium" },
   "ca": { nama: "Kalsium", namaLatin: "Calcium" },
-  "c": { nama: "Karbon", namaLatin: "Carbonium" },
-  "s": { nama: "Belerang (Sulfur)", namaLatin: "Sulfur" },
-  "o": { nama: "Oksigen", namaLatin: "Oxygenium" },
-  "h": { nama: "Hidrogen", namaLatin: "Hydrogenium" },
-  "n": { nama: "Nitrogen", namaLatin: "Nitrogenium" },
-  "he": { nama: "Helium", namaLatin: "Helium" },
-  "al": { nama: "Aluminium", namaLatin: "Aluminium" },
-  "zn": { nama: "Seng", namaLatin: "Zincum" },
-  "p": { nama: "Fosfor", namaLatin: "Phosphorus" },
-  "cl": { nama: "Klorin", namaLatin: "Chlorum" },
-  "pt": { nama: "Platina", namaLatin: "Platinum" },
-  "sb": { nama: "Antimon", namaLatin: "Stibium" },
-  "mg": { nama: "Magnesium", namaLatin: "Magnesium" },
+  "sc": { nama: "Skandium", namaLatin: "Scandium" },
+  "ti": { nama: "Titanium", namaLatin: "Titanium" },
+  "v": { nama: "Vanadium", namaLatin: "Vanadium" },
+  "cr": { nama: "Kromium", namaLatin: "Chromium" },
   "mn": { nama: "Mangan", namaLatin: "Manganum" },
+  "fe": { nama: "Besi", namaLatin: "Ferrum" },
+  "co": { nama: "Kobalt", namaLatin: "Cobaltum" },
   "ni": { nama: "Nikel", namaLatin: "Niccolum" },
-  "u": { nama: "Uranium", namaLatin: "Uranium" },
+  "cu": { nama: "Tembaga", namaLatin: "Cuprum" },
+  "zn": { nama: "Seng", namaLatin: "Zincum" },
+  "ga": { nama: "Galium", namaLatin: "Gallium" },
+  "ge": { nama: "Germanium", namaLatin: "Germanium" },
+  "as": { nama: "Arsenik", namaLatin: "Arsenicum" },
+  "se": { nama: "Selenium", namaLatin: "Selenium" },
+  "br": { nama: "Bromin", namaLatin: "Bromum" },
+  "kr": { nama: "Kripton", namaLatin: "Krypton" },
+  "rb": { nama: "Rubidium", namaLatin: "Rubidium" },
+  "sr": { nama: "Stronsium", namaLatin: "Strontium" },
+  "y": { nama: "Itrium", namaLatin: "Yttrium" },
+  "zr": { nama: "Zirkonium", namaLatin: "Zirconium" },
+  "nb": { nama: "Niobium", namaLatin: "Niobium" },
+  "mo": { nama: "Molibdenum", namaLatin: "Molybdenum" },
+  "tc": { nama: "Teknesium", namaLatin: "Technetium" },
+  "ru": { nama: "Rutenium", namaLatin: "Ruthenium" },
+  "rh": { nama: "Rodium", namaLatin: "Rhodium" },
+  "pd": { nama: "Paladium", namaLatin: "Palladium" },
+  "ag": { nama: "Perak", namaLatin: "Argentum" },
+  "cd": { nama: "Kadmium", namaLatin: "Cadmium" },
+  "in": { nama: "Indium", namaLatin: "Indium" },
+  "sn": { nama: "Timah", namaLatin: "Stannum" },
+  "sb": { nama: "Antimon", namaLatin: "Stibium" },
+  "te": { nama: "Telurium", namaLatin: "Tellurium" },
+  "i": { nama: "Iodin (Yodium)", namaLatin: "Iodum" },
+  "xe": { nama: "Xenon", namaLatin: "Xenon" },
+  "cs": { nama: "Sesium", namaLatin: "Caesium" },
+  "ba": { nama: "Barium", namaLatin: "Barium" },
+  "la": { nama: "Lantanum", namaLatin: "Lanthanum" },
+  "ce": { nama: "Serium", namaLatin: "Cerium" },
+  "pr": { nama: "Praseodimium", namaLatin: "Praseodymium" },
   "nd": { nama: "Neodimium", namaLatin: "Neodymium" },
+  "pm": { nama: "Prometium", namaLatin: "Promethium" },
+  "sm": { nama: "Samarium", namaLatin: "Samarium" },
+  "eu": { nama: "Europium", namaLatin: "Europium" },
+  "gd": { nama: "Gadolinium", namaLatin: "Gadolinium" },
+  "tb": { nama: "Terbium", namaLatin: "Terbium" },
+  "dy": { nama: "Disprosium", namaLatin: "Dysprosium" },
+  "ho": { nama: "Holmium", namaLatin: "Holmium" },
+  "er": { nama: "Erbium", namaLatin: "Erbium" },
+  "tm": { nama: "Tulium", namaLatin: "Thulium" },
+  "yb": { nama: "Iterbium", namaLatin: "Ytterbium" },
+  "lu": { nama: "Lutesium", namaLatin: "Lutetium" },
+  "hf": { nama: "Hafnium", namaLatin: "Hafnium" },
+  "ta": { nama: "Tantalum", namaLatin: "Tantalum" },
+  "w": { nama: "Tungsten (Wolfram)", namaLatin: "Wolfram" },
+  "re": { nama: "Renium", namaLatin: "Rhenium" },
+  "os": { nama: "Osmium", namaLatin: "Osmium" },
+  "ir": { nama: "Iridium", namaLatin: "Iridium" },
+  "pt": { nama: "Platina", namaLatin: "Platinum" },
+  "au": { nama: "Emas", namaLatin: "Aurum" },
+  "hg": { nama: "Raksa (Merkuri)", namaLatin: "Hydrargyrum" },
+  "tl": { nama: "Talium", namaLatin: "Thallium" },
+  "pb": { nama: "Timbal", namaLatin: "Plumbum" },
+  "bi": { nama: "Bismut", namaLatin: "Bismuthum" },
+  "po": { nama: "Polonium", namaLatin: "Polonium" },
+  "at": { nama: "Astatin", namaLatin: "Astatinum" },
+  "rn": { nama: "Radon", namaLatin: "Radon" },
+  "fr": { nama: "Fransium", namaLatin: "Francium" },
+  "ra": { nama: "Radium", namaLatin: "Radium" },
+  "ac": { nama: "Aktinium", namaLatin: "Actinium" },
+  "th": { nama: "Torium", namaLatin: "Thorium" },
+  "pa": { nama: "Protaktinium", namaLatin: "Protactinium" },
+  "u": { nama: "Uranium", namaLatin: "Uranium" },
+  "np": { nama: "Neptunium", namaLatin: "Neptunium" },
+  "pu": { nama: "Plutonium", namaLatin: "Plutonium" },
+  "am": { nama: "Amerisium", namaLatin: "Americium" },
+  "cm": { nama: "Kurium", namaLatin: "Curium" },
+  "bk": { nama: "Berkelium", namaLatin: "Berkelium" },
+  "cf": { nama: "Kalifornium", namaLatin: "Californium" },
+  "es": { nama: "Einsteinium", namaLatin: "Einsteinium" },
+  "fm": { nama: "Fermium", namaLatin: "Fermium" },
+  "md": { nama: "Mendelevium", namaLatin: "Mendelevium" },
+  "no": { nama: "Nobelium", namaLatin: "Nobelium" },
+  "lr": { nama: "Lawrensium", namaLatin: "Lawrencium" },
+  "rf": { nama: "Ruterfordium", namaLatin: "Rutherfordium" },
+  "db": { nama: "Dubnium", namaLatin: "Dubnium" },
+  "sg": { nama: "Seaborgium", namaLatin: "Seaborgium" },
+  "bh": { nama: "Bohrium", namaLatin: "Bohrium" },
+  "hs": { nama: "Hasium", namaLatin: "Hassium" },
+  "mt": { nama: "Meitnerium", namaLatin: "Meitnerium" },
+  "ds": { nama: "Darmstadtium", namaLatin: "Darmstadtium" },
+  "rg": { nama: "Roentgenium", namaLatin: "Roentgenium" },
+  "cn": { nama: "Kopernisium", namaLatin: "Copernicium" },
+  "nh": { nama: "Nihonium", namaLatin: "Nihonium" },
+  "fl": { nama: "Flerovium", namaLatin: "Flerovium" },
+  "mc": { nama: "Moskovium", namaLatin: "Moscovium" },
+  "lv": { nama: "Livermorium", namaLatin: "Livermorium" },
+  "ts": { nama: "Tenesin", namaLatin: "Tennessine" },
+  "og": { nama: "Oganeson", namaLatin: "Oganesson" },
 };
 
 // 5. Peribahasa Populer & Artinya
@@ -1566,34 +1791,56 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
   }
 
   // 7. LAMBANG UNSUR KIMIA (2 arah: nama -> simbol & simbol -> nama)
-  const unsurMatch = clean.match(/(?:lambang|simbol)\s+(?:unsur|kimia)(?:\s+dari|\s+untuk)?\s+([a-z\s]+?)(?:\s+(?:pada\s+tabel\s+periodik|adalah|yaitu)|\?|$)/i);
-  if (unsurMatch) {
-    const unsur = unsurMatch[1].trim();
-    if (LAMBANG_UNSUR[unsur]) {
-      const item = LAMBANG_UNSUR[unsur];
-      return {
-        answer: item.simbol,
-        category: "KIMIA",
-        confidence: 1,
-        explanation: `Lambang kimia untuk ${unsur} adalah ${item.simbol} (berasal dari nama Latin "${item.namaLatin}").`,
-        engine: "LOCAL",
-        latencyMs: 0,
-      };
+  const isChemPropertyQuery =
+    /\b(?:nomor\s+atom|nomor\s+massa|massa\s+atom|massa\s+jenis|berat\s+atom|golongan|periode|wujud|bentuk|fase|titik\s+(?:leleh|lebur|didih|beku)|sifat|kegunaan|manfaat|fungsi|penemu|ditemukan|elektron|proton|neutron|isotop|konfigurasi|bilangan\s+oksidasi|biloks|valensi|jumlah\s+(?:proton|neutron|elektron|kulit)|elektronegativitas|energi\s+ionisasi|jari-jari\s+atom|berwujud|berwarna|reaktif)\b/i.test(
+      clean
+    );
+  const isChemBoolCheck =
+    /\b(?:benarkah|betulkah|ya\s+atau\s+tidak|benar\s+atau\s+salah|betul\s+atau\s+salah)\b/i.test(clean) ||
+    (/\bapakah\b/i.test(clean) && !isWhApakahQuery(text));
+
+  if (!isChemPropertyQuery && !isChemBoolCheck) {
+    const unsurMatch = clean.match(
+      /(?:lambang|simbol)\s+(?:kimia\s+(?:unsur\s+)?|unsur(?:\s+kimia)?\s+)?(?:dari\s+|untuk\s+)?([a-z\s]+?)(?:\s+(?:pada\s+tabel\s+periodik|dalam\s+tabel\s+periodik|di\s+tabel\s+periodik|adalah|yaitu|itu|apakah|apa(?:\s+ya)?|ya)|\?|$)/i
+    );
+    if (unsurMatch) {
+      const unsur = unsurMatch[1].replace(/^(?:unsur(?:\s+kimia)?|logam)\s+/i, "").trim();
+      if (LAMBANG_UNSUR[unsur]) {
+        const item = LAMBANG_UNSUR[unsur];
+        return formatOptionAnswer(
+          item.simbol,
+          `Lambang kimia untuk ${unsur} adalah ${item.simbol} (berasal dari nama Latin "${item.namaLatin}").`,
+          "KIMIA",
+          options
+        );
+      }
     }
-  }
-  const reverseSymbolMatch = clean.match(
-    /(?:unsur(?:\s+kimia)?|nama\s+unsur(?:\s+kimia)?)\s+(?:dengan|berlambang|bersimbol|yang\s+memiliki)?\s*(?:simbol|lambang)(?:\s+kimia)?\s+([a-z]{1,2})(?:\s+(?:adalah|yaitu|apa)|\?|$)/i
-  );
-  if (reverseSymbolMatch) {
-    const sym = reverseSymbolMatch[1].toLowerCase().trim();
-    if (SIMBOL_KE_UNSUR[sym]) {
-      const info = SIMBOL_KE_UNSUR[sym];
-      return formatOptionAnswer(
-        info.nama,
-        `Simbol kimia ${sym.toUpperCase()} adalah ${info.nama} (berasal dari nama Latin "${info.namaLatin}").`,
-        "KIMIA",
-        options
+
+    const reverseSymbolMatch =
+      clean.match(
+        /(?:unsur(?:\s+kimia)?|nama\s+unsur(?:\s+kimia)?|logam(?:\s+cair|\s+berat|\s+mulia|\s+alkali)?|non[-\s]?logam|gas(?:\s+mulia)?|elemen(?:\s+kimia)?)\s+(?:(?:apakah|apa|manakah|mana)\s+)?(?:yang\s+)?(?:dengan|berlambang|bersimbol|memiliki|punya|mempunyai|dilambangkan(?:\s+(?:dengan|oleh))?|disimbolkan(?:\s+(?:dengan|oleh))?)\s+(?:simbol|lambang)?(?:\s*(?:kimia|unsur(?:\s+kimia)?))?\s*([a-z]{1,2})(?=\s*(?:[?!.,)]|\s+(?:pada|dalam|di|adalah|yaitu|merupakan|itu|disebut|dinamakan|bernama|apa|apakah|ya)\b|$))/i
+      ) ||
+      clean.match(
+        /(?:simbol|lambang)(?:\s+(?:kimia|unsur(?:\s+kimia)?))?\s+([a-z]{1,2})(?:\s+(?:pada|dalam|di)\s+tabel\s+periodik)?\s+(?:adalah|merupakan|yaitu|itu|menunjukkan|mewakili)\s+(?:simbol\s+|lambang\s+)?(?:untuk\s+|dari\s+)?(?:unsur|elemen|logam|gas|zat)/i
+      ) ||
+      clean.match(
+        /^([a-z]{1,2})\s+(?:adalah|merupakan|itu)\s+(?:simbol|lambang)(?:\s+(?:kimia|unsur(?:\s+kimia)?))?/i
+      ) ||
+      clean.match(
+        /^(?:apa(?:kah)?\s+)?(?:arti\s+|nama\s+)?(?:dari\s+)?(?:simbol|lambang)\s+(?:kimia\s+unsur\s+|unsur(?:\s+kimia)?\s+|kimia\s+)([a-z]{1,2})(?:\s+(?:pada|dalam|di)\s+tabel\s+periodik)?(?:\s+(?:adalah|yaitu|itu|apakah|apa))?\s*\??$/i
       );
+
+    if (reverseSymbolMatch) {
+      const sym = reverseSymbolMatch[1].toLowerCase().trim();
+      if (SIMBOL_KE_UNSUR[sym]) {
+        const info = SIMBOL_KE_UNSUR[sym];
+        return formatOptionAnswer(
+          info.nama,
+          `Simbol kimia ${sym.toUpperCase()} adalah ${info.nama} (berasal dari nama Latin "${info.namaLatin}").`,
+          "KIMIA",
+          options
+        );
+      }
     }
   }
 
@@ -2231,6 +2478,15 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     );
   }
   if (clean.includes("einstein") && (clean.includes("lahir") || clean.includes("kelahiran"))) {
+    if (/\b(?:kapan|tahun\s+berapa|tanggal\s+berapa|hari\s+apa|bulan\s+apa)\b/i.test(clean) && !/\b(?:di\s+mana|kota\s+mana|tempat)\b/i.test(clean)) {
+      const isYearOnly = /\btahun\s+berapa\b/i.test(clean);
+      return formatOptionAnswer(
+        isYearOnly ? "1879" : "14 Maret 1879",
+        "Albert Einstein lahir pada 14 Maret 1879 di kota Ulm, Kerajaan Württemberg, Kekaisaran Jerman.",
+        "SAINS & TOKOH",
+        options
+      );
+    }
     return formatOptionAnswer(
       "Ulm",
       "Albert Einstein lahir di kota Ulm, Kerajaan Württemberg, Kekaisaran Jerman pada 14 Maret 1879.",
@@ -2347,9 +2603,12 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
         : clean.includes(namaHari);
 
       if (isMatch) {
+        const isAnnualCommemoration = /\b(?:setiap\s+tanggal|setiap\s+tahun|diperingati|memperingati)\b/i.test(clean);
+        const resolvedDate =
+          namaHari === "sumpah pemuda" && !isAnnualCommemoration ? "28 Oktober 1928" : info.tanggal;
         return formatOptionAnswer(
-          info.tanggal,
-          `${info.nama} diperingati setiap tanggal ${info.tanggal}. ${info.latarBelakang}`,
+          resolvedDate,
+          `${info.nama} diperingati setiap tanggal ${info.tanggal} (berakar dari peristiwa ${namaHari === "sumpah pemuda" ? "28 Oktober 1928" : info.tanggal}). ${info.latarBelakang}`,
           "SEJARAH & TWK",
           options
         );
@@ -2993,45 +3252,70 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     };
   }
 
-  // 21. KLASIFIKASI BATUAN BUMI
+  // 21. KLASIFIKASI BATUAN BUMI (Gunakan stem pertanyaan tanpa teks opsi MCQ agar opsi tidak membocorkan kata kunci)
+  const rockOptStruct = detectOptionStructure(text);
+  let rockStemRaw = text;
+  if (rockOptStruct.hasOptions) {
+    const firstOptIdx = text.search(/(?:^|\n|\s)(?:\(?[Aa]\)?[\.\):]?\s+\S)/);
+    if (firstOptIdx > 0) {
+      rockStemRaw = text.slice(0, firstOptIdx);
+    }
+  }
+  const rockStemClean = rockStemRaw.toLowerCase().trim();
   if (
-    (clean.includes("batuan") || clean.includes("batu marmer") || clean.includes("batu granit") || clean.includes("batu gamping") || clean.includes("batu apung")) &&
-    !/\b(?:perbedaan|beda|bandingkan|perbandingan|jenis-jenis|sebutkan\s+jenis|manakah|antara)\b/i.test(clean)
+    (rockStemClean.includes("batuan") || rockStemClean.includes("batu marmer") || rockStemClean.includes("batu granit") || rockStemClean.includes("batu gamping") || rockStemClean.includes("batu apung")) &&
+    !/\b(?:perbedaan|beda|bandingkan|perbandingan|jenis-jenis|sebutkan\s+jenis|manakah|antara)\b/i.test(rockStemClean)
   ) {
-    const isIgneous = clean.includes("granit") || clean.includes("andesit") || clean.includes("basalt") || clean.includes("obsidian") || clean.includes("apung") || clean.includes("magma membeku");
-    const isMetamorphic = clean.includes("marmer") || clean.includes("pualam") || clean.includes("sabak") || clean.includes("kuarsit") || clean.includes("malihan") || clean.includes("tekanan dan suhu");
-    const isSedimentary = clean.includes("pasir") || clean.includes("gamping") || clean.includes("kapur") || clean.includes("konglomerat") || clean.includes("breksi") || clean.includes("endapan");
+    const isIgneous =
+      rockStemClean.includes("granit") ||
+      rockStemClean.includes("andesit") ||
+      rockStemClean.includes("basalt") ||
+      rockStemClean.includes("obsidian") ||
+      rockStemClean.includes("apung") ||
+      rockStemClean.includes("magma membeku") ||
+      ((rockStemClean.includes("magma") || rockStemClean.includes("lava")) &&
+        (rockStemClean.includes("membeku") || rockStemClean.includes("mendingin") || rockStemClean.includes("pembekuan")));
+    const isMetamorphic =
+      rockStemClean.includes("marmer") ||
+      rockStemClean.includes("pualam") ||
+      rockStemClean.includes("sabak") ||
+      rockStemClean.includes("kuarsit") ||
+      rockStemClean.includes("malihan") ||
+      rockStemClean.includes("tekanan dan suhu") ||
+      (rockStemClean.includes("suhu") && rockStemClean.includes("tekanan"));
+    const isSedimentary =
+      rockStemClean.includes("pasir") ||
+      rockStemClean.includes("gamping") ||
+      rockStemClean.includes("kapur") ||
+      rockStemClean.includes("konglomerat") ||
+      rockStemClean.includes("breksi") ||
+      rockStemClean.includes("endapan") ||
+      rockStemClean.includes("pengendapan");
     const rockTypeHits = [isIgneous, isMetamorphic, isSedimentary].filter(Boolean).length;
     if (rockTypeHits === 1) {
       if (isIgneous) {
-        return {
-          answer: "Batuan Beku (Igneous Rock)",
-          category: "GEOGRAFI / GEOLOGI",
-          confidence: 1,
-          explanation: "Batuan beku terbentuk dari pembekuan magma atau lava (contoh: granit, andesit, basalt, obsidian, batu apung).",
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
+        return formatOptionAnswer(
+          "Batuan Beku (Igneous Rock)",
+          "Batuan beku terbentuk dari pembekuan magma atau lava (contoh: granit, andesit, basalt, obsidian, batu apung).",
+          "GEOGRAFI / GEOLOGI",
+          options
+        );
       }
       if (isMetamorphic) {
-        return {
-          answer: "Batuan Metamorf (Malihan)",
-          category: "GEOGRAFI / GEOLOGI",
-          confidence: 1,
-          explanation: "Batuan metamorf (malihan) mengalami perubahan akibat pengaruh suhu dan tekanan tinggi dalam jangka waktu lama (contoh: marmer, sabak, kuarsit).",
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
+        return formatOptionAnswer(
+          "Batuan Metamorf (Malihan)",
+          "Batuan metamorf (malihan) mengalami perubahan akibat pengaruh suhu dan tekanan tinggi dalam jangka waktu lama (contoh: marmer, sabak, kuarsit).",
+          "GEOGRAFI / GEOLOGI",
+          options
+        );
       }
       if (isSedimentary) {
-        return {
-          answer: "Batuan Sedimen (Endapan)",
-          category: "GEOGRAFI / GEOLOGI",
-          confidence: 1,
-          explanation: "Batuan sedimen terbentuk dari proses pengendapan material hasil pelapukan atau sisa organisme (contoh: batu pasir, batu gamping/kapur, konglomerat).",
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
+        return formatOptionAnswer(
+          "Batuan Sedimen (Endapan)",
+          "Batuan sedimen terbentuk dari proses pengendapan material hasil pelapukan atau sisa organisme (contoh: batu pasir, batu gamping/kapur, konglomerat).",
+          "GEOGRAFI / GEOLOGI",
+          options
+        );
       }
     }
   }
@@ -3803,7 +4087,15 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
   }
 
   // Benua terbesar & terkecil:
-  if (clean.includes("benua") && !hasSuperlativeOrdinal && !/\b(?:berpenduduk|terpadat|setelah|selain)\b/i.test(clean) && (clean.includes("terbesar") || clean.includes("terluas") || clean.includes("paling luas") || clean.includes("paling besar"))) {
+  const isNonContinentSuperlativeSubject =
+    /\b(?:negara|provinsi|kota|kabupaten|pulau|kepulauan|gurun|padang\s+pasir|hutan|danau|sungai|laut|selat|teluk|gunung|pegunungan|lembah|air\s+terjun|hewan|binatang|suku)\b/i.test(clean);
+  if (
+    clean.includes("benua") &&
+    !isNonContinentSuperlativeSubject &&
+    !hasSuperlativeOrdinal &&
+    !/\b(?:berpenduduk|terpadat|setelah|selain)\b/i.test(clean) &&
+    (clean.includes("terbesar") || clean.includes("terluas") || clean.includes("paling luas") || clean.includes("paling besar"))
+  ) {
     return formatOptionAnswer(
       "Asia",
       "Benua terbesar dan terpadat di dunia adalah Benua Asia (luas sekitar ~44,58 juta km²).",
@@ -3811,7 +4103,12 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       options
     );
   }
-  if (clean.includes("benua") && !hasSuperlativeOrdinal && !clean.includes("negara") && (clean.includes("terkecil") || clean.includes("paling kecil"))) {
+  if (
+    clean.includes("benua") &&
+    !isNonContinentSuperlativeSubject &&
+    !hasSuperlativeOrdinal &&
+    (clean.includes("terkecil") || clean.includes("paling kecil"))
+  ) {
     return formatOptionAnswer(
       "Australia",
       "Benua terkecil di dunia adalah Benua Australia (luas sekitar ~7,69 juta km²).",
@@ -4631,8 +4928,11 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
   if (asksHolidayDate && !isNonDateHolidayQuestion) {
     for (const [key, item] of Object.entries(HARI_BESAR_NASIONAL)) {
       if (clean.includes(key)) {
+        const isAnnualCommemoration = /\b(?:setiap\s+tanggal|setiap\s+tahun|diperingati|memperingati)\b/i.test(clean);
+        const resolvedDate =
+          key === "sumpah pemuda" && !isAnnualCommemoration ? "28 Oktober 1928" : `${item.tanggal} (${item.nama})`;
         return formatOptionAnswer(
-          `${item.tanggal} (${item.nama})`,
+          resolvedDate,
           `${item.nama} diperingati setiap tanggal ${item.tanggal}. ${item.latarBelakang}`,
           "SEJARAH & TWK",
           options
