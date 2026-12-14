@@ -78,6 +78,11 @@ export function inferEntityType(name: string): "PERSON" | "COUNTRY" | "CITY" | "
   const countries = ["jerman", "indonesia", "amerika serikat", "jepang", "inggris", "prancis", "italia", "polandia", "spanyol", "belanda", "kanada", "australia", "rusia", "mesir", "india", "tanzania", "brazil", "brasil", "china", "tiongkok", "korea selatan", "afrika selatan", "peru", "kolombia", "maroko", "chili", "paraguay", "ekuador", "islandia", "yunani", "swiss", "vatikan"];
   const cities = ["berlin", "jakarta", "tokyo", "london", "paris", "roma", "warsawa", "warsaw", "madrid", "amsterdam", "ottawa", "canberra", "moskow", "kairo", "new delhi", "pretoria", "cape town", "lima", "bogota", "rabat", "santiago", "asuncion", "quito", "reykjavik", "athena", "bern", "ulm", "salzburg", "palangka raya", "blitar"];
   const orgs = ["singasari", "majapahit", "mataram", "sriwijaya", "tarumanegara", "pbb", "who", "unesco", "imf", "bpupki", "ppki"];
+  // Continents/regions are multi-word capitalized like person names ("Amerika
+  // Selatan"); without this they fall through to the PERSON heuristic below and
+  // get used as a person anchor for possessive "-nya" follow-ups.
+  const continents = ["amerika selatan", "amerika utara", "amerika tengah", "amerika latin", "asia", "asia tenggara", "asia timur", "asia selatan", "asia barat", "asia tengah", "afrika", "eropa", "oseania", "antartika", "australasia", "eurasia"];
+  if (continents.includes(lower) || lower.startsWith("benua ")) return "UNKNOWN";
   const planets = ["merkurius", "venus", "bumi", "mars", "jupiter", "saturnus", "uranus", "neptunus", "pluto"];
   const mountains = ["everest", "k2", "kilimanjaro", "fuji", "rinjani", "semeru", "bromo", "jayawijaya", "elbrus", "aconcagua"];
 
@@ -93,7 +98,7 @@ export function inferEntityType(name: string): "PERSON" | "COUNTRY" | "CITY" | "
 
   // Reject common non-person capitalized nouns, inventions, substances, currencies, and geographical terms
   if (
-    /\b(?:telepon|telpon|radio|televisi|komputer|pesawat|baterai|vaksin|penisilin|dinamit|oksigen|hidrogen|nitrogen|karbon|klorofil|pankreas|femur|iris|euro|rupiah|dolar|poundsterling|yen|won|yuan|rubel|sasando|origami|dalang|terusan|selat|palung|danau|sungai|gurun|samudra|laut|gunung|kota|kabupaten|provinsi|karakoram|himalaya)\b/i.test(lower)
+    /\b(?:telepon|telpon|radio|televisi|komputer|pesawat|baterai|vaksin|penisilin|dinamit|oksigen|hidrogen|nitrogen|karbon|klorofil|pankreas|femur|iris|euro|rupiah|dolar|poundsterling|yen|won|yuan|rubel|sasando|origami|dalang|terusan|selat|palung|danau|sungai|gurun|samudra|laut|gunung|kota|kabupaten|provinsi|karakoram|himalaya|benua|selatan|utara|timur|barat|tenggara|tengah)\b/i.test(lower)
   ) {
     return "UNKNOWN";
   }
@@ -650,7 +655,25 @@ export function resolveFollowUpQuery(
   }
 
   // 4. Standalone Wh-questions with "-nya" ("Ibukotanya?", "Mata uangnya apa?", "Istrinya?", "Presidennya?", "Wakilnya?", "Usianya?")
-  if (/\b(?:istrinya|suaminya|anaknya|ayahnya|ibunya|pasangannya|penerusnya|pendahulunya|wakilnya|usianya|umurnya|tingginya|beratnya)\b/i.test(lower)) {
+  // Guard: possessive "-nya" inside a complete, self-contained question refers
+  // to an antecedent in that same question ("Ibu berusia 40 tahun dan anaknya
+  // 10 tahun..."), not to the previous turn's answer. Only elliptical
+  // follow-ups that actually ask about the possessive target ("Siapakah
+  // wakilnya?", "Berapa usianya?", "Istrinya?") may be resolved from context.
+  const possessiveNyaPattern = /\b(?:istrinya|suaminya|anaknya|ayahnya|ibunya|pasangannya|penerusnya|pendahulunya|wakilnya|usianya|umurnya|tingginya|beratnya)\b/i;
+  const asksPossessiveTarget =
+    // Possessive must be the direct target of the question word ("Siapakah
+    // wakilnya?", "Berapa usianya?"), not merely appear later in a longer
+    // question ("Berapa tahun lagi ... usia anaknya?").
+    /\b(?:siapa(?:kah)?\s+(?:nama\s+)?|berapa(?:kah)?\s+|apa(?:kah)?\s+)(?:istrinya|suaminya|anaknya|ayahnya|ibunya|pasangannya|penerusnya|pendahulunya|wakilnya|usianya|umurnya|tingginya|beratnya)\b/i.test(lower) ||
+    /^\s*(?:istrinya|suaminya|anaknya|ayahnya|ibunya|pasangannya|penerusnya|pendahulunya|wakilnya|usianya|umurnya|tingginya|beratnya)\b/i.test(lower) ||
+    /\b(?:istrinya|suaminya|anaknya|ayahnya|ibunya|pasangannya|penerusnya|pendahulunya|wakilnya|usianya|umurnya|tingginya|beratnya)\s+(?:siapa|berapa|apa)\b/i.test(lower);
+  const hasLocalAntecedent =
+    /\b(?:ibu|ayah|bapak|kakak|adik|suami|istri|anak|paman|bibi|kakek|nenek|presiden|wakil\s+presiden)\b/i.test(lower) && !asksPossessiveTarget;
+  const isSelfContainedStoryProblem = /\d/.test(lower) && !asksPossessiveTarget;
+  const isEllipticalPossessiveFollowUp =
+    possessiveNyaPattern.test(lower) && asksPossessiveTarget && !hasLocalAntecedent && !isSelfContainedStoryProblem;
+  if (isEllipticalPossessiveFollowUp) {
     let personAnchor = personEntity?.name || (ctx.activeEntity?.type === "PERSON" ? ctx.activeEntity.name : "") || (inferEntityType(prevAnswer) === "PERSON" ? prevAnswer : "");
     if (!personAnchor && ctx.history && !lastWasDisjointTopic) {
       for (let i = ctx.history.length - 1; i >= 0; i--) {
@@ -669,6 +692,11 @@ export function resolveFollowUpQuery(
           break;
         }
       }
+    }
+    // A non-person anchor (continent, place, thing) must never replace a
+    // personal possessive, even if an older session stored it mistyped.
+    if (personAnchor && inferEntityType(personAnchor) !== "PERSON") {
+      personAnchor = "";
     }
     if (personAnchor) {
       const resolved = q.replace(/\b(istrinya|suaminya|anaknya|ayahnya|ibunya|pasangannya|penerusnya|pendahulunya|wakilnya|usianya|umurnya|tingginya|beratnya)\b/gi, (m) => {

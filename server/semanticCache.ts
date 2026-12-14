@@ -19,12 +19,16 @@ import { detectChatChallenge } from "./chatChallengeDetector";
 import { isMathQuestion } from "./localMath";
 import { detectUnanchoredAnaphor } from "./conversationContext";
 import {
+  ENGINE_CACHE_KEY_PREFIX,
+  ENGINE_CACHE_VERSION,
   getLearnedCache,
   setLearnedCache,
   invalidateLearnedCache,
   clearLearnedCacheInMemory,
   getLearnedCacheSize,
 } from "./learnedCache";
+
+export { ENGINE_CACHE_KEY_PREFIX, ENGINE_CACHE_VERSION };
 
 export interface SemanticCacheStats {
   hits: number;
@@ -168,8 +172,21 @@ function extractConstraintMarkers(qLower: string): string {
 
 /**
  * Generates an intent-, entity-, constraint-, and context-aware semantic cache key.
+ * The key is prefixed with the engine cache version so a deployment that
+ * changes answering behaviour never serves answers cached by older code
+ * (in-memory or the persistent learned cache). Bump ENGINE_CACHE_VERSION
+ * in learnedCache.ts with such changes.
  */
 export function buildSemanticCacheKey(params: {
+  mode: string;
+  question: string;
+  image?: { mimeType: string; data: string } | null;
+  contextSignature?: string;
+}): string {
+  return ENGINE_CACHE_KEY_PREFIX + buildSemanticCacheKeyUnversioned(params);
+}
+
+function buildSemanticCacheKeyUnversioned(params: {
   mode: string;
   question: string;
   image?: { mimeType: string; data: string } | null;

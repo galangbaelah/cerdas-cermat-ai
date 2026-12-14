@@ -4014,14 +4014,19 @@ export function solveAgeProblem(text: string): MathResult | null {
   const norm = text.toLowerCase().trim();
   if (!norm.includes("umur") && !norm.includes("usia")) return null;
 
-  // Supports both "umur ayah 40 tahun, anak 10 tahun" and "usia kakak 24 tahun, usia adik 6 tahun"
-  const ageRegex = /(?:(?:umur|usia)\s+([a-zA-Z]+)|([a-zA-Z]+))\s*(?:sekarang|saat\s+ini)?\s*(?:adalah\s+)?(\d+)\s*tahun/g;
-  const matches = [...norm.matchAll(ageRegex)];
+  // Supports "umur ayah 40 tahun, anak 10 tahun", "usia kakak 24 tahun, usia
+  // adik 6 tahun", and "Ibu berusia 40 tahun dan anaknya 10 tahun" (subject
+  // before berusia/berumur; possessive "-nya" is not part of the name).
+  const ageRegex = /(?:(?:umur|usia)\s+([a-zA-Z]+)|([a-zA-Z]+)\s+(?:berusia|berumur)|([a-zA-Z]+))\s*(?:sekarang|saat\s+ini)?\s*(?:adalah\s+)?(\d+)\s*tahun/g;
+  const cleanAgeName = (raw: string) => raw.replace(/nya$/i, "");
+  const matches = [...norm.matchAll(ageRegex)].filter(
+    (m) => !["berusia", "berumur", "umur", "usia", "tahun", "dan", "sekarang"].includes(cleanAgeName(m[1] || m[2] || m[3] || ""))
+  );
   if (matches.length >= 2) {
-    const p1 = matches[0][1] || matches[0][2];
-    const a1 = parseInt(matches[0][3], 10);
-    const p2 = matches[1][1] || matches[1][2];
-    const a2 = parseInt(matches[1][3], 10);
+    const p1 = cleanAgeName(matches[0][1] || matches[0][2] || matches[0][3]);
+    const a1 = parseInt(matches[0][4], 10);
+    const p2 = cleanAgeName(matches[1][1] || matches[1][2] || matches[1][3]);
+    const a2 = parseInt(matches[1][4], 10);
 
     // "menjadi" is optional: "...berapa tahun lagi usia ayah tepat dua kali usia anaknya?"
     const multMatch = norm.match(/(?:berapa\s+tahun\s+lagi(?:kah)?|kapan|dalam\s+berapa\s+tahun)\s+(?:umur|usia)?\s*[a-zA-Z]*\s*(?:akan\s+)?(?:menjadi\s*)?(?:tepat\s+)?([a-zA-Z0-9]+)\s+kali/);
