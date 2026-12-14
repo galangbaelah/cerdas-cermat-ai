@@ -3092,7 +3092,7 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
           [/\b(?:cina|tiongkok|nepal)\b/i, "Gunung Everest", "8.848 m"],
           [/\bindia\b/i, "Kangchenjunga", "8.586 m"],
           [/\bpakistan\b/i, "K2", "8.611 m"],
-          [/\bchile\b/i, "Ojos del Salado", "6.893 m"],
+          [/\b(?:chile|chili)\b/i, "Ojos del Salado", "6.893 m"],
           [/\bperu\b/i, "Gunung Huascaran", "6.768 m"],
           [/\bmeksiko\b/i, "Pico de Orizaba", "5.636 m"],
           [/\bkenya\b/i, "Gunung Kenya", "5.199 m"],
@@ -4613,6 +4613,49 @@ export function processDeepReasoningGraph(question: string, universalIR?: Univer
   const uncertaintyResult = detectUnknownOrInsufficientKnowledge(question);
   if (uncertaintyResult) {
     return uncertaintyResult;
+  }
+
+  // 1b. Known peak heights: never let an AI invent the elevation of a
+  // famous peak (live: Gunung Logan answered 5050 m, actual 5959 m).
+  if (/\b(?:berapa\s+(?:meter|mdpl)|tingginya|ketinggiannya|tinggi\s+(?:gunung|puncak))\b/i.test(question)) {
+    const PEAK_HEIGHTS: Array<[RegExp, string, number]> = [
+      [/\blogan\b/i, "Gunung Logan", 5959], [/\bkosciuszko\b/i, "Gunung Kosciuszko", 2228],
+      [/\bojos\s+del\s+salado\b/i, "Ojos del Salado", 6893], [/\baconcagua\b/i, "Gunung Aconcagua", 6961],
+      [/\beverest\b/i, "Gunung Everest", 8848], [/\bk2\b/i, "K2", 8611],
+      [/\bkilimanjaro\b/i, "Gunung Kilimanjaro", 5895], [/\bfuji\b/i, "Gunung Fuji", 3776],
+      [/\bdenali\b/i, "Gunung Denali", 6190], [/\belbrus\b/i, "Gunung Elbrus", 5642],
+      [/\bmont\s+blanc\b/i, "Mont Blanc", 4808], [/\bkinabalu\b/i, "Gunung Kinabalu", 4095],
+      [/\bpuncak\s+jaya\b|\bcarstensz\b/i, "Puncak Jaya", 4884], [/\bsemeru\b/i, "Gunung Semeru", 3676],
+      [/\bkerinci\b/i, "Gunung Kerinci", 3805], [/\brinjani\b/i, "Gunung Rinjani", 3726],
+      [/\bagung\b/i, "Gunung Agung", 3031], [/\blatimojong\b|\brantemario\b/i, "Gunung Latimojong", 3478],
+      [/\bapo\b/i, "Gunung Apo", 2954], [/\bhallasan\b/i, "Gunung Hallasan", 1947],
+      [/\bfansipan\b/i, "Gunung Fansipan", 3147], [/\bararat\b/i, "Gunung Ararat", 5137],
+      [/\bdamavand\b/i, "Gunung Damavand", 5609], [/\bhuascaran\b/i, "Gunung Huascaran", 6768],
+      [/\bpico\s+de\s+orizaba\b/i, "Pico de Orizaba", 5636], [/\bkenya\b/i, "Gunung Kenya", 5199],
+      [/\bcook\b|\baoraki\b/i, "Aoraki / Gunung Cook", 3724], [/\bneblina\b/i, "Pico da Neblina", 2995],
+      [/\bwilhelm\b/i, "Gunung Wilhelm", 4509], [/\btoubkal\b/i, "Gunung Toubkal", 4167],
+      [/\bteide\b/i, "Gunung Teide", 3718], [/\bzugspitze\b/i, "Zugspitze", 2962],
+      [/\bgrossglockner\b/i, "Grossglockner", 3798], [/\bben\s+nevis\b/i, "Ben Nevis", 1345],
+      [/\bkangchenjunga\b/i, "Kangchenjunga", 8586], [/\bhakabo\b|\bhkakabo\b/i, "Hkakabo Razi", 5881],
+      [/\binthanon\b/i, "Gunung Inthanon", 2565], [/\bcatherine\b/i, "Gunung Catherine", 2629],
+      [/\bras\s+dashen\b/i, "Ras Dashen", 4550], [/\bbinaiya\b/i, "Gunung Binaiya", 3027],
+      [/\bgamkonora\b/i, "Gunung Gamkonora", 1635], [/\bmutis\b/i, "Gunung Mutis", 2427],
+      [/\binerie\b/i, "Gunung Inerie", 2245], [/\bmaras\b/i, "Gunung Maras", 699],
+      [/\bbromo\b/i, "Gunung Bromo", 2329], [/\bmerapi\b/i, "Gunung Merapi", 2930],
+    ];
+    for (const [re, peak, height] of PEAK_HEIGHTS) {
+      if (re.test(question)) {
+        return {
+          answer: `${height} m`,
+          confidence: 1.0,
+          explanation: `Tinggi ${peak} adalah ${height} meter di atas permukaan laut.`,
+          category: "GEOGRAFI",
+          reasoningChain: [`Puncak dikenal: ${peak}`, `Ketinggian: ${height} m`],
+          hopCount: 1,
+          engine: "DEEP_GRAPH",
+        };
+      }
+    }
   }
 
   // 2. Comparison Queries (Attribute-aware comparisons: height, length, size, speed, age)

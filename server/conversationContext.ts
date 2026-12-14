@@ -170,7 +170,7 @@ export function inferEntityType(name: string): "PERSON" | "COUNTRY" | "CITY" | "
   ) {
     return "UNKNOWN";
   }
-  const countries = ["jerman", "indonesia", "amerika serikat", "jepang", "inggris", "prancis", "italia", "polandia", "spanyol", "belanda", "kanada", "australia", "rusia", "mesir", "india", "tanzania", "brazil", "brasil", "china", "tiongkok", "korea selatan", "afrika selatan", "peru", "kolombia", "maroko", "chili", "paraguay", "ekuador", "islandia", "yunani", "swiss", "vatikan"];
+  const countries = ["jerman", "indonesia", "amerika serikat", "jepang", "inggris", "prancis", "italia", "polandia", "spanyol", "belanda", "kanada", "australia", "rusia", "mesir", "india", "tanzania", "brazil", "brasil", "china", "tiongkok", "korea selatan", "afrika selatan", "peru", "kolombia", "maroko", "chili", "chile", "argentina", "meksiko", "turki", "vietnam", "thailand", "filipina", "malaysia", "singapura", "selandia baru", "norwegia", "swedia", "denmark", "finlandia", "portugal", "belgia", "austria", "hungaria", "ukraina", "iran", "irak", "pakistan", "bangladesh", "sri lanka", "nepal", "myanmar", "kamboja", "laos", "brunei", "kenya", "etiopia", "nigeria", "ghana", "tunisia", "aljazair", "libya", "sudan", "angola", "mozambik", "madagaskar", "venezuela", "bolivia", "uruguay", "kuba", "panama", "guatemala", "honduras", "nikaragua", "kosta rika", "jamaika", "haiti", "kuwait", "qatar", "oman", "yaman", "yordania", "lebanon", "suriah", "israel", "georgia", "armenia", "azerbaijan", "kazakhstan", "uzbekistan", "mongol", "korea utara", "taiwan", "hong kong", "paraguay", "ekuador", "islandia", "yunani", "swiss", "vatikan"];
   const cities = ["berlin", "jakarta", "tokyo", "london", "paris", "roma", "warsawa", "warsaw", "madrid", "amsterdam", "ottawa", "canberra", "moskow", "kairo", "new delhi", "pretoria", "cape town", "lima", "bogota", "rabat", "santiago", "asuncion", "quito", "reykjavik", "athena", "bern", "ulm", "salzburg", "palangka raya", "blitar", "kuwait city", "panama city", "mexico city", "tunis"];
   const orgs = ["singasari", "majapahit", "mataram", "sriwijaya", "tarumanegara", "pbb", "who", "unesco", "imf", "bpupki", "ppki"];
   // Continents/regions are multi-word capitalized like person names ("Amerika
@@ -572,13 +572,47 @@ export function resolveFollowUpQuery(
   const spatialMatch = /\b(?:di\s+sana|di\s+situ|negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|kota\s+tersebut|negara\s+itu|kota\s+itu|tempat\s+itu|tempat\s+tersebut)\b/i.test(lower);
   if (spatialMatch) {
     const historyTurns = ctx.history || [];
+    // Capital city -> its country, so a capital-answer chain anchors
+    // "negara itu" even when the country itself was never the answer.
+    const CAPITAL_COUNTRY: Record<string, string> = {
+      santiago: "Chili", ottawa: "Kanada", canberra: "Australia", tokyo: "Jepang",
+      jakarta: "Indonesia", london: "Inggris", paris: "Prancis", berlin: "Jerman",
+      roma: "Italia", madrid: "Spanyol", amsterdam: "Belanda", moskow: "Rusia",
+      kairo: "Mesir", lima: "Peru", bogota: "Kolombia", rabat: "Maroko",
+      asuncion: "Paraguay", quito: "Ekuador", reykjavik: "Islandia", athena: "Yunani",
+      bern: "Swiss", warsawa: "Polandia", stockholm: "Swedia", oslo: "Norwegia",
+      helsinki: "Finlandia", lisbon: "Portugal", wina: "Austria", budapest: "Hungaria",
+      kyiv: "Ukraina", teheran: "Iran", baghdad: "Irak", islamabad: "Pakistan",
+      dhaka: "Bangladesh", kathmandu: "Nepal", hanoi: "Vietnam", bangkok: "Thailand",
+      manila: "Filipina", "kuala lumpur": "Malaysia", singapura: "Singapura",
+      wellington: "Selandia Baru", ankara: "Turki", seoul: "Korea Selatan",
+      beijing: "Tiongkok", "new delhi": "India", nairobi: "Kenya", tunis: "Tunisia",
+      "buenos aires": "Argentina", "mexico city": "Meksiko", havana: "Kuba",
+      "kuwait city": "Kuwait", doha: "Qatar", muscat: "Oman", amman: "Yordania",
+      beirut: "Lebanon", damaskus: "Suriah", tbilisi: "Georgia", yerevan: "Armenia",
+      baku: "Azerbaijan", "ulaanbaatar": "Mongol", taipei: "Taiwan",
+    };
     const findInHistory = (type: "COUNTRY" | "CITY"): string => {
-      for (let i = historyTurns.length - 1; i >= 0; i--) {
-        const h = historyTurns[i];
-        if (h.entity && h.entity.type === type) return h.entity.name;
-        if (inferEntityType(h.answer || "") === type) return (h.answer || "").trim();
-        const inQuestion = resolveAllEntities(h.question || "").find((e) => e.type === type);
-        if (inQuestion) return inQuestion.name;
+      // Two passes: comparison questions ("lebih besar, Brasil atau
+      // Australia?") merely mention countries; they must not steal the
+      // follow-up anchor from the capital/country chain being discussed.
+      for (const skipComparison of [true, false]) {
+        for (let i = historyTurns.length - 1; i >= 0; i--) {
+          const h = historyTurns[i];
+          const hq = (h.question || "").toLowerCase();
+          const isComparison = /\b(?:lebih\s+(?:besar|kecil|luas|tinggi|panjang)|terbesar|terluas)\b/.test(hq) && /\batau\b/.test(hq);
+          if (skipComparison && isComparison) continue;
+          if (type === "COUNTRY") {
+            const capMatch = hq.match(/ibu\s*kota\s+(?:negara\s+)?([a-z][a-z\s]*?)(?:\?|$)/);
+            if (capMatch && inferEntityType(capMatch[1].trim()) === "COUNTRY") return capMatch[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
+            const ansCity = (h.answer || "").trim().toLowerCase();
+            if (CAPITAL_COUNTRY[ansCity]) return CAPITAL_COUNTRY[ansCity];
+          }
+          if (h.entity && h.entity.type === type) return h.entity.name;
+          if (inferEntityType(h.answer || "") === type) return (h.answer || "").trim();
+          const inQuestion = resolveAllEntities(h.question || "").find((e) => e.type === type);
+          if (inQuestion) return inQuestion.name;
+        }
       }
       return "";
     };
