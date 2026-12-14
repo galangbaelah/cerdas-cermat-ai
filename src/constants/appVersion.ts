@@ -5,13 +5,13 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.2.7';
+export const APP_VERSION_NUMBER = '1.2.8';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.2.7',
+    version: 'v1.2.8',
     date: '14 Desember 2026',
     title: 'Cakupan Lokal: Pola Tahan Variasi Redaksi & Negasi Keanggotaan',
     highlights: [

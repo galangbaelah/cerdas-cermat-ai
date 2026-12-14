@@ -3,7 +3,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import crypto from "crypto";
 import { solveLocalMath, solveDeterministicMath, isMathQuestion } from "./localMath";
 import { solveUnifiedKnowledge, isIntentCompatible } from "./knowledgeEngine";
-import { solveLocalGeneralKnowledge } from "./localGeneralKnowledge";
+import { solveLocalGeneralKnowledge, solveNegationMembership } from "./localGeneralKnowledge";
 import { routeQuestion, EngineType, isRiddleQuestion, isBooleanLiteral } from "./autoRouter";
 import { processGroqQuery, isGroqAvailable, areStrongGroqModelsRateLimited } from "./groqEngine";
 import { retrieveLocalContext } from "./localRAG";
@@ -1395,6 +1395,38 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     }
   }
 
+  // 2d.24 NEGATION/MEMBERSHIP MCQ (v1.2.8): inline option lists are not a
+  // lettered option structure and not math, so this solver was unreachable
+  // in the live pipeline (questions leaked to DeepSeek/Gemini routing).
+  // Its exactly-one-outlier gate is the confidence check; null escalates.
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    const negationHit = solveNegationMembership(cleanQuestion);
+    if (negationHit && negationHit.answer) {
+      const latencyMs = Date.now() - startTime;
+      const finalResult: EngineAnswerResult = {
+        answer: negationHit.answer,
+        category: negationHit.category || "PENGETAHUAN UMUM",
+        confidence: 100,
+        explanation: negationHit.explanation,
+        mode: selectedMode,
+        detectedType: "PILIHAN GANDA",
+        question: cleanQuestion,
+        latencyMs,
+        providerLatencyMs: latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-negation-membership",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "SOLVED_LOCALLY",
+        gapReason: "Diselesaikan via solver negasi-keanggotaan lokal (tepat satu outlier).",
+        parsedQuestion: parsedQuestion || undefined,
+      };
+      cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+      return finalResult;
+    }
+  }
+
   // 2d.25 EARLY DETERMINISTIC MATH FAST-PATH (1-3ms, skips heavy knowledge graph traversal)
   if (
     !image &&
@@ -1637,8 +1669,14 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         return finalResult;
       }
 
-      // 2e.2 0ms Local Math with Options
-      const localMathOptResult = earlyDetMathHit || (isMathQuestion(cleanQuestion) ? solveLocalMath(cleanQuestion) : null);
+      // 2e.2 0ms Local Math with Options. Negation/membership MCQ is NOT a
+      // math question, so isMathQuestion alone never reached its solver and
+      // those questions leaked to DeepSeek (live v1.2.7 evidence). The
+      // membership solver has its own exactly-one-outlier confidence gate.
+      const localMathOptResult =
+        earlyDetMathHit ||
+        solveNegationMembership(cleanQuestion) ||
+        (isMathQuestion(cleanQuestion) ? solveLocalMath(cleanQuestion) : null);
       if (localMathOptResult && isIntentCompatible(cleanQuestion, localMathOptResult.answer, localMathOptResult.category)) {
         const latencyMs = Date.now() - startTime;
         const confidence = localMathOptResult.confidence <= 1 ? Math.round(localMathOptResult.confidence * 100) : Math.round(localMathOptResult.confidence);
