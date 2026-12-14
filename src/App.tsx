@@ -39,6 +39,24 @@ const MINI_VARIANT_STORAGE_KEY = 'cerdas_cermat_mini_variant_v1';
 const DUEL_MODE_STORAGE_KEY = 'cerdas_cermat_duel_mode_v2';
 const CLIENT_REQUEST_TIMEOUT_MS = 15000;
 
+// One conversation session per browser tab, so follow-up context never mixes
+// across tabs/users on the server's shared "default" session.
+const TAB_SESSION_STORAGE_KEY = 'cerdas_cermat_tab_session_id';
+function getTabSessionId(): string {
+  try {
+    let id = sessionStorage.getItem(TAB_SESSION_STORAGE_KEY);
+    if (!id) {
+      id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `tab-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+      sessionStorage.setItem(TAB_SESSION_STORAGE_KEY, id);
+    }
+    return id;
+  } catch {
+    return 'default';
+  }
+}
+
 export default function App() {
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [question, setQuestion] = useState('');
@@ -238,13 +256,10 @@ export default function App() {
       trimmed.length >= 24 &&
       /(?:^|\n|\s)a[\.\:\)]\s+\S+/i.test(trimmed) &&
       /(?:^|\n|\s)[cd][\.\:\)]\s+\S+/i.test(trimmed);
-    const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
-    const isMultiWordDraft =
-      trimmed.length >= 16 &&
-      wordCount >= 3 &&
-      !/[,:;\-(]$/.test(trimmed);
-
-    if (!isCompleteQuestion && !isCompleteMcq && !isMultiWordDraft) {
+    // Only prefetch questions that look complete. Speculating on partial
+    // multi-word drafts fires paid backend calls for text the user may
+    // still edit or abandon.
+    if (!isCompleteQuestion && !isCompleteMcq) {
       return;
     }
 
@@ -253,7 +268,7 @@ export default function App() {
       return;
     }
 
-    const debounceMs = isCompleteQuestion || isCompleteMcq ? 160 : 280;
+    const debounceMs = 700;
 
     const timer = window.setTimeout(() => {
       if (isSubmittingRef.current) return;
@@ -265,7 +280,7 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({ question: trimmed, mode, autoVerify: autoVerifyDeepSeek }),
+        body: JSON.stringify({ question: trimmed, mode, autoVerify: autoVerifyDeepSeek, sessionId: getTabSessionId() }),
       })
         .then(async (res) => {
           const json = await res.json();
@@ -764,7 +779,7 @@ export default function App() {
             headers: { 'Content-Type': 'application/json' },
             cache: 'no-store',
             signal: controller.signal,
-            body: JSON.stringify({ question: queryToSubmit, mode }),
+            body: JSON.stringify({ question: queryToSubmit, mode, sessionId: getTabSessionId() }),
           });
           if (response.status === 401) return;
           responseOk = response.ok;
@@ -776,7 +791,7 @@ export default function App() {
             headers: { 'Content-Type': 'application/json' },
             cache: 'no-store',
             signal: controller.signal,
-            body: JSON.stringify({ question: queryToSubmit, mode }),
+            body: JSON.stringify({ question: queryToSubmit, mode, sessionId: getTabSessionId() }),
           });
           if (response.status === 401) return;
           responseOk = response.ok;
@@ -796,6 +811,7 @@ export default function App() {
               mode,
               image: activeImage || undefined,
               autoVerify: autoVerifyDeepSeek,
+              sessionId: getTabSessionId(),
             }),
           });
           if (response.status === 401) return;
@@ -1148,6 +1164,7 @@ export default function App() {
             mode,
             fastAnswer: fastAnswerSnapshot,
             verifyJobId: json.data.verifyJobId,
+            sessionId: getTabSessionId(),
           }),
         })
           .then((r) => (r.ok ? r.json() : null))

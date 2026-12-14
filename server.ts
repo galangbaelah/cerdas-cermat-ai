@@ -58,6 +58,7 @@ import {
   diagnoseRealWorldFailure,
   sanitizeDiagnosticText,
 } from "./server/errorFeedback";
+import { validateQueryInput, expensiveRateLimit, MAX_QUESTION_CHARS } from "./server/requestGuards";
 
 dotenv.config();
 
@@ -70,9 +71,15 @@ const PORT = 3000;
 // the PIN lockout. See parseTrustProxySetting in server/pinAuth.ts.
 app.set("trust proxy", parseTrustProxySetting());
 
-// Enable large JSON body limit for Base64 image uploads (up to 50MB)
-app.use(express.json({ limit: "50mb" }));
-app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+// Body limits split by route: image-bearing answer routes may carry base64
+// photos; everything else stays small so a huge JSON body cannot be used to
+// exhaust memory before auth/validation even runs.
+const IMAGE_ROUTE_RE = /^\/api\/cerdas-cermat\/(answer|stream|duel)$/;
+app.use((req, res, next) => {
+  const limit = IMAGE_ROUTE_RE.test(req.path) ? "15mb" : "256kb";
+  express.json({ limit })(req, res, next);
+});
+app.use(express.urlencoded({ extended: true, limit: "64kb" }));
 
 // Helper to parse base64 image data and mime type
 function parseImageData(rawImage: any): { mimeType: string; data: string } | null {
@@ -123,22 +130,10 @@ function getGenAI(): GoogleGenAI {
   return genAIClient;
 }
 
-// Health check endpoint (minimal safe public status)
+// Health check endpoint: public, so keep it to bare liveness only — no
+// configuration, provider, or model details.
 app.get("/api/health", (_req, res) => {
-  res.json({
-    status: "ok",
-    app: "CERDAS CERMAT AI",
-    pinConfigured: getPinAuthStatus().configured,
-    hasApiKey: !!process.env.GEMINI_API_KEY,
-    hasGroqKey: isGroqAvailable(),
-    hasTavilyKey: isTavilyAvailable(),
-    hasDeepSeekKey: isBangunWebAvailable(),
-    deepSeekModel: getBangunWebConfig().model,
-    primaryModel: PRIMARY_MODEL,
-    fallbackModels: FALLBACK_MODELS,
-    groqPrimaryModel: GROQ_PRIMARY_MODEL,
-    groqFallbackModels: GROQ_FALLBACK_MODELS,
-  });
+  res.json({ status: "ok", app: "CERDAS CERMAT AI" });
 });
 
 // Private Owner PIN Authentication Routes (public before unlock)
@@ -147,25 +142,48 @@ app.post("/api/auth/setup-pin", authRateLimit, handleSetupFirstPin);
 app.post("/api/auth/verify-pin", authRateLimit, handleVerifyPin);
 
 // Enforce server-side PIN session verification on all protected AI, benchmark, and balance routes
-app.use("/api/cerdas-cermat", requirePinAuth);
-app.use("/api/benchmark", requirePinAuth);
+app.use("/api/cerdas-cermat", requirePinAuth, expensiveRateLimit);
+app.use("/api/benchmark", requirePinAuth, expensiveRateLimit);
 app.use("/api/bangunweb", requirePinAuth);
+
+// Abort upstream AI work when the client disconnects mid-request, so a
+// closed tab / aborted prefetch stops burning provider tokens.
+function clientDisconnectSignal(req: any, res: any): AbortSignal {
+  const controller = new AbortController();
+  res.on("close", () => {
+    if (!res.writableEnded) controller.abort();
+  });
+  return controller.signal;
+}
+
+function rejectInvalid(res: any, error: string) {
+  return res.status(400).json({ success: false, errorType: "INVALID_REQUEST", error });
+}
+
+/** Gemini call with a real abort on timeout (not a Promise.race that keeps billing). */
+async function geminiWithTimeout(ai: any, params: any, timeoutMs: number): Promise<any> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await ai.models.generateContent({
+      ...params,
+      config: { ...(params.config || {}), abortSignal: controller.signal },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Answer endpoint for Cerdas Cermat AI (Multimodal: Text + Image or Image Only or Text Only)
 app.post("/api/cerdas-cermat/answer", async (req, res) => {
-  const {
-    question,
-    mode = "AUTO",
-    image,
-    simulateGroqError = false,
-    simulateApiFailure = false,
-    simulatedDate,
-    sessionId,
-    autoVerify = false,
-  } = req.body;
+  const { question, image, autoVerify = false } = req.body || {};
+  const parsedImageEarly = parseImageData(image);
+  const validated = validateQueryInput(req.body || {}, parsedImageEarly);
+  if (!validated.ok) return rejectInvalid(res, (validated as { error: string }).error);
+  const { mode, simulateGroqError, simulateApiFailure, simulatedDate, sessionId } = validated.value;
 
   const hasQuestion = typeof question === "string" && question.trim().length > 0;
-  const parsedImage = parseImageData(image);
+  const parsedImage = parsedImageEarly;
   const hasImage = !!parsedImage;
 
   if (!hasQuestion && !hasImage) {
@@ -179,14 +197,15 @@ app.post("/api/cerdas-cermat/answer", async (req, res) => {
   try {
     const result = await processCerdasCermatQuery({
       question: hasQuestion ? question.trim() : "",
-      mode: typeof mode === "string" ? mode : "AUTO",
+      mode,
       image: parsedImage,
-      simulateGroqError: Boolean(simulateGroqError),
-      simulateApiFailure: Boolean(simulateApiFailure),
-      simulatedDate: simulatedDate || undefined,
-      sessionId: sessionId || "default",
+      simulateGroqError,
+      simulateApiFailure,
+      simulatedDate,
+      sessionId,
       autoVerify: Boolean(autoVerify),
       getGenAI,
+      signal: clientDisconnectSignal(req, res),
     });
 
     const payloadData = {
@@ -232,19 +251,14 @@ app.post("/api/cerdas-cermat/answer", async (req, res) => {
 
 // Real-Time Streaming SSE Endpoint (streams `"answer"` tokens early from Groq / DeepSeek, then sends final verified payload)
 app.post("/api/cerdas-cermat/stream", async (req, res) => {
-  const {
-    question,
-    mode = "AUTO",
-    image,
-    simulateGroqError = false,
-    simulateApiFailure = false,
-    simulatedDate,
-    sessionId,
-    autoVerify = false,
-  } = req.body || {};
+  const { question, image, autoVerify = false } = req.body || {};
+  const parsedImageEarly = parseImageData(image);
+  const validated = validateQueryInput(req.body || {}, parsedImageEarly);
+  if (!validated.ok) return rejectInvalid(res, (validated as { error: string }).error);
+  const { mode, simulateGroqError, simulateApiFailure, simulatedDate, sessionId } = validated.value;
 
   const hasQuestion = typeof question === "string" && question.trim().length > 0;
-  const parsedImage = parseImageData(image);
+  const parsedImage = parsedImageEarly;
   const hasImage = !!parsedImage;
 
   if (!hasQuestion && !hasImage) {
@@ -279,13 +293,14 @@ app.post("/api/cerdas-cermat/stream", async (req, res) => {
     let lastStreamedAnswer = "";
     const result = await processCerdasCermatQuery({
       question: hasQuestion ? question.trim() : "",
-      mode: typeof mode === "string" ? mode : "AUTO",
+      mode,
       image: parsedImage,
-      simulateGroqError: Boolean(simulateGroqError),
-      simulateApiFailure: Boolean(simulateApiFailure),
-      simulatedDate: simulatedDate || undefined,
-      sessionId: sessionId || "default",
+      simulateGroqError,
+      simulateApiFailure,
+      simulatedDate,
+      sessionId,
       autoVerify: Boolean(autoVerify),
+      signal: clientDisconnectSignal(req, res),
       onPartialAnswer: (ev) => {
         if (closed) return;
         const cleanPartial = ev.answer.trim();
@@ -339,7 +354,10 @@ app.post("/api/cerdas-cermat/stream", async (req, res) => {
 // Silent Dual-Stage Background Auto-Verification (reuses parallel pre-fired DeepSeek job when available!)
 app.post("/api/cerdas-cermat/verify", async (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
-  const { question, mode = "AUTO", fastAnswer = "", verifyJobId } = req.body || {};
+  const { question, fastAnswer = "", verifyJobId } = req.body || {};
+  const validated = validateQueryInput(req.body || {}, null);
+  if (!validated.ok) return rejectInvalid(res, (validated as { error: string }).error);
+  const mode = validated.value.mode;
 
   if (typeof question !== "string" || question.trim().length === 0) {
     return res.status(400).json({ success: false, error: "Pertanyaan tidak boleh kosong." });
@@ -356,7 +374,7 @@ app.post("/api/cerdas-cermat/verify", async (req, res) => {
     ? await preFiredPromise
     : await queryBangunWebDeepSeek({
         question: cleanQuestion,
-        mode: typeof mode === "string" ? mode : "AUTO",
+        mode,
         timeoutMs: 7500,
         maxRetries: 0,
         promptVariant: "optimized",
@@ -435,7 +453,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
       const ai = getGenAI();
       for (const judgeModel of [PRIMARY_MODEL, ...FALLBACK_MODELS]) {
         try {
-          const judgeCall = ai.models.generateContent({
+          const judgeCall = geminiWithTimeout(ai, {
             model: judgeModel,
             contents: [judgePrompt],
             config: {
@@ -452,11 +470,8 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
                 required: ["winner", "bestAnswer", "reason"],
               },
             },
-          });
-          const timeoutPromise = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error("Judge timeout")), 2000)
-          );
-          const judgeRes = await Promise.race([judgeCall.catch(() => null), timeoutPromise]);
+          }, 2000);
+          const judgeRes = await judgeCall.catch(() => null);
           if (judgeRes?.text) {
             rawJudge = JSON.parse(judgeRes.text);
             judgeProvider = "GEMINI FLASH";
@@ -582,7 +597,7 @@ Kembalikan JSON valid: {"answer":"<jawaban singkat tepat>","explanation":"<penje
 
   for (const model of [PRIMARY_MODEL, ...FALLBACK_MODELS]) {
     try {
-      const call = ai.models.generateContent({
+      const call = geminiWithTimeout(ai, {
         model,
         contents: [prompt],
         config: {
@@ -600,11 +615,8 @@ Kembalikan JSON valid: {"answer":"<jawaban singkat tepat>","explanation":"<penje
             required: ["answer", "explanation", "category", "confidence"],
           },
         },
-      });
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("Gemini duel fallback timeout")), 3500)
-      );
-      const res = await Promise.race([call.catch(() => null), timeoutPromise]);
+      }, 3500);
+      const res = await call.catch(() => null);
       if (res?.text) {
         const parsed = JSON.parse(res.text);
         const ans = String(parsed?.answer || "").trim();
@@ -631,10 +643,13 @@ Kembalikan JSON valid: {"answer":"<jawaban singkat tepat>","explanation":"<penje
 app.post("/api/cerdas-cermat/duel", async (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
   const startTime = Date.now();
-  const { question, mode = "AUTO", image } = req.body || {};
+  const { question, image } = req.body || {};
+  const parsedImage = parseImageData(image);
+  const validated = validateQueryInput(req.body || {}, parsedImage);
+  if (!validated.ok) return rejectInvalid(res, (validated as { error: string }).error);
+  const mode = validated.value.mode;
 
   const hasQuestion = typeof question === "string" && question.trim().length > 0;
-  const parsedImage = parseImageData(image);
 
   if (!hasQuestion && !parsedImage) {
     return res.status(400).json({
@@ -649,9 +664,11 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
     try {
       const visionResult = await processCerdasCermatQuery({
         question: hasQuestion ? question.trim() : "",
-        mode: typeof mode === "string" ? mode : "AUTO",
+        mode,
         image: parsedImage,
+        sessionId: validated.value.sessionId,
         getGenAI,
+        signal: clientDisconnectSignal(req, res),
       });
       return res.json({
         success: true,
@@ -673,7 +690,7 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
   }
 
   const rawQuestion = question.trim();
-  const selectedMode = typeof mode === "string" ? mode : "AUTO";
+  const selectedMode = mode;
 
   // 1. Instant fast-typing / reverse-word challenge shortcut
   const challenge = detectChatChallenge(rawQuestion);
@@ -1139,7 +1156,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
       judgeTasks.push(
         (async () => {
           const ai = getGenAI();
-          const judgeCall = ai.models.generateContent({
+          const judgeCall = geminiWithTimeout(ai, {
             model: PRIMARY_MODEL,
             contents: [judgePrompt],
             config: {
@@ -1156,11 +1173,8 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
                 required: ["winner", "bestAnswer", "reason"],
               },
             },
-          });
-          const timeoutPromise = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error("Duel judge timeout")), 1800)
-          );
-          const judgeRes = await Promise.race([judgeCall, timeoutPromise]);
+          }, 1800);
+          const judgeRes = await judgeCall;
           if (!judgeRes?.text) throw new Error("Empty Gemini judge output");
           return { parsed: JSON.parse(judgeRes.text), provider: "GEMINI FLASH" };
         })()
@@ -1474,6 +1488,9 @@ app.post("/api/benchmark/deepseek", async (req, res) => {
   }
 
   const { question, timeoutMs } = req.body;
+  if (typeof question === "string" && question.length > MAX_QUESTION_CHARS) {
+    return res.status(400).json({ answer: "", success: false, error: "Pertanyaan terlalu panjang." });
+  }
   if (typeof question !== "string" || question.trim().length === 0) {
     return res.status(400).json({
       answer: "",
@@ -1525,7 +1542,10 @@ app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
     });
   }
 
-  const { question, mode = "AUTO", timeoutMs, image } = req.body;
+  const { question, timeoutMs, image } = req.body;
+  const validated = validateQueryInput(req.body || {}, null);
+  if (!validated.ok) return rejectInvalid(res, (validated as { error: string }).error);
+  const mode = validated.value.mode;
   if (image) {
     return res.status(400).json({
       success: false,
@@ -1545,7 +1565,7 @@ app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
   const cleanQuestion = question.trim();
   const parsedTimeout =
     typeof timeoutMs === "number" && Number.isFinite(timeoutMs) ? timeoutMs : 12000;
-  const requestedMode = typeof mode === "string" ? mode : "AUTO";
+  const requestedMode = mode;
   const isRiddleTarget =
     requestedMode.toUpperCase() === "TEBAK-TEBAKAN" || isRiddleQuestion(cleanQuestion);
 

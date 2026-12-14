@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "1.0.9",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -15,7 +15,8 @@
     "test:pin-auth": "tsx server/testPinAuthSecurity.ts",
     "test:benchmark-fix": "tsx server/testBenchmarkFix20261214.ts",
     "test:context-resolver": "tsx server/testContextResolver20261214.ts",
-    "test:cache-version": "tsx server/testCacheVersion20261214.ts"
+    "test:cache-version": "tsx server/testCacheVersion20261214.ts",
+    "test:audit-fix": "tsx server/testAuditFix20261214.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

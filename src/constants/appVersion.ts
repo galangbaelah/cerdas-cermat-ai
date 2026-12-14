@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.0.9';
+export const APP_VERSION_NUMBER = '1.1.0';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '6 Desember 2026';
+export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.1.0',
+    date: '14 Desember 2026',
+    title: 'Audit Keamanan, Hemat Token & Keandalan',
+    highlights: [
+      'Secret hanya dibaca dari environment proses sendiri; prefetch saat mengetik kini hanya untuk soal lengkap agar tidak boros token.',
+      'Rate limit endpoint AI, batas ukuran body/gambar, validasi mode dan panjang pertanyaan, serta flag simulasi dimatikan di production.',
+      'Timeout Gemini kini benar-benar membatalkan panggilan, sesi per tab agar konteks tidak tercampur, dan kunci cache gambar meng-hash gambar penuh.',
+    ],
+  },
   {
     version: 'v1.0.9',
     date: '6 Desember 2026',
