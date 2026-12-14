@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.2.5';
+export const APP_VERSION_NUMBER = '1.2.6';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.2.6',
+    date: '14 Desember 2026',
+    title: 'Validator Puncak per Pulau, Jangkar Negara & Tinggi Puncak',
+    highlights: [
+      'Validator puncak kini menghormati lingkup pulau: gunung tertinggi Pulau Kalimantan (Kinabalu, di sisi Malaysia) tidak lagi ditolak sebagai salah negara.',
+      'Jangkar follow-up "negara itu" mengikuti rantai ibu kota yang sedang dibahas dan tidak lagi dicuri sebutan negara di soal perbandingan sebelumnya; ejaan Chili/Chile sama-sama dikenali.',
+      'Tinggi puncak terkenal dijawab bank lokal, tidak lagi dikarang AI.',
+    ],
+  },
   {
     version: 'v1.2.5',
     date: '14 Desember 2026',

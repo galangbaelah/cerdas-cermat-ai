@@ -411,8 +411,28 @@ export function validateAndTransformAnswer(
       "semeru": ["indonesia"],
       "kerinci": ["indonesia"],
     };
+    // Island scope beats country scope: the highest peak of an island
+    // shared by several countries may sit in another country (Kinabalu
+    // on Kalimantan is in Malaysia). Validate against the island then.
+    const PEAK_ISLANDS: Record<string, string[]> = {
+      "kinabalu": ["kalimantan", "borneo"],
+      "puncak jaya": ["papua"],
+      "semeru": ["jawa"],
+      "kerinci": ["sumatera", "sumatra"],
+      "agung": ["bali"],
+      "rinjani": ["lombok"],
+      "latimojong": ["sulawesi"],
+      "rantemario": ["sulawesi"],
+      "binaiya": ["seram"],
+      "gamkonora": ["halmahera"],
+      "maras": ["bangka"],
+      "mutis": ["timor"],
+      "inerie": ["flores"],
+    };
     for (const [peak, countries] of Object.entries(PEAK_COUNTRIES)) {
       if (ansClean.includes(peak)) {
+        const islands = PEAK_ISLANDS[peak] || [];
+        if (islands.some((i) => qClean.includes(i))) continue;
         const mentioned = countries.some((c) => qClean.includes(c));
         const asksWorld = /\b(?:dunia|bumi|planet)\b/i.test(qClean);
         const asksCountry = /\bdi\s+(?:negara\s+)?[a-z]/.test(qClean) && !asksWorld;
