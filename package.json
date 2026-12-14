@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -17,7 +17,8 @@
     "test:context-resolver": "tsx server/testContextResolver20261214.ts",
     "test:cache-version": "tsx server/testCacheVersion20261214.ts",
     "test:audit-fix": "tsx server/testAuditFix20261214.ts",
-    "test:engine-boost": "tsx server/testEngineBoost20261214.ts"
+    "test:engine-boost": "tsx server/testEngineBoost20261214.ts",
+    "test:hard-benchmark-fix": "tsx server/testHardBenchmarkFix20261214.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

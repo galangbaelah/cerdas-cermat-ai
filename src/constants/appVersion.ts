@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.2.0';
+export const APP_VERSION_NUMBER = '1.2.1';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.2.1',
+    date: '14 Desember 2026',
+    title: 'Perbaikan Konteks Follow-Up & Matematika Kata Lokal',
+    highlights: [
+      'Rantai follow-up kini sadar tipe anchor: "kota itu" merujuk kota terakhir (Tokyo), "negara tersebut" negara yang dibahas (Jepang), "gunung itu" gunung terakhir (Fuji); soal mandiri seperti mata uang negara Taj Mahal tidak lagi ditolak context guard.',
+      'Solver lokal baru: diskon persen harga, jarak = kecepatan x waktu, keliling/luas persegi panjang, pekerja berbanding terbalik (termasuk angka kata), dan bilangan berurutan; parsing daftar bilangan ", dan" tidak lagi menghilangkan angka terakhir.',
+      'Soal budaya yang menanyakan suku kini dijawab sukunya (Tari Saman -> Suku Gayo), dan banner miskonsepsi hanya muncul bila topiknya benar-benar terkait soal.',
+    ],
+  },
   {
     version: 'v1.2.0',
     date: '14 Desember 2026',

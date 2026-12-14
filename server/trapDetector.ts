@@ -16,7 +16,14 @@ export function detectTrapQuestion(question: string): TrapCheckResult {
     return { isTrap: false };
   }
 
-  const q = question.toLowerCase().trim();
+  // Strip resolver context annotations ("(Negara/Tempat: Amerika Serikat)",
+  // "(Tokoh: ...)", "(Konteks: ...)") — entities mentioned only as prior-turn
+  // context must not trigger a misconception banner for an unrelated
+  // question (e.g. capital of NTT showing the US-capital banner).
+  const q = question
+    .replace(/\s*\((?:negara\/tempat|tokoh|konteks(?:\s+penemuan)?|objek)\s*:[^)]*\)/gi, "")
+    .toLowerCase()
+    .trim();
 
   // 1. Jebakan Musa & Bahtera
   if ((q.includes('musa') || q.includes('nabi musa')) && (q.includes('bahtera') || q.includes('hewan') || q.includes('kapal'))) {
@@ -142,7 +149,7 @@ export function detectTrapQuestion(question: string): TrapCheckResult {
 
   // 6. Jebakan Ibu Kota Dunia (Sering Salah Tebak)
   const isComparisonQuery = /\b(?:lebih\s+besar|lebih\s+kecil|lebih\s+luas|lebih\s+sempit|mana\s+(?:yang\s+)?lebih|dibandingkan|luas\s+wilayah)\b/i.test(q);
-  const hasCapitalAlreadySpecified = /\bibu\s*kota(?:nya)?\s+[a-z]{3,}\b/i.test(q);
+  const hasCapitalAlreadySpecified = /\bibu\s*kota(?:nya)?\s+(?:canberra|brasilia|ankara|ottawa|bern|washington|astana|sydney|melbourne|istanbul|toronto|zurich|jenewa|rio)\b/i.test(q);
   if (
     (q.includes('ibu kota') || q.includes('ibukota')) &&
     !isComparisonQuery &&

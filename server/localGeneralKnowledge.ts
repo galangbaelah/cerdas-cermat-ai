@@ -3047,7 +3047,19 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     const keyRe = key === "panjang"
       ? /\brumah\s+(?:adat\s+)?panjang\b/i
       : new RegExp(`(?:^|[^a-z0-9])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
-    if (keyRe.test(clean) && (clean.includes("rumah") || clean.includes("adat") || clean.includes("berasal") || clean.includes("daerah"))) {
+    if (keyRe.test(clean) && (clean.includes("rumah") || clean.includes("adat") || clean.includes("berasal") || clean.includes("daerah") || /\bsuku\b/.test(clean))) {
+      if (/\bsuku\b/.test(clean)) {
+        const suku = extractSukuFromDaerah(val.daerah);
+        if (!suku) continue;
+        return {
+          answer: suku,
+          category: "PENGETAHUAN UMUM",
+          confidence: 1,
+          explanation: `${val.rumah} adalah rumah adat khas ${suku} dari daerah ${val.daerah}.`,
+          engine: "LOCAL",
+          latencyMs: 0,
+        };
+      }
       return {
         answer: val.daerah,
         category: "PENGETAHUAN UMUM",
@@ -3098,7 +3110,19 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
   for (const [key, val] of Object.entries(SENJATA_TRADISIONAL)) {
     if (clean.includes("mirip " + key) || clean.includes("seperti " + key)) continue;
     const keyRe = new RegExp(`(?:^|[^a-z0-9])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
-    if (keyRe.test(clean) && (clean.includes("berasal") || clean.includes("daerah") || clean.includes("provinsi") || clean.includes("dari mana"))) {
+    if (keyRe.test(clean) && (clean.includes("berasal") || clean.includes("daerah") || clean.includes("provinsi") || clean.includes("dari mana") || /\bsuku\b/.test(clean))) {
+      if (/\bsuku\b/.test(clean)) {
+        const suku = extractSukuFromDaerah(val.daerah);
+        if (!suku) continue;
+        return {
+          answer: suku,
+          category: "PENGETAHUAN UMUM",
+          confidence: 1,
+          explanation: `${val.senjata} adalah senjata tradisional khas ${suku} dari ${val.daerah}.`,
+          engine: "LOCAL",
+          latencyMs: 0,
+        };
+      }
       return {
         answer: val.daerah,
         category: "PENGETAHUAN UMUM",
@@ -3115,6 +3139,18 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
   for (const [key, val] of Object.entries(TARIAN_TRADISIONAL)) {
     const keyRe = new RegExp(`(?:^|[^a-z0-9])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
     if (keyRe.test(clean) && (clean.includes("tari") || clean.includes("tarian") || clean.includes("berasal"))) {
+      if (/\bsuku\b/.test(clean)) {
+        const suku = extractSukuFromDaerah(val.daerah);
+        if (!suku) continue;
+        return {
+          answer: suku,
+          category: "PENGETAHUAN UMUM",
+          confidence: 1,
+          explanation: `${val.tarian} adalah tarian tradisional khas ${suku} dari ${val.daerah}.`,
+          engine: "LOCAL",
+          latencyMs: 0,
+        };
+      }
       return {
         answer: val.daerah,
         category: "PENGETAHUAN UMUM",
@@ -5541,6 +5577,22 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
  * Validated Entry Point for Local General Knowledge
  * Enforces Entity-Type Validation & Contextual Disambiguation before returning.
  */
+
+// "berasal dari suku apa" asks for the ethnic group, not the region:
+// extract "Suku Gayo" from "Aceh (Suku Gayo)", "Suku Minangkabau" from
+// "Sumatera Barat (Minangkabau)"; null when the suku is not recorded so the
+// question escalates instead of answering the province.
+function extractSukuFromDaerah(daerah: string): string | null {
+  const paren = daerah.match(/\(([^)]+)\)/)?.[1]?.trim() || "";
+  const explicit = paren.match(/^suku\s+(.+)$/i)?.[1]?.trim();
+  if (explicit) return `Suku ${explicit.replace(/\s+gunung\s+.*$/i, "").trim()}`;
+  const known = ["Gayo","Minangkabau","Sunda","Batak","Dayak","Bugis","Makassar","Dani","Tengger","Toraja","Betawi","Madura","Sasak","Minahasa","Baduy","Asmat","Banjar","Melayu"];
+  for (const suku of known) {
+    if (new RegExp(`\\b${suku}\\b`, "i").test(paren)) return `Suku ${suku}`;
+  }
+  return null;
+}
+
 export function solveLocalGeneralKnowledge(text: string, options?: Record<string, string>): MathResult | null {
   if (!text || typeof text !== "string") return null;
   const rawResult = solveLocalGeneralKnowledgeInternal(text, options);

@@ -1903,12 +1903,52 @@ export function solveMusicQuery(norm: string, rawQuestion: string, options: Reco
  * "Rumah Gadang adalah rumah adat dari?" -> Sumatera Barat (Minangkabau)
  * "Senjata tradisional Jawa Barat?" -> Kujang
  */
+const KNOWN_SUKU = [
+  "Gayo", "Minangkabau", "Sunda", "Batak", "Dayak", "Bugis", "Makassar", "Dani",
+  "Tengger", "Toraja", "Betawi", "Madura", "Bali", "Jawa", "Aceh", "Melayu",
+  "Banjar", "Sasak", "Minahasa", "Gorontalo", "Banten", "Baduy", "Asmat",
+  "Dani", "Lani", "Mee", "Amungme", "Korowai", "Dayak", "Iban", "Kenyah",
+  "Ngaju", "Maanyan", "Kutai", "Pasir", "Tidung", "Bulungan", "Berau",
+];
+
+/** Extract the ethnic group ("Suku Gayo") from a culture region/description. */
+export function extractCultureSuku(region: string, description = ""): string | null {
+  const paren = region.match(/\(([^)]+)\)/)?.[1]?.trim() || "";
+  const parenSuku = paren.match(/^suku\s+(.+)$/i)?.[1]?.trim();
+  if (parenSuku) return `Suku ${parenSuku.replace(/\s+gunung\s+.*$/i, "").trim()}`;
+  for (const suku of KNOWN_SUKU) {
+    const re = new RegExp(`\\b${suku}\\b`, "i");
+    if (re.test(paren)) return `Suku ${suku}`;
+  }
+  const descSuku = description.match(/\bsuku\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/)?.[1]?.trim();
+  if (descSuku && KNOWN_SUKU.some((s) => s.toLowerCase() === descSuku.toLowerCase())) {
+    return `Suku ${descSuku}`;
+  }
+  return null;
+}
+
 export function solveCultureQuery(norm: string, rawQuestion: string, options: Record<string, string> = {}): KnowledgeQueryResult | null {
   for (const item of CULTURE_DB) {
     const itemNames = [item.name.toLowerCase(), ...(item.aliases || []).map((a) => a.toLowerCase())];
     const matchItem = itemNames.some((n) => norm.includes(n));
 
     if (matchItem) {
+      // Target-aware: "berasal dari suku apa" asks for the ethnic group, not
+      // the province/region. Answer the suku when known; otherwise escalate
+      // (return null via fallthrough) instead of answering the region.
+      if (/\bsuku\b/.test(norm)) {
+        const suku = extractCultureSuku(item.region, item.description);
+        if (suku) {
+          return {
+            answer: suku,
+            category: "BUDAYA",
+            confidence: 0.98,
+            explanation: `${item.name} adalah ${item.type} tradisional ${suku} dari ${item.region}. ${item.description}`,
+            matchedVia: "culture_item_suku",
+          };
+        }
+        continue;
+      }
       if (
         norm.includes("berasal") ||
         norm.includes("asal") ||
