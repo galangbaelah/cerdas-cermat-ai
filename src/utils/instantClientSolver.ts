@@ -53,7 +53,7 @@ const TEMPORAL_SENSITIVE_REGEX =
 // conversation, so a cached answer is another entity's answer (live
 // 2026-12-14: Fuji 3776 m served for Kosciuszko follow-up).
 const CONTEXT_DEPENDENT_REGEX =
-  /\b(?:gunung|kota|negara|sungai|danau|pulau|planet|bangunan|gedung|jembatan|istana|kerajaan|film|buku|lagu|tempat|wilayah|provinsi|tokoh|presiden|raja|kaisar)\s+(?:itu|tersebut|tadi)\b|\b(?:dia|ia|beliau|di\s+sana|di\s+situ)\b|\b(?:ketinggiannya|tingginya|panjangnya|luasnya|penduduknya|ibukotanya|ibu\s*kotanya|presidennya|mata\s*uangnya|bahasanya|namanya)\b/i;
+  /\b(?:gunung|puncak|kota|negara|sungai|danau|pulau|planet|bangunan|gedung|jembatan|istana|kerajaan|film|buku|lagu|tempat|wilayah|provinsi|tokoh|presiden|raja|kaisar|benua|samudra|laut|lembah|gurun|hutan|hewan|orang|anak|ayah|ibu|suami|istri|pelatih|kapten)\s+(?:itu|tersebut|tadi)\b|\b(?:dia|ia|beliau|di\s+sana|di\s+situ)\b|\b(?:ketinggiannya|tingginya|panjangnya|luasnya|penduduknya|ibukotanya|ibu\s*kotanya|presidennya|mata\s*uangnya|bahasanya|namanya|letaknya|asalnya)\b|\bketinggian\s+(?:gunung|puncak)\s+(?:itu|tersebut)\b/i;
 
 export function isContextDependentQuestion(question: string): boolean {
   return CONTEXT_DEPENDENT_REGEX.test(question || '');

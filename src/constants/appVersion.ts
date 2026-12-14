@@ -5,20 +5,19 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.2.9';
+export const APP_VERSION_NUMBER = '1.3.0';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.2.9',
+    version: 'v1.3.0',
     date: '14 Desember 2026',
-    title: 'Alias Negara, Graf Multi-Hop & Bank Faktual Umum',
+    title: 'Jangkar Rantai Ibu Kota, Cache Sadar Konteks & Bank Geografi',
     highlights: [
-      'Negasi keanggotaan negara kini mengenali alias Indonesia/Inggris (Etiopia/Ethiopia, Chili/Chile) dan redaksi adjektival "negara Afrika"; opsi tak dikenal atau ambigu tetap eskalasi.',
-      'Graf multi-hop diperluas: ibu kota Lisboa dan negara Amerika Selatan/Afrika lain terhubung ke bahasa/mata uang/benua, landmark seperti Opera Sydney dan Menara Petronas dikenali.',
-      'Tinggi puncak menerima redaksi "berapa ketinggian ... dalam meter" dan bank puncak tertinggi per negara diperluas.',
-      'Pola organ tubuh, zat hijau daun, dan budaya (wayang/angklung) dijawab lokal; segitiga dengan satuan "sentimeter persegi" tidak lagi tertukar bangun persegi.',
+      'Jangkar "negara itu" mengikuti rantai ibu kota secara mutlak; sebutan negara di soal perbandingan tidak lagi mencemari follow-up, dan giliran klien yang masih baru tidak tertinggal di posisi lama.',
+      'Cache browser tidak lagi menyajikan jawaban follow-up "puncak itu" lintas konteks; pertanyaan bergantung konteks selalu diselesaikan ulang.',
+      'Bank lokal ditambah sungai terpanjang per pulau/negara, danau terbesar per benua, gunung tertinggi per provinsi/kepulauan Indonesia, dan danau ke provinsi; lingkup tak dikenal tetap eskalasi.',
     ],
   },
   {

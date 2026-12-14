@@ -4290,6 +4290,65 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     }
   }
 
+
+  // Gunung tertinggi per provinsi/kepulauan Indonesia (bank umum):
+  if ((clean.includes("gunung") || clean.includes("puncak")) && !hasSuperlativeOrdinal &&
+      (clean.includes("tertinggi") || clean.includes("paling tinggi")) &&
+      !/\b(?:kedua|ketiga|berapi|aktif|selain|setelah)\b/i.test(clean)) {
+    const provincePeaks: Array<[RegExp, string, string]> = [
+      [/\bmaluku utara\b/i, "Gunung Gamkonora", "Gunung tertinggi di Maluku Utara adalah Gunung Gamkonora di Pulau Halmahera (1.635 mdpl)."],
+      [/\bmaluku\b/i, "Gunung Binaiya", "Gunung tertinggi di Maluku adalah Gunung Binaiya di Pulau Seram (3.027 mdpl)."],
+      [/\baceh\b/i, "Gunung Leuser", "Gunung tertinggi di Aceh adalah Gunung Leuser (3.445 mdpl)."],
+      [/\bsumatera utara\b|\bsumatra utara\b/i, "Gunung Sinabung", "Gunung tertinggi di Sumatera Utara adalah Gunung Sinabung (2.460 mdpl)."],
+      [/\bsumatera barat\b|\bsumatra barat\b|\bjambi\b/i, "Gunung Kerinci", "Gunung tertinggi di Sumatera Barat/Jambi adalah Gunung Kerinci (3.805 mdpl)."],
+      [/\bbengkulu\b/i, "Gunung Patah", "Gunung tertinggi di Bengkulu adalah Gunung Patah (2.852 mdpl)."],
+      [/\bsumatera selatan\b|\bsumatra selatan\b/i, "Gunung Dempo", "Gunung tertinggi di Sumatera Selatan adalah Gunung Dempo (3.159 mdpl)."],
+      [/\blampung\b/i, "Gunung Pesagi", "Gunung tertinggi di Lampung adalah Gunung Pesagi (2.262 mdpl)."],
+      [/\bbanten\b/i, "Gunung Karang", "Gunung tertinggi di Banten adalah Gunung Karang (1.778 mdpl)."],
+      [/\bjawa barat\b/i, "Gunung Ciremai", "Gunung tertinggi di Jawa Barat adalah Gunung Ciremai (3.078 mdpl)."],
+      [/\bjawa tengah\b/i, "Gunung Slamet", "Gunung tertinggi di Jawa Tengah adalah Gunung Slamet (3.428 mdpl)."],
+      [/\byogyakarta\b|\bdiy\b/i, "Gunung Merapi", "Gunung tertinggi di Daerah Istimewa Yogyakarta adalah Gunung Merapi (2.930 mdpl)."],
+      [/\bjawa timur\b/i, "Gunung Semeru", "Gunung tertinggi di Jawa Timur adalah Gunung Semeru (3.676 mdpl)."],
+      [/\bbali\b/i, "Gunung Agung", "Gunung tertinggi di Bali adalah Gunung Agung (3.031 mdpl)."],
+      [/\bnusa tenggara barat\b|\bntb\b|\blombok\b/i, "Gunung Rinjani", "Gunung tertinggi di Nusa Tenggara Barat adalah Gunung Rinjani di Lombok (3.726 mdpl)."],
+      [/\bnusa tenggara timur\b|\bntt\b/i, "Gunung Mutis", "Gunung tertinggi di Nusa Tenggara Timur adalah Gunung Mutis di Timor (2.427 mdpl)."],
+      [/\bkalimantan barat\b/i, "Gunung Niut", "Gunung tertinggi di Kalimantan Barat adalah Gunung Niut (1.701 mdpl)."],
+      [/\bkalimantan tengah\b/i, "Bukit Raya", "Puncak tertinggi di Kalimantan Tengah adalah Bukit Raya (2.278 mdpl)."],
+      [/\bkalimantan selatan\b/i, "Gunung Halau-halau", "Gunung tertinggi di Kalimantan Selatan adalah Gunung Halau-halau (1.901 mdpl)."],
+      [/\bsulawesi utara\b/i, "Gunung Klabat", "Gunung tertinggi di Sulawesi Utara adalah Gunung Klabat (1.995 mdpl)."],
+      [/\bsulawesi barat\b/i, "Gunung Gandang Dewata", "Gunung tertinggi di Sulawesi Barat adalah Gunung Gandang Dewata (3.037 mdpl)."],
+      [/\bsulawesi selatan\b/i, "Gunung Latimojong", "Gunung tertinggi di Sulawesi Selatan adalah Gunung Latimojong (3.478 mdpl)."],
+      [/\bpapua barat\b/i, "Gunung Arfak", "Gunung tertinggi di Papua Barat adalah Gunung Arfak (2.955 mdpl)."],
+      [/\bpapua\b/i, "Puncak Jaya", "Gunung tertinggi di Papua adalah Puncak Jaya (4.884 mdpl)."],
+    ];
+    for (const [re, answer, explanation] of provincePeaks) {
+      if (re.test(clean)) return formatOptionAnswer(answer, explanation, "GEOGRAFI", options);
+    }
+  }
+
+  // Danau -> provinsi (bank umum):
+  if (clean.includes("danau") && /\bprovinsi\b/i.test(clean) &&
+      !/\b(?:terbesar|terluas|terdalam|paling)\b/i.test(clean)) {
+    const lakeProvince: Array<[RegExp, string]> = [
+      [/\bdanau toba\b/i, "Sumatera Utara"], [/\bdanau singkarak\b/i, "Sumatera Barat"],
+      [/\bdanau maninjau\b/i, "Sumatera Barat"], [/\bdanau kerinci\b/i, "Jambi"],
+      [/\bdanau ranau\b/i, "Sumatera Selatan dan Lampung"], [/\bdanau laut tawar\b/i, "Aceh"],
+      [/\bdanau di(?:atas|bawah)\b/i, "Sumatera Barat"], [/\bdanau towuti\b/i, "Sulawesi Selatan"],
+      [/\bdanau tempe\b/i, "Sulawesi Selatan"], [/\bdanau matano\b/i, "Sulawesi Selatan"],
+      [/\bdanau poso\b/i, "Sulawesi Tengah"], [/\bdanau limboto\b/i, "Gorontalo"],
+      [/\bdanau sentani\b/i, "Papua"], [/\bdanau batur\b/i, "Bali"],
+      [/\bdanau segara anak\b/i, "Nusa Tenggara Barat"], [/\bdanau kelimutu\b/i, "Nusa Tenggara Timur"],
+      [/\brawa pening\b/i, "Jawa Tengah"], [/\bdanau jatiluhur\b/i, "Jawa Barat"],
+      [/\bdanau cirata\b/i, "Jawa Barat"], [/\bdanau saguling\b/i, "Jawa Barat"],
+      [/\bdanau sarangan\b/i, "Jawa Timur"],
+    ];
+    for (const [re, province] of lakeProvince) {
+      if (re.test(clean)) {
+        return formatOptionAnswer(province, `Danau tersebut terletak di Provinsi ${province}.`, "GEOGRAFI", options);
+      }
+    }
+  }
+
   // Danau terbesar / terdalam:
   const hasOtherLakeRegion = /\b(?:afrika|amerika|eropa|australia|asia(?!\s+tenggara)|rusia|kanada|jawa|kalimantan|sulawesi|papua)\b/i.test(clean);
   if (clean.includes("danau") && !hasSuperlativeOrdinal) {
@@ -4329,6 +4388,18 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
           "GEOGRAFI",
           options
         );
+      }
+      const continentLakes: Array<[RegExp, string, string]> = [
+        [/\bafrika\b/i, "Danau Victoria", "Danau terbesar di Benua Afrika adalah Danau Victoria."],
+        [/\bamerika utara\b/i, "Danau Superior", "Danau terbesar di Amerika Utara adalah Danau Superior."],
+        [/\bamerika selatan\b/i, "Danau Titicaca", "Danau terbesar di Amerika Selatan adalah Danau Titicaca (danau air tawar tertinggi yang dapat dilayari)."],
+        [/\beropa\b/i, "Danau Ladoga", "Danau terbesar yang sepenuhnya berada di Benua Eropa adalah Danau Ladoga di Rusia."],
+        [/\baustralia\b|\boseania\b/i, "Danau Eyre", "Danau terbesar di Australia adalah Danau Eyre (Kati Thanda)."],
+        [/\bantartika\b/i, "Danau Vostok", "Danau terbesar di Antartika adalah Danau Vostok, danau subglasial di bawah lapisan es."],
+        [/\basia\b(?!\s+tenggara)/i, "Laut Kaspia", "Danau terbesar di kawasan Asia adalah Laut Kaspia, danau tertutup terluas di dunia."],
+      ];
+      for (const [re, answer, explanation] of continentLakes) {
+        if (re.test(clean)) return formatOptionAnswer(answer, explanation, "GEOGRAFI", options);
       }
       if (!hasOtherLakeRegion) {
         return formatOptionAnswer(
@@ -4374,6 +4445,32 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
 
   // Sungai terpanjang:
   if (clean.includes("sungai") && !hasSuperlativeOrdinal && (clean.includes("terpanjang") || clean.includes("paling panjang"))) {
+    const riverScopes: Array<[RegExp, string, string]> = [
+      [/\b(?:pulau\s+)?(?:sumatera|sumatra)\b(?!\s+(?:utara|selatan|barat))/i, "Sungai Musi", "Sungai terpanjang di Pulau Sumatra adalah Sungai Musi (~750 km) di Sumatera Selatan."],
+      [/\b(?:pulau\s+)?sulawesi\b(?!\s+(?:utara|selatan|tengah|barat|tenggara))/i, "Sungai Saddang", "Sungai terpanjang di Pulau Sulawesi adalah Sungai Saddang (~150 km)."],
+      [/\b(?:pulau\s+)?papua\b/i, "Sungai Mamberamo", "Sungai terpanjang di Pulau Papua adalah Sungai Mamberamo (~670 km)."],
+      [/\b(?:pulau\s+)?bali\b/i, "Sungai Ayung", "Sungai terpanjang di Pulau Bali adalah Sungai Ayung (~62 km)."],
+      [/\bmalaysia\b/i, "Sungai Rajang", "Sungai terpanjang di Malaysia adalah Sungai Rajang di Sarawak (~563 km)."],
+      [/\bfilipina\b/i, "Sungai Cagayan", "Sungai terpanjang di Filipina adalah Sungai Cagayan (~505 km)."],
+      [/\bmyanmar\b/i, "Sungai Irrawaddy", "Sungai terpanjang di Myanmar adalah Sungai Irrawaddy (~2.170 km)."],
+      [/\bvietnam\b|\bkamboja\b/i, "Sungai Mekong", "Sungai terpanjang yang mengalir di Vietnam/Kamboja adalah Sungai Mekong."],
+      [/\bjepang\b/i, "Sungai Shinano", "Sungai terpanjang di Jepang adalah Sungai Shinano (~367 km)."],
+      [/\bkorea selatan\b/i, "Sungai Nakdong", "Sungai terpanjang di Korea Selatan adalah Sungai Nakdong (~510 km)."],
+      [/\bindia\b/i, "Sungai Gangga", "Sungai terpanjang di India adalah Sungai Gangga (~2.525 km)."],
+      [/\btiongkok\b|\bcina\b/i, "Sungai Yangtze", "Sungai terpanjang di Tiongkok adalah Sungai Yangtze (~6.300 km)."],
+      [/\bkanada\b/i, "Sungai Mackenzie", "Sungai terpanjang di Kanada adalah Sungai Mackenzie (~4.241 km termasuk anak sungainya)."],
+      [/\bbrasil\b|\bbrazil\b/i, "Sungai Amazon", "Sungai terpanjang di Brasil adalah Sungai Amazon."],
+      [/\bmesir\b/i, "Sungai Nil", "Sungai terpanjang di Mesir adalah Sungai Nil."],
+      [/\bprancis\b|\bperancis\b/i, "Sungai Loire", "Sungai terpanjang di Prancis adalah Sungai Loire (~1.006 km)."],
+      [/\bspanyol\b/i, "Sungai Tajo", "Sungai terpanjang di Spanyol adalah Sungai Tajo (~1.007 km)."],
+      [/\bitalia\b/i, "Sungai Po", "Sungai terpanjang di Italia adalah Sungai Po (~652 km)."],
+      [/\binggris\b/i, "Sungai Severn", "Sungai terpanjang di Inggris adalah Sungai Severn (~354 km)."],
+      [/\bturki\b/i, "Sungai Kizilirmak", "Sungai terpanjang di Turki adalah Sungai Kizilirmak (~1.355 km)."],
+      [/\biran\b/i, "Sungai Karun", "Sungai terpanjang di Iran adalah Sungai Karun (~950 km)."],
+    ];
+    for (const [re, answer, explanation] of riverScopes) {
+      if (re.test(clean)) return formatOptionAnswer(answer, explanation, "GEOGRAFI", options);
+    }
     if (/\b(?:pulau\s+)?jawa\b(?!\s+(?:tengah|barat|timur))/i.test(clean)) {
       return formatOptionAnswer(
         "Bengawan Solo (~548 km)",

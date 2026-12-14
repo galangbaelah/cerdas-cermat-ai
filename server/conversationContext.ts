@@ -99,7 +99,25 @@ export function seedSessionContextFromClientTurns(
 
   let appended = false;
   for (const t of cleanTurns) {
-    if (alreadyKnown(t)) continue;
+    if (alreadyKnown(t)) {
+      // Refresh recency: a turn the client still lists as recent must not
+      // keep its stale position behind newer server-recorded turns, or a
+      // comparison turn recorded later can outrank the capital chain the
+      // user is actually following up on (live: Ekuador chain resolved to
+      // Indonesia from an earlier comparison question).
+      const idx = history.findIndex(
+        (h) =>
+          knownKey(h.question || "", h.answer || "") === knownKey(t.question, t.answer) ||
+          ((h.answer || "").toLowerCase() === t.answer.toLowerCase() &&
+            (h.question || "").toLowerCase().split(/\s+/).filter((w) => w.length > 3 && t.question.toLowerCase().includes(w)).length >= 2)
+      );
+      if (idx >= 0 && idx < history.length - 1) {
+        const [entry] = history.splice(idx, 1);
+        history.push(entry);
+        appended = true;
+      }
+      continue;
+    }
     const ansType = inferEntityType(t.answer.replace(/\s*\([^)]*\)/g, "").trim());
     const qEntities = resolveAllEntities(t.question);
     const entity =
@@ -269,7 +287,7 @@ export function detectUnanchoredAnaphor(rawQuestion: string): boolean {
   if (!hasNamedPerson && /\b(?:kapan\s+(?:wafat|meninggal|lahir)|di\s+mana\s+(?:wafat|meninggal|lahir)|lahir\s+di\s+mana)\b/i.test(lower)) {
     return true;
   }
-  if (!hasNamedLocation && /\b(?:negara\s+tersebut|kota\s+tersebut|tempat\s+tersebut|di\s+sana|di\s+situ)\b/i.test(lower)) {
+  if (!hasNamedLocation && /\b(?:negara\s+(?:tersebut|itu)|kota\s+(?:tersebut|itu)|tempat\s+(?:tersebut|itu)|puncak\s+(?:tersebut|itu)|gunung\s+(?:tersebut|itu)|di\s+sana|di\s+situ)\b/i.test(lower)) {
     return true;
   }
   // Possessive forms only: "Apa mata uang negara tempat Taj Mahal berada?"
@@ -593,9 +611,30 @@ export function resolveFollowUpQuery(
       baku: "Azerbaijan", "ulaanbaatar": "Mongol", taipei: "Taiwan",
     };
     const findInHistory = (type: "COUNTRY" | "CITY"): string => {
-      // Two passes: comparison questions ("lebih besar, Brasil atau
-      // Australia?") merely mention countries; they must not steal the
-      // follow-up anchor from the capital/country chain being discussed.
+      // Pass 0 (absolute): the capital chain ("Apa ibu kota X?" -> capital)
+      // is the country being discussed; it wins over every mere mention,
+      // including comparison questions ("lebih besar, Meksiko atau
+      // Indonesia?") recorded before or after it.
+      if (type === "COUNTRY") {
+        // Explicit country answer on a non-comparison turn (e.g. wilayah
+        // follow-up answered "Chile") is the discussed country verbatim.
+        for (let i = historyTurns.length - 1; i >= 0; i--) {
+          const h = historyTurns[i];
+          const hq = (h.question || "").toLowerCase();
+          const isComparison = /\b(?:lebih\s+(?:besar|kecil|luas|tinggi|panjang)|terbesar|terluas)\b/.test(hq) && /\batau\b/.test(hq);
+          if (!isComparison && inferEntityType((h.answer || "").trim()) === "COUNTRY") return (h.answer || "").trim();
+        }
+        for (let i = historyTurns.length - 1; i >= 0; i--) {
+          const h = historyTurns[i];
+          const hq = (h.question || "").toLowerCase();
+          const capMatch = hq.match(/ibu\s*kota\s+(?:negara\s+)?([a-z][a-z\s]*?)(?:\?|$)/);
+          if (capMatch && inferEntityType(capMatch[1].trim()) === "COUNTRY") return capMatch[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
+          const ansCity = (h.answer || "").trim().toLowerCase().replace(/\s*\([^)]*\)/g, "").trim();
+          if (CAPITAL_COUNTRY[ansCity]) return CAPITAL_COUNTRY[ansCity];
+        }
+      }
+      // Then non-comparison mentions; comparison questions merely mention
+      // countries and only anchor as a last resort.
       for (const skipComparison of [true, false]) {
         for (let i = historyTurns.length - 1; i >= 0; i--) {
           const h = historyTurns[i];

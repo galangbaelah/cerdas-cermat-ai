@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "1.2.9",
+  "version": "1.3.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -26,7 +26,8 @@
     "test:round7-fix": "tsx server/testRound7Fix20261214.ts",
     "test:round8-fix": "tsx server/testRound8Fix20261214.ts",
     "test:round9-fix": "tsx server/testRound9Fix20261214.ts",
-    "test:round10-fix": "tsx server/testRound10Fix20261214.ts"
+    "test:round10-fix": "tsx server/testRound10Fix20261214.ts",
+    "test:round11-fix": "tsx server/testRound11Fix20261214.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
