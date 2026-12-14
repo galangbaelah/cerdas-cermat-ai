@@ -3028,6 +3028,36 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
       }
     }
 
+    // Target-class gate: when the question asks for a superlative of a
+    // named class ("danau terbesar di Amerika Utara"), the scope entity
+    // mentioned in the question is NOT a candidate. Without this, the
+    // continent itself won the area comparison and was returned as the
+    // "lake" (live v1.3.1 false positive). Only entities of the asked
+    // class may compete; if fewer than two remain, the superlative banks
+    // below (or escalation) decide instead.
+    const targetClassTypes: Array<[RegExp, string[]]> = [
+      [/\bdanau\b/, ["LAKE"]],
+      [/\b(?:gunung|puncak)\b/, ["MOUNTAIN"]],
+      [/\bsungai\b/, ["RIVER"]],
+      [/\bbenua\b/, ["CONTINENT"]],
+      [/\bnegara\b(?!\s+bagian)/, ["COUNTRY"]],
+      [/\bkota\b/, ["CITY"]],
+      [/\bplanet\b/, ["PLANET"]],
+      [/\bhewan\b|\bbinatang\b/, ["ANIMAL"]],
+    ];
+    const isSuperlativeClassQuery =
+      /\b(?:terbesar|terluas|tertinggi|terpanjang|terkecil|tersempit|terendah|terpendek|paling\s+(?:besar|luas|tinggi|panjang|kecil|rendah|pendek))\b/.test(q);
+    if (isSuperlativeClassQuery) {
+      for (const [re, types] of targetClassTypes) {
+        if (re.test(q)) {
+          for (let i = candidates.length - 1; i >= 0; i--) {
+            if (!types.includes(candidates[i].entity.type)) candidates.splice(i, 1);
+          }
+          break;
+        }
+      }
+    }
+
     const hasOrdinalRank = /\b(?:ke-?[2-9]|kedua|ketiga|keempat|kelima)\b/i.test(q);
     if (candidates.length >= 2 && !hasOrdinalRank) {
       candidates.sort((a, b) => (operator === "MAX" ? b.val - a.val : a.val - b.val));
@@ -3178,10 +3208,15 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
         // Highest peak per Indonesian island (general knowledge). Without
         // this, island qualifiers fell through to AI, which ignored them
         // (live: Kalimantan -> Muria, a mountain in Java).
+        // Island scope only: "Kalimantan Barat" / "Sulawesi Utara" /
+        // "Papua Barat" are provinces, not the whole island — answering
+        // the island peak there is a scope error (Kinabalu for West
+        // Kalimantan, Latimojong for North Sulawesi). Province scopes
+        // fall through to the province bank / escalation.
         const ISLAND_HIGHEST_PEAK: Array<[RegExp, string, string, string]> = [
-          [/\bkalimantan\b/i, "Gunung Kinabalu", "4.095 mdpl", "Kalimantan"],
-          [/\bsulawesi\b/i, "Gunung Latimojong (Puncak Rantemario)", "3.478 mdpl", "Sulawesi"],
-          [/\bpapua\b/i, "Puncak Jaya (Carstensz Pyramid)", "4.884 mdpl", "Papua"],
+          [/\bkalimantan\b(?!\s+(?:barat|timur|selatan|tengah|utara))/i, "Gunung Kinabalu", "4.095 mdpl", "Kalimantan"],
+          [/\bsulawesi\b(?!\s+(?:barat|timur|selatan|tengah|utara|tenggara))/i, "Gunung Latimojong (Puncak Rantemario)", "3.478 mdpl", "Sulawesi"],
+          [/\bpapua\b(?!\s+(?:barat|tengah|pegunungan|selatan))/i, "Puncak Jaya (Carstensz Pyramid)", "4.884 mdpl", "Papua"],
           [/\bbali\b/i, "Gunung Agung", "3.031 mdpl", "Bali"],
           [/\blombok\b/i, "Gunung Rinjani", "3.726 mdpl", "Lombok"],
           [/\bflores\b/i, "Gunung Inerie", "2.245 mdpl", "Flores"],
@@ -3328,7 +3363,7 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
           }
         }
         const hasOtherMountainRegion =
-          /\b(?:afrika|eropa|amerika|sumatera|sumatra|jawa|sulawesi|kalimantan|papua|bali|lombok|ntb|ntt|maluku|indonesia|australia|oseania|antartika|cina|tiongkok|india|inggris|swiss|rusia|italia|spanyol|korea|berapi|mars|tata\s+surya|planet|bulan|bawah\s+laut|asia\s+tenggara|jepang|selain|ke-?[3-9]|ketiga)\b/i.test(
+          /\b(?:afrika|eropa|amerika|aceh|sumatera|sumatra|riau|jambi|bengkulu|lampung|banten|jakarta|yogyakarta|jawa|sulawesi|gorontalo|kalimantan|papua|bali|lombok|nusa\s+tenggara|ntb|ntt|maluku|flores|timor|seram|halmahera|bangka|kepulauan|provinsi|kabupaten|pulau|indonesia|australia|oseania|antartika|cina|tiongkok|india|pakistan|nepal|inggris|britania|prancis|spanyol|jerman|italia|swiss|austria|rusia|korea|turki|iran|filipina|malaysia|vietnam|thailand|myanmar|bolivia|peru|ekuador|argentina|chile|chili|brasil|meksiko|kanada|selandia\s+baru|kenya|tanzania|etiopia|mesir|maroko|berapi|mars|tata\s+surya|planet|bulan|bawah\s+laut|asia\s+tenggara|jepang|selain|ke-?[3-9]|ketiga)\b/i.test(
             q
           );
         if (hasOtherMountainRegion) {

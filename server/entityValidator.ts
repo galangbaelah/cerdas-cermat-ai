@@ -449,6 +449,53 @@ export function validateAndTransformAnswer(
   }
 
   // --------------------------------------------------------------------------
+  // RULE 1d: SUPERLATIVE CLASS TARGET — the answer must be an instance of
+  // the class asked about, never the scope itself. "Danau terbesar di
+  // Amerika Utara" answered "Amerika Utara" (live v1.3.1) is a continent,
+  // not a lake; likewise a country/continent cannot be the highest
+  // mountain or longest river of a scope.
+  // --------------------------------------------------------------------------
+  {
+    const classMatch = qClean.match(
+      /\b(danau|sungai|gunung|puncak|pulau|benua|negara|kota|provinsi|samudra|laut|gurun)\b[^?]*\b(?:terbesar|terluas|tertinggi|terpanjang|terkecil|tersempit|terendah|terpendek|paling\s+(?:besar|luas|tinggi|panjang|kecil|rendah|pendek))\b/
+    ) || qClean.match(
+      /\b(?:terbesar|terluas|tertinggi|terpanjang|terkecil|tersempit|terendah|terpendek|paling\s+(?:besar|luas|tinggi|panjang|kecil|rendah|pendek))\b[^?]*\b(danau|sungai|gunung|puncak|pulau|benua|negara|kota|provinsi|samudra|laut|gurun)\b/
+    );
+    if (classMatch) {
+      const askedClass = classMatch[1];
+      const bareAns = ansClean.replace(/^[a-h]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
+      const CONTINENTS = new Set([
+        "asia", "afrika", "eropa", "amerika utara", "amerika selatan",
+        "amerika tengah", "australia", "oseania", "antartika",
+        "benua asia", "benua afrika", "benua eropa", "benua amerika utara",
+        "benua amerika selatan", "benua australia", "benua antartika",
+      ]);
+      if (askedClass !== "benua" && CONTINENTS.has(bareAns)) {
+        return {
+          isValid: false,
+          detectedEntityType: requestedType,
+          originalAnswer: candidateAnswer,
+          reason: `Superlative class mismatch: asked for a ${askedClass}, candidate "${candidateAnswer}" is a continent (the scope).`,
+        };
+      }
+      // Answer identical to the trailing scope phrase ("di Amerika Utara")
+      // can never be the superlative instance inside that scope.
+      const scopeMatch = qClean.match(/\bdi\s+(?:benua\s+|pulau\s+|provinsi\s+|negara\s+)?([a-z][a-z\s]*?)(?:\s+(?:namanya|adalah|disebut|apa|mana)\b|[?!]|$)/);
+      if (scopeMatch && askedClass !== "benua") {
+        const scope = scopeMatch[1].trim();
+        if (scope && bareAns === scope && !/\b(?:dunia|bumi)\b/.test(scope)) {
+          return {
+            isValid: false,
+            detectedEntityType: requestedType,
+            originalAnswer: candidateAnswer,
+            reason: `Superlative scope mismatch: candidate "${candidateAnswer}" is the scope itself, not a ${askedClass} inside it.`,
+          };
+        }
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // RULE 1b: YEAR INTENT ENFORCEMENT
   // If the question explicitly asks "tahun berapa", extract the year from a full date
   // (e.g. "2 September 1945" -> "1945") rather than returning day + month.

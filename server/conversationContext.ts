@@ -118,7 +118,7 @@ export function seedSessionContextFromClientTurns(
       }
       continue;
     }
-    const ansType = inferEntityType(t.answer.replace(/\s*\([^)]*\)/g, "").trim());
+    const ansType = (() => { const fromQ = inferAnswerTypeFromQuestion(t.question, t.answer); return fromQ !== "UNKNOWN" ? fromQ : inferEntityType(t.answer.replace(/\s*\([^)]*\)/g, "").trim()); })();
     const qEntities = resolveAllEntities(t.question);
     const entity =
       ansType !== "UNKNOWN"
@@ -140,7 +140,7 @@ export function seedSessionContextFromClientTurns(
   if (!lastIsNewest) return;
 
   const lastAnsClean = last.answer.replace(/^[A-H]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
-  const lastAnsType = inferEntityType(lastAnsClean);
+  const lastAnsType = (() => { const fromQ = inferAnswerTypeFromQuestion(last.question, lastAnsClean); return fromQ !== "UNKNOWN" ? fromQ : inferEntityType(lastAnsClean); })();
   const lastQEntities = resolveAllEntities(last.question);
   const qLocation = lastQEntities.find((e) => e.type === "COUNTRY" || e.type === "CITY");
   const qPerson = lastQEntities.find((e) => e.type === "PERSON");
@@ -230,6 +230,40 @@ export function inferEntityType(name: string): "PERSON" | "COUNTRY" | "CITY" | "
     return "PERSON";
   }
 
+  return "UNKNOWN";
+}
+
+
+/**
+ * Infers the type of an answer from the TARGET CLASS of the question that
+ * produced it. A capital answer ("Apa ibu kota Bolivia?" -> "Sucre") is a
+ * CITY even when the city name is not in any bank; likewise a highest-peak
+ * answer is a MOUNTAIN and a department/province answer is a REGION.
+ * Without this, follow-ups like "kota tersebut" found no anchor for any
+ * capital outside the hard-coded city list and the chain broke
+ * (live v1.3.0/v1.3.1: Bolivia chain).
+ */
+export function inferAnswerTypeFromQuestion(
+  question: string,
+  answer: string
+): "PERSON" | "COUNTRY" | "CITY" | "ORGANIZATION" | "PLANET" | "MOUNTAIN" | "REGION" | "LAKE" | "RIVER" | "ISLAND" | "CONTINENT" | "UNKNOWN" {
+  const q = (question || "").toLowerCase();
+  const a = (answer || "").replace(/^[A-H]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
+  if (!a || /tidak\s+pasti|tidak\s+ada|ambigu/i.test(a) || /^\d/.test(a) || a.split(/\s+/).length > 5) {
+    return "UNKNOWN";
+  }
+  // The answer must look like a proper name for class inference to apply;
+  // a lowercase common noun is not an entity anchor.
+  if (!/^[A-Z]/.test(a)) return "UNKNOWN";
+  if (/\bibu\s*kota\b/.test(q) && !/\bnegara\s+(?:mana|apa)\b/.test(q)) return "CITY";
+  if (/\b(?:gunung|puncak)\b/.test(q) && /\b(?:tertinggi|paling\s+tinggi)\b/.test(q)) return "MOUNTAIN";
+  if (/\bdanau\b/.test(q) && /\b(?:terbesar|terluas|paling\s+besar|terdalam)\b/.test(q)) return "LAKE";
+  if (/\bsungai\b/.test(q) && /\b(?:terpanjang|paling\s+panjang)\b/.test(q)) return "RIVER";
+  if (/\b(?:departemen|provinsi|wilayah|negara\s+bagian|prefektur|distrik|county|oblast|kegubernuran|daerah)\s+(?:apa|mana)\b/.test(q)) return "REGION";
+  if (/\bpulau\s+(?:apa|mana)\b/.test(q) || /\bpulau\b[^?]*\bterbesar\b/.test(q)) return "ISLAND";
+  if (/\bbenua\s+(?:apa|mana)\b/.test(q) || /\bdi\s+benua\s+apa\b/.test(q)) return "CONTINENT";
+  if (/\bnegara\s+(?:mana|apa)\b/.test(q)) return "COUNTRY";
+  if (/\bkota\s+(?:mana|apa)\b/.test(q)) return "CITY";
   return "UNKNOWN";
 }
 
@@ -351,7 +385,7 @@ export function detectUnanchoredAnaphor(rawQuestion: string): boolean {
   if (!hasNamedMountain && /\b(?:gunung|puncak)\s+(?:tersebut|itu)\b/i.test(lower)) {
     return true;
   }
-  if (/\b(?:sungai|danau|pulau|benua)\s+(?:tersebut|itu)\b/i.test(lower)) {
+  if (/\b(?:sungai|danau|pulau|benua|wilayah|provinsi|departemen|daerah)\s+(?:tersebut|itu)\b/i.test(lower)) {
     return true;
   }
   if (/\b(?:filmnya|film\s+(?:tersebut|itu))\b/i.test(lower) && !explicitEntities.some((e) => e.type === "CREATIVE_WORK" || e.type === "ORGANIZATION")) {
@@ -587,7 +621,7 @@ export function resolveFollowUpQuery(
   // previous answer), while "negara tersebut" is Jepang (the country named
   // in that question). A stale activeLocation slot must never win over the
   // last thing actually discussed.
-  const spatialMatch = /\b(?:di\s+sana|di\s+situ|negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|kota\s+tersebut|negara\s+itu|kota\s+itu|tempat\s+itu|tempat\s+tersebut)\b/i.test(lower);
+  const spatialMatch = /\b(?:di\s+sana|di\s+situ|negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|kota\s+tersebut|negara\s+itu|kota\s+itu|tempat\s+itu|tempat\s+tersebut|(?:wilayah|provinsi|departemen|daerah)\s+(?:tersebut|itu))\b/i.test(lower);
   if (spatialMatch) {
     const historyTurns = ctx.history || [];
     // Capital city -> its country, so a capital-answer chain anchors
@@ -609,6 +643,33 @@ export function resolveFollowUpQuery(
       "kuwait city": "Kuwait", doha: "Qatar", muscat: "Oman", amman: "Yordania",
       beirut: "Lebanon", damaskus: "Suriah", tbilisi: "Georgia", yerevan: "Armenia",
       baku: "Azerbaijan", "ulaanbaatar": "Mongol", taipei: "Taiwan",
+      sucre: "Bolivia", "la paz": "Bolivia", montevideo: "Uruguay",
+      tegucigalpa: "Honduras", managua: "Nikaragua", "san salvador": "El Salvador",
+      "guatemala city": "Guatemala", "kota guatemala": "Guatemala",
+      "panama city": "Panama", "kota panama": "Panama", "san jose": "Kosta Rika",
+      "santo domingo": "Republik Dominika", "port-au-prince": "Haiti",
+      kingston: "Jamaika", "addis ababa": "Etiopia", accra: "Ghana",
+      luanda: "Angola", maputo: "Mozambik", lusaka: "Zambia", harare: "Zimbabwe",
+      windhoek: "Namibia", gaborone: "Botswana", antananarivo: "Madagaskar",
+      kampala: "Uganda", kigali: "Rwanda", dakar: "Senegal", abidjan: "Pantai Gading",
+      ouagadougou: "Burkina Faso", bamako: "Mali", niamey: "Niger",
+      khartoum: "Sudan", algiers: "Aljazair", tripoli: "Libya",
+      kabul: "Afganistan", colombo: "Sri Lanka", "sri jayawardenepura kotte": "Sri Lanka",
+      male: "Maladewa", thimphu: "Bhutan", pyongyang: "Korea Utara",
+      "bandar seri begawan": "Brunei", dili: "Timor Leste", suva: "Fiji",
+      "port moresby": "Papua Nugini", apia: "Samoa", "nuku'alofa": "Tonga",
+      riyadh: "Arab Saudi", "abu dhabi": "Uni Emirat Arab", manama: "Bahrain",
+      sanaa: "Yaman", jerusalem: "Israel", nicosia: "Siprus",
+      yerevan: "Armenia", astana: "Kazakhstan", tashkent: "Uzbekistan",
+      bishkek: "Kirgizstan", dushanbe: "Tajikistan", ashgabat: "Turkmenistan",
+      bratislava: "Slowakia", ljubljana: "Slovenia", zagreb: "Kroasia",
+      belgrade: "Serbia", sarajevo: "Bosnia dan Herzegovina", podgorica: "Montenegro",
+      skopje: "Makedonia Utara", tirana: "Albania", sofia: "Bulgaria",
+      bucharest: "Rumania", chisinau: "Moldova", minsk: "Belarus",
+      vilnius: "Lituania", riga: "Latvia", tallinn: "Estonia",
+      dublin: "Irlandia", brussel: "Belgia", luxembourg: "Luksemburg",
+      valletta: "Malta", monaco: "Monako", "andorra la vella": "Andora",
+      "san marino": "San Marino", vaduz: "Liechtenstein", "vatikan": "Vatikan",
     };
     const findInHistory = (type: "COUNTRY" | "CITY"): string => {
       // Pass 0 (absolute): the capital chain ("Apa ibu kota X?" -> capital)
@@ -616,19 +677,21 @@ export function resolveFollowUpQuery(
       // including comparison questions ("lebih besar, Meksiko atau
       // Indonesia?") recorded before or after it.
       if (type === "COUNTRY") {
-        // Explicit country answer on a non-comparison turn (e.g. wilayah
-        // follow-up answered "Chile") is the discussed country verbatim.
+        // Recency-unified scan: the newest country-establishing turn wins,
+        // whether it is a capital chain ("Apa ibu kota Bolivia?" -> Sucre),
+        // an explicit country answer on a non-comparison turn (wilayah
+        // follow-up answered "Chile"), or a capital answer in the bank.
+        // Scanning all explicit-country answers first let an OLDER country
+        // identification (Guatemala, 4 turns back) steal the anchor from
+        // the current Bolivia chain (live v1.3.0/v1.3.1).
         for (let i = historyTurns.length - 1; i >= 0; i--) {
           const h = historyTurns[i];
           const hq = (h.question || "").toLowerCase();
           const isComparison = /\b(?:lebih\s+(?:besar|kecil|luas|tinggi|panjang)|terbesar|terluas)\b/.test(hq) && /\batau\b/.test(hq);
-          if (!isComparison && inferEntityType((h.answer || "").trim()) === "COUNTRY") return (h.answer || "").trim();
-        }
-        for (let i = historyTurns.length - 1; i >= 0; i--) {
-          const h = historyTurns[i];
-          const hq = (h.question || "").toLowerCase();
+          if (isComparison) continue;
           const capMatch = hq.match(/ibu\s*kota\s+(?:negara\s+)?([a-z][a-z\s]*?)(?:\?|$)/);
           if (capMatch && inferEntityType(capMatch[1].trim()) === "COUNTRY") return capMatch[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
+          if (inferEntityType((h.answer || "").trim()) === "COUNTRY" || inferAnswerTypeFromQuestion(h.question || "", h.answer || "") === "COUNTRY") return (h.answer || "").trim().replace(/^[A-H]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
           const ansCity = (h.answer || "").trim().toLowerCase().replace(/\s*\([^)]*\)/g, "").trim();
           if (CAPITAL_COUNTRY[ansCity]) return CAPITAL_COUNTRY[ansCity];
         }
@@ -648,14 +711,14 @@ export function resolveFollowUpQuery(
             if (CAPITAL_COUNTRY[ansCity]) return CAPITAL_COUNTRY[ansCity];
           }
           if (h.entity && h.entity.type === type) return h.entity.name;
-          if (inferEntityType(h.answer || "") === type) return (h.answer || "").trim();
+          if (inferEntityType(h.answer || "") === type || inferAnswerTypeFromQuestion(h.question || "", h.answer || "") === type) return (h.answer || "").trim().replace(/^[A-H]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
           const inQuestion = resolveAllEntities(h.question || "").find((e) => e.type === type);
           if (inQuestion) return inQuestion.name;
         }
       }
       return "";
     };
-    const prevAnswerType = inferEntityType(prevAnswer);
+    const prevAnswerType = (() => { const fromQ = inferAnswerTypeFromQuestion(ctx.previousQuestion || "", prevAnswer); return fromQ !== "UNKNOWN" ? fromQ : inferEntityType(prevAnswer); })();
     const cityAnchor =
       (prevAnswerType === "CITY" ? prevAnswer : "") ||
       findInHistory("CITY") ||
@@ -674,8 +737,23 @@ export function resolveFollowUpQuery(
       ctx.activeLocation?.name ||
       "";
 
+    const regionAnchor = (() => {
+      if (prevAnswerType === "REGION") return prevAnswer;
+      for (let i = historyTurns.length - 1; i >= 0; i--) {
+        const h = historyTurns[i];
+        if (inferAnswerTypeFromQuestion(h.question || "", h.answer || "") === "REGION") {
+          return (h.answer || "").trim().replace(/^[A-H]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
+        }
+      }
+      return "";
+    })();
+
     let resolved = q;
     let usedAnchor = "";
+    if (/\b(?:wilayah|provinsi|departemen|daerah)\s+(?:tersebut|itu)\b/i.test(lower) && regionAnchor) {
+      resolved = resolved.replace(/\b(?:wilayah|provinsi|departemen|daerah)\s+(?:tersebut|itu)\b/gi, regionAnchor);
+      usedAnchor = regionAnchor;
+    }
     if (/\b(?:kota\s+tersebut|kota\s+itu)\b/i.test(lower) && cityAnchor) {
       resolved = resolved.replace(/\b(?:kota\s+tersebut|kota\s+itu)\b/gi, cityAnchor);
       usedAnchor = cityAnchor;
@@ -753,6 +831,14 @@ export function resolveFollowUpQuery(
         if (demo.entityType && h.entity && h.entity.type === demo.entityType) { anchor = h.entity.name; break; }
         if (demo.answerRe.test(ans)) { anchor = ans; break; }
         if (demo.entityType && inferEntityType(ans) === demo.entityType) { anchor = ans; break; }
+        if (inferAnswerTypeFromQuestion(h.question || "", ans) ===
+            (demo.label === "gunung" ? "MOUNTAIN" : demo.label === "danau" ? "LAKE" : demo.label === "sungai" ? "RIVER" : demo.label === "pulau" ? "ISLAND" : "CONTINENT")) {
+          const bare = ans.replace(/^[A-H]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
+          anchor = new RegExp(`^${demo.label}\\b`, "i").test(bare) || demo.label === "pulau" || demo.label === "benua"
+            ? bare
+            : `${demo.label.charAt(0).toUpperCase()}${demo.label.slice(1)} ${bare}`;
+          break;
+        }
         if (demo.entityType) {
           const inQuestion = resolveAllEntities(h.question || "").find((e) => e.type === demo.entityType);
           if (inQuestion) { anchor = inQuestion.name; break; }
@@ -772,6 +858,15 @@ export function resolveFollowUpQuery(
         };
       }
       return { resolvedQuestion: rawQuestion, isFollowUp: false };
+    }
+    // Bare names ("Sajama" from a highest-peak answer) get their class
+    // prefix so downstream solvers see the object type.
+    if (
+      (demo.label === "gunung" || demo.label === "danau" || demo.label === "sungai") &&
+      !new RegExp(`^${demo.label}\\b`, "i").test(anchor) &&
+      !/^(?:puncak|bukit|cerro|pico|mont|mount)\b/i.test(anchor) && !/\b(?:del|de|la|das|do)\b/i.test(anchor)
+    ) {
+      anchor = `${demo.label.charAt(0).toUpperCase()}${demo.label.slice(1)} ${anchor}`;
     }
     const resolved = q.replace(new RegExp(demo.re.source, "gi"), anchor);
     return {
