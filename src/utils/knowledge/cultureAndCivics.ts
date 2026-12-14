@@ -116,6 +116,65 @@ const TARI_DAERAH_TO_PROV: Record<string, string> = {
   'yospan': 'Papua',
 };
 
+// Suku asal kesenian/rumah adat. Soal yang menanyakan SUKU ("berasal dari
+// suku apa") harus dijawab sukunya, bukan provinsinya — bank client ini
+// dicek sebelum server, jadi jawaban provinsi di sini menimpa jawaban benar
+// server (bukti live 2026-12-14: Tari Saman ditanya suku -> "Aceh").
+const BUDAYA_TO_SUKU: Record<string, string> = {
+  'saman': 'Suku Gayo',
+  'seudati': 'Suku Aceh',
+  'tor-tor': 'Suku Batak',
+  'tortor': 'Suku Batak',
+  'piring': 'Suku Minangkabau',
+  'payung': 'Suku Minangkabau',
+  'zapin': 'Suku Melayu',
+  'sekapur sirih': 'Suku Melayu Jambi',
+  'gending sriwijaya': 'Suku Melayu Palembang',
+  'sigeh pengunten': 'Suku Lampung',
+  'topeng betawi': 'Suku Betawi',
+  'jaipong': 'Suku Sunda',
+  'merak': 'Suku Sunda',
+  'serimpi': 'Suku Jawa',
+  'gambyong': 'Suku Jawa',
+  'bedhaya': 'Suku Jawa',
+  'reog': 'Suku Jawa (Ponorogo)',
+  'remo': 'Suku Jawa',
+  'gandrung': 'Suku Osing (Banyuwangi)',
+  'kecak': 'Suku Bali',
+  'pendet': 'Suku Bali',
+  'legong': 'Suku Bali',
+  'barong': 'Suku Bali',
+  'caci': 'Suku Manggarai',
+  'maengket': 'Suku Minahasa',
+  'kipas pakarena': 'Suku Makassar',
+  'pakarena': 'Suku Makassar',
+  'cakalele': 'Suku Maluku',
+  'tongkonan': 'Suku Toraja',
+  'honai': 'Suku Dani',
+  'gadang': 'Suku Minangkabau',
+  'joglo': 'Suku Jawa',
+  'bolon': 'Suku Batak',
+  'betang': 'Suku Dayak',
+  'lamin': 'Suku Dayak',
+  'baileo': 'Suku Maluku',
+  'sasadu': 'Suku Sahu (Halmahera)',
+  'krong bade': 'Suku Aceh',
+  'rumoh aceh': 'Suku Aceh',
+  'angklung': 'Suku Sunda',
+  'sasando': 'Suku Rote',
+  'kolintang': 'Suku Minahasa',
+  'saluang': 'Suku Minangkabau',
+  'talempong': 'Suku Minangkabau',
+  'sampe': 'Suku Dayak Kenyah',
+  'sape': 'Suku Dayak Kenyah',
+  'rencong': 'Suku Aceh',
+  'kujang': 'Suku Sunda',
+  'celurit': 'Suku Madura',
+  'clurit': 'Suku Madura',
+  'mandau': 'Suku Dayak',
+  'badik': 'Suku Bugis-Makassar',
+};
+
 const ALAT_MUSIK_TO_PROV: Record<string, string> = {
   'angklung': 'Jawa Barat',
   'calung': 'Jawa Barat',
@@ -895,6 +954,26 @@ const CULTURE_CIVICS_RULES: Array<{
 ];
 
 export function solveCultureAndCivics(norm: string, raw: string): KnowledgeHit | null {
+  // 0. Target SUKU: "Tari Saman berasal dari suku apa di Aceh?" / "Rumah
+  // adat Tongkonan milik suku apa?" Jawab sukunya; bila suku tidak ada di
+  // bank, kembalikan null agar server/AI yang menjawab — jangan pernah
+  // menjawab nama provinsi untuk target suku.
+  const asksSuku = /\bsuku\s+(?:apa|apakah|mana|manakah)\b/i.test(norm) || /\bdari\s+suku\b/i.test(norm);
+  if (asksSuku) {
+    const sortedKeys = Object.keys(BUDAYA_TO_SUKU).sort((a, b) => b.length - a.length);
+    for (const key of sortedKeys) {
+      const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`(?:^|\\s)${escaped}(?:$|\\s)`, 'i').test(norm)) {
+        return {
+          answer: BUDAYA_TO_SUKU[key],
+          explanation: `${key.replace(/\b\w/g, (c) => c.toUpperCase())} berasal dari ${BUDAYA_TO_SUKU[key]}.`,
+          category: 'BUDAYA',
+        };
+      }
+    }
+    return null;
+  }
+
   // 1. Rumah adat ("Rumah adat Tongkonan berasal dari provinsi apa?" / "Apa rumah adat Papua?")
   const rumahOrigin = norm.match(
     /rumah\s+adat\s+([a-z\s-]+?)\s+(?:berasal\s+dari|dari\s+provinsi|dari\s+daerah|adalah\s+milik)/i

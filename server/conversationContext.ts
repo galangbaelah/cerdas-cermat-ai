@@ -60,6 +60,101 @@ export function clearSessionContext(sessionId: string = "default") {
 }
 
 /**
+ * Seeds session context from the client's recent turns. Instant browser
+ * answers (knowledge bank, math, cache) return without ever calling the
+ * server, so the server session silently misses the most recent turn and
+ * follow-ups resolve to stale entities from older questions. The client
+ * sends its last few question/answer pairs with every server request; here
+ * they are merged as the newest history (deduplicated against turns the
+ * server already recorded) and the last turn becomes the active anchor, so
+ * the most recent turn always wins over older entities.
+ */
+export function seedSessionContextFromClientTurns(
+  sessionId: string = "default",
+  turns: Array<{ question: string; answer: string }>
+): void {
+  if (!Array.isArray(turns) || turns.length === 0) return;
+  const cleanTurns = turns
+    .filter((t) => t && typeof t.question === "string" && typeof t.answer === "string")
+    .map((t) => ({ question: t.question.trim().slice(0, 500), answer: t.answer.trim().slice(0, 300) }))
+    .filter((t) => t.question.length > 0 && t.answer.length > 0)
+    .slice(-4);
+  if (cleanTurns.length === 0) return;
+
+  const current = getSessionContext(sessionId) || { timestamp: Date.now(), history: [] };
+  const history = [...(current.history || [])];
+  const knownKey = (q: string, a: string) => `${q.toLowerCase()}|${a.toLowerCase()}`;
+  const known = new Set(history.map((h) => knownKey(h.question || "", h.answer || "")));
+  // Server history may store the resolved rewrite of a follow-up while the
+  // client stores the raw wording; same answer + overlapping question words
+  // counts as the same turn.
+  const alreadyKnown = (t: { question: string; answer: string }) => {
+    if (known.has(knownKey(t.question, t.answer))) return true;
+    return history.some(
+      (h) =>
+        (h.answer || "").toLowerCase() === t.answer.toLowerCase() &&
+        (h.question || "").toLowerCase().split(/\s+/).filter((w) => w.length > 3 && t.question.toLowerCase().includes(w)).length >= 2
+    );
+  };
+
+  let appended = false;
+  for (const t of cleanTurns) {
+    if (alreadyKnown(t)) continue;
+    const ansType = inferEntityType(t.answer.replace(/\s*\([^)]*\)/g, "").trim());
+    const qEntities = resolveAllEntities(t.question);
+    const entity =
+      ansType !== "UNKNOWN"
+        ? {
+            canonicalId: t.answer.toLowerCase(),
+            name: t.answer.replace(/\s*\([^)]*\)/g, "").trim(),
+            type: ansType as any,
+            matchedAlias: t.answer,
+            confidence: 1,
+          }
+        : qEntities.find((e) => e.type === "COUNTRY" || e.type === "CITY" || e.type === "PERSON");
+    history.push({ question: t.question, answer: t.answer, entity, answerType: ansType as any });
+    appended = true;
+  }
+  while (history.length > 10) history.shift();
+
+  const last = cleanTurns[cleanTurns.length - 1];
+  const lastIsNewest = appended || (current.previousAnswer || "") !== last.answer;
+  if (!lastIsNewest) return;
+
+  const lastAnsClean = last.answer.replace(/^[A-H]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
+  const lastAnsType = inferEntityType(lastAnsClean);
+  const lastQEntities = resolveAllEntities(last.question);
+  const qLocation = lastQEntities.find((e) => e.type === "COUNTRY" || e.type === "CITY");
+  const qPerson = lastQEntities.find((e) => e.type === "PERSON");
+
+  const activeEntity =
+    lastAnsType !== "UNKNOWN"
+      ? {
+          canonicalId: lastAnsClean.toLowerCase(),
+          name: lastAnsClean,
+          type: lastAnsType as any,
+          matchedAlias: lastAnsClean,
+          confidence: 1,
+        }
+      : qLocation || qPerson || current.activeEntity;
+  const activeLocation =
+    lastAnsType === "COUNTRY" || lastAnsType === "CITY"
+      ? (activeEntity as any)
+      : qLocation || current.activeLocation;
+
+  sessionContextMap.set(sessionId, {
+    ...current,
+    history,
+    previousAnswer: lastAnsClean,
+    previousQuestion: last.question,
+    previousAnswerType: lastAnsType as any,
+    activeEntity,
+    activeLocation,
+    timestamp: Date.now(),
+  });
+}
+
+/**
  * Infers entity type from string
  */
 export function inferEntityType(name: string): "PERSON" | "COUNTRY" | "CITY" | "ORGANIZATION" | "PLANET" | "MOUNTAIN" | "UNKNOWN" {

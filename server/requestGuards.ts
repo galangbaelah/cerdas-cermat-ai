@@ -36,6 +36,8 @@ export interface ValidatedQueryInput {
   simulateApiFailure: boolean;
   simulatedDate?: string;
   sessionId: string;
+  /** Last client-side turns (incl. instant browser answers) for context sync. */
+  clientTurns: Array<{ question: string; answer: string }>;
 }
 
 export type QueryInputValidation =
@@ -77,6 +79,20 @@ export function validateQueryInput(
   // arbitrary huge keys; fall back to the shared default when absent/invalid.
   const sessionId = /^[A-Za-z0-9_-]{8,128}$/.test(rawSession) ? rawSession : "default";
 
+  // Bounded client turn sync: at most 4 recent Q/A pairs, each truncated.
+  // Anything malformed is dropped, never an error — context sync is a
+  // best-effort hint, not part of the question contract.
+  const clientTurns: Array<{ question: string; answer: string }> = Array.isArray(body?.clientTurns)
+    ? body.clientTurns
+        .filter((t: any) => t && typeof t.question === "string" && typeof t.answer === "string")
+        .map((t: any) => ({
+          question: t.question.trim().slice(0, 500),
+          answer: t.answer.trim().slice(0, 300),
+        }))
+        .filter((t: { question: string; answer: string }) => t.question.length > 0 && t.answer.length > 0)
+        .slice(-4)
+    : [];
+
   return {
     ok: true,
     value: {
@@ -85,6 +101,7 @@ export function validateQueryInput(
       simulateApiFailure: simAllowed && Boolean(body?.simulateApiFailure),
       simulatedDate: simAllowed && body?.simulatedDate ? String(body.simulatedDate) : undefined,
       sessionId,
+      clientTurns,
     },
   };
 }

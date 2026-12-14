@@ -1163,6 +1163,38 @@ function clean(s: string): string {
 function detectTargetRelationPath(q: string, startEntity?: DeepEntity | null): string[] {
   const norm = clean(q);
 
+  // Target-first: the head noun of the question decides the relation, even
+  // when the country is identified indirectly ("negara beribu kota Tokyo",
+  // "negara tempat Taj Mahal berada"). Without this, the identifier words
+  // ("ibu kota", "negara") hijack the traversal: president-of-Tokyo's-country
+  // traversed to CAPITAL and answered "Tokyo", and official-language-of-
+  // Brasilia's-country traversed to LOCATED_IN and answered the country.
+  const headTarget: string | null =
+    /\b(?:siapa|siapakah)\s+(?:nama\s+)?(?:presiden|wakil\s+presiden|perdana\s+menteri|raja|kaisar|sultan|kepala\s+negara|kepala\s+pemerintahan|pemimpin)\b/.test(norm) ||
+    /\b(?:presiden|perdana\s+menteri|kepala\s+negara|kepala\s+pemerintahan)\s+(?:negara|dari|di)\b/.test(norm)
+      ? "PRESIDENT"
+      : /\bbahasa\s+(?:resmi|nasional)\b/.test(norm) ||
+          /\bbahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\b/.test(norm) ||
+          /^(?:apa\s+)?bahasa\s+(?:resmi\s+)?(?:di|dari|negara)\b/.test(norm)
+        ? "LANGUAGE"
+        : /\bmata\s+uang\s+(?:resmi\s+)?(?:apa|negara|dari|di|yang)\b/.test(norm) ||
+            /^(?:apa\s+)?mata\s+uang\b/.test(norm)
+          ? "CURRENCY"
+          : null;
+  if (headTarget && startEntity) {
+    if (startEntity.type === "COUNTRY") {
+      return startEntity.relations?.[headTarget] ? [headTarget] : [];
+    }
+    const countryId = startEntity.relations?.LOCATED_IN || startEntity.relations?.COUNTRY;
+    const country = countryId ? ENTITY_GRAPH[countryId] : null;
+    if (country) {
+      // No such relation (e.g. Japan has no president): do not traverse to
+      // some other attribute; let trap/AI layers answer "tidak ada".
+      return country.relations?.[headTarget] ? ["LOCATED_IN", headTarget] : [];
+    }
+    return [];
+  }
+
   // If startEntity is a country
   if (startEntity && startEntity.type === "COUNTRY") {
     if (/\bbenua\b/.test(norm)) return ["CONTINENT"];
@@ -3933,6 +3965,16 @@ export function processDeepReasoningGraph(question: string, universalIR?: Univer
   const graphResult = resolveMultiHopGraph(question, universalIR);
   if (graphResult) {
     return graphResult;
+  }
+
+  // Leader-target questions ("Siapa presiden negara yang beribu kota X?")
+  // must never fall through to decomposition/constraint solvers, which
+  // resolve the country and return its name as if it were the person.
+  // If the graph has no PRESIDENT relation, stay silent for trap/AI layers.
+  if (
+    /\b(?:siapa|siapakah)\s+(?:nama\s+)?(?:presiden|wakil\s+presiden|perdana\s+menteri|raja|kaisar|sultan|kepala\s+negara|kepala\s+pemerintahan|pemimpin)\b/i.test(question)
+  ) {
+    return null;
   }
 
   // 4. Cross-Domain Queries (Math word problems, History+Geo, Time arithmetic)

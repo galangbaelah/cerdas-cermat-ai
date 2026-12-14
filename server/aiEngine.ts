@@ -60,6 +60,7 @@ import {
   getSessionContext,
   detectUnanchoredAnaphor,
   isSingleHierarchicalPlace,
+  seedSessionContextFromClientTurns,
 } from "./conversationContext";
 import { resolveAllEntities } from "./entityResolver";
 import { normalizeDiscordInput } from "./inputNormalizer";
@@ -416,6 +417,9 @@ export interface ProcessQueryOptions {
   simulateApiFailure?: boolean;
   simulatedDate?: Date | string | null;
   sessionId?: string;
+  /** Recent turns as seen by the client, including instant browser answers
+   * that never reached the server; seeds follow-up context. */
+  clientTurns?: Array<{ question: string; answer: string }>;
   autoVerify?: boolean;
   onPartialAnswer?: (ev: PartialAnswerStreamEvent) => void;
   getGenAI?: () => GoogleGenAI;
@@ -444,6 +448,16 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
   const result = (options.simulatedDate
     ? await runWithTemporalContext(options.simulatedDate, () => internalProcessCerdasCermatQuery(options))
     : await internalProcessCerdasCermatQuery(options)) as EngineAnswerResult;
+
+  // A misconception banner is only relevant when THIS question is itself a
+  // trap. Cached/learned neighbours and resolved-context rewrites can carry
+  // a banner from a different question (live evidence 2026-12-14: capital
+  // of NTT showing the US-capital banner); strip it centrally here so every
+  // path (cache, learned cache, local, AI) is covered.
+  if ((result as any).trapWarning && options.question && !detectTrapQuestion(options.question).isTrap) {
+    delete (result as any).trapWarning;
+    delete (result as any).isTrapQuestion;
+  }
 
   // SEMANTIC VERIFICATION LAYER (PATCH #28)
   // SPEED OPTIMIZATION: Skip redundant re-parsing and verification for already verified deterministic local answers
@@ -715,6 +729,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     simulateGroqError = false,
     simulateApiFailure = false,
     sessionId = "default",
+    clientTurns,
     autoVerify = false,
     onPartialAnswer,
     getGenAI = () => new GoogleGenAI(),
@@ -788,6 +803,15 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
   // 0b. CONSERVATIVE INPUT NORMALIZATION (Checkpoint #46 Requirement 2)
   const normResult = normalizeDiscordInput(rawCleanQuestion);
   const normalizedText = normResult.normalizedQuery || rawCleanQuestion;
+
+  // 0b.2 CLIENT TURN SYNC: instant browser answers never reach the server,
+  // so without this the session context misses the most recent turn and
+  // follow-ups resolve to stale entities (live evidence 2026-12-14:
+  // "Apa ibu kota Jepang?" answered instantly in the browser, then
+  // "Di pulau apa kota itu berada?" resolved "kota itu" to an older city).
+  if (!image && clientTurns && clientTurns.length > 0) {
+    seedSessionContextFromClientTurns(sessionId, clientTurns);
+  }
 
   // 0c. UNANCHORED ANAPHOR & MISSING REFERENT CHECK (Checkpoint #46 Requirement 4)
   // Skip for specialized AI modes (e.g. TEBAK LIRIK snippets often contain "dia", "nya", "mereka")
