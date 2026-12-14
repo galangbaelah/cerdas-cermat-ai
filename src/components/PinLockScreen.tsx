@@ -10,6 +10,8 @@ interface AuthStatusResponse {
   configured: boolean;
   source: 'env' | 'claimed' | 'unconfigured';
   lockedOutMs?: number;
+  setupAllowed?: boolean;
+  minPinLength?: number;
 }
 
 export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
@@ -23,6 +25,8 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [cooldownSec, setCooldownSec] = useState(0);
+  const [setupAllowed, setSetupAllowed] = useState(true);
+  const [pendingToken, setPendingToken] = useState<string | null>(null);
   const pinInputRef = useRef<HTMLInputElement>(null);
 
   const loadAuthStatus = async () => {
@@ -37,6 +41,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       }
       const data = json.data as AuthStatusResponse;
       setIsConfigured(Boolean(data.configured));
+      setSetupAllowed(data.setupAllowed !== false);
       if (typeof data.lockedOutMs === 'number' && data.lockedOutMs > 0) {
         setCooldownSec(Math.ceil(data.lockedOutMs / 1000));
       }
@@ -65,8 +70,12 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
     if (submitting || cooldownSec > 0) return;
 
     const trimmedPin = pin.trim();
-    if (trimmedPin.length < 4 || trimmedPin.length > 24) {
-      setError('PIN harus terdiri dari 4 hingga 24 karakter.');
+    if (!isConfigured && (trimmedPin.length < 6 || trimmedPin.length > 24)) {
+      setError('PIN baru harus terdiri dari 6 hingga 24 karakter.');
+      return;
+    }
+    if (isConfigured && trimmedPin.length === 0) {
+      setError('Masukkan PIN Anda.');
       return;
     }
 
@@ -98,6 +107,12 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         return;
       }
 
+      if (res.status === 403 && json?.errorType === 'PIN_SETUP_DISABLED') {
+        setSetupAllowed(false);
+        setError(json?.error || 'Pembuatan PIN lewat aplikasi dimatikan di production.');
+        return;
+      }
+
       if (res.status === 409 && !isConfigured) {
         setIsConfigured(true);
         setPin('');
@@ -124,6 +139,14 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
 
       setPin('');
       setConfirmPin('');
+      if (json.data.pinUpgradeRecommended) {
+        // Legacy short PIN still works, but warn before entering the app.
+        setPendingToken(json.data.token);
+        setNotice(
+          'PIN Anda masih kurang dari 6 karakter sehingga lebih mudah ditebak. PIN lama tetap bisa dipakai, tetapi sangat disarankan menggantinya: atur APP_ACCESS_PIN baru (minimal 6 karakter) di secret hosting.'
+        );
+        return;
+      }
       onUnlocked(json.data.token);
     } catch {
       setError('Terjadi gangguan koneksi saat memverifikasi PIN.');
@@ -160,9 +183,13 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             <p className="text-xs sm:text-sm text-[#929CAA] leading-relaxed">
               {statusLoading
                 ? 'Menghubungkan ke server autentikasi...'
+                : pendingToken
+                ? 'Login berhasil. Ada satu peringatan keamanan sebelum masuk.'
                 : isConfigured
                 ? 'Masukkan PIN pribadi Anda untuk membuka konsol AI dan menjawab soal.'
-                : 'Atur PIN rahasia pertama kali agar hanya Anda yang dapat menggunakan aplikasi ini setelah dipublish.'}
+                : setupAllowed
+                ? 'Atur PIN rahasia pertama kali agar hanya Anda yang dapat menggunakan aplikasi ini setelah dipublish.'
+                : 'PIN belum terdaftar dan pembuatan PIN lewat aplikasi dimatikan di production.'}
             </p>
           </div>
         </div>
@@ -184,6 +211,36 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               <span>Coba Lagi</span>
             </button>
           </div>
+        ) : pendingToken ? (
+          <div className="space-y-4">
+            {notice && (
+              <div className="rounded-xl bg-amber-500/12 border border-amber-500/35 px-3.5 py-3 text-xs text-amber-200 leading-relaxed">
+                {notice}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => onUnlocked(pendingToken)}
+              className="w-full h-11 rounded-xl bg-[#00D5F2] hover:bg-[#22E0FB] text-[#080B10] font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>Mengerti, Lanjut Masuk</span>
+            </button>
+          </div>
+        ) : !isConfigured && !setupAllowed ? (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-amber-500/12 border border-amber-500/35 px-3.5 py-3 text-xs text-amber-200 leading-relaxed">
+              {error ||
+                'Demi keamanan, PIN pertama tidak bisa dibuat dari halaman ini saat aplikasi sudah dipublish. Pemilik aplikasi: atur APP_ACCESS_PIN (minimal 6 karakter) di secret hosting, atau aktifkan ALLOW_PIN_SETUP=true sementara, buat PIN, lalu matikan lagi.'}
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadAuthStatus()}
+              className="w-full h-11 rounded-xl bg-[#00D5F2] hover:bg-[#22E0FB] text-[#080B10] font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <span>Coba Lagi</span>
+            </button>
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {notice && (
@@ -196,7 +253,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                 htmlFor="pin-access-input"
                 className="block text-xs font-medium text-[#929CAA]"
               >
-                {isConfigured ? 'PIN Akses' : 'Buat PIN Baru (minimal 4 karakter)'}
+                {isConfigured ? 'PIN Akses' : 'Buat PIN Baru (minimal 6 karakter)'}
               </label>
               <div className="relative">
                 <input
@@ -212,7 +269,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                   }}
                   disabled={submitting || cooldownSec > 0}
                   placeholder="Masukkan PIN..."
-                  maxLength={24}
+                  maxLength={64}
                   className="w-full rounded-xl bg-[#0B0F16] border border-white/[0.1] focus:border-[#00D5F2] px-4 py-3 pr-11 text-base tracking-widest text-[#F5F7FA] placeholder:text-[#636E7E] placeholder:tracking-normal focus:outline-none transition-colors"
                 />
                 <button
@@ -246,7 +303,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                   }}
                   disabled={submitting}
                   placeholder="Ulangi PIN yang sama..."
-                  maxLength={24}
+                  maxLength={64}
                   className="w-full rounded-xl bg-[#0B0F16] border border-white/[0.1] focus:border-[#00D5F2] px-4 py-3 text-base tracking-widest text-[#F5F7FA] placeholder:text-[#636E7E] placeholder:tracking-normal focus:outline-none transition-colors"
                 />
               </div>
@@ -269,7 +326,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             <button
               id="btn-unlock-pin"
               type="submit"
-              disabled={submitting || cooldownSec > 0 || pin.trim().length < 4}
+              disabled={submitting || cooldownSec > 0 || pin.trim().length < (isConfigured ? 1 : 6)}
               className="w-full h-11 rounded-xl bg-[#00D5F2] hover:bg-[#22E0FB] disabled:opacity-50 disabled:cursor-not-allowed text-[#080B10] font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-[0_6px_20px_rgba(0,213,242,0.22)]"
             >
               {submitting ? (

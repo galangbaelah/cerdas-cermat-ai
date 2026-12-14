@@ -43,6 +43,8 @@ import {
   handleVerifyPin,
   requirePinAuth,
   getPinAuthStatus,
+  authRateLimit,
+  parseTrustProxySetting,
 } from "./server/pinAuth";
 import {
   addErrorRecord,
@@ -61,6 +63,12 @@ dotenv.config();
 
 const app = express();
 const PORT = 3000;
+
+// Only trust forwarding headers when the owner explicitly opts in via
+// TRUST_PROXY (e.g. TRUST_PROXY=1 behind Cloud Run). By default req.ip is
+// the socket address, so clients cannot spoof x-forwarded-for to bypass
+// the PIN lockout. See parseTrustProxySetting in server/pinAuth.ts.
+app.set("trust proxy", parseTrustProxySetting());
 
 // Enable large JSON body limit for Base64 image uploads (up to 50MB)
 app.use(express.json({ limit: "50mb" }));
@@ -135,8 +143,8 @@ app.get("/api/health", (_req, res) => {
 
 // Private Owner PIN Authentication Routes (public before unlock)
 app.get("/api/auth/status", handleGetAuthStatus);
-app.post("/api/auth/setup-pin", handleSetupFirstPin);
-app.post("/api/auth/verify-pin", handleVerifyPin);
+app.post("/api/auth/setup-pin", authRateLimit, handleSetupFirstPin);
+app.post("/api/auth/verify-pin", authRateLimit, handleVerifyPin);
 
 // Enforce server-side PIN session verification on all protected AI, benchmark, and balance routes
 app.use("/api/cerdas-cermat", requirePinAuth);
