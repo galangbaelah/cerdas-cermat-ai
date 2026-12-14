@@ -420,6 +420,8 @@ export interface ProcessQueryOptions {
   onPartialAnswer?: (ev: PartialAnswerStreamEvent) => void;
   getGenAI?: () => GoogleGenAI;
   localOnly?: boolean;
+  /** Aborted when the HTTP client disconnects; cancels upstream AI calls. */
+  signal?: AbortSignal;
 }
 
 export async function tryLocalCerdasCermatFast(
@@ -717,6 +719,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     onPartialAnswer,
     getGenAI = () => new GoogleGenAI(),
     localOnly = false,
+    signal,
   } = options;
   const startTime = Date.now();
   const rawCleanQuestion = question.trim();
@@ -2933,15 +2936,27 @@ ATURAN UTAMA:
 
           try {
             console.log(`[AI ENGINE] Attempt ${attemptsCount} using model '${model}' (retry ${modelRetries}, timeout ${attemptTimeoutMs}ms)...`);
-            const fetchPromise = ai.models.generateContent({
-              model,
-              contents,
-              config: generateConfig,
-            });
-            const timeoutPromise = new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error(`AI model generateContent timeout (${attemptTimeoutMs}ms)`)), attemptTimeoutMs)
-            );
-            const res = await Promise.race([fetchPromise, timeoutPromise]);
+            if (signal?.aborted) throw new Error("Client disconnected");
+            const attemptController = new AbortController();
+            const onClientAbort = () => attemptController.abort();
+            signal?.addEventListener("abort", onClientAbort, { once: true });
+            const timeoutTimer = setTimeout(() => attemptController.abort(), attemptTimeoutMs);
+            let res;
+            try {
+              res = await ai.models.generateContent({
+                model,
+                contents,
+                config: { ...generateConfig, abortSignal: attemptController.signal },
+              });
+            } catch (err: any) {
+              if (attemptController.signal.aborted && !signal?.aborted) {
+                throw new Error(`AI model generateContent timeout (${attemptTimeoutMs}ms)`);
+              }
+              throw err;
+            } finally {
+              clearTimeout(timeoutTimer);
+              signal?.removeEventListener("abort", onClientAbort);
+            }
 
             if (res && res.text) {
               rawResponseText = res.text;
@@ -2954,6 +2969,7 @@ ATURAN UTAMA:
               throw new Error("Empty response from AI model.");
             }
           } catch (err: any) {
+            if (signal?.aborted) throw err; // client gone: stop all upstream work
             const classified = classifyGeminiError(err);
             lastError = classified;
 
