@@ -180,7 +180,7 @@ app.post("/api/cerdas-cermat/answer", async (req, res) => {
   const parsedImageEarly = parseImageData(image);
   const validated = validateQueryInput(req.body || {}, parsedImageEarly);
   if (!validated.ok) return rejectInvalid(res, (validated as { error: string }).error);
-  const { mode, simulateGroqError, simulateApiFailure, simulatedDate, sessionId } = validated.value;
+  const { mode, simulateGroqError, simulateApiFailure, simulatedDate, sessionId, clientTurns } = validated.value;
 
   const hasQuestion = typeof question === "string" && question.trim().length > 0;
   const parsedImage = parsedImageEarly;
@@ -203,6 +203,7 @@ app.post("/api/cerdas-cermat/answer", async (req, res) => {
       simulateApiFailure,
       simulatedDate,
       sessionId,
+      clientTurns,
       autoVerify: Boolean(autoVerify),
       getGenAI,
       signal: clientDisconnectSignal(req, res),
@@ -255,7 +256,7 @@ app.post("/api/cerdas-cermat/stream", async (req, res) => {
   const parsedImageEarly = parseImageData(image);
   const validated = validateQueryInput(req.body || {}, parsedImageEarly);
   if (!validated.ok) return rejectInvalid(res, (validated as { error: string }).error);
-  const { mode, simulateGroqError, simulateApiFailure, simulatedDate, sessionId } = validated.value;
+  const { mode, simulateGroqError, simulateApiFailure, simulatedDate, sessionId, clientTurns } = validated.value;
 
   const hasQuestion = typeof question === "string" && question.trim().length > 0;
   const parsedImage = parsedImageEarly;
@@ -299,6 +300,7 @@ app.post("/api/cerdas-cermat/stream", async (req, res) => {
       simulateApiFailure,
       simulatedDate,
       sessionId,
+      clientTurns,
       autoVerify: Boolean(autoVerify),
       signal: clientDisconnectSignal(req, res),
       onPartialAnswer: (ev) => {

@@ -994,6 +994,148 @@ function solveFactorCountOrSum(lower: string): SmartSolverHit | null {
 }
 
 // ============================================================================
+// #18 PERBANDINGAN TRANSITIF (A lebih tinggi dari B, B lebih tinggi dari C)
+// ============================================================================
+
+// Attribute dimensions: [positive pole, negative pole]. Relations stated
+// with the negative pole are flipped so every edge points greater -> lesser
+// on the positive pole.
+const COMPARISON_DIMENSIONS: Array<[string, string[]]> = [
+  ['tinggi', ['rendah', 'pendek']],
+  ['cepat', ['lambat']],
+  ['tua', ['muda']],
+  ['besar', ['kecil']],
+  ['berat', ['ringan']],
+  ['panjang', ['pendek']],
+  ['kuat', ['lemah']],
+  ['kaya', ['miskin']],
+  ['mahal', ['murah']],
+  ['jauh', ['dekat']],
+  ['banyak', ['sedikit']],
+  ['pintar', ['bodoh']],
+  ['rajin', ['malas']],
+  ['luas', ['sempit']],
+];
+
+const COMPARISON_NAME_STOPWORDS = new Set([
+  'siapa', 'yang', 'lebih', 'paling', 'dalam', 'sebuah', 'kelas', 'antara',
+  'di', 'dari', 'dan', 'atau', 'jika', 'ketika', 'maka', 'adalah', 'itu',
+  'ini', 'tersebut', 'mereka', 'dia', 'ia', 'orang', 'anak', 'siswa',
+]);
+
+function solveTransitiveComparison(raw: string, lower: string): SmartSolverHit | null {
+  // Target: "siapa yang paling pendek", "yang paling tidak tinggi", ...
+  const targetMatch = lower.match(
+    /paling\s+(tidak\s+)?(tinggi|rendah|pendek|cepat|lambat|tua|muda|besar|kecil|berat|ringan|panjang|kuat|lemah|kaya|miskin|mahal|murah|jauh|dekat|banyak|sedikit|pintar|bodoh|rajin|malas|luas|sempit)\b/
+  );
+  if (!targetMatch) return null;
+  const targetNegated = Boolean(targetMatch[1]);
+  const targetAttr = targetMatch[2];
+
+  const dimension = COMPARISON_DIMENSIONS.find(
+    ([pos, negs]) => pos === targetAttr || negs.includes(targetAttr)
+  );
+  if (!dimension) return null;
+  const [positivePole, negativePoles] = dimension;
+  // Asking for the positive extreme ("paling tinggi", "paling tidak pendek")
+  // vs the negative extreme ("paling pendek", "paling tidak tinggi").
+  const wantsPositiveExtreme =
+    (targetAttr === positivePole) !== targetNegated;
+
+  // Relations: "Ani lebih tinggi dari Budi", "Budi lebih tinggi daripada Cici"
+  const allAttrs = [positivePole, ...negativePoles].join('|');
+  const relationRe = new RegExp(
+    `([A-Za-z]+(?:\\s[A-Z][a-z]+)?)\\s+lebih\\s+(${allAttrs})\\s+(?:dari|daripada|dibandingkan(?:\\s+dengan)?)\\s+([A-Za-z]+(?:\\s[A-Z][a-z]+)?)`,
+    'gi'
+  );
+  const edges: Array<[string, string]> = []; // greater -> lesser (positive pole)
+  const names = new Map<string, string>(); // lowercase -> display
+  let m: RegExpExecArray | null;
+  const cleanName = (n: string) =>
+    n
+      .trim()
+      .replace(/[?.!,]+$/g, '')
+      .replace(/^(?:dan|serta|lalu|kemudian)\s+/i, '')
+      .trim();
+  while ((m = relationRe.exec(raw)) !== null) {
+    const left = cleanName(m[1]);
+    const attr = m[2].toLowerCase();
+    const right = cleanName(m[3]);
+    if (
+      COMPARISON_NAME_STOPWORDS.has(left.toLowerCase()) ||
+      COMPARISON_NAME_STOPWORDS.has(right.toLowerCase()) ||
+      left.toLowerCase() === right.toLowerCase()
+    ) {
+      continue;
+    }
+    names.set(left.toLowerCase(), left);
+    names.set(right.toLowerCase(), right);
+    if (attr === positivePole) edges.push([left.toLowerCase(), right.toLowerCase()]);
+    else edges.push([right.toLowerCase(), left.toLowerCase()]);
+  }
+  if (edges.length === 0 || names.size < 2) return null;
+
+  // If the question lists the group ("di antara Tono, Umar, dan Vina") every
+  // listed person must appear in the relations; otherwise the extreme is
+  // unknowable and the solver must stay silent.
+  const groupMatch = raw.match(/di\s+antara\s+([^?.]+)/i);
+  if (groupMatch && !/ketiganya|keempatnya|keduanya|mereka/i.test(groupMatch[1])) {
+    const listed = groupMatch[1]
+      .split(/,|\s+dan\s+/i)
+      .map((s) => s.trim().replace(/[?.!,]+$/g, ''))
+      .filter((s) => /^[A-Z][a-z]+(?:\s[A-Z][a-z]+)?$/.test(s));
+    if (listed.some((n) => !names.has(n.toLowerCase()))) return null;
+  }
+
+  // Every named person must participate, and the extreme must be unique:
+  // the positive extreme is greater than someone and lesser than nobody;
+  // the negative extreme is lesser than someone and greater than nobody.
+  const greaterThan = new Map<string, Set<string>>();
+  const lesserThan = new Map<string, Set<string>>();
+  for (const n of names.keys()) {
+    greaterThan.set(n, new Set());
+    lesserThan.set(n, new Set());
+  }
+  // Transitive closure (small graphs: at most a handful of names).
+  for (const [g, l] of edges) greaterThan.get(g)!.add(l);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [g, lessers] of greaterThan) {
+      for (const l of [...lessers]) {
+        for (const ll of greaterThan.get(l)!) {
+          if (!lessers.has(ll)) {
+            lessers.add(ll);
+            changed = true;
+          }
+        }
+      }
+    }
+  }
+  for (const [g, lessers] of greaterThan) {
+    if (lessers.has(g)) return null; // contradictory cycle
+    for (const l of lessers) lesserThan.get(l)!.add(g);
+  }
+  const extremes = [...names.keys()].filter((n) =>
+    wantsPositiveExtreme
+      ? lesserThan.get(n)!.size === 0 && greaterThan.get(n)!.size === names.size - 1
+      : greaterThan.get(n)!.size === 0 && lesserThan.get(n)!.size === names.size - 1
+  );
+  if (extremes.length !== 1) return null;
+
+  const winner = names.get(extremes[0])!;
+  const chain = [...names.keys()]
+    .sort((a, b) => greaterThan.get(b)!.size - greaterThan.get(a)!.size)
+    .map((n) => names.get(n)!)
+    .join(' > ');
+  return {
+    answer: winner,
+    explanation: `Urutan ${positivePole}: ${chain}. Jadi yang paling ${targetNegated ? 'tidak ' : ''}${targetAttr} adalah ${winner}.`,
+    category: 'LOGIKA',
+  };
+}
+
+// ============================================================================
 // UNIFIED ENTRY POINT
 // ============================================================================
 
@@ -1006,6 +1148,7 @@ export function solveSmartLocalSolvers(question: string): SmartSolverHit | null 
   const lower = raw.toLowerCase().replace(/\s+/g, ' ');
 
   return (
+    solveTransitiveComparison(raw, lower) ||
     solveRomanAndUnits(raw, lower) ||
     solveCalendarAndDays(lower) ||
     solveNumberSequence(raw, lower) ||

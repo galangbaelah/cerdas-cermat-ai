@@ -196,10 +196,22 @@ export function detectRequestedEntityType(question: string): RequestedEntityType
     return "EXPANSION";
   }
 
-  // 3. Capital City / Pusat Pemerintahan (Ibu Kota)
+  // 2b. Person target identified via a place ("Siapa presiden negara yang
+  // beribu kota Tokyo?"): the leader noun is the target, the capital is only
+  // an identifier — PERSON must win over CAPITAL below.
+  if (
+    /\b(?:siapa|siapakah)\b/i.test(clean) &&
+    /\b(?:presiden|wakil\s+presiden|perdana\s+menteri|raja|kaisar|sultan|kepala\s+negara|kepala\s+pemerintahan|pemimpin|gubernur|wali\s+kota|bupati)\b/i.test(clean)
+  ) {
+    return "PERSON";
+  }
+
+  // 3. Capital City / Pusat Pemerintahan (Ibu Kota) — only when the capital
+  // itself is the target, not an identifier ("beribu kota X" + other target).
   if (
     /\b(?:ibu\s*kota|ibukota|beribu\s*kota|beribukota|capital(?:\s+city)?|pusat\s+pemerintahan)\b/i.test(clean) &&
-    !/\b(?:di\s+negara\s+mana|terletak\s+di\s+negara|berada\s+di\s+negara)\b/i.test(clean)
+    !/\b(?:di\s+negara\s+mana|terletak\s+di\s+negara|berada\s+di\s+negara)\b/i.test(clean) &&
+    !/\b(?:bahasa|mata\s+uang|presiden|perdana\s+menteri|benua|bendera)\b/i.test(clean)
   ) {
     return "CAPITAL";
   }
@@ -657,6 +669,33 @@ export function validateAndTransformAnswer(
         detectedEntityType: requestedType,
         originalAnswer: candidateAnswer,
         reason: `Entity mismatch: Expected PERSON, but candidate is "${candidateAnswer}".`,
+      };
+    }
+    // A known city/country/continent/currency/language can never answer a
+    // person target (live evidence 2026-12-14: president question answered
+    // with the capital city name). "Tidak ada (...)" premise answers pass.
+    const NON_PERSON_ANSWERS = new Set([
+      'tokyo', 'jakarta', 'paris', 'london', 'berlin', 'roma', 'madrid',
+      'amsterdam', 'ottawa', 'canberra', 'moskow', 'kairo', 'beijing',
+      'seoul', 'bangkok', 'hanoi', 'manila', 'kuala lumpur', 'singapura',
+      'new delhi', 'brasilia', 'washington d.c.', 'washington', 'lima',
+      'bogota', 'santiago', 'buenos aires', 'mexico city', 'ankara',
+      'athena', 'bern', 'wina', 'stockholm', 'oslo', 'kopenhagen',
+      'jepang', 'indonesia', 'prancis', 'inggris', 'jerman', 'italia',
+      'spanyol', 'belanda', 'kanada', 'australia', 'rusia', 'mesir',
+      'india', 'brasil', 'brazil', 'amerika serikat', 'tiongkok', 'china',
+      'korea selatan', 'thailand', 'malaysia', 'vietnam', 'filipina',
+      'asia', 'afrika', 'eropa', 'amerika utara', 'amerika selatan',
+      'oseania', 'antartika', 'euro', 'rupiah', 'yen', 'dolar as',
+      'bahasa indonesia', 'bahasa inggris', 'bahasa jepang',
+      'bahasa portugis', 'bahasa spanyol', 'bahasa prancis',
+    ]);
+    if (NON_PERSON_ANSWERS.has(ansClean)) {
+      return {
+        isValid: false,
+        detectedEntityType: requestedType,
+        originalAnswer: candidateAnswer,
+        reason: `Entity mismatch: Expected PERSON, but candidate "${candidateAnswer}" is a place/currency/language.`,
       };
     }
   }

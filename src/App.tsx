@@ -65,6 +65,18 @@ export default function App() {
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [currentResult, setCurrentResult] = useState<QuizResult | null>(null);
   const [threadMessages, setThreadMessages] = useState<QuizResult[]>([]);
+  // Mirror of threadMessages for request payloads: the server needs the last
+  // few turns (including instant browser answers it never saw) to resolve
+  // follow-ups against the most recent turn instead of stale entities.
+  const threadMessagesRef = useRef<QuizResult[]>([]);
+  useEffect(() => {
+    threadMessagesRef.current = threadMessages;
+  }, [threadMessages]);
+  const recentClientTurns = () =>
+    threadMessagesRef.current
+      .slice(-4)
+      .filter((m) => m.question && m.answer)
+      .map((m) => ({ question: m.question.slice(0, 500), answer: m.answer.slice(0, 300) }));
   const [history, setHistory] = useState<QuizResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -280,7 +292,7 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({ question: trimmed, mode, autoVerify: autoVerifyDeepSeek, sessionId: getTabSessionId() }),
+        body: JSON.stringify({ question: trimmed, mode, autoVerify: autoVerifyDeepSeek, sessionId: getTabSessionId(), clientTurns: recentClientTurns() }),
       })
         .then(async (res) => {
           const json = await res.json();
@@ -812,6 +824,7 @@ export default function App() {
               image: activeImage || undefined,
               autoVerify: autoVerifyDeepSeek,
               sessionId: getTabSessionId(),
+              clientTurns: recentClientTurns(),
             }),
           });
           if (response.status === 401) return;

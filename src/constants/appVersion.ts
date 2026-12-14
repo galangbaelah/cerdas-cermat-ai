@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.2.1';
+export const APP_VERSION_NUMBER = '1.2.2';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.2.2',
+    date: '14 Desember 2026',
+    title: 'Sinkronisasi Konteks Client & Target Multi-Hop',
+    highlights: [
+      'Jawaban instan browser kini menyinkronkan konteks ke server, jadi follow-up ("kota itu", "negara tersebut", "gunung itu") merujuk giliran terakhir, bukan entitas lama.',
+      'Bank budaya browser sadar target suku (tari/rumah adat ditanya suku dijawab sukunya), dan soal perbandingan transitif (A lebih tinggi dari B, B lebih tinggi dari C) dijawab solver lokal.',
+      'Soal multi-hop menghormati targetnya: presiden negara beribu kota monarki dijawab tidak ada, bahasa resmi negara beribu kota X dijawab bahasanya; banner miskonsepsi hanya muncul bila soal memang jebakan itu.',
+    ],
+  },
   {
     version: 'v1.2.1',
     date: '14 Desember 2026',

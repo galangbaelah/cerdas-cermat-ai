@@ -149,11 +149,22 @@ export function detectTrapQuestion(question: string): TrapCheckResult {
 
   // 6. Jebakan Ibu Kota Dunia (Sering Salah Tebak)
   const isComparisonQuery = /\b(?:lebih\s+besar|lebih\s+kecil|lebih\s+luas|lebih\s+sempit|mana\s+(?:yang\s+)?lebih|dibandingkan|luas\s+wilayah)\b/i.test(q);
-  const hasCapitalAlreadySpecified = /\bibu\s*kota(?:nya)?\s+(?:canberra|brasilia|ankara|ottawa|bern|washington|astana|sydney|melbourne|istanbul|toronto|zurich|jenewa|rio)\b/i.test(q);
+  const hasCapitalAlreadySpecified = /\b(?:ber)?ibu\s*kota(?:nya)?\s+(?:canberra|brasilia|ankara|ottawa|bern|washington|astana|sydney|melbourne|istanbul|toronto|zurich|jenewa|rio)\b/i.test(q);
+  // The capital must be the TARGET of the question. When it is only an
+  // identifier for the country ("negara beribu kota Brasilia", "negara yang
+  // ibu kotanya Tokyo") and the target is language/currency/president/
+  // continent/etc., the misconception answer must not hijack the question
+  // (live evidence 2026-12-14: official language of the country whose
+  // capital is Brasilia was answered "Brasilia").
+  const capitalIsIdentifierOnly =
+    /\bberibu\s*kota\b/i.test(q) ||
+    /\bnegara\s+yang\s+(?:ber)?ibu\s*kota(?:nya)?\b/i.test(q) ||
+    /\b(?:bahasa|mata\s+uang|presiden|perdana\s+menteri|kepala\s+negara|kepala\s+pemerintahan|benua|bendera|lagu\s+kebangsaan|raja|kaisar|sultan)\b/i.test(q);
   if (
     (q.includes('ibu kota') || q.includes('ibukota')) &&
     !isComparisonQuery &&
     !hasCapitalAlreadySpecified &&
+    !capitalIsIdentifierOnly &&
     !/\b(?:bukan|selain|tidak|kecuali|negara\s+bagian)\b/i.test(q)
   ) {
     if (q.includes('australia')) {
@@ -514,6 +525,48 @@ export function detectTrapQuestion(question: string): TrapCheckResult {
           warningTitle: "Soal Jebakan: Jabatan Tidak Ada",
           warningDetail: `${mon.label} berbentuk monarki (dipimpin ${mon.detail}) dan tidak memiliki jabatan Presiden.`,
           suggestedAnswer: `Tidak ada (${mon.label} adalah monarki, tidak memiliki jabatan Presiden)`,
+        };
+      }
+    }
+  }
+
+  // 12b. Presiden negara yang diidentifikasi lewat ibu kotanya
+  // ("Siapa presiden negara yang beribu kota Tokyo?") — negara monarki tidak
+  // punya presiden, apa pun cara negaranya disebut.
+  if (
+    /\bpresiden\b/i.test(q) &&
+    /\bberibu\s*kota\b/i.test(q) &&
+    !/\b(?:berkunjung|kunjungan|lawatan)\b/i.test(q)
+  ) {
+    const monarchyCapitals: Array<[string, string, string]> = [
+      ['tokyo', 'Jepang', 'Kaisar sebagai simbol negara dan Perdana Menteri sebagai kepala pemerintahan'],
+      ['london', 'Inggris (Britania Raya)', 'Raja dan Perdana Menteri'],
+      ['kuala lumpur', 'Malaysia', 'Yang di-Pertuan Agong dan Perdana Menteri'],
+      ['bangkok', 'Thailand', 'Raja dan Perdana Menteri'],
+      ['amsterdam', 'Belanda', 'Raja/Ratu dan Perdana Menteri'],
+      ['madrid', 'Spanyol', 'Raja dan Perdana Menteri'],
+      ['stockholm', 'Swedia', 'Raja dan Perdana Menteri'],
+      ['oslo', 'Norwegia', 'Raja dan Perdana Menteri'],
+      ['kopenhagen', 'Denmark', 'Raja/Ratu dan Perdana Menteri'],
+      ['brussel', 'Belgia', 'Raja dan Perdana Menteri'],
+      ['phnom penh', 'Kamboja', 'Raja dan Perdana Menteri'],
+      ['bandar seri begawan', 'Brunei Darussalam', 'Sultan sebagai kepala negara'],
+      ['riyadh', 'Arab Saudi', 'Raja Arab Saudi'],
+      ['rabat', 'Maroko', 'Raja dan Perdana Menteri'],
+      ['amman', 'Yordania', 'Raja dan Perdana Menteri'],
+      ['thimphu', 'Bhutan', 'Raja dan Perdana Menteri'],
+      ['doha', 'Qatar', 'Emir dan Perdana Menteri'],
+      ['muscat', 'Oman', 'Sultan Oman'],
+      ['manama', 'Bahrain', 'Raja dan Perdana Menteri'],
+    ];
+    for (const [capital, country, detail] of monarchyCapitals) {
+      if (new RegExp(`\\bberibu\\s*kota\\s+${capital}\\b`, 'i').test(q)) {
+        return {
+          isTrap: true,
+          trapType: 'PREMIS_KELIRU',
+          warningTitle: 'Soal Jebakan: Jabatan Tidak Ada',
+          warningDetail: `Negara yang beribu kota ${capital.replace(/\b\w/g, (c) => c.toUpperCase())} adalah ${country}, yang berbentuk monarki (dipimpin ${detail}) dan tidak memiliki jabatan Presiden.`,
+          suggestedAnswer: `Tidak ada (${country} adalah monarki, tidak memiliki jabatan Presiden)`,
         };
       }
     }
