@@ -41,6 +41,11 @@ export interface MathResult {
 }
 
 import { solveLocalGeneralKnowledge } from "./localGeneralKnowledge";
+import {
+  solveEngineBoostDeterministic,
+  solveEngineBoostKnowledge,
+  validateAnswerTarget,
+} from "./engineBoostSolvers";
 
 export function gcd(a: bigint, b: bigint): bigint {
   let x = a < 0n ? -a : a;
@@ -5029,6 +5034,13 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   // generic arithmetic extraction can hijack the number list.
   res = solveParityListSelection(targetQuestion);
 
+  // 0d. Engine-boost deterministic patterns (unit conversion, debit, travel
+  // time, reverse percentage, ratio sum/difference, map scale all directions,
+  // unit price, day offsets, factors, next-term sequences). Strict patterns;
+  // run before looser generic solvers that previously answered some of these
+  // shapes confidently wrong (e.g. map-scale reverse -> "1/500000").
+  if (!res) res = solveEngineBoostDeterministic(targetQuestion);
+
   // 1. Sequences & Series (Barisan & Deret Angka)
   if (!res) res = solveSequencesAndSeries(targetQuestion);
 
@@ -5132,6 +5144,12 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
 
   if (!res) return null;
 
+  // Answer-target validator: a local answer whose type cannot answer the
+  // question word (ratio for a map distance, fraction for a price, no year
+  // for "tahun berapa") is rejected so the question escalates to AI instead
+  // of being answered confidently wrong.
+  if (!validateAnswerTarget(targetQuestion, res.answer)) return null;
+
   // Match with multiple choice options if present; otherwise enforce requested target unit
   if (Object.keys(options).length > 0) {
     const cleanAnswer = res.answer.trim().toLowerCase();
@@ -5179,6 +5197,7 @@ export function solveLocalMath(rawQuestion: string): MathResult | null {
 
   let res: MathResult | null = null;
   res = solveNationalAndWorldAcronyms(targetQuestion);
+  if (!res) res = solveEngineBoostKnowledge(targetQuestion);
   if (!res) res = solveLocalGeneralKnowledge(targetQuestion, options);
   if (!res && cleanQuestion && cleanQuestion !== rawQuestion) {
     res = solveLocalGeneralKnowledge(rawQuestion, options);

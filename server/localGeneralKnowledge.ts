@@ -119,6 +119,76 @@ const NEGARA_INFO: Record<string, { ibukota: string; mataUang: string }> = {
   "mesir": { ibukota: "Kairo", mataUang: "Pound Mesir (EGP)" },
   "brasil": { ibukota: "Brasilia", mataUang: "Real (BRL)" },
   "kanada": { ibukota: "Ottawa", mataUang: "Dolar Kanada (CAD)" },
+
+  // Asia tambahan
+  "papua nugini": { ibukota: "Port Moresby", mataUang: "Kina (PGK)" },
+  "pakistan": { ibukota: "Islamabad", mataUang: "Rupee Pakistan (PKR)" },
+  "bangladesh": { ibukota: "Dhaka", mataUang: "Taka (BDT)" },
+  "nepal": { ibukota: "Kathmandu", mataUang: "Rupee Nepal (NPR)" },
+  "sri lanka": { ibukota: "Sri Jayawardenepura Kotte", mataUang: "Rupee Sri Lanka (LKR)" },
+  "bhutan": { ibukota: "Thimphu", mataUang: "Ngultrum (BTN)" },
+  "maladewa": { ibukota: "Male", mataUang: "Rufiyaa (MVR)" },
+  "afganistan": { ibukota: "Kabul", mataUang: "Afghani (AFN)" },
+  "iran": { ibukota: "Teheran", mataUang: "Rial Iran (IRR)" },
+  "irak": { ibukota: "Baghdad", mataUang: "Dinar Irak (IQD)" },
+  "mongolia": { ibukota: "Ulaanbaatar", mataUang: "Tugrik (MNT)" },
+  "kazakhstan": { ibukota: "Astana", mataUang: "Tenge (KZT)" },
+  "uzbekistan": { ibukota: "Tashkent", mataUang: "Som Uzbekistan (UZS)" },
+  "azerbaijan": { ibukota: "Baku", mataUang: "Manat Azerbaijan (AZN)" },
+  "georgia": { ibukota: "Tbilisi", mataUang: "Lari (GEL)" },
+  "armenia": { ibukota: "Yerevan", mataUang: "Dram Armenia (AMD)" },
+  "yordania": { ibukota: "Amman", mataUang: "Dinar Yordania (JOD)" },
+  "lebanon": { ibukota: "Beirut", mataUang: "Pound Lebanon (LBP)" },
+  "suriah": { ibukota: "Damaskus", mataUang: "Pound Suriah (SYP)" },
+  "qatar": { ibukota: "Doha", mataUang: "Riyal Qatar (QAR)" },
+  "kuwait": { ibukota: "Kuwait City", mataUang: "Dinar Kuwait (KWD)" },
+  "oman": { ibukota: "Muskat", mataUang: "Rial Oman (OMR)" },
+  "yaman": { ibukota: "Sanaa", mataUang: "Rial Yaman (YER)" },
+  "bahrain": { ibukota: "Manama", mataUang: "Dinar Bahrain (BHD)" },
+  "uni emirat arab": { ibukota: "Abu Dhabi", mataUang: "Dirham UEA (AED)" },
+
+  // Eropa tambahan
+  "spanyol": { ibukota: "Madrid", mataUang: "Euro (EUR)" },
+  "portugal": { ibukota: "Lisbon", mataUang: "Euro (EUR)" },
+  "yunani": { ibukota: "Athena", mataUang: "Euro (EUR)" },
+  "swiss": { ibukota: "Bern", mataUang: "Franc Swiss (CHF)" },
+  "swedia": { ibukota: "Stockholm", mataUang: "Krona Swedia (SEK)" },
+  "norwegia": { ibukota: "Oslo", mataUang: "Krone Norwegia (NOK)" },
+  "denmark": { ibukota: "Kopenhagen", mataUang: "Krone Denmark (DKK)" },
+  "finlandia": { ibukota: "Helsinki", mataUang: "Euro (EUR)" },
+  "polandia": { ibukota: "Warsawa", mataUang: "Zloty (PLN)" },
+  "austria": { ibukota: "Wina", mataUang: "Euro (EUR)" },
+  "belgia": { ibukota: "Brussel", mataUang: "Euro (EUR)" },
+  "irlandia": { ibukota: "Dublin", mataUang: "Euro (EUR)" },
+  "islandia": { ibukota: "Reykjavik", mataUang: "Krona Islandia (ISK)" },
+  "hongaria": { ibukota: "Budapest", mataUang: "Forint (HUF)" },
+  "ceko": { ibukota: "Praha", mataUang: "Koruna Ceko (CZK)" },
+  "ukraina": { ibukota: "Kyiv", mataUang: "Hryvnia (UAH)" },
+
+  // Amerika, Afrika, Oseania tambahan
+  "selandia baru": { ibukota: "Wellington", mataUang: "Dolar Selandia Baru (NZD)" },
+  "fiji": { ibukota: "Suva", mataUang: "Dolar Fiji (FJD)" },
+  "argentina": { ibukota: "Buenos Aires", mataUang: "Peso Argentina (ARS)" },
+  "chili": { ibukota: "Santiago", mataUang: "Peso Chili (CLP)" },
+  "peru": { ibukota: "Lima", mataUang: "Sol (PEN)" },
+  "kolombia": { ibukota: "Bogota", mataUang: "Peso Kolombia (COP)" },
+  "venezuela": { ibukota: "Caracas", mataUang: "Bolivar (VES)" },
+  "meksiko": { ibukota: "Mexico City", mataUang: "Peso Meksiko (MXN)" },
+  "afrika selatan": { ibukota: "Pretoria", mataUang: "Rand (ZAR)" },
+  "nigeria": { ibukota: "Abuja", mataUang: "Naira (NGN)" },
+  "kenya": { ibukota: "Nairobi", mataUang: "Shilling Kenya (KES)" },
+  "etiopia": { ibukota: "Addis Ababa", mataUang: "Birr Etiopia (ETB)" },
+  "maroko": { ibukota: "Rabat", mataUang: "Dirham Maroko (MAD)" },
+  "aljazair": { ibukota: "Aljir", mataUang: "Dinar Aljazair (DZD)" },
+  "tunisia": { ibukota: "Tunis", mataUang: "Dinar Tunisia (TND)" },
+  "libya": { ibukota: "Tripoli", mataUang: "Dinar Libya (LYD)" },
+  "sudan": { ibukota: "Khartoum", mataUang: "Pound Sudan (SDG)" },
+  "ghana": { ibukota: "Accra", mataUang: "Cedi (GHS)" },
+  "tanzania": { ibukota: "Dodoma", mataUang: "Shilling Tanzania (TZS)" },
+  "angola": { ibukota: "Luanda", mataUang: "Kwanza (AOA)" },
+  "zambia": { ibukota: "Lusaka", mataUang: "Kwacha Zambia (ZMW)" },
+  "zimbabwe": { ibukota: "Harare", mataUang: "Dolar Zimbabwe (ZWL)" },
+  "madagaskar": { ibukota: "Antananarivo", mataUang: "Ariary (MGA)" },
 };
 
 // 3. Lagu Wajib Nasional & Penciptanya
@@ -1238,6 +1308,11 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
   if (/\b(?:ibu\s*kota|ibukota|beribu\s*kota|beribukota)\b/i.test(clean)) {
     const sortedProvinces = Object.entries(PROVINSI_IBUKOTA).sort((a, b) => b[0].length - a[0].length);
     for (const [prov, ibukota] of sortedProvinces) {
+      // Similar-name guard: "Papua Nugini" is a country (Port Moresby), not
+      // the Indonesian province Papua (Jayapura). The word-boundary match for
+      // "papua" fires inside "papua nugini", so skip province matching there
+      // and let the country table below answer.
+      if (prov.startsWith("papua") && /\bpapua\s+nugini\b/i.test(clean)) continue;
       const provRe = new RegExp(`(?:^|[^a-z0-9])${prov.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
       if (provRe.test(clean)) {
         return formatOptionAnswer(
