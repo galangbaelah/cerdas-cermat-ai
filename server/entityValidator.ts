@@ -199,7 +199,7 @@ export const COUNTRY_OFFICIAL_LANGUAGE: Record<string, string> = {
   "polandia": "Bahasa Polandia", "austria": "Bahasa Jerman",
   "belgia": "Bahasa Belanda, Prancis, dan Jerman",
   "irlandia": "Bahasa Irlandia dan Inggris", "islandia": "Bahasa Islandia",
-  "hongaria": "Bahasa Hongaria", "ceko": "Bahasa Ceko",
+  "hongaria": "Bahasa Hungaria", "hungaria": "Bahasa Hungaria", "ceko": "Bahasa Ceko",
   "ukraina": "Bahasa Ukraina", "selandia baru": "Bahasa Inggris dan Maori",
   "fiji": "Bahasa Inggris, Fiji, dan Hindi Fiji",
   "argentina": "Bahasa Spanyol", "chili": "Bahasa Spanyol",
@@ -292,7 +292,7 @@ export function detectRequestedEntityType(question: string): RequestedEntityType
   if (
     /\b(?:ibu\s*kota|ibukota|beribu\s*kota|beribukota|capital(?:\s+city)?|pusat\s+pemerintahan)\b/i.test(clean) &&
     !/\b(?:di\s+negara\s+mana|terletak\s+di\s+negara|berada\s+di\s+negara)\b/i.test(clean) &&
-    !/\b(?:bahasa|mata\s+uang|presiden|perdana\s+menteri|benua|bendera)\b/i.test(clean)
+    !/\b(?:berbahasa|bahasa|bermata\s+uang|mata\s+uang|presiden|perdana\s+menteri|benua|bendera)\b/i.test(clean)
   ) {
     return "CAPITAL";
   }
@@ -644,7 +644,8 @@ export function validateAndTransformAnswer(
     const isBareCountry = Object.prototype.hasOwnProperty.call(COUNTRY_OFFICIAL_LANGUAGE, bareAns);
 
     const asksLanguage =
-      /\bbahasa\s+(?:resmi|nasional)\b/i.test(qClean) ||
+      /\bberbahasa\s+(?:resmi|nasional)\b/i.test(qClean) ||
+      /\bbahasa\s+(?:resmi|nasional)(?:nya)?\b/i.test(qClean) ||
       /\bbahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\b/i.test(qClean) ||
       /\bbahasa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\s+di\s+negara\b/i.test(qClean);
     if (asksLanguage && !/\bbahasa\s+(?:daerah|isyarat|pemrograman)\b/i.test(qClean)) {
@@ -693,7 +694,7 @@ export function validateAndTransformAnswer(
       }
     }
 
-    const asksCurrency = /\bmata\s+uang\b/i.test(qClean);
+    const asksCurrency = /\b(?:ber)?mata\s+uang(?:nya)?\b/i.test(qClean) || /\buang\s+resmi(?:nya)?\b/i.test(qClean);
     if (asksCurrency && isBareCountry) {
       return {
         isValid: false,

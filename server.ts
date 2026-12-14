@@ -26,6 +26,7 @@ import { retrieveLocalContext } from "./server/localRAG";
 import { isRiddleQuestion } from "./server/autoRouter";
 import { queryBangunWebDeepSeek, queryBangunWebAccountBalance, isBangunWebAvailable, getBangunWebConfig, computeDeepSeekMaxTokens } from "./server/bangunWebEngine";
 import { areQuizAnswersEquivalent } from "./server/smartDifficultyRouter";
+import { resolveVerifyOutcome, verifyProviderFor } from "./server/selectiveVerify";
 import { normalizeDiscordInput } from "./server/inputNormalizer";
 import { detectChatChallenge } from "./server/chatChallengeDetector";
 import { parseUniversalQuestionIR } from "./server/universalQuestionParser";
@@ -356,7 +357,7 @@ app.post("/api/cerdas-cermat/stream", async (req, res) => {
 // Silent Dual-Stage Background Auto-Verification (reuses parallel pre-fired DeepSeek job when available!)
 app.post("/api/cerdas-cermat/verify", async (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
-  const { question, fastAnswer = "", verifyJobId } = req.body || {};
+  const { question, fastAnswer = "", verifyJobId, primaryEngine = "GROQ" } = req.body || {};
   const validated = validateQueryInput(req.body || {}, null);
   if (!validated.ok) return rejectInvalid(res, (validated as { error: string }).error);
   const mode = validated.value.mode;
@@ -364,24 +365,49 @@ app.post("/api/cerdas-cermat/verify", async (req, res) => {
   if (typeof question !== "string" || question.trim().length === 0) {
     return res.status(400).json({ success: false, error: "Pertanyaan tidak boleh kosong." });
   }
-  if (!isBangunWebAvailable()) {
+  // Selective verify: exactly one verifier call, by the OTHER provider.
+  const verifierProvider = verifyProviderFor(String(primaryEngine).toUpperCase()) || "DEEPSEEK";
+  const primaryLabel = verifierProvider === "DEEPSEEK" ? "GROQ" : "DEEPSEEK V4.1 FLASH";
+  const verifierLabel = verifierProvider === "DEEPSEEK" ? "DEEPSEEK V4.1 FLASH" : "GROQ";
+  if (verifierProvider === "DEEPSEEK" && !isBangunWebAvailable()) {
     return res.status(503).json({ success: false, error: "DeepSeek verifier tidak tersedia." });
+  }
+  if (verifierProvider === "GROQ" && !isGroqAvailable()) {
+    return res.status(503).json({ success: false, error: "Groq verifier tidak tersedia." });
   }
 
   const cleanQuestion = question.trim();
   const cleanFast = String(fastAnswer || "").trim();
 
-  const preFiredPromise = consumePreFiredVerification(typeof verifyJobId === "string" ? verifyJobId : undefined);
-  const dsResult = preFiredPromise
-    ? await preFiredPromise
-    : await queryBangunWebDeepSeek({
-        question: cleanQuestion,
-        mode,
-        timeoutMs: 7500,
-        maxRetries: 0,
-        promptVariant: "optimized",
-        reasoningEffort: "none",
-      });
+  const preFiredPromise = verifierProvider === "DEEPSEEK"
+    ? consumePreFiredVerification(typeof verifyJobId === "string" ? verifyJobId : undefined)
+    : null;
+  let dsResult: any;
+  if (verifierProvider === "GROQ") {
+    const groqStart = Date.now();
+    try {
+      const g = await processGroqQuery({ question: cleanQuestion, mode, maxTimeoutMs: 7500 });
+      dsResult = {
+        success: true, answer: g.answer, explanation: g.explanation, category: g.category,
+        detectedType: g.detectedType, confidence: g.confidence, model: g.modelUsed,
+        latencyMs: Date.now() - groqStart,
+        promptTokens: g.promptTokens, completionTokens: g.completionTokens, totalTokens: g.totalTokens,
+      };
+    } catch (e: any) {
+      dsResult = { success: false, error: e?.message || "Groq verifier gagal." };
+    }
+  } else {
+    dsResult = preFiredPromise
+      ? await preFiredPromise
+      : await queryBangunWebDeepSeek({
+          question: cleanQuestion,
+          mode,
+          timeoutMs: 7500,
+          maxRetries: 0,
+          promptVariant: "optimized",
+          reasoningEffort: "none",
+        });
+  }
 
   if (!dsResult.success || !dsResult.answer || dsResult.answer.trim().length === 0) {
     return res.status(502).json({
@@ -399,15 +425,15 @@ app.post("/api/cerdas-cermat/verify", async (req, res) => {
       data: {
         agreed,
         consensusStatus: agreed ? "AGREED" : null,
-        consensusProviders: agreed ? ["GROQ", "DEEPSEEK V4.1 FLASH"] : undefined,
+        consensusProviders: agreed ? [primaryLabel, verifierLabel] : undefined,
         verifiedAnswer: dsAnswer,
         explanation: dsResult.explanation ?? "",
         category: dsResult.category || "FAKTUAL",
         detectedType: dsResult.detectedType || "FAKTUAL",
         confidence: typeof dsResult.confidence === "number" ? dsResult.confidence : 97,
-        engine: "DEEPSEEK",
+        engine: verifierProvider,
         modelUsed: dsResult.model,
-        providerDisplay: "DEEPSEEK V4.1 FLASH",
+        providerDisplay: verifierLabel,
         providerLatencyMs: dsResult.latencyMs,
         ...(dsResult.promptTokens !== undefined ? { promptTokens: dsResult.promptTokens } : {}),
         ...(dsResult.completionTokens !== undefined ? { completionTokens: dsResult.completionTokens } : {}),
@@ -416,16 +442,67 @@ app.post("/api/cerdas-cermat/verify", async (req, res) => {
     });
   }
 
-  // Disagreement between GROQ (Candidate A) and DEEPSEEK (Candidate B):
+  // Target-class validator decides first when it can (wrong-target
+  // answers never reach the judge); undecidable disagreement falls to
+  // the judge, and a split judge outcome becomes TIDAK PASTI below.
+  const validatorOutcome = resolveVerifyOutcome(cleanQuestion, cleanFast, dsAnswer);
+  if (validatorOutcome.decision === "PRIMARY" || validatorOutcome.decision === "SECONDARY") {
+    const primaryWon = validatorOutcome.decision === "PRIMARY";
+    return res.json({
+      success: true,
+      data: {
+        agreed: false,
+        consensusStatus: "TIE_BROKEN",
+        consensusProviders: [primaryWon ? primaryLabel : verifierLabel, "VALIDATOR TARGET"],
+        winnerEngine: primaryWon ? String(primaryEngine).toUpperCase() : verifierProvider,
+        verifiedAnswer: validatorOutcome.answer,
+        alternativeAnswer: primaryWon ? dsAnswer : cleanFast,
+        alternativeProvider: primaryWon ? verifierLabel : primaryLabel,
+        judgeProvider: "VALIDATOR TARGET",
+        explanation: validatorOutcome.reason,
+        category: dsResult.category || "FAKTUAL",
+        confidence: 95,
+        engine: primaryWon ? String(primaryEngine).toUpperCase() : verifierProvider,
+        modelUsed: primaryWon ? "validator-target" : dsResult.model,
+        providerDisplay: primaryWon ? primaryLabel : verifierLabel,
+        providerLatencyMs: dsResult.latencyMs,
+        ...(dsResult.promptTokens !== undefined ? { promptTokens: dsResult.promptTokens } : {}),
+        ...(dsResult.completionTokens !== undefined ? { completionTokens: dsResult.completionTokens } : {}),
+        ...(dsResult.totalTokens !== undefined ? { totalTokens: dsResult.totalTokens } : {}),
+      },
+    });
+  }
+  if (validatorOutcome.decision === "TIDAK_PASTI" && /melanggar kelas target/.test(validatorOutcome.reason)) {
+    return res.json({
+      success: true,
+      data: {
+        agreed: false,
+        consensusStatus: "SPLIT",
+        consensusProviders: [primaryLabel, verifierLabel],
+        verifiedAnswer: "TIDAK PASTI",
+        alternativeAnswer: dsAnswer,
+        alternativeProvider: verifierLabel,
+        explanation: validatorOutcome.reason,
+        category: "KNOWLEDGE_UNCERTAINTY",
+        confidence: 100,
+        engine: verifierProvider,
+        modelUsed: dsResult.model,
+        providerDisplay: verifierLabel,
+        providerLatencyMs: dsResult.latencyMs,
+      },
+    });
+  }
+
+  // Disagreement between primary (Candidate A) and verifier (Candidate B):
   // Invoke 3rd-Judge Tie-Breaker (optional Wikipedia snippet + Gemini Flash)
   let consensusStatus: "TIE_BROKEN" | "SPLIT" = "SPLIT";
   let consensusProviders: string[] = [];
   let winnerAnswer = dsAnswer;
-  let winnerEngine: "GROQ" | "DEEPSEEK" = "DEEPSEEK";
+  let winnerEngine: string = verifierProvider;
   let winnerModel = dsResult.model;
-  let winnerProviderDisplay = "DEEPSEEK V4.1 FLASH";
+  let winnerProviderDisplay = verifierLabel;
   let alternativeAnswer = cleanFast;
-  let alternativeProvider = "GROQ";
+  let alternativeProvider = primaryLabel;
   let judgeProvider: string | undefined = undefined;
   let judgeExplanation = dsResult.explanation ?? "";
   let wikiResults: TavilySearchResultItem[] | undefined = undefined;
@@ -445,8 +522,8 @@ app.post("/api/cerdas-cermat/verify", async (req, res) => {
     const judgePrompt = `Kamu adalah Juri Independen ke-3 untuk Cerdas Cermat Indonesia.
 Dua AI memberikan jawaban berbeda untuk pertanyaan berikut:
 Pertanyaan: "${cleanQuestion}"
-Kandidat A (GROQ): "${cleanFast}"
-Kandidat B (DEEPSEEK): "${dsAnswer}"${wikiContext ? `\n\n${wikiContext}` : ""}
+Kandidat A (${primaryLabel}): "${cleanFast}"
+Kandidat B (${verifierLabel}): "${dsAnswer}"${wikiContext ? `\n\n${wikiContext}` : ""}
 
 Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), atau "NEITHER" jika keduanya salah. Kembalikan JSON {"winner":"A|B|NEITHER","bestAnswer":"<jawaban>","reason":"<alasan singkat>"}.`;
 
@@ -526,23 +603,23 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
 
       if (picksA) {
         consensusStatus = "TIE_BROKEN";
-        consensusProviders = ["GROQ", judgeProvider];
+        consensusProviders = [primaryLabel, judgeProvider];
         winnerAnswer = cleanFast;
-        winnerEngine = "GROQ";
-        winnerModel = "groq-consensus";
-        winnerProviderDisplay = `GROQ + JURI ${judgeProvider}`;
+        winnerEngine = String(primaryEngine).toUpperCase();
+        winnerModel = "primary-consensus";
+        winnerProviderDisplay = `${primaryLabel} + JURI ${judgeProvider}`;
         alternativeAnswer = dsAnswer;
-        alternativeProvider = "DEEPSEEK V4.1 FLASH";
+        alternativeProvider = verifierLabel;
         if (jReason) judgeExplanation = jReason;
       } else if (picksB) {
         consensusStatus = "TIE_BROKEN";
-        consensusProviders = ["DEEPSEEK V4.1 FLASH", judgeProvider];
+        consensusProviders = [verifierLabel, judgeProvider];
         winnerAnswer = dsAnswer;
-        winnerEngine = "DEEPSEEK";
+        winnerEngine = verifierProvider;
         winnerModel = dsResult.model;
-        winnerProviderDisplay = "DEEPSEEK V4.1 FLASH";
+        winnerProviderDisplay = verifierLabel;
         alternativeAnswer = cleanFast;
-        alternativeProvider = "GROQ";
+        alternativeProvider = primaryLabel;
         if (jReason) judgeExplanation = jReason;
       } else {
         consensusStatus = "SPLIT";
@@ -551,6 +628,13 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
     }
   } catch (judgeErr: any) {
     console.warn(`[CONSENSUS JUDGE] Tie-breaker skipped/timed out: ${judgeErr?.message}`);
+  }
+
+  if (consensusStatus === "SPLIT") {
+    // Neither validator nor judge could decide: abstain rather than
+    // serving a possibly wrong-target answer.
+    winnerAnswer = "TIDAK PASTI";
+    judgeExplanation = judgeExplanation || "Dua AI berbeda dan tidak ada penentu yang meyakinkan.";
   }
 
   return res.json({

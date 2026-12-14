@@ -6,7 +6,8 @@ export type QuizMode =
   | 'TEBAK-TEBAKAN'
   | 'SOAL GAMBAR'
   | 'TEBAK LIRIK'
-  | 'TEBAK LOGO';
+  | 'TEBAK LOGO'
+  | 'LOKAL KETAT';
 
 export type EngineType = 'LOCAL' | 'GROQ' | 'GEMINI' | 'DEEPSEEK';
 

@@ -36,6 +36,7 @@ const MODE_OPTIONS: Array<{ id: QuizMode; label: string; shortLabel: string; hin
   { id: 'SOAL GAMBAR', label: 'Soal Gambar (Vision)', shortLabel: 'Soal Gambar', hint: 'Analisis screenshot atau foto' },
   { id: 'TEBAK LIRIK', label: 'Tebak Lirik Lagu', shortLabel: 'Tebak Lirik', hint: 'Judul lagu, penyanyi & sambung lirik' },
   { id: 'TEBAK LOGO', label: 'Tebak Logo / Brand', shortLabel: 'Tebak Logo', hint: 'Identifikasi brand & klub' },
+  { id: 'LOKAL KETAT', label: 'Lokal Ketat (tanpa AI eksternal)', shortLabel: 'Lokal Ketat', hint: 'Hanya solver deterministik & bank terkurasi; ragu = TIDAK PASTI' },
 ];
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({

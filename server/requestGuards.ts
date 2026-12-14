@@ -16,6 +16,7 @@ export const ALLOWED_MODES = new Set([
   "SOAL GAMBAR",
   "TEBAK LIRIK",
   "TEBAK LOGO",
+  "LOKAL KETAT",
 ]);
 
 export const ALLOWED_IMAGE_MIME_TYPES = new Set([

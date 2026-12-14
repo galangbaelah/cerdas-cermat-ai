@@ -162,6 +162,7 @@ const NEGARA_INFO: Record<string, { ibukota: string; mataUang: string; benua: st
   "irlandia": { ibukota: "Dublin", mataUang: "Euro (EUR)", benua: ["eropa"] },
   "islandia": { ibukota: "Reykjavik", mataUang: "Krona Islandia (ISK)", benua: ["eropa"] },
   "hongaria": { ibukota: "Budapest", mataUang: "Forint (HUF)", benua: ["eropa"] },
+  "hungaria": { ibukota: "Budapest", mataUang: "Forint (HUF)", benua: ["eropa"] },
   "ceko": { ibukota: "Praha", mataUang: "Koruna Ceko (CZK)", benua: ["eropa"] },
   "ukraina": { ibukota: "Kyiv", mataUang: "Hryvnia (UAH)", benua: ["eropa"] },
 
@@ -1173,12 +1174,13 @@ const CAPITAL_ALIASES: Record<string, string> = {
 /** Capital -> country -> language/currency multi-hop (general bank). */
 function solveCapitalMultiHop(clean: string, options?: Record<string, string>): MathResult | null {
   const asksLanguage =
-    (/\bbahasa\s+(?:resmi|nasional)\b/.test(clean) ||
+    (/\bberbahasa\s+(?:resmi|nasional)\b/.test(clean) ||
+      /\bbahasa\s+(?:resmi|nasional)(?:nya)?\b/.test(clean) ||
       /\bbahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\b/.test(clean) ||
       /\bbahasa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\s+di\s+negara\b/.test(clean)) &&
     !/\bbahasa\s+(?:daerah|isyarat|pemrograman)\b/.test(clean) &&
     !clean.includes("pbb");
-  const asksCurrency = /\bmata\s+uang\b/.test(clean);
+  const asksCurrency = /\b(?:ber)?mata\s+uang(?:nya)?\b/.test(clean) || /\buang\s+resmi(?:nya)?\b/.test(clean);
   if (!asksLanguage && !asksCurrency) return null;
 
   // Resolve the country: capital identifier first ("beribu kota Warsawa"),
@@ -1242,7 +1244,8 @@ function solveAnimalSuperlative(clean: string, options?: Record<string, string>)
   const STOP = new Set([
     "apa", "apakah", "manakah", "mana", "sebutkan", "nama", "namanya", "adalah",
     "yang", "di", "ke", "dari", "dunia", "bumi", "saat", "ini", "pernah",
-    "hidup", "terbesar", "paling", "besar", "hewan", "binatang", "satwa",
+    "hidup", "masih", "kini", "sekarang", "hingga", "sampai", "tetap", "ada",
+    "tercatat", "diketahui", "eksis", "terbesar", "paling", "besar", "hewan", "binatang", "satwa",
     "makhluk", "mamalia", "burung", "ikan", "reptil", "kadal", "biawak",
     "amfibi", "serangga", "primata", "karnivora", "herbivora", "omnivora",
     "marsupial", "marsupialia", "berkantung", "berkantong", "invertebrata",
@@ -1255,6 +1258,14 @@ function solveAnimalSuperlative(clean: string, options?: Record<string, string>)
     .split(/\s+/)
     .filter((w) => w && !STOP.has(w));
   if (leftover.length > 0) return "ESCALATE";
+  // "yang pernah hidup" / extinct scope: the all-time record inside a
+  // narrow class is often an extinct species (berkantung -> Diprotodon),
+  // not the living champion. Escalate narrow classes; the generic
+  // hewan/mamalia all-time record stays Paus Biru.
+  if (/\b(?:pernah|punah|prasejarah|fosil)\b/.test(clean) &&
+      /\b(?:berkantung|berkantong|marsupial|marsupialia|primata|karnivora|herbivora|amfibi|reptil|kadal|biawak|burung|ikan|invertebrata|penyu|kura-kura)\b/.test(clean)) {
+    return "ESCALATE";
+  }
 
   const ans = (answer: string, explanation: string) =>
     formatOptionAnswer(answer, explanation, "BIOLOGI", options);
@@ -4611,8 +4622,30 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     );
   }
 
-  // Mamalia bertelur (Monotremata):
-  if (clean.includes("mamalia") && (clean.includes("bertelur") || clean.includes("monotremata"))) {
+  // Mamalia bertelur (Monotremata): saring kandidat menurut ciri pembeda
+  // di soal. Ciri spesifik (paruh bebek vs duri landak) -> entitas tunggal;
+  // tanpa ciri pembeda -> daftar kelompok. Ciri bertentangan -> eskalasi.
+  if ((clean.includes("mamalia") || clean.includes("hewan") || clean.includes("monotremata")) &&
+      (clean.includes("bertelur") || clean.includes("monotremata"))) {
+    const beakCue = /\b(?:paruh|bebek|berang-berang|kaki\s+berselaput|ekor\s+(?:lebar|pipih))\b/.test(clean);
+    const spineCue = /\b(?:duri|berduri|landak|moncong\s+panjang|lidah\s+panjang|semut|rayap)\b/.test(clean);
+    if (beakCue && spineCue) return null;
+    if (beakCue) {
+      return formatOptionAnswer(
+        "Platipus",
+        "Mamalia bertelur yang berparuh seperti bebek adalah Platipus.",
+        "BIOLOGI",
+        options
+      );
+    }
+    if (spineCue) {
+      return formatOptionAnswer(
+        "Echidna",
+        "Mamalia bertelur yang berduri seperti landak (landak semut) adalah Echidna.",
+        "BIOLOGI",
+        options
+      );
+    }
     return formatOptionAnswer(
       "Platipus dan Echidna",
       "Kelompok mamalia bertelur (Monotremata) yang masih hidup saat ini adalah Platipus dan Echidna (landak semut).",
