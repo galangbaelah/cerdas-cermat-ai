@@ -46,19 +46,41 @@ export function detectAnswerType(rawQuestion: string): UniversalAnswerType {
     return "BOOLEAN";
   }
 
-  // 2. Interrogative target check (testing targetClause first, then whole q)
+  // 2. Interrogative target check (testing targetClause first, then whole q).
+  // Head target first: in "Bahasa resmi apa ... negara beribu kota Brasilia?"
+  // the capital phrase only IDENTIFIES the country; the asked target is the
+  // language. Checking CITY first (old order) made the graph traverse to
+  // CAPITAL and answer the identifier city (live v1.2.2). Leader/language/
+  // currency/continent/island heads must win over the identifier phrase.
   for (const text of [targetClause, q]) {
-    if (/\b(?:beribu\s*kota|beribukota|ibu\s*kota(?:nya)?|ibukota(?:nya)?|(?:di\s+)?kota(?:\s+atau\s+kabupaten)?\s+(?:mana|manakah|apa|apakah)|kota\s+tempat|nama\s+kota|terletak\s+di\s+kota|berada\s+di\s+kota)\b/i.test(text)) {
-      return "CITY";
+    if (
+      /\b(?:siapa|siapakah)\s+(?:nama\s+)?(?:presiden|wakil\s+presiden|perdana\s+menteri|raja|kaisar|sultan|kepala\s+negara|kepala\s+pemerintahan|pemimpin|gubernur|wali\s+kota|bupati)\b/i.test(text) ||
+      /\b(?:presiden|perdana\s+menteri|kepala\s+negara|kepala\s+pemerintahan)\s+(?:negara|dari|di)\b/i.test(text)
+    ) {
+      return "PERSON";
+    }
+    if (/\b(?:bahasa\s+(?:resmi|nasional|apa)|bahasanya|bahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai))\b/i.test(text)) {
+      return "LANGUAGE";
     }
     if (/\b(?:bermata\s*uang(?:nya)?|mata\s*uang(?:nya)?|valuta)\b/i.test(text)) {
       return "CURRENCY";
     }
-    if (/\b(?:bahasa\s+(?:resmi|nasional|apa)|bahasanya)\b/i.test(text)) {
-      return "LANGUAGE";
-    }
-    if (/\b(?:benua\s+apa|di\s+benua\s+mana|nama\s+benua|benua\s+tempat|benua\s+dari|benua\s+asal)\b/i.test(text)) {
+    if (/\b(?:benua\s+apa|di\s+benua\s+mana|nama\s+benua|benua\s+tempat|benua\s+dari|benua\s+asal|di\s+benua\s+apa)\b/i.test(text)) {
       return "CONTINENT";
+    }
+    if (/\b(?:pulau\s+apa|di\s+pulau\s+mana|nama\s+pulau|pulaunya)\b/i.test(text)) {
+      return "PLACE";
+    }
+    // CITY only when the capital/city itself is the target, never for the
+    // identifier form "beribu kota X" / "negara yang beribu kota X".
+    const capitalIsIdentifierOnly =
+      /\bberibu\s*kota\b/i.test(text) ||
+      /\bnegara\s+yang\s+(?:ber)?ibu\s*kota(?:nya)?\b/i.test(text);
+    if (
+      !capitalIsIdentifierOnly &&
+      /\b(?:ibu\s*kota(?:nya)?|ibukota(?:nya)?|(?:di\s+)?kota(?:\s+atau\s+kabupaten)?\s+(?:mana|manakah|apa|apakah)|kota\s+tempat|nama\s+kota|terletak\s+di\s+kota|berada\s+di\s+kota)\b/i.test(text)
+    ) {
+      return "CITY";
     }
     if (/\b(?:siapakah|siapa|tokoh|pahlawan|nama\s+presiden|presiden(?:nya)?|kaisar|raja|sultan|pemimpin|navigator|pelaut|penjelajah|perancang|penemu(?:nya)?|ilmuwan|penulis|arsitek|istri(?:nya)?|suami(?:nya)?)\b/i.test(text)) {
       return "PERSON";
@@ -581,7 +603,7 @@ export function parseUniversalQuestionIR(rawQuestion: string): UniversalQuestion
 
   // Detect relation paths
   const relations: string[] = [];
-  if (/\b(?:ibu\s*kota|ibukota|beribu\s*kota)\b/i.test(norm)) relations.push("CAPITAL");
+  if (answerType === "CITY" && /\b(?:ibu\s*kota|ibukota)\b/i.test(norm)) relations.push("CAPITAL");
   if (/\b(?:mata\s*uang)\b/i.test(norm)) relations.push("CURRENCY");
   if (/\b(?:benua)\b/i.test(norm)) relations.push("CONTINENT");
   if (/\b(?:bahasa\s+(?:resmi|nasional)?)\b/i.test(norm)) relations.push("LANGUAGE");
@@ -601,7 +623,7 @@ export function parseUniversalQuestionIR(rawQuestion: string): UniversalQuestion
         relation: "LOCATED_IN",
         expectedTargetType: "COUNTRY",
       });
-      if (relations.includes("CAPITAL") || /\b(?:ibu\s*kota|ibukota)\b/i.test(norm)) {
+      if (answerType === "CITY" && (relations.includes("CAPITAL") || /\b(?:ibu\s*kota|ibukota)\b/i.test(norm))) {
         decompositionSteps.push({
           step: 2,
           description: `Resolve capital of country containing ${root.name}`,
@@ -624,7 +646,7 @@ export function parseUniversalQuestionIR(rawQuestion: string): UniversalQuestion
         });
       }
     } else if (root.type === "PERSON") {
-      if (relations.includes("CAPITAL") || /\b(?:ibu\s*kota|ibukota)\b/i.test(norm)) {
+      if (answerType === "CITY" && (relations.includes("CAPITAL") || /\b(?:ibu\s*kota|ibukota)\b/i.test(norm))) {
         decompositionSteps.push({
           step: 1,
           description: `Resolve country affiliated with ${root.name}`,

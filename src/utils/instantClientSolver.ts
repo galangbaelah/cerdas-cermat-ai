@@ -17,6 +17,7 @@ import { solveAdvancedLocalMath } from './advancedLocalMath';
 import { solveSmartLocalSolvers } from './smartLocalSolvers';
 import { lookupCustomKnowledge } from './customKnowledgeStore';
 import { enforceRequestedTargetUnit, convertUnitValue } from './questionTargetGuard';
+import { stripIrrelevantMisconception } from './trapWarningGuard';
 
 import {
   CLIENT_ENGINE_CACHE_VERSION,
@@ -136,7 +137,7 @@ export function saveToInstantCache(question: string, mode: QuizMode, result: Qui
   memoryCache.delete(key);
   memoryCache.set(key, {
     answer: trimmedAns,
-    explanation: result.explanation || '',
+    explanation: stripIrrelevantMisconception(question, result.explanation || ''),
     category: result.category || 'FAKTUAL',
     detectedType: result.detectedType || result.category || 'FAKTUAL',
     confidence: typeof result.confidence === 'number' ? result.confidence : 95,
@@ -196,7 +197,12 @@ export function tryInstantClientSolve(question: string, mode: QuizMode): Instant
   // Helper to ensure every local answer respects explicitly asked target units (e.g. "berapa hari")
   const finalizeLocalHit = (hit: InstantSolveHit): InstantSolveHit => {
     const guarded = enforceRequestedTargetUnit(hit.answer, clean);
-    return guarded.adjusted ? { ...hit, answer: guarded.answer } : hit;
+    const explanation = stripIrrelevantMisconception(clean, hit.explanation);
+    return {
+      ...hit,
+      answer: guarded.adjusted ? guarded.answer : hit.answer,
+      explanation,
+    };
   };
 
   // 0b. Large Local Indonesian Riddle, Plesetan & Logic-Trick Bank (0 ms)
@@ -534,7 +540,7 @@ function matchMathAnswerToOptions(
     const cached = memoryCache.get(key);
     if (cached) {
       if (isCurrentInstantCacheEntry(cached, Date.now(), INSTANT_CACHE_TTL_MS)) {
-        return {
+        return finalizeLocalHit({
           answer: cached.answer,
           explanation: cached.explanation,
           category: cached.category,
@@ -543,7 +549,7 @@ function matchMathAnswerToOptions(
           engine: cached.engine,
           modelUsed: cached.modelUsed,
           cached: true,
-        };
+        });
       }
       memoryCache.delete(key);
     }
