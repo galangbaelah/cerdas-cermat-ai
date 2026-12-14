@@ -14,7 +14,8 @@
     "lint": "tsc --noEmit",
     "test:pin-auth": "tsx server/testPinAuthSecurity.ts",
     "test:benchmark-fix": "tsx server/testBenchmarkFix20261214.ts",
-    "test:context-resolver": "tsx server/testContextResolver20261214.ts"
+    "test:context-resolver": "tsx server/testContextResolver20261214.ts",
+    "test:cache-version": "tsx server/testCacheVersion20261214.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

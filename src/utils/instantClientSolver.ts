@@ -18,8 +18,13 @@ import { solveSmartLocalSolvers } from './smartLocalSolvers';
 import { lookupCustomKnowledge } from './customKnowledgeStore';
 import { enforceRequestedTargetUnit, convertUnitValue } from './questionTargetGuard';
 
-const INSTANT_CACHE_STORAGE_KEY = 'cerdas_cermat_instant_cache_v2';
-const LEGACY_INSTANT_CACHE_KEY = 'cerdas_cermat_instant_cache_v1';
+import {
+  CLIENT_ENGINE_CACHE_VERSION,
+  INSTANT_CACHE_STORAGE_KEY,
+  LEGACY_INSTANT_CACHE_STORAGE_KEYS,
+  isCurrentInstantCacheEntry,
+} from './instantCacheVersion';
+
 const INSTANT_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const MAX_INSTANT_CACHE_ENTRIES = 600;
 
@@ -32,6 +37,7 @@ interface CachedEntry {
   engine: QuizResult['engine'];
   modelUsed: string;
   timestamp: number;
+  engineCacheVersion: string;
 }
 
 const memoryCache = new Map<string, CachedEntry>();
@@ -54,9 +60,13 @@ export function normalizeInstantCacheKey(question: string, mode: QuizMode): stri
     .toLowerCase()
     .replace(/\s+/g, ' ');
 
+  // Every key carries the engine version so entries written by a previous
+  // deployment can never match (see instantCacheVersion.ts).
+  const versionPrefix = `ENG:${CLIENT_ENGINE_CACHE_VERSION}:`;
+
   // Preserve exact key for quoted challenges or multiple-choice option sets
   if (base.includes('"') || base.includes("'") || /(?:^|\s)[a-e][\.\:\)]\s+/i.test(base)) {
-    return `${normMode}:${base}`;
+    return `${versionPrefix}${normMode}:${base}`;
   }
 
   const stripped = base
@@ -69,23 +79,26 @@ export function normalizeInstantCacheKey(question: string, mode: QuizMode): stri
     .replace(/\s+/g, ' ')
     .trim();
 
-  return `${normMode}:${stripped.length >= 4 ? stripped : base}`;
+  return `${versionPrefix}${normMode}:${stripped.length >= 4 ? stripped : base}`;
 }
 
 function hydrateCacheOnce() {
   if (cacheHydrated) return;
   cacheHydrated = true;
   try {
-    localStorage.removeItem(LEGACY_INSTANT_CACHE_KEY);
+    // Drop caches written by deployments without engine versioning; they
+    // may hold answers the current code would no longer produce.
+    for (const legacyKey of LEGACY_INSTANT_CACHE_STORAGE_KEYS) {
+      localStorage.removeItem(legacyKey);
+    }
     const raw = localStorage.getItem(INSTANT_CACHE_STORAGE_KEY);
     if (!raw) return;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
       const now = Date.now();
       for (const [k, v] of Object.entries(parsed)) {
-        const entry = v as CachedEntry;
-        if (entry && typeof entry.answer === 'string' && now - entry.timestamp <= INSTANT_CACHE_TTL_MS) {
-          memoryCache.set(k, entry);
+        if (isCurrentInstantCacheEntry(v, now, INSTANT_CACHE_TTL_MS)) {
+          memoryCache.set(k, v as CachedEntry);
         }
       }
     }
@@ -130,6 +143,7 @@ export function saveToInstantCache(question: string, mode: QuizMode, result: Qui
     engine: result.engine || 'LOCAL',
     modelUsed: result.modelUsed || 'instant-cache',
     timestamp: Date.now(),
+    engineCacheVersion: CLIENT_ENGINE_CACHE_VERSION,
   });
   persistCache();
 }
@@ -519,7 +533,7 @@ function matchMathAnswerToOptions(
     const key = normalizeInstantCacheKey(clean, mode);
     const cached = memoryCache.get(key);
     if (cached) {
-      if (Date.now() - cached.timestamp <= INSTANT_CACHE_TTL_MS) {
+      if (isCurrentInstantCacheEntry(cached, Date.now(), INSTANT_CACHE_TTL_MS)) {
         return {
           answer: cached.answer,
           explanation: cached.explanation,
