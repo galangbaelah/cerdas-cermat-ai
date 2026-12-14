@@ -197,7 +197,7 @@ function buildSemanticCacheKeyUnversioned(params: {
 
   // Image queries keep strict visual hash + exact trimmed text
   if (params.image && params.image.data) {
-    const imgHash = crypto.createHash("sha256").update(params.image.data.slice(0, 10000)).digest("hex").slice(0, 16);
+    const imgHash = crypto.createHash("sha256").update(params.image.data).digest("hex").slice(0, 16);
     return `${normMode}:IMG:${imgHash}:${rawQuestion.toLowerCase().replace(/\s+/g, " ")}`;
   }
 
