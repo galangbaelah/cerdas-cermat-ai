@@ -5,13 +5,13 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.3.0';
+export const APP_VERSION_NUMBER = '1.3.1';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.3.0',
+    version: 'v1.3.1',
     date: '14 Desember 2026',
     title: 'Jangkar Rantai Ibu Kota, Cache Sadar Konteks & Bank Geografi',
     highlights: [

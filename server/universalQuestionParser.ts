@@ -149,6 +149,15 @@ export function detectAnswerType(rawQuestion: string): UniversalAnswerType {
   ) {
     return "NUMBER";
   }
+  // Number-identity: "Apakah bilangan prima genap satu-satunya?" asks WHICH
+  // number (answer "2"), not Ya/Tidak — the WH-apakah form with a bilangan/
+  // angka head noun + classifying adjective/superlative is NUMBER.
+  if (
+    /\b(?:bilangan|angka)\b[^?]*\b(?:prima|genap|ganjil|bulat|asli|cacah|satu-satunya|terkecil|terbesar|terendah|tertinggi|pertama|terakhir)\b/i.test(q) ||
+    /\b(?:bilangan|angka)\s+(?:apa|apakah|mana|berapakah?)\b/i.test(q)
+  ) {
+    return "NUMBER";
+  }
   if (/\b(?:satuan|satuan\s+internasional|satuan\s+si)\b/i.test(q)) {
     return "UNIT";
   }
