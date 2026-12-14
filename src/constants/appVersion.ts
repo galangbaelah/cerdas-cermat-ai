@@ -5,11 +5,22 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.2.6';
+export const APP_VERSION_NUMBER = '1.2.7';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.2.7',
+    date: '14 Desember 2026',
+    title: 'Cakupan Lokal: Pola Tahan Variasi Redaksi & Negasi Keanggotaan',
+    highlights: [
+      'Solver lokal tidak lagi lolos ke AI hanya karena redaksi: sufiks -nya (jaraknya), angka kata (satu kuintal, dua lusin), dan sinonim verba (membawa/mengangkut oksigen) kini dikenali dengan pola struktural yang sama.',
+      'Barisan pola kali-tambah (x2+1, x3+1, dst) dan redaksi dilanjutkan/diteruskan dijawab lokal hanya bila seluruh suku cocok persis; pola rusak tetap diteruskan ke AI.',
+      'Soal negasi keanggotaan (yang bukan buah/negara Asia/logam: ...) dijawab lokal hanya bila tepat satu opsi di luar kategori dan semua opsi dikenal; opsi ambigu atau tak dikenal tetap eskalasi.',
+      'Pendaratan manusia di planet selain Bumi (bukan hanya Mars) dijawab TIDAK PASTI secara lokal; wahana tanpa awak dan Bulan tidak ikut terpengaruh.',
+    ],
+  },
   {
     version: 'v1.2.6',
     date: '14 Desember 2026',

@@ -40,7 +40,7 @@ export interface MathResult {
   selectedOption?: string;
 }
 
-import { solveLocalGeneralKnowledge } from "./localGeneralKnowledge";
+import { solveLocalGeneralKnowledge, solveNegationMembership } from "./localGeneralKnowledge";
 import {
   solveEngineBoostDeterministic,
   solveEngineBoostKnowledge,
@@ -5198,6 +5198,13 @@ export function solveLocalMath(rawQuestion: string): MathResult | null {
   // Deterministic math solver first (0ms guaranteed)
   const detResult = solveDeterministicMath(rawQuestion);
   if (detResult) return detResult;
+
+  // Negation/membership MCQ on the RAW question, before option extraction:
+  // the lettered-option parser mangles inline lists ("negara di Asia:
+  // Thailand, ..." -> fake option "A: Thailand"). The solver's own
+  // exactly-one-outlier gate is the confidence check.
+  const negationResult = solveNegationMembership(rawQuestion);
+  if (negationResult) return negationResult;
 
   // Fallback to local acronyms and general knowledge if called directly
   const { cleanQuestion, options } = extractMultipleChoice(rawQuestion);

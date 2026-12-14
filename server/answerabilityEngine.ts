@@ -91,9 +91,13 @@ const HALLUCINATION_BAIT_PATTERNS: Array<{ pattern: RegExp; reason: string }> = 
     reason: "Perang Dunia Ketiga tidak pernah terjadi dalam sejarah (anakronisme faktual).",
   },
   {
-    // As of 2026 no human has landed on Mars; revisit if a crewed landing occurs.
-    pattern: /\bmanusia\s+(?:pertama\s+kali\s+)?(?:mendarat|menginjak(?:kan)?\s+kaki|tiba)\s+(?:di\s+)?(?:planet\s+)?mars\b/i,
-    reason: "Belum ada manusia yang mendarat di Planet Mars; baru wahana tanpa awak yang mendarat di sana.",
+    // As of 2026 no human has landed on any planet besides Earth (the Moon
+    // is not a planet and is deliberately excluded); revisit if a crewed
+    // landing occurs. Structural gate: a human subject (manusia/astronaut/
+    // antariksawan/orang) + a landing verb + a non-Earth planet. Uncrewed
+    // probes ("wahana/rover mendarat di Mars") must NOT match.
+    pattern: /\b(?:manusia|astronaut|antariksawan|orang)\s+(?:pertama\s+(?:kali\s+)?)?(?:yang\s+)?(?:mendarat|menginjak(?:kan)?\s+kaki|menjejak(?:kan)?\s+kaki|tiba|sampai)\s+(?:di\s+)?(?:planet\s+)?(?:merkurius|venus|mars|jupiter|saturnus|uranus|neptunus)\b/i,
+    reason: "Belum ada manusia yang mendarat di planet selain Bumi; baru wahana tanpa awak yang mendarat di sana.",
   },
   {
     pattern: /\b(?:anak|istri|suami|orang\s+tua)\s+(?:dari\s+)?(?:pohon\s+beringin|gunung\s+everest|sungai\s+amazon|batu\s+granit)\b/i,

@@ -82,113 +82,113 @@ const PROVINSI_IBUKOTA: Record<string, string> = {
 };
 
 // 2. Negara, Ibukota & Mata Uang
-const NEGARA_INFO: Record<string, { ibukota: string; mataUang: string }> = {
+const NEGARA_INFO: Record<string, { ibukota: string; mataUang: string; benua: string[] }> = {
   // ASEAN
-  "indonesia": { ibukota: "Jakarta (IKN Nusantara)", mataUang: "Rupiah (IDR)" },
-  "malaysia": { ibukota: "Kuala Lumpur", mataUang: "Ringgit (MYR)" },
-  "singapura": { ibukota: "Singapura", mataUang: "Dolar Singapura (SGD)" },
-  "thailand": { ibukota: "Bangkok", mataUang: "Baht (THB)" },
-  "thailan": { ibukota: "Bangkok", mataUang: "Baht (THB)" },
-  "filipina": { ibukota: "Manila", mataUang: "Peso (PHP)" },
-  "brunei darussalam": { ibukota: "Bandar Seri Begawan", mataUang: "Dolar Brunei (BND)" },
-  "brunei": { ibukota: "Bandar Seri Begawan", mataUang: "Dolar Brunei (BND)" },
-  "vietnam": { ibukota: "Hanoi", mataUang: "Dong (VND)" },
-  "laos": { ibukota: "Vientiane", mataUang: "Kip (LAK)" },
-  "kamboja": { ibukota: "Phnom Penh", mataUang: "Riel (KHR)" },
-  "myanmar": { ibukota: "Naypyidaw", mataUang: "Kyat (MMK)" },
-  "timor leste": { ibukota: "Dili", mataUang: "Dolar Amerika Serikat (USD)" },
+  "indonesia": { ibukota: "Jakarta (IKN Nusantara)", mataUang: "Rupiah (IDR)", benua: ["asia"] },
+  "malaysia": { ibukota: "Kuala Lumpur", mataUang: "Ringgit (MYR)", benua: ["asia"] },
+  "singapura": { ibukota: "Singapura", mataUang: "Dolar Singapura (SGD)", benua: ["asia"] },
+  "thailand": { ibukota: "Bangkok", mataUang: "Baht (THB)", benua: ["asia"] },
+  "thailan": { ibukota: "Bangkok", mataUang: "Baht (THB)", benua: ["asia"] },
+  "filipina": { ibukota: "Manila", mataUang: "Peso (PHP)", benua: ["asia"] },
+  "brunei darussalam": { ibukota: "Bandar Seri Begawan", mataUang: "Dolar Brunei (BND)", benua: ["asia"] },
+  "brunei": { ibukota: "Bandar Seri Begawan", mataUang: "Dolar Brunei (BND)", benua: ["asia"] },
+  "vietnam": { ibukota: "Hanoi", mataUang: "Dong (VND)", benua: ["asia"] },
+  "laos": { ibukota: "Vientiane", mataUang: "Kip (LAK)", benua: ["asia"] },
+  "kamboja": { ibukota: "Phnom Penh", mataUang: "Riel (KHR)", benua: ["asia"] },
+  "myanmar": { ibukota: "Naypyidaw", mataUang: "Kyat (MMK)", benua: ["asia"] },
+  "timor leste": { ibukota: "Dili", mataUang: "Dolar Amerika Serikat (USD)", benua: ["asia"] },
 
   // Asia & Dunia
-  "jepang": { ibukota: "Tokyo", mataUang: "Yen (JPY)" },
-  "korea selatan": { ibukota: "Seoul", mataUang: "Won (KRW)" },
-  "korea utara": { ibukota: "Pyongyang", mataUang: "Won Korea Utara (KPW)" },
-  "china": { ibukota: "Beijing", mataUang: "Yuan / Renminbi (CNY)" },
-  "tiongkok": { ibukota: "Beijing", mataUang: "Yuan / Renminbi (CNY)" },
-  "india": { ibukota: "New Delhi", mataUang: "Rupee (INR)" },
-  "arab saudi": { ibukota: "Riyadh", mataUang: "Riyal (SAR)" },
-  "turki": { ibukota: "Ankara", mataUang: "Lira (TRY)" },
-  "amerika serikat": { ibukota: "Washington D.C.", mataUang: "Dolar Amerika Serikat (USD)" },
-  "inggris": { ibukota: "London", mataUang: "Poundsterling (GBP)" },
-  "britania raya": { ibukota: "London", mataUang: "Poundsterling (GBP)" },
-  "prancis": { ibukota: "Paris", mataUang: "Euro (EUR)" },
-  "jerman": { ibukota: "Berlin", mataUang: "Euro (EUR)" },
-  "italia": { ibukota: "Roma", mataUang: "Euro (EUR)" },
-  "rusia": { ibukota: "Moskow", mataUang: "Rubel (RUB)" },
-  "belanda": { ibukota: "Amsterdam", mataUang: "Euro (EUR)" },
-  "australia": { ibukota: "Canberra", mataUang: "Dolar Australia (AUD)" },
-  "mesir": { ibukota: "Kairo", mataUang: "Pound Mesir (EGP)" },
-  "brasil": { ibukota: "Brasilia", mataUang: "Real (BRL)" },
-  "kanada": { ibukota: "Ottawa", mataUang: "Dolar Kanada (CAD)" },
+  "jepang": { ibukota: "Tokyo", mataUang: "Yen (JPY)", benua: ["asia"] },
+  "korea selatan": { ibukota: "Seoul", mataUang: "Won (KRW)", benua: ["asia"] },
+  "korea utara": { ibukota: "Pyongyang", mataUang: "Won Korea Utara (KPW)", benua: ["asia"] },
+  "china": { ibukota: "Beijing", mataUang: "Yuan / Renminbi (CNY)", benua: ["asia"] },
+  "tiongkok": { ibukota: "Beijing", mataUang: "Yuan / Renminbi (CNY)", benua: ["asia"] },
+  "india": { ibukota: "New Delhi", mataUang: "Rupee (INR)", benua: ["asia"] },
+  "arab saudi": { ibukota: "Riyadh", mataUang: "Riyal (SAR)", benua: ["asia"] },
+  "turki": { ibukota: "Ankara", mataUang: "Lira (TRY)", benua: ["asia", "eropa"] },
+  "amerika serikat": { ibukota: "Washington D.C.", mataUang: "Dolar Amerika Serikat (USD)", benua: ["amerika utara"] },
+  "inggris": { ibukota: "London", mataUang: "Poundsterling (GBP)", benua: ["eropa"] },
+  "britania raya": { ibukota: "London", mataUang: "Poundsterling (GBP)", benua: ["eropa"] },
+  "prancis": { ibukota: "Paris", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "jerman": { ibukota: "Berlin", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "italia": { ibukota: "Roma", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "rusia": { ibukota: "Moskow", mataUang: "Rubel (RUB)", benua: ["eropa", "asia"] },
+  "belanda": { ibukota: "Amsterdam", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "australia": { ibukota: "Canberra", mataUang: "Dolar Australia (AUD)", benua: ["australia", "oseania"] },
+  "mesir": { ibukota: "Kairo", mataUang: "Pound Mesir (EGP)", benua: ["afrika", "asia"] },
+  "brasil": { ibukota: "Brasilia", mataUang: "Real (BRL)", benua: ["amerika selatan"] },
+  "kanada": { ibukota: "Ottawa", mataUang: "Dolar Kanada (CAD)", benua: ["amerika utara"] },
 
   // Asia tambahan
-  "papua nugini": { ibukota: "Port Moresby", mataUang: "Kina (PGK)" },
-  "pakistan": { ibukota: "Islamabad", mataUang: "Rupee Pakistan (PKR)" },
-  "bangladesh": { ibukota: "Dhaka", mataUang: "Taka (BDT)" },
-  "nepal": { ibukota: "Kathmandu", mataUang: "Rupee Nepal (NPR)" },
-  "sri lanka": { ibukota: "Sri Jayawardenepura Kotte", mataUang: "Rupee Sri Lanka (LKR)" },
-  "bhutan": { ibukota: "Thimphu", mataUang: "Ngultrum (BTN)" },
-  "maladewa": { ibukota: "Male", mataUang: "Rufiyaa (MVR)" },
-  "afganistan": { ibukota: "Kabul", mataUang: "Afghani (AFN)" },
-  "iran": { ibukota: "Teheran", mataUang: "Rial Iran (IRR)" },
-  "irak": { ibukota: "Baghdad", mataUang: "Dinar Irak (IQD)" },
-  "mongolia": { ibukota: "Ulaanbaatar", mataUang: "Tugrik (MNT)" },
-  "kazakhstan": { ibukota: "Astana", mataUang: "Tenge (KZT)" },
-  "uzbekistan": { ibukota: "Tashkent", mataUang: "Som Uzbekistan (UZS)" },
-  "azerbaijan": { ibukota: "Baku", mataUang: "Manat Azerbaijan (AZN)" },
-  "georgia": { ibukota: "Tbilisi", mataUang: "Lari (GEL)" },
-  "armenia": { ibukota: "Yerevan", mataUang: "Dram Armenia (AMD)" },
-  "yordania": { ibukota: "Amman", mataUang: "Dinar Yordania (JOD)" },
-  "lebanon": { ibukota: "Beirut", mataUang: "Pound Lebanon (LBP)" },
-  "suriah": { ibukota: "Damaskus", mataUang: "Pound Suriah (SYP)" },
-  "qatar": { ibukota: "Doha", mataUang: "Riyal Qatar (QAR)" },
-  "kuwait": { ibukota: "Kuwait City", mataUang: "Dinar Kuwait (KWD)" },
-  "oman": { ibukota: "Muskat", mataUang: "Rial Oman (OMR)" },
-  "yaman": { ibukota: "Sanaa", mataUang: "Rial Yaman (YER)" },
-  "bahrain": { ibukota: "Manama", mataUang: "Dinar Bahrain (BHD)" },
-  "uni emirat arab": { ibukota: "Abu Dhabi", mataUang: "Dirham UEA (AED)" },
+  "papua nugini": { ibukota: "Port Moresby", mataUang: "Kina (PGK)", benua: ["oseania"] },
+  "pakistan": { ibukota: "Islamabad", mataUang: "Rupee Pakistan (PKR)", benua: ["asia"] },
+  "bangladesh": { ibukota: "Dhaka", mataUang: "Taka (BDT)", benua: ["asia"] },
+  "nepal": { ibukota: "Kathmandu", mataUang: "Rupee Nepal (NPR)", benua: ["asia"] },
+  "sri lanka": { ibukota: "Sri Jayawardenepura Kotte", mataUang: "Rupee Sri Lanka (LKR)", benua: ["asia"] },
+  "bhutan": { ibukota: "Thimphu", mataUang: "Ngultrum (BTN)", benua: ["asia"] },
+  "maladewa": { ibukota: "Male", mataUang: "Rufiyaa (MVR)", benua: ["asia"] },
+  "afganistan": { ibukota: "Kabul", mataUang: "Afghani (AFN)", benua: ["asia"] },
+  "iran": { ibukota: "Teheran", mataUang: "Rial Iran (IRR)", benua: ["asia"] },
+  "irak": { ibukota: "Baghdad", mataUang: "Dinar Irak (IQD)", benua: ["asia"] },
+  "mongolia": { ibukota: "Ulaanbaatar", mataUang: "Tugrik (MNT)", benua: ["asia"] },
+  "kazakhstan": { ibukota: "Astana", mataUang: "Tenge (KZT)", benua: ["asia"] },
+  "uzbekistan": { ibukota: "Tashkent", mataUang: "Som Uzbekistan (UZS)", benua: ["asia"] },
+  "azerbaijan": { ibukota: "Baku", mataUang: "Manat Azerbaijan (AZN)", benua: ["asia"] },
+  "georgia": { ibukota: "Tbilisi", mataUang: "Lari (GEL)", benua: ["asia"] },
+  "armenia": { ibukota: "Yerevan", mataUang: "Dram Armenia (AMD)", benua: ["asia"] },
+  "yordania": { ibukota: "Amman", mataUang: "Dinar Yordania (JOD)", benua: ["asia"] },
+  "lebanon": { ibukota: "Beirut", mataUang: "Pound Lebanon (LBP)", benua: ["asia"] },
+  "suriah": { ibukota: "Damaskus", mataUang: "Pound Suriah (SYP)", benua: ["asia"] },
+  "qatar": { ibukota: "Doha", mataUang: "Riyal Qatar (QAR)", benua: ["asia"] },
+  "kuwait": { ibukota: "Kuwait City", mataUang: "Dinar Kuwait (KWD)", benua: ["asia"] },
+  "oman": { ibukota: "Muskat", mataUang: "Rial Oman (OMR)", benua: ["asia"] },
+  "yaman": { ibukota: "Sanaa", mataUang: "Rial Yaman (YER)", benua: ["asia"] },
+  "bahrain": { ibukota: "Manama", mataUang: "Dinar Bahrain (BHD)", benua: ["asia"] },
+  "uni emirat arab": { ibukota: "Abu Dhabi", mataUang: "Dirham UEA (AED)", benua: ["asia"] },
 
   // Eropa tambahan
-  "spanyol": { ibukota: "Madrid", mataUang: "Euro (EUR)" },
-  "portugal": { ibukota: "Lisbon", mataUang: "Euro (EUR)" },
-  "yunani": { ibukota: "Athena", mataUang: "Euro (EUR)" },
-  "swiss": { ibukota: "Bern", mataUang: "Franc Swiss (CHF)" },
-  "swedia": { ibukota: "Stockholm", mataUang: "Krona Swedia (SEK)" },
-  "norwegia": { ibukota: "Oslo", mataUang: "Krone Norwegia (NOK)" },
-  "denmark": { ibukota: "Kopenhagen", mataUang: "Krone Denmark (DKK)" },
-  "finlandia": { ibukota: "Helsinki", mataUang: "Euro (EUR)" },
-  "polandia": { ibukota: "Warsawa", mataUang: "Zloty (PLN)" },
-  "austria": { ibukota: "Wina", mataUang: "Euro (EUR)" },
-  "belgia": { ibukota: "Brussel", mataUang: "Euro (EUR)" },
-  "irlandia": { ibukota: "Dublin", mataUang: "Euro (EUR)" },
-  "islandia": { ibukota: "Reykjavik", mataUang: "Krona Islandia (ISK)" },
-  "hongaria": { ibukota: "Budapest", mataUang: "Forint (HUF)" },
-  "ceko": { ibukota: "Praha", mataUang: "Koruna Ceko (CZK)" },
-  "ukraina": { ibukota: "Kyiv", mataUang: "Hryvnia (UAH)" },
+  "spanyol": { ibukota: "Madrid", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "portugal": { ibukota: "Lisbon", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "yunani": { ibukota: "Athena", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "swiss": { ibukota: "Bern", mataUang: "Franc Swiss (CHF)", benua: ["eropa"] },
+  "swedia": { ibukota: "Stockholm", mataUang: "Krona Swedia (SEK)", benua: ["eropa"] },
+  "norwegia": { ibukota: "Oslo", mataUang: "Krone Norwegia (NOK)", benua: ["eropa"] },
+  "denmark": { ibukota: "Kopenhagen", mataUang: "Krone Denmark (DKK)", benua: ["eropa"] },
+  "finlandia": { ibukota: "Helsinki", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "polandia": { ibukota: "Warsawa", mataUang: "Zloty (PLN)", benua: ["eropa"] },
+  "austria": { ibukota: "Wina", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "belgia": { ibukota: "Brussel", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "irlandia": { ibukota: "Dublin", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "islandia": { ibukota: "Reykjavik", mataUang: "Krona Islandia (ISK)", benua: ["eropa"] },
+  "hongaria": { ibukota: "Budapest", mataUang: "Forint (HUF)", benua: ["eropa"] },
+  "ceko": { ibukota: "Praha", mataUang: "Koruna Ceko (CZK)", benua: ["eropa"] },
+  "ukraina": { ibukota: "Kyiv", mataUang: "Hryvnia (UAH)", benua: ["eropa"] },
 
   // Amerika, Afrika, Oseania tambahan
-  "selandia baru": { ibukota: "Wellington", mataUang: "Dolar Selandia Baru (NZD)" },
-  "fiji": { ibukota: "Suva", mataUang: "Dolar Fiji (FJD)" },
-  "argentina": { ibukota: "Buenos Aires", mataUang: "Peso Argentina (ARS)" },
-  "chili": { ibukota: "Santiago", mataUang: "Peso Chili (CLP)" },
-  "peru": { ibukota: "Lima", mataUang: "Sol (PEN)" },
-  "kolombia": { ibukota: "Bogota", mataUang: "Peso Kolombia (COP)" },
-  "venezuela": { ibukota: "Caracas", mataUang: "Bolivar (VES)" },
-  "meksiko": { ibukota: "Mexico City", mataUang: "Peso Meksiko (MXN)" },
-  "afrika selatan": { ibukota: "Pretoria", mataUang: "Rand (ZAR)" },
-  "nigeria": { ibukota: "Abuja", mataUang: "Naira (NGN)" },
-  "kenya": { ibukota: "Nairobi", mataUang: "Shilling Kenya (KES)" },
-  "etiopia": { ibukota: "Addis Ababa", mataUang: "Birr Etiopia (ETB)" },
-  "maroko": { ibukota: "Rabat", mataUang: "Dirham Maroko (MAD)" },
-  "aljazair": { ibukota: "Aljir", mataUang: "Dinar Aljazair (DZD)" },
-  "tunisia": { ibukota: "Tunis", mataUang: "Dinar Tunisia (TND)" },
-  "libya": { ibukota: "Tripoli", mataUang: "Dinar Libya (LYD)" },
-  "sudan": { ibukota: "Khartoum", mataUang: "Pound Sudan (SDG)" },
-  "ghana": { ibukota: "Accra", mataUang: "Cedi (GHS)" },
-  "tanzania": { ibukota: "Dodoma", mataUang: "Shilling Tanzania (TZS)" },
-  "angola": { ibukota: "Luanda", mataUang: "Kwanza (AOA)" },
-  "zambia": { ibukota: "Lusaka", mataUang: "Kwacha Zambia (ZMW)" },
-  "zimbabwe": { ibukota: "Harare", mataUang: "Dolar Zimbabwe (ZWL)" },
-  "madagaskar": { ibukota: "Antananarivo", mataUang: "Ariary (MGA)" },
+  "selandia baru": { ibukota: "Wellington", mataUang: "Dolar Selandia Baru (NZD)", benua: ["oseania"] },
+  "fiji": { ibukota: "Suva", mataUang: "Dolar Fiji (FJD)", benua: ["oseania"] },
+  "argentina": { ibukota: "Buenos Aires", mataUang: "Peso Argentina (ARS)", benua: ["amerika selatan"] },
+  "chili": { ibukota: "Santiago", mataUang: "Peso Chili (CLP)", benua: ["amerika selatan"] },
+  "peru": { ibukota: "Lima", mataUang: "Sol (PEN)", benua: ["amerika selatan"] },
+  "kolombia": { ibukota: "Bogota", mataUang: "Peso Kolombia (COP)", benua: ["amerika selatan"] },
+  "venezuela": { ibukota: "Caracas", mataUang: "Bolivar (VES)", benua: ["amerika selatan"] },
+  "meksiko": { ibukota: "Mexico City", mataUang: "Peso Meksiko (MXN)", benua: ["amerika utara"] },
+  "afrika selatan": { ibukota: "Pretoria", mataUang: "Rand (ZAR)", benua: ["afrika"] },
+  "nigeria": { ibukota: "Abuja", mataUang: "Naira (NGN)", benua: ["afrika"] },
+  "kenya": { ibukota: "Nairobi", mataUang: "Shilling Kenya (KES)", benua: ["afrika"] },
+  "etiopia": { ibukota: "Addis Ababa", mataUang: "Birr Etiopia (ETB)", benua: ["afrika"] },
+  "maroko": { ibukota: "Rabat", mataUang: "Dirham Maroko (MAD)", benua: ["afrika"] },
+  "aljazair": { ibukota: "Aljir", mataUang: "Dinar Aljazair (DZD)", benua: ["afrika"] },
+  "tunisia": { ibukota: "Tunis", mataUang: "Dinar Tunisia (TND)", benua: ["afrika"] },
+  "libya": { ibukota: "Tripoli", mataUang: "Dinar Libya (LYD)", benua: ["afrika"] },
+  "sudan": { ibukota: "Khartoum", mataUang: "Pound Sudan (SDG)", benua: ["afrika"] },
+  "ghana": { ibukota: "Accra", mataUang: "Cedi (GHS)", benua: ["afrika"] },
+  "tanzania": { ibukota: "Dodoma", mataUang: "Shilling Tanzania (TZS)", benua: ["afrika"] },
+  "angola": { ibukota: "Luanda", mataUang: "Kwanza (AOA)", benua: ["afrika"] },
+  "zambia": { ibukota: "Lusaka", mataUang: "Kwacha Zambia (ZMW)", benua: ["afrika"] },
+  "zimbabwe": { ibukota: "Harare", mataUang: "Dolar Zimbabwe (ZWL)", benua: ["afrika"] },
+  "madagaskar": { ibukota: "Antananarivo", mataUang: "Ariary (MGA)", benua: ["afrika"] },
 };
 
 // 3. Lagu Wajib Nasional & Penciptanya
@@ -5624,6 +5624,177 @@ function extractSukuFromDaerah(daerah: string): string | null {
     if (new RegExp(`\\b${suku}\\b`, "i").test(paren)) return `Suku ${suku}`;
   }
   return null;
+}
+
+// ============================================================================
+// NEGATION / MEMBERSHIP MCQ SOLVER (v1.2.7)
+// "Manakah yang bukan buah: mangga, pisang, wortel, atau apel?"
+// "Manakah yang BUKAN negara di Asia: Thailand, Vietnam, Filipina, Brasil?"
+//
+// Confidence gate (strict): answer ONLY when every option is a known,
+// classified item AND exactly one option falls on the asked side of the
+// category boundary. An unknown option, two outliers, or zero outliers
+// returns null and escalates to AI — never guess from word resemblance.
+// Ambiguous everyday items (tomat, cabai, jagung, kacang...) are deliberately
+// absent from the banks, so any question containing them escalates.
+// ============================================================================
+
+const CATEGORY_BANKS: Record<string, string[]> = {
+  buah: ["mangga", "pisang", "apel", "jeruk", "semangka", "melon", "anggur", "nanas", "pepaya", "durian", "rambutan", "manggis", "salak", "alpukat", "pir", "stroberi", "leci", "kelengkeng", "jambu", "belimbing", "sawo", "duku", "sirsak", "markisa", "kiwi", "persik", "plum", "ceri", "kelapa", "lemon", "delima"],
+  sayuran: ["wortel", "bayam", "kangkung", "brokoli", "kembang kol", "kubis", "sawi", "selada", "kentang", "ubi", "singkong", "labu", "terong", "buncis", "kacang panjang", "seledri", "daun bawang", "lobak", "bit", "asparagus", "pare", "oyong", "gambas"],
+  mamalia: ["sapi", "kambing", "domba", "kuda", "kerbau", "kucing", "anjing", "kelinci", "tikus", "gajah", "singa", "harimau", "beruang", "rusa", "kijang", "monyet", "gorila", "orangutan", "paus", "lumba-lumba", "kelelawar", "kanguru", "koala", "panda", "zebra", "jerapah", "badak", "kuda nil", "unta", "serigala", "rubah", "landak", "babi", "musang", "tupai"],
+  burung: ["ayam", "bebek", "angsa", "merpati", "elang", "gagak", "burung hantu", "penguin", "burung unta", "kasuari", "merak", "kakaktua", "kenari", "pipit", "walet", "bangau", "flamingo", "kiwi", "cendrawasih", "jalak", "kutilang", "perkutut"],
+  ikan: ["lele", "nila", "mas", "gurame", "bandeng", "tuna", "salmon", "sarden", "makarel", "tongkol", "kakap", "kerapu", "hiu", "pari", "belut", "patin", "mujair", "teri", "kembung", "cakalang", "baronang", "bawel", "bawal"],
+  logam: ["besi", "tembaga", "aluminium", "emas", "perak", "timah", "seng", "nikel", "baja", "kuningan", "perunggu", "platina", "titanium", "kromium", "mangan", "kobalt", "tungsten", "merkuri", "raksa", "litium", "natrium", "kalium", "kalsium", "magnesium"],
+  warna: ["merah", "biru", "kuning", "hijau", "ungu", "jingga", "oranye", "cokelat", "hitam", "putih", "abu-abu", "merah muda", "pink", "toska", "krem", "emas", "perak", "nila", "violet", "magenta", "sian"],
+  planet: ["merkurius", "venus", "bumi", "mars", "jupiter", "saturnus", "uranus", "neptunus"],
+  reptil: ["ular", "buaya", "kadal", "komodo", "tokek", "cicak", "kura-kura", "penyu", "biawak", "bunglon", "iguana"],
+  amfibi: ["katak", "kodok", "salamander"],
+  serangga: ["kupu-kupu", "lebah", "semut", "belalang", "nyamuk", "lalat", "kumbang", "capung", "jangkrik", "rayap", "kecoa", "ulat", "ngengat", "tawon", "kutu"],
+};
+// Non-category known items: classified so they can be the single outlier,
+// without belonging to any asked category above.
+const KNOWN_OTHER_ITEMS: Record<string, string> = {
+  plastik: "bahan sintetis", kaca: "bahan", kayu: "bahan", kertas: "bahan",
+  kain: "bahan", karet: "bahan", batu: "bahan", tanah: "bahan",
+  bulan: "satelit alami", matahari: "bintang", bintang: "benda langit",
+  komet: "benda langit", asteroid: "benda langit", meteor: "benda langit",
+  meja: "perabot", kursi: "perabot", lemari: "perabot", pintu: "bangunan",
+  mobil: "kendaraan", motor: "kendaraan", sepeda: "kendaraan", pesawat: "kendaraan",
+  kapal: "kendaraan", kereta: "kendaraan", bus: "kendaraan", truk: "kendaraan",
+  nasi: "makanan pokok", roti: "makanan", mie: "makanan", susu: "minuman",
+  kopi: "minuman", teh: "minuman", gula: "bahan makanan", garam: "bahan makanan",
+  mawar: "bunga", melati: "bunga", anggrek: "bunga", tulip: "bunga",
+  senin: "hari", selasa: "hari", rabu: "hari", kamis: "hari", jumat: "hari",
+  sabtu: "hari", minggu: "hari",
+  januari: "bulan kalender", februari: "bulan kalender", maret: "bulan kalender",
+  april: "bulan kalender", mei: "bulan kalender", juni: "bulan kalender",
+  juli: "bulan kalender", agustus: "bulan kalender", september: "bulan kalender",
+  oktober: "bulan kalender", november: "bulan kalender", desember: "bulan kalender",
+};
+// "hewan" is the union of the animal sub-banks.
+CATEGORY_BANKS.hewan = [
+  ...CATEGORY_BANKS.mamalia, ...CATEGORY_BANKS.burung, ...CATEGORY_BANKS.ikan,
+  ...CATEGORY_BANKS.reptil, ...CATEGORY_BANKS.amfibi, ...CATEGORY_BANKS.serangga,
+];
+
+const ITEM_CATEGORIES = new Map<string, Set<string>>();
+for (const [cat, items] of Object.entries(CATEGORY_BANKS)) {
+  for (const item of items) {
+    if (!ITEM_CATEGORIES.has(item)) ITEM_CATEGORIES.set(item, new Set());
+    ITEM_CATEGORIES.get(item)!.add(cat);
+  }
+}
+for (const item of Object.keys(KNOWN_OTHER_ITEMS)) {
+  if (!ITEM_CATEGORIES.has(item)) ITEM_CATEGORIES.set(item, new Set());
+}
+
+const CONTINENT_ALIASES: Record<string, string> = {
+  asia: "asia", eropa: "eropa", afrika: "afrika", australia: "australia",
+  oseania: "oseania", "amerika utara": "amerika utara",
+  "amerika selatan": "amerika selatan", amerika: "amerika",
+};
+
+function parseInlineOptions(rawList: string): string[] | null {
+  const cleaned = rawList.replace(/\?\s*$/, "").trim();
+  if (!cleaned) return null;
+  const parts = cleaned
+    .split(/\s*,\s*|\s+(?:atau|dan)\s+/i)
+    .map((p) => p.trim().replace(/^(?:atau|dan)\s+/i, "").replace(/[?.!]+$/, "").trim())
+    .filter((p) => p.length > 0);
+  if (parts.length < 3 || parts.length > 6) return null;
+  // Numeric options belong to the numeric MCQ solvers, not this one.
+  if (parts.some((p) => /\d/.test(p))) return null;
+  if (parts.some((p) => p.split(/\s+/).length > 4)) return null;
+  return parts;
+}
+
+export function solveNegationMembership(text: string): MathResult | null {
+  if (!text || typeof text !== "string") return null;
+  const clean = text.toLowerCase().trim();
+
+  // Structural shape: a membership question word + negation/affirmation +
+  // category, with an inline option list (after ":" or in a "di antara"
+  // clause). Anything looser escalates.
+  const negated = /\b(?:bukan|tidak\s+termasuk|kecuali|selain)\b/.test(clean);
+  const affirmed = /\b(?:merupakan|termasuk|adalah)\b/.test(clean);
+  if (!negated && !affirmed) return null;
+  if (!/\b(?:manakah|mana|yang|berikut|di\s+antara|dari)\b/.test(clean)) return null;
+
+  // Option list: after the last colon, or "di antara A, B, C, dan D,".
+  let options: string[] | null = null;
+  const colonIdx = clean.lastIndexOf(":");
+  if (colonIdx >= 0) options = parseInlineOptions(clean.slice(colonIdx + 1));
+  if (!options) {
+    const antara = clean.match(/\bdi\s+antara\s+(.+?)(?:,?\s*(?:manakah|mana|yang)\b|\?)/);
+    if (antara) options = parseInlineOptions(antara[1]);
+  }
+  if (!options) return null;
+
+  const head = colonIdx >= 0 ? clean.slice(0, colonIdx) : clean;
+
+  // --- Country-by-continent membership ---
+  const continentMatch = head.match(
+    /\bnegara\s+(?:di|benua|dari)\s+(amerika\s+utara|amerika\s+selatan|asia|eropa|afrika|australia|oseania|amerika)\b/
+  );
+  if (continentMatch) {
+    const target = CONTINENT_ALIASES[continentMatch[1]];
+    const classified = options.map((opt) => {
+      const info = NEGARA_INFO[opt];
+      if (!info) return null;
+      const member = target === "amerika"
+        ? info.benua.some((b) => b.startsWith("amerika"))
+        : info.benua.includes(target);
+      return { opt, member };
+    });
+    if (classified.some((c) => c === null)) return null; // unknown country -> escalate
+    const wanted = classified.filter((c) => (negated ? !c!.member : c!.member));
+    const others = classified.filter((c) => (negated ? c!.member : !c!.member));
+    if (wanted.length !== 1 || others.length !== options.length - 1) return null;
+    const answer = wanted[0]!.opt;
+    const display = answer.replace(/\b\w/g, (ch) => ch.toUpperCase());
+    return {
+      answer: display,
+      category: "PENGETAHUAN UMUM",
+      confidence: 1,
+      explanation: negated
+        ? `${display} bukan negara di ${target === "amerika" ? "Benua Amerika" : `Benua ${target.replace(/\b\w/g, (ch) => ch.toUpperCase())}`}; pilihan lainnya berada di benua tersebut.`
+        : `${display} adalah negara di Benua ${target.replace(/\b\w/g, (ch) => ch.toUpperCase())}; pilihan lainnya tidak.`,
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
+  }
+
+  // --- General category membership ---
+  const categoryNames = Object.keys(CATEGORY_BANKS).sort((a, b) => b.length - a.length);
+  const catMatch = head.match(
+    new RegExp(`\\b(?:bukan|tidak\\s+termasuk|kecuali|selain|merupakan|termasuk|adalah|kelompok|jenis|golongan)\\s+(?:termasuk\\s+)?(?:kelompok\\s+|jenis\\s+|golongan\\s+)?(${categoryNames.join("|")})\\b`)
+  );
+  if (!catMatch) return null;
+  const category = catMatch[1];
+
+  const classified = options.map((opt) => {
+    const cats = ITEM_CATEGORIES.get(opt);
+    if (!cats) return null; // unknown item -> cannot certify -> escalate
+    return { opt, member: cats.has(category) };
+  });
+  if (classified.some((c) => c === null)) return null;
+  const wanted = classified.filter((c) => (negated ? !c!.member : c!.member));
+  const others = classified.filter((c) => (negated ? c!.member : !c!.member));
+  if (wanted.length !== 1 || others.length !== options.length - 1) return null;
+
+  const answer = wanted[0]!.opt;
+  const display = answer.charAt(0).toUpperCase() + answer.slice(1);
+  return {
+    answer: display,
+    category: "PENGETAHUAN UMUM",
+    confidence: 1,
+    explanation: negated
+      ? `${display} bukan ${category}; pilihan lainnya adalah ${category}.`
+      : `${display} adalah ${category}; pilihan lainnya bukan ${category}.`,
+    engine: "LOCAL",
+    latencyMs: 0,
+  };
 }
 
 export function solveLocalGeneralKnowledge(text: string, options?: Record<string, string>): MathResult | null {
