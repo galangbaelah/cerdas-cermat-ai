@@ -523,6 +523,7 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       isSpecializedAiMode: isSpecialized,
       isRiddle: isRiddleQ,
       validationResult: smartVal,
+      explanation: result.explanation,
     });
 
     result.reliabilityVerified = reliability.reliable;

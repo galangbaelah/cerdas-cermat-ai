@@ -3695,6 +3695,38 @@ export function solveConstraintFilteringQuery(question: string): DeepQueryResult
       if (matchNorm && new RegExp(`\\b${matchNorm}\\b`, "i").test(norm)) {
         return null;
       }
+
+      // Target-attribute guard: the country may only be the intermediate hop while
+      // the question actually asks for one of its attributes, e.g.
+      // "Di benua manakah terletak negara yang beribu kota di Lima?" -> "Amerika Selatan",
+      // not "Peru". Answer the requested attribute instead of the country name.
+      const attributeTarget: { relation: string; label: string } | null =
+        /\b(?:di\s+)?benua\s+(?:mana(?:kah)?|apa)\b/.test(norm)
+          ? { relation: "CONTINENT", label: "Benua" }
+          : /\bmata\s+uang(?:nya)?\s+(?:apa|resmi)\b|\bapa(?:kah)?\s+(?:nama\s+)?mata\s+uang\b/.test(norm)
+          ? { relation: "CURRENCY", label: "Mata uang" }
+          : /\b(?:ibu\s*kota|ibukota)(?:nya)?\s+(?:apa|mana)\b|\bapa(?:kah)?\s+(?:nama\s+)?(?:ibu\s*kota|ibukota)\b/.test(norm)
+          ? { relation: "CAPITAL", label: "Ibu kota" }
+          : /\bbahasa\s+(?:resmi\s+)?(?:apa|mana)\b|\bapa(?:kah)?\s+(?:nama\s+)?bahasa\s+resmi\b/.test(norm)
+          ? { relation: "LANGUAGE", label: "Bahasa" }
+          : null;
+      if (attributeTarget) {
+        const attributeValue = match.relations[attributeTarget.relation];
+        if (!attributeValue) return null; // unknown attribute: escalate rather than answer the wrong target
+        return {
+          answer: attributeValue,
+          confidence: 1.0,
+          explanation: `Negara yang dimaksud adalah ${match.name} (ibu kota ${match.relations.CAPITAL || "-"}), dan ${attributeTarget.label.toLowerCase()}nya adalah ${attributeValue}.`,
+          category: "MULTI_HOP_DECOMPOSITION",
+          reasoningChain: [
+            capitalConstraint ? `Filter Ibu Kota: ${capitalConstraint} -> ${match.name}` : `Negara terfilter: ${match.name}`,
+            `${match.name} -> ${attributeTarget.label}: ${attributeValue}`,
+          ],
+          hopCount: 2,
+          engine: "DEEP_GRAPH",
+        };
+      }
+
       return {
         answer: match.name,
         confidence: 1.0,

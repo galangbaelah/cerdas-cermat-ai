@@ -70,7 +70,7 @@ const NUMBER_WORDS_MAP: Record<string, number> = {
 const HALLUCINATION_OR_ARTIFACT_REGEX =
   /(?:sebagai\s+(?:ai|model\s+bahasa)|saya\s+tidak\s+(?:memiliki\s+akses|dapat\s+menjawab)|kemungkinan\s+besar|hanya\s+spekulasi|tidak\s+ada\s+catatan\s+resmi|belum\s+ada\s+konsensus|sulit\s+dipastikan\s+secara\s+pasti|```|\{"answer"\s*:|\[object\s+object\]|^undefined$|^null$|https?:\/\/\S+)/i;
 
-const UNCERTAIN_START_REGEX = /^(?:tidak\s+pasti|ambigu|premise\s+mismatch|image\s+tidak\s+jelas)/i;
+const UNCERTAIN_START_REGEX = /^(?:tidak\s+pasti|tidak\s+dapat\s+dipastikan|belum\s+dapat\s+dipastikan|tidak\s+diketahui|ambigu|premise\s+mismatch|image\s+tidak\s+jelas)/i;
 
 /**
  * Extracts explicit item-count request for open-ended list questions as well as MCQs.
@@ -83,6 +83,8 @@ export function detectConstraintCardinality(question: string): number | null {
   if (baseCard !== null) return baseCard;
 
   const qLower = question.toLowerCase();
+  // "dua kali usia anaknya" is a multiplier, not a requested item count
+  if (/\b(?:dua|tiga|empat|lima|2|3|4|5)\s+kali\b/i.test(qLower)) return null;
   // Exclude ordinals or relational constraints ("3 besar", "terbesar ke-2", "antara 1 dan 20")
   if (/\bke-?[1-8]\b/i.test(qLower)) return null;
 
@@ -191,6 +193,27 @@ export function validateSmartAnswer(params: {
       issues: ["EMPTY_ANSWER_OR_QUESTION"],
       requestedCardinality: null,
     };
+  }
+
+  // Uncertain headline but deterministically solvable question: the concrete
+  // local answer wins over "Tidak Dapat Dipastikan" (benchmark TRI-06, where the
+  // explanation itself solved x = 24 while the headline claimed uncertainty).
+  if (UNCERTAIN_START_REGEX.test(rawAns) && !params.isSpecializedAiMode && !params.isRiddle) {
+    const detMath = solveDeterministicMath(question);
+    if (
+      detMath?.answer &&
+      (detMath.confidence <= 1 ? detMath.confidence * 100 : detMath.confidence) >= 95 &&
+      isIntentCompatible(question, detMath.answer, detMath.category)
+    ) {
+      return {
+        valid: true,
+        sanitizedAnswer: enforceRequestedTargetUnit(detMath.answer, question).answer,
+        modified: true,
+        issues: ["UNCERTAIN_HEADLINE_OVERRIDDEN_BY_DETERMINISTIC_MATH"],
+        requestedCardinality: null,
+        mathCrossChecked: true,
+      };
+    }
   }
 
   // Skip mutation for uncertainty markers or specialized visual/lyric modes
@@ -399,6 +422,7 @@ export function guardAnswerReliability(params: {
   isSpecializedAiMode?: boolean;
   isRiddle?: boolean;
   validationResult?: SmartValidationResult;
+  explanation?: string;
 }): ReliabilityGuardResult {
   const question = (params.question || "").trim();
   let answer = (params.answer || "").trim();
@@ -440,6 +464,37 @@ export function guardAnswerReliability(params: {
       reason: "Jawaban hanya mengulang teks atau subjek pertanyaan tanpa informasi peran.",
       detectedIssue: "EMPTY_OR_ECHO",
     };
+  }
+
+  // Headline/explanation contradiction: an uncertain headline whose own explanation
+  // derives a concrete result ("...menghasilkan x = 24") must surface that result.
+  // Conservative extraction only (explicit x = N / menghasilkan N / jadi N <unit>),
+  // and never for future/temporal questions where uncertainty is the correct answer.
+  if (
+    UNCERTAIN_START_REGEX.test(answer) &&
+    params.explanation &&
+    params.knowledgeGapStatus !== "AMBIGUOUS" &&
+    params.detectedType !== "TEMPORAL_FUTURE_UNRESOLVED" &&
+    !/\b(?:20[3-9]\d|masa\s+depan|belum\s+(?:terjadi|berlangsung|ditentukan))\b/i.test(question)
+  ) {
+    const expl = params.explanation;
+    // Prefer the final derived value: "36 + x = 2 * (6 + x) menghasilkan x = 24"
+    // contains an early "x = 2" that is part of the equation, not the result.
+    const xMatches = [...expl.matchAll(/\bx\s*=\s*(-?\d+(?:[.,]\d+)?)\s*(tahun|menit|jam|hari)?/gi)];
+    const derived =
+      expl.match(/\bmenghasilkan\s+x\s*=\s*(-?\d+(?:[.,]\d+)?)\s*(tahun|menit|jam|hari)?/i) ||
+      (xMatches.length > 0 ? xMatches[xMatches.length - 1] : null) ||
+      expl.match(/\b(?:menghasilkan|sehingga|jadi|jawabannya(?:\s+adalah)?)\s+(?:x\s*=\s*)?(-?\d+(?:[.,]\d+)?)\s*(tahun|menit|jam|hari)\b/i);
+    if (derived) {
+      const unit = derived[2] || (/\btahun\s+lagi\b/i.test(question) ? "tahun" : "");
+      return {
+        reliable: true,
+        finalAnswer: unit ? `${derived[1]} ${unit}` : derived[1],
+        overridden: true,
+        reason: "Headline tidak pasti bertentangan dengan penjelasan yang memuat hasil konkret; hasil penjelasan dipromosikan.",
+        detectedIssue: "INTENT_MISMATCH",
+      };
+    }
   }
 
   // Pass through explicit uncertainty/ambiguity markers cleanly (marked unreliable for permanent caching)

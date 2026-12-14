@@ -4023,7 +4023,8 @@ export function solveAgeProblem(text: string): MathResult | null {
     const p2 = matches[1][1] || matches[1][2];
     const a2 = parseInt(matches[1][3], 10);
 
-    const multMatch = norm.match(/(?:berapa\s+tahun\s+lagi(?:kah)?|kapan|dalam\s+berapa\s+tahun)\s+(?:umur|usia)?\s*[a-zA-Z]*\s*(?:akan\s+)?menjadi\s*(?:tepat\s+)?([a-zA-Z0-9]+)\s+kali/);
+    // "menjadi" is optional: "...berapa tahun lagi usia ayah tepat dua kali usia anaknya?"
+    const multMatch = norm.match(/(?:berapa\s+tahun\s+lagi(?:kah)?|kapan|dalam\s+berapa\s+tahun)\s+(?:umur|usia)?\s*[a-zA-Z]*\s*(?:akan\s+)?(?:menjadi\s*)?(?:tepat\s+)?([a-zA-Z0-9]+)\s+kali/);
     if (multMatch) {
       const multWord = multMatch[1];
       const wordMap: Record<string, number> = { dua: 2, "2": 2, tiga: 3, "3": 3, empat: 4, "4": 4, lima: 5, "5": 5 };
@@ -4491,6 +4492,34 @@ function solveTimeAndDuration(text: string): MathResult | null {
     };
   }
 
+  // 2b. Waktu Selesai dari Waktu Mulai + Durasi ("mulai pukul 09.47 dan berlangsung 95 menit, selesai pukul berapa?")
+  const selesaiMatch =
+    clean.match(
+      /(?:mulai|berangkat|dimulai)\s+(?:pukul|jam)\s*(\d{1,2})[:.](\d{2})\b[^?]*?\b(?:berlangsung|selama|durasi(?:nya)?|lama(?:nya)?)\s+(?:selama\s+)?(?:(\d+)\s*jam(?:\s*(\d+)\s*menit)?|(\d+)\s*menit)\b/i
+    ) ||
+    clean.match(
+      /(?:pukul|jam)\s*(\d{1,2})[:.](\d{2})\b[^?]*?\b(?:berlangsung|selama)\s+(?:(\d+)\s*jam(?:\s*(\d+)\s*menit)?|(\d+)\s*menit)\b[^?]*?\b(?:selesai|berakhir|pukul\s+berapa)\b/i
+    );
+  if (selesaiMatch) {
+    const h1 = parseInt(selesaiMatch[1], 10);
+    const m1 = parseInt(selesaiMatch[2], 10);
+    const durMin = selesaiMatch[5]
+      ? parseInt(selesaiMatch[5], 10)
+      : parseInt(selesaiMatch[3], 10) * 60 + (selesaiMatch[4] ? parseInt(selesaiMatch[4], 10) : 0);
+    if (h1 <= 23 && m1 <= 59 && durMin > 0 && durMin <= 24 * 60) {
+      const totalMin = (h1 * 60 + m1 + durMin) % 1440;
+      const ans = `${String(Math.floor(totalMin / 60)).padStart(2, "0")}.${String(totalMin % 60).padStart(2, "0")}`;
+      return {
+        answer: ans,
+        category: "MATEMATIKA",
+        confidence: 1,
+        explanation: `${String(h1).padStart(2, "0")}.${String(m1).padStart(2, "0")} + ${durMin} menit = ${ans}.`,
+        engine: "LOCAL",
+        latencyMs: 0,
+      };
+    }
+  }
+
   // 3. Selisih Antar Zona Waktu Indonesia
   if (/selisih\s+waktu.*wib.*wit\b/i.test(clean) || /selisih\s+waktu.*wit.*wib\b/i.test(clean)) {
     return {
@@ -4582,6 +4611,39 @@ function solveTimeAndDuration(text: string): MathResult | null {
 // ============================================================================
 // 18. LOGIKA MATEMATIKA (Negasi Kuantor, Implikasi, Konvers, Invers, Silogisme)
 // ============================================================================
+
+/**
+ * Parity list selection ("Manakah yang BUKAN bilangan genap: 14, 27, 36, atau 50?" -> 27).
+ * Only fires when exactly one listed integer satisfies the (possibly negated) parity,
+ * so ambiguous lists still escalate to the LLM.
+ */
+export function solveParityListSelection(text: string): MathResult | null {
+  const clean = text.toLowerCase().trim();
+  const parityMatch = clean.match(/\b(bukan|tidak\s+termasuk|kecuali)?\s*(?:merupakan\s+)?bilangan\s+(genap|ganjil)\b/);
+  if (!parityMatch) return null;
+  const negated = Boolean(parityMatch[1]);
+  const wantEven = parityMatch[2] === "genap";
+
+  const listPart = clean.slice(parityMatch.index! + parityMatch[0].length);
+  const numbers = (listPart.match(/-?\d+/g) || []).map((n) => parseInt(n, 10));
+  if (numbers.length < 3 || numbers.length > 8) return null;
+
+  const matches = numbers.filter((n) => {
+    const isEven = ((n % 2) + 2) % 2 === 0;
+    return negated ? isEven !== wantEven : isEven === wantEven;
+  });
+  if (matches.length !== 1) return null;
+
+  const label = `${negated ? "bukan " : ""}bilangan ${parityMatch[2]}`;
+  return {
+    answer: `${matches[0]}`,
+    category: "MATEMATIKA",
+    confidence: 1,
+    explanation: `Dari ${numbers.join(", ")}, yang ${label} adalah ${matches[0]}.`,
+    engine: "LOCAL",
+    latencyMs: 0,
+  };
+}
 
 function solveLogicAndSyllogism(text: string): MathResult | null {
   const clean = text.toLowerCase().trim();
@@ -4958,8 +5020,12 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
 
   let res: MathResult | null = null;
 
+  // 0c. Parity list selection (negated even/odd among listed integers) — before
+  // generic arithmetic extraction can hijack the number list.
+  res = solveParityListSelection(targetQuestion);
+
   // 1. Sequences & Series (Barisan & Deret Angka)
-  res = solveSequencesAndSeries(targetQuestion);
+  if (!res) res = solveSequencesAndSeries(targetQuestion);
 
   // 1b. Letter Sequences / Deret Huruf TPA (A, C, E, G atau B, E, H, K)
   if (!res) res = solveLetterSequences(targetQuestion);
