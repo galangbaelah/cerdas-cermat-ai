@@ -954,9 +954,31 @@ export function resolveTemporalFact(
   }
 
   // 3. VERIFIED FACTUAL RESOLUTION FOR GENERAL DYNAMIC QUERIES
+  // Vice President FIRST: "wakil presiden indonesia" contains the substring
+  // "presiden indonesia", so checking president first answers the president
+  // for a vice-president target (live v1.3.3). Pair questions ("presiden
+  // dan wakil presiden siapa") are left to other solvers.
+  if (
+    /\b(wakil presiden|wapres)\b/i.test(q) &&
+    !/\bpresiden\s+dan\s+wakil\b/i.test(q) &&
+    /\b(saat ini|sekarang|kini|hari ini|terbaru|terkini|dijabat|dipegang|menjabat)\b/i.test(q) &&
+    !q.includes("pertama") && !q.includes("bukan")
+  ) {
+    const baseAnswer = "Gibran Rakabuming Raka";
+    const aliases = ["Gibran Rakabuming Raka", "Gibran"];
+    const formattedAnswer = matchOptionIfAvailable(baseAnswer, aliases, optionsMap);
+    return {
+      answer: formattedAnswer,
+      explanation: "Wakil Presiden Republik Indonesia saat ini adalah Gibran Rakabuming Raka.",
+      category: "PEMERINTAHAN INDONESIA",
+      confidence: 1.0,
+    };
+  }
+
   // President of Indonesia (Current)
   if (
     /\b(siapa presiden (?:indonesia|ri)|presiden (?:indonesia|ri))\b/i.test(q) &&
+    !/\b(wakil presiden|wapres)\b/i.test(q) &&
     /\b(saat ini|sekarang|kini|hari ini|terbaru|terkini)\b/i.test(q) &&
     !q.includes("pertama") && !q.includes("kedua") && !q.includes("bukan")
   ) {

@@ -702,7 +702,12 @@ export function extractQuestionFrame(raw: string, parsed?: ParsedQuestion): Ques
       lower
     );
 
-  const asksCapitalExplicitly = /\b(ibu\s*kota|ibukota|capital)\b/i.test(lower);
+  // Capital is the target only when no other head target (language/
+  // currency/leader/continent) is asked: "ibu kota negara berbahasa
+  // resmi apa" asks the language, the capital phrase identifies it.
+  const asksCapitalExplicitly =
+    /\b(ibu\s*kota|ibukota|capital)\b/i.test(lower) &&
+    !/\b(?:berbahasa\s+(?:resmi|nasional)|bahasa\s+(?:resmi|nasional)(?:nya)?|bermata\s+uang|mata\s+uang(?:nya)?|benua\s+(?:apa|mana))\b/i.test(lower);
 
   const asksCivilizationOrDynasty =
     (/\b(?:peradaban|dinasti|wangsa|kekaisaran|kesultanan|bangsa|suku)\s+(?:yang|apa|apakah|mana|manakah)\b/i.test(lower) ||

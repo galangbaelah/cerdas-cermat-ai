@@ -59,7 +59,7 @@ export function detectAnswerType(rawQuestion: string): UniversalAnswerType {
     ) {
       return "PERSON";
     }
-    if (/\b(?:bahasa\s+(?:resmi|nasional|apa)|bahasanya|bahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai))\b/i.test(text)) {
+    if (/\b(?:berbahasa\s+(?:resmi|nasional)|bahasa\s+(?:resmi|nasional|apa)(?:nya)?|bahasanya|bahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai))\b/i.test(text)) {
       return "LANGUAGE";
     }
     if (/\b(?:bermata\s*uang(?:nya)?|mata\s*uang(?:nya)?|valuta)\b/i.test(text)) {

@@ -1325,6 +1325,27 @@ export const ENTITY_GRAPH: Record<string, DeepEntity> = {
     attributes: {},
     relations: { LOCATED_IN: "norwegia", CONTINENT: "Eropa" },
   },
+  "hungaria": {
+    id: "hungaria", name: "Hungaria", aliases: ["hungaria", "hongaria", "hungary"], type: "COUNTRY",
+    attributes: { area_sqkm: 93028, population_m: 10 },
+    relations: { CAPITAL: "Budapest", CONTINENT: "Eropa", CURRENCY: "Forint", LANGUAGE: "Bahasa Hungaria" },
+  },
+  "budapest": {
+    id: "budapest",
+    name: "Budapest",
+    aliases: ["budapest"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "hungaria", CONTINENT: "Eropa" },
+  },
+  "praha": {
+    id: "praha",
+    name: "Praha",
+    aliases: ["praha", "prague"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "ceko", CONTINENT: "Eropa" },
+  },
   "helsinki": {
     id: "helsinki",
     name: "Helsinki",
@@ -1984,11 +2005,13 @@ function detectTargetRelationPath(q: string, startEntity?: DeepEntity | null): s
     /\b(?:siapa|siapakah)\s+(?:nama\s+)?(?:presiden|wakil\s+presiden|perdana\s+menteri|raja|kaisar|sultan|kepala\s+negara|kepala\s+pemerintahan|pemimpin)\b/.test(norm) ||
     /\b(?:presiden|perdana\s+menteri|kepala\s+negara|kepala\s+pemerintahan)\s+(?:negara|dari|di)\b/.test(norm)
       ? "PRESIDENT"
-      : /\bbahasa\s+(?:resmi|nasional)\b/.test(norm) ||
+      : /\bberbahasa\s+(?:resmi|nasional)\b/.test(norm) ||
+          /\bbahasa\s+(?:resmi|nasional)(?:nya)?\b/.test(norm) ||
           /\bbahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\b/.test(norm) ||
           /^(?:apa\s+)?bahasa\s+(?:resmi\s+)?(?:di|dari|negara)\b/.test(norm)
         ? "LANGUAGE"
-        : /\bmata\s+uang\s+(?:resmi\s+)?(?:apa|negara|dari|di|yang)\b/.test(norm) ||
+        : /\bbermata\s+uang\b/.test(norm) ||
+            /\bmata\s+uang(?:nya)?\s+(?:resmi\s+)?(?:apa|negara|dari|di|yang)\b/.test(norm) ||
             /^(?:apa\s+)?mata\s+uang\b/.test(norm)
           ? "CURRENCY"
           : /\b(?:di\s+)?benua\s+(?:apa|mana|manakah)\b/.test(norm)
@@ -2029,6 +2052,8 @@ function detectTargetRelationPath(q: string, startEntity?: DeepEntity | null): s
 
   // If startEntity is a city
   if (startEntity && startEntity.type === "CITY") {
+    if (/\b(?:ber)?mata\s+uang(?:nya)?\b/.test(norm)) return ["LOCATED_IN", "CURRENCY"];
+    if (/\bberbahasa\s+(?:resmi|nasional)\b/.test(norm) || /\bbahasa\s+(?:resmi|nasional)(?:nya)?\b/.test(norm)) return ["LOCATED_IN", "LANGUAGE"];
     if (/\bbenua\b/.test(norm)) return ["LOCATED_IN", "CONTINENT"];
     if (/\b(?:negara|country)\b/.test(norm)) return ["LOCATED_IN"];
   }
@@ -3005,7 +3030,7 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
     operator = /\b(?:lebih\s+lambat|terlambat|paling\s+lambat|mana\s+yang\s+lebih\s+lambat)\b/.test(q) ? "MIN" : "MAX";
   }
   // Elevation for mountain / peak
-  else if (/\b(?:gunung|puncak|pegunungan)\b/.test(q) && /\b(?:lebih\s+tinggi|paling\s+tinggi|tertinggi|mana\s+yang\s+lebih\s+tinggi)\b/.test(q)) {
+  else if (/\b(?:gunung|puncak|pegunungan)\b/.test(q) && /\b(?:lebih\s+tinggi|paling\s+tinggi|tertinggi(?:nya)?|mana\s+yang\s+lebih\s+tinggi)\b/.test(q)) {
     dimension = "ELEVATION";
     operator = "MAX";
   }
@@ -3440,7 +3465,7 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
           [/\bpolandia\b|\bpoland\b/i, "Rysy", "2.499 m"],
           [/\bceko\b|\bczechia\b/i, "Snezka", "1.603 m"],
           [/\bukraina\b|\bukraine\b/i, "Hoverla", "2.061 m"],
-          [/\bhongaria\b|\bhungary\b/i, "Kekes", "1.014 m"],
+          [/\b(?:hongaria|hungaria)\b|\bhungary\b/i, "Kekes", "1.014 m"],
           [/\bkamboja\b|\bcambodia\b/i, "Phnom Aural", "1.813 m"],
           [/\blaos\b/i, "Phou Bia", "2.819 m"],
           [/\bsri\s+lanka\b/i, "Pidurutalagala", "2.524 m"],

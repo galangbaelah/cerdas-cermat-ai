@@ -238,7 +238,7 @@ export default function App() {
 
   // Google-Instant 0ms Live Preview while typing (strictly production mode, text-only)
   const instantPreview = useMemo(() => {
-    if (deepSeekOnlyMode || selectedImage || isLoading) return null;
+    if (deepSeekOnlyMode || selectedImage || isLoading || mode === 'LOKAL KETAT') return null;
     const trimmed = question.trim();
     if (trimmed.length < 3) return null;
     const hit = tryInstantClientSolve(trimmed, mode);
@@ -255,7 +255,7 @@ export default function App() {
   // Speculative Prefetch: warm the backend silently as soon as the user finishes a question, MCQ,
   // or pauses briefly after pasting multi-word Discord chat text so pressing Enter returns near-instantly.
   useEffect(() => {
-    if (!isUnlocked || deepSeekOnlyMode || duelMode || selectedImage || isLoading || instantPreview) {
+    if (!isUnlocked || deepSeekOnlyMode || duelMode || selectedImage || isLoading || instantPreview || mode === 'LOKAL KETAT') {
       if (prefetchRef.current) {
         prefetchRef.current.controller.abort();
         prefetchRef.current = null;
@@ -641,7 +641,7 @@ export default function App() {
     abortReasonRef.current = null;
 
     // INSTANT 0-2ms BROWSER FAST PATH (active in AUTO & Duel Mode; skipped in isolated DeepSeek Only or image queries)
-    if (!deepSeekOnlyMode && !activeImage && queryToSubmit) {
+    if (!deepSeekOnlyMode && !activeImage && queryToSubmit && mode !== 'LOKAL KETAT') {
       const instantHit = tryInstantClientSolve(queryToSubmit, mode);
       if (instantHit) {
         const instantMs = Math.max(1, Math.round(performance.now() - requestStartPerf));
@@ -1069,7 +1069,8 @@ export default function App() {
         !isDuelPayload &&
         !deepSeekOnlyMode &&
         !activeImage &&
-        json.data.engine === 'GROQ' &&
+        (json.data.engine === 'GROQ' || json.data.engine === 'DEEPSEEK') &&
+        mode !== 'LOKAL KETAT' &&
         Boolean(json.data.verifyEligible) &&
         !json.data.cached &&
         validation.isValid &&
@@ -1177,6 +1178,7 @@ export default function App() {
             question: queryToSubmit,
             mode,
             fastAnswer: fastAnswerSnapshot,
+            primaryEngine: json.data.engine,
             verifyJobId: json.data.verifyJobId,
             sessionId: getTabSessionId(),
           }),
@@ -1214,7 +1216,7 @@ export default function App() {
             }
 
             // Case 2: 3rd Judge sided with Groq (2-vs-1 tie-breaker kept fast answer!)
-            if (vData.winnerEngine === 'GROQ' && vData.consensusStatus === 'TIE_BROKEN') {
+            if (vData.winnerEngine === result.engine && vData.consensusStatus === 'TIE_BROKEN') {
               const keptResult: QuizResult = {
                 ...result,
                 verificationStatus: 'VERIFIED',
@@ -1261,7 +1263,7 @@ export default function App() {
               ...result,
               answer: correctedAnswer,
               explanation: vData.explanation || result.explanation,
-              engine: 'DEEPSEEK',
+              engine: (vData.engine === 'GROQ' || vData.engine === 'DEEPSEEK' ? vData.engine : 'DEEPSEEK') as QuizResult['engine'],
               modelUsed: vData.modelUsed || 'deepseek-v4.1-flash',
               providerDisplay: vData.providerDisplay || 'DEEPSEEK V4.1 FLASH',
               providerLatencyMs: vData.providerLatencyMs ?? result.providerLatencyMs,

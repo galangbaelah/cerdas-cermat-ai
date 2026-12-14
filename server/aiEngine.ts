@@ -20,6 +20,7 @@ import { verifyAnswer } from "./semanticVerifier";
 import { verifySemanticAnswer, createAnswerCandidate as createSemanticCandidate } from "./semanticVerification";
 import { analyzeAmbiguity } from "./ambiguityEngine";
 import { evaluateAnswerability } from "./answerabilityEngine";
+import { isStrictLocalResult, verifyProviderFor } from "./selectiveVerify";
 import {
   analyzeReasoning,
   validateCandidateAnswer,
@@ -302,8 +303,10 @@ export interface EngineAnswerResult {
   promptTokens?: number;
   completionTokens?: number;
   totalTokens?: number;
-  /** True when a fast Groq answer is eligible for silent background DeepSeek verification */
+  /** True when an escalated external answer is eligible for one selective verify call */
   verifyEligible?: boolean;
+  /** Provider that would verify this answer (the other external engine) */
+  verifyProvider?: "GROQ" | "DEEPSEEK";
   /** Job ID for parallel pre-fired server-side DeepSeek verification */
   verifyJobId?: string;
   routingReason?: string;
@@ -446,6 +449,40 @@ export async function tryLocalCerdasCermatFast(
  * single-request JSON, quota detection, and multi-model fallback.
  */
 export async function processCerdasCermatQuery(options: ProcessQueryOptions): Promise<EngineAnswerResult> {
+  // LOKAL KETAT: deterministic/curated local solvers only. No escalation,
+  // no verify, zero external calls; uncertainty is TIDAK PASTI. AUTO and
+  // every other mode keep the existing escalation behaviour unchanged.
+  if ((options.mode || "AUTO").toUpperCase() === "LOKAL KETAT" && !options.image) {
+    const startTime = Date.now();
+    const local = await internalProcessCerdasCermatQuery({
+      ...options,
+      mode: "AUTO",
+      autoVerify: false,
+      localOnly: true,
+    });
+    if (local && isStrictLocalResult(local)) {
+      return { ...local, mode: "LOKAL KETAT", verifyEligible: false };
+    }
+    return {
+      answer: "TIDAK PASTI",
+      category: "LOKAL KETAT",
+      confidence: 100,
+      explanation:
+        "Mode Lokal Ketat: tidak ada solver deterministik/bank terkurasi berkeyakinan penuh untuk soal ini, jadi tidak dieskalasi ke AI eksternal.",
+      mode: "LOKAL KETAT",
+      detectedType: "STRICT_LOCAL_GATE",
+      question: (options.question || "").trim(),
+      latencyMs: Date.now() - startTime,
+      timestamp: new Date().toISOString(),
+      modelUsed: "local-strict-gate",
+      engine: "LOCAL",
+      fallbackUsed: false,
+      cached: false,
+      knowledgeGapStatus: "INSUFFICIENT_EVIDENCE",
+      gapReason: "Di luar cakupan solver lokal ketat.",
+      verifyEligible: false,
+    } as EngineAnswerResult;
+  }
   const result = (options.simulatedDate
     ? await runWithTemporalContext(options.simulatedDate, () => internalProcessCerdasCermatQuery(options))
     : await internalProcessCerdasCermatQuery(options)) as EngineAnswerResult;
@@ -2557,7 +2594,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               webSearchResults,
               searchEngineUsed,
               searchLatencyMs: searchLatencyMs > 0 ? searchLatencyMs : undefined,
-              verifyEligible: false,
+              verifyEligible: isGroqAvailable() && !simulateGroqError && !simulateApiFailure,
+              verifyProvider: "GROQ",
               ...(dsResult.promptTokens !== undefined ? { promptTokens: dsResult.promptTokens } : {}),
               ...(dsResult.completionTokens !== undefined ? { completionTokens: dsResult.completionTokens } : {}),
               ...(dsResult.totalTokens !== undefined ? { totalTokens: dsResult.totalTokens } : {}),
@@ -2833,6 +2871,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             !simulateGroqError &&
             !simulateApiFailure &&
             searchEngineUsed === "NONE",
+          verifyProvider: verifyProviderFor(groqFinalEngine) || undefined,
           ...(preFiredVerifyJobId && groqFinalEngine === "GROQ" ? { verifyJobId: preFiredVerifyJobId } : {}),
           routingReason: difficulty.reason,
         };

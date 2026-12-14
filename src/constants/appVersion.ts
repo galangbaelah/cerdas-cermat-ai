@@ -5,11 +5,26 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.3.3';
+export const APP_VERSION_NUMBER = '1.3.4';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.3.4',
+    date: '15 Desember 2026',
+    title: 'Target Soal, Jabatan & Rantai Negara yang Sama',
+    highlights: [
+      'Hewan berkantung terbesar yang masih hidup kini dijawab lokal Kanguru Merah untuk variasi kualifier temporal (masih/hingga kini); lingkup pernah hidup/punah dieskalasi agar tidak menjawab juara yang masih hidup untuk rekor sepanjang masa.',
+      'Pola ibu kota negara bermata uang/berbahasa resmi apa dijawab mata uang/bahasanya (Oslo -> Krone Norwegia, Budapest -> Bahasa Hungaria); validator menolak nama negara telanjang untuk target mata uang dan mengubahnya untuk target bahasa.',
+      'Wakil presiden tidak lagi tertukar presiden: target wakil/wapres dijawab wakilnya, target presiden tetap presidennya.',
+      'Soal tahun manusia pertama menginjak planet/bulan lain (Europa, Titan, Mars) dijawab TIDAK PASTI lokal; fakta satelit terbesar dan pendaratan Bulan Bumi tetap dijawab normal.',
+      'Follow-up negara yang sama terikat negara terakhir yang dibahas (rantai kota -> wilayah/county -> puncak -> ketinggian utuh lokal), dan jangkar berpindah benar saat negara berganti.',
+      'Mamalia bertelur disaring ciri pembedanya: berparuh bebek -> Platipus, berduri landak -> Echidna, tanpa ciri -> daftar kelompok monotremata.',
+      'Mode baru LOKAL KETAT: hanya solver deterministik dan bank fakta terkurasi berkeyakinan penuh yang menjawab; bila ragu tampil TIDAK PASTI tanpa eskalasi ke Groq/DeepSeek. Mode AUTO tetap seperti sebelumnya.',
+      'Verify selektif: bila setting Verify menyala, jawaban eskalasi Groq/DeepSeek diverifikasi satu kali oleh AI lain plus validator kelas target; soal lokal tidak memicu verify, dan perbedaan yang tak terputuskan menjadi TIDAK PASTI.',
+    ],
+  },
   {
     version: 'v1.3.3',
     date: '15 Desember 2026',

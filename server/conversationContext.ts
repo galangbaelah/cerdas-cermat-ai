@@ -621,7 +621,7 @@ export function resolveFollowUpQuery(
   // previous answer), while "negara tersebut" is Jepang (the country named
   // in that question). A stale activeLocation slot must never win over the
   // last thing actually discussed.
-  const spatialMatch = /\b(?:di\s+sana|di\s+situ|negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|kota\s+tersebut|negara\s+itu|kota\s+itu|tempat\s+itu|tempat\s+tersebut|(?:wilayah|provinsi|departemen|daerah)\s+(?:tersebut|itu))\b/i.test(lower);
+  const spatialMatch = /\b(?:di\s+sana|di\s+situ|negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|negara\s+yang\s+sama|kota\s+tersebut|negara\s+itu|kota\s+itu|tempat\s+itu|tempat\s+tersebut|(?:wilayah|provinsi|departemen|daerah|county)\s+(?:tersebut|itu))\b/i.test(lower);
   if (spatialMatch) {
     const historyTurns = ctx.history || [];
     // Capital city -> its country, so a capital-answer chain anchors
@@ -644,6 +644,9 @@ export function resolveFollowUpQuery(
       beirut: "Lebanon", damaskus: "Suriah", tbilisi: "Georgia", yerevan: "Armenia",
       baku: "Azerbaijan", "ulaanbaatar": "Mongol", taipei: "Taiwan",
       sucre: "Bolivia", "la paz": "Bolivia", montevideo: "Uruguay",
+      dodoma: "Tanzania", "dar es salaam": "Tanzania", brasília: "Brasil",
+      brasilia: "Brasil", "addis abeba": "Etiopia", pretoria: "Afrika Selatan",
+      "cape town": "Afrika Selatan", naypyidaw: "Myanmar", "sri jayawardenepura": "Sri Lanka",
       tegucigalpa: "Honduras", managua: "Nikaragua", "san salvador": "El Salvador",
       "guatemala city": "Guatemala", "kota guatemala": "Guatemala",
       "panama city": "Panama", "kota panama": "Panama", "san jose": "Kosta Rika",
@@ -689,7 +692,7 @@ export function resolveFollowUpQuery(
           const hq = (h.question || "").toLowerCase();
           const isComparison = /\b(?:lebih\s+(?:besar|kecil|luas|tinggi|panjang)|terbesar|terluas)\b/.test(hq) && /\batau\b/.test(hq);
           if (isComparison) continue;
-          const capMatch = hq.match(/ibu\s*kota\s+(?:negara\s+)?([a-z][a-z\s]*?)(?:\?|$)/);
+          const capMatch = hq.match(/ibu\s*kota\s+(?:negara\s+)?([a-z][a-z\s]*?)(?:\s+(?:adalah|terletak|berada|namanya)\b|\?|$)/);
           if (capMatch && inferEntityType(capMatch[1].trim()) === "COUNTRY") return capMatch[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
           if (inferEntityType((h.answer || "").trim()) === "COUNTRY" || inferAnswerTypeFromQuestion(h.question || "", h.answer || "") === "COUNTRY") return (h.answer || "").trim().replace(/^[A-H]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
           const ansCity = (h.answer || "").trim().toLowerCase().replace(/\s*\([^)]*\)/g, "").trim();
@@ -705,7 +708,7 @@ export function resolveFollowUpQuery(
           const isComparison = /\b(?:lebih\s+(?:besar|kecil|luas|tinggi|panjang)|terbesar|terluas)\b/.test(hq) && /\batau\b/.test(hq);
           if (skipComparison && isComparison) continue;
           if (type === "COUNTRY") {
-            const capMatch = hq.match(/ibu\s*kota\s+(?:negara\s+)?([a-z][a-z\s]*?)(?:\?|$)/);
+            const capMatch = hq.match(/ibu\s*kota\s+(?:negara\s+)?([a-z][a-z\s]*?)(?:\s+(?:adalah|terletak|berada|namanya)\b|\?|$)/);
             if (capMatch && inferEntityType(capMatch[1].trim()) === "COUNTRY") return capMatch[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
             const ansCity = (h.answer || "").trim().toLowerCase();
             if (CAPITAL_COUNTRY[ansCity]) return CAPITAL_COUNTRY[ansCity];
@@ -758,8 +761,8 @@ export function resolveFollowUpQuery(
       resolved = resolved.replace(/\b(?:kota\s+tersebut|kota\s+itu)\b/gi, cityAnchor);
       usedAnchor = cityAnchor;
     }
-    if (/\b(?:negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|negara\s+itu)\b/i.test(lower) && countryAnchor) {
-      resolved = resolved.replace(/\b(?:negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|negara\s+itu)\b/gi, countryAnchor);
+    if (/\b(?:negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|negara\s+yang\s+sama|negara\s+itu)\b/i.test(lower) && countryAnchor) {
+      resolved = resolved.replace(/\b(?:negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|negara\s+yang\s+sama|negara\s+itu)\b/gi, countryAnchor);
       usedAnchor = countryAnchor;
     }
     if (/\b(?:di\s+sana|di\s+situ|tempat\s+itu|tempat\s+tersebut)\b/i.test(lower) && anyLocAnchor) {
