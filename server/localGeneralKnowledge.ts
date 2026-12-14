@@ -5800,6 +5800,31 @@ for (const item of Object.keys(KNOWN_OTHER_ITEMS)) {
   if (!ITEM_CATEGORIES.has(item)) ITEM_CATEGORIES.set(item, new Set());
 }
 
+// Indonesian/English country-name aliases -> NEGARA_INFO key. Options are
+// classified by their canonical country; the displayed answer keeps the
+// option's own spelling. Unknown names still escalate.
+const COUNTRY_ALIASES: Record<string, string> = {
+  ethiopia: "etiopia", chile: "chili", brazil: "brasil", egypt: "mesir",
+  france: "prancis", perancis: "prancis", germany: "jerman", italy: "italia",
+  spain: "spanyol", greece: "yunani", netherlands: "belanda", holland: "belanda",
+  turkey: "turki", russia: "rusia", japan: "jepang", "south korea": "korea selatan",
+  "north korea": "korea utara", philippines: "filipina", singapore: "singapura",
+  "new zealand": "selandia baru", canada: "kanada", mexico: "meksiko",
+  colombia: "kolombia", morocco: "maroko", algeria: "aljazair",
+  madagascar: "madagaskar", "south africa": "afrika selatan",
+  "saudi arabia": "arab saudi", iraq: "irak", jordan: "yordania",
+  syria: "suriah", yemen: "yaman", "united arab emirates": "uni emirat arab",
+  uae: "uni emirat arab", maldives: "maladewa", afghanistan: "afganistan",
+  switzerland: "swiss", sweden: "swedia", norway: "norwegia",
+  finland: "finlandia", poland: "polandia", belgium: "belgia",
+  ireland: "irlandia", iceland: "islandia", hungary: "hongaria",
+  czechia: "ceko", "czech republic": "ceko", ukraine: "ukraina",
+  "papua new guinea": "papua nugini", "united kingdom": "britania raya",
+  uk: "britania raya", england: "inggris", usa: "amerika serikat",
+  "united states": "amerika serikat", amerika: "amerika serikat",
+  cina: "tiongkok", kamboja: "kamboja",
+};
+
 const CONTINENT_ALIASES: Record<string, string> = {
   asia: "asia", eropa: "eropa", afrika: "afrika", australia: "australia",
   oseania: "oseania", "amerika utara": "amerika utara",
@@ -5845,13 +5870,15 @@ export function solveNegationMembership(text: string): MathResult | null {
   const head = colonIdx >= 0 ? clean.slice(0, colonIdx) : clean;
 
   // --- Country-by-continent membership ---
+  // "negara di Afrika", "negara benua Afrika", and the adjectival form
+  // "negara Afrika" (no preposition) are the same membership question.
   const continentMatch = head.match(
-    /\bnegara\s+(?:di|benua|dari)\s+(amerika\s+utara|amerika\s+selatan|asia|eropa|afrika|australia|oseania|amerika)\b/
+    /\bnegara(?:-negara)?\s+(?:(?:di|benua|dari)\s+)?(amerika\s+utara|amerika\s+selatan|asia|eropa|afrika|australia|oseania|amerika)\b/
   );
   if (continentMatch) {
     const target = CONTINENT_ALIASES[continentMatch[1]];
     const classified = options.map((opt) => {
-      const info = NEGARA_INFO[opt];
+      const info = NEGARA_INFO[COUNTRY_ALIASES[opt] || opt];
       if (!info) return null;
       const member = target === "amerika"
         ? info.benua.some((b) => b.startsWith("amerika"))

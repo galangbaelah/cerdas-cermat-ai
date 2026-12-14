@@ -5123,8 +5123,11 @@ function solvePlaneFigureGeneral(text: string): MathResult | null {
       ? finish(a * b, u, `Luas persegi panjang = ${fmtNum(a)} × ${fmtNum(b)}`)
       : finish(2 * (a + b), u, `Keliling persegi panjang = 2 × (${fmtNum(a)} + ${fmtNum(b)})`);
   }
-  // Persegi sisi A (any order)
-  if (/\bpersegi\b/.test(clean) && !/persegi\s+panjang/.test(clean)) {
+  // Persegi sisi A (any order). "sentimeter persegi" is a square UNIT, not
+  // the square shape: without this guard it swallowed segitiga questions
+  // phrased "berapa sentimeter persegi luasnya?".
+  const shapePersegi = clean.replace(/\b(?:sentimeter|meter|milimeter|desimeter|kilometer)\s+persegi\b/g, "");
+  if (/\bpersegi\b/.test(shapePersegi) && !/persegi\s+panjang/.test(shapePersegi)) {
     m = clean.match(new RegExp(`sisi(?:nya)?\\s*(?:sepanjang\\s+)?${num}\\s*${unit}`));
     if (m) {
       const a = val(m[1]);

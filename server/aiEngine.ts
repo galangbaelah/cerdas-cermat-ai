@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { solveLocalMath, solveDeterministicMath, isMathQuestion } from "./localMath";
 import { solveUnifiedKnowledge, isIntentCompatible } from "./knowledgeEngine";
 import { solveLocalGeneralKnowledge, solveNegationMembership } from "./localGeneralKnowledge";
+import { solveEngineBoostKnowledge } from "./engineBoostSolvers";
 import { routeQuestion, EngineType, isRiddleQuestion, isBooleanLiteral } from "./autoRouter";
 import { processGroqQuery, isGroqAvailable, areStrongGroqModelsRateLimited } from "./groqEngine";
 import { retrieveLocalContext } from "./localRAG";
@@ -1873,7 +1874,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       }
 
       // 2i. DIRECT FACT: LOCAL KNOWLEDGE RESOLVER (0ms deterministic knowledge lookup)
-      const directKnowledge = solveUnifiedKnowledge(cleanQuestion) || solveLocalGeneralKnowledge(cleanQuestion);
+      // Engine-boost curated patterns (organ functions, stable facts) are
+      // deterministic with their own negation guard; without this they were
+      // only reachable via solveLocalMath on the LOCAL route, so a GEMINI/
+      // GROQ routing decision leaked them to AI (live: jantung).
+      const directKnowledge = solveUnifiedKnowledge(cleanQuestion) || solveLocalGeneralKnowledge(cleanQuestion) || solveEngineBoostKnowledge(cleanQuestion);
       if (directKnowledge && directKnowledge.answer && isIntentCompatible(cleanQuestion, directKnowledge.answer, directKnowledge.category)) {
         const directValidation = validateAndTransformAnswer(cleanQuestion, directKnowledge.answer, directKnowledge.category);
         if (directValidation.isValid) {

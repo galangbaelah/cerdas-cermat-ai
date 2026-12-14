@@ -780,6 +780,15 @@ const ORGAN_FUNCTIONS: Array<{ pattern: RegExp; answer: string; explanation: str
   { pattern: /\borgan\b[^?]*\b(?:menghasilkan|memproduksi|membuat)\s+(?:hormon\s+)?insulin\b/i, answer: "Pankreas", explanation: "Organ yang menghasilkan hormon insulin adalah pankreas." },
   { pattern: /\borgan\b[^?]*\bmenyerap\s+(?:sari(?:-sari)?\s+makanan|nutrisi|zat\s+makanan)\b/i, answer: "Usus halus", explanation: "Organ yang menyerap sari-sari makanan adalah usus halus." },
   { pattern: /\borgan\b[^?]*\b(?:memproduksi|menghasilkan|membuat)\s+(?:cairan\s+)?empedu\b/i, answer: "Hati", explanation: "Organ yang memproduksi cairan empedu adalah hati." },
+  { pattern: /\borgan\b[^?]*\b(?:pertukaran\s+(?:gas|oksigen)|bernapas|pernapasan)\b/i, answer: "Paru-paru", explanation: "Organ pernapasan tempat pertukaran oksigen dan karbon dioksida adalah paru-paru." },
+  { pattern: /\borgan\b[^?]*\b(?:menetralkan|menetralisir|detoksifikasi)\s+racun\b/i, answer: "Hati", explanation: "Organ yang menetralkan racun dalam tubuh adalah hati." },
+  { pattern: /\borgan\b[^?]*\b(?:mencerna|pencernaan)\s+makanan\b/i, answer: "Lambung", explanation: "Organ pencernaan yang mencerna makanan dengan asam dan enzim adalah lambung." },
+  { pattern: /\bzat\b[^?]*\b(?:membuat|memberi(?:kan)?|menyebabkan)\b[^?]*\bdaun\b[^?]*\bhijau\b|\bzat\s+hijau\s+daun\b|\bpigmen\s+hijau\b[^?]*\bdaun\b/i, answer: "Klorofil", explanation: "Zat hijau daun yang berperan dalam fotosintesis adalah klorofil." },
+  { pattern: /\bwayang\s+kulit\b[^?]*\b(?:berasal|asli|dari\s+daerah|daerah\s+mana)\b/i, answer: "Jawa", explanation: "Wayang kulit berasal dari Jawa." },
+  { pattern: /\bwayang\s+golek\b[^?]*\b(?:berasal|asli|dari\s+daerah|daerah\s+mana)\b/i, answer: "Sunda (Jawa Barat)", explanation: "Wayang golek berasal dari Sunda, Jawa Barat." },
+  { pattern: /\bwayang\s+orang\b[^?]*\b(?:berasal|asli|dari\s+daerah|daerah\s+mana)\b/i, answer: "Jawa", explanation: "Wayang orang berasal dari Jawa." },
+  { pattern: /\bangklung\b[^?]*\b(?:berasal|asli|dari\s+daerah|daerah\s+mana)\b/i, answer: "Sunda (Jawa Barat)", explanation: "Angklung berasal dari Sunda, Jawa Barat." },
+  { pattern: /\brendang\b[^?]*\b(?:berasal|asli|dari\s+daerah|daerah\s+mana)\b/i, answer: "Minangkabau (Sumatera Barat)", explanation: "Rendang berasal dari Minangkabau, Sumatera Barat." },
 ];
 
 const RANKED_SUPERLATIVES: Array<{ pattern: RegExp; answer: string; explanation: string }> = [
