@@ -63,6 +63,24 @@ function formatRupiah(value: number): string {
 
 const NUM = String.raw`(-?\d+(?:[.,]\d+)*)`;
 
+// Indonesian word numbers ("satu", "dua belas", "dua puluh lima") shared by
+// every numeric solver, so a quantity written in words is not a reason to
+// escalate to AI. Longest alternatives first so "dua belas" beats "dua".
+const WORD_NUMBERS: Record<string, number> = {
+  satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7,
+  delapan: 8, sembilan: 9, sepuluh: 10, sebelas: 11,
+};
+const WORD_NUM = String.raw`(\d+(?:[.,]\d+)*|(?:dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)\s+puluh(?:\s+(?:satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan))?|(?:dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)\s+belas|sepuluh|sebelas|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)`;
+function parseWordOrDigit(raw: string): number {
+  const key = raw.trim().toLowerCase().replace(/\s+/g, " ");
+  if (WORD_NUMBERS[key] !== undefined) return WORD_NUMBERS[key];
+  const puluh = key.match(/^(dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)\s+puluh(?:\s+(satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan))?$/);
+  if (puluh) return WORD_NUMBERS[puluh[1]] * 10 + (puluh[2] ? WORD_NUMBERS[puluh[2]] : 0);
+  const belas = key.match(/^(dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)\s+belas$/);
+  if (belas) return 10 + WORD_NUMBERS[belas[1]];
+  return parseIdNumber(key);
+}
+
 // ============================================================================
 // 1. UNIT CONVERSION
 // ============================================================================
@@ -149,10 +167,10 @@ function convertValue(value: number, from: UnitDef, to: UnitDef): number {
 function solveTemperature(clean: string): MathResult | null {
   const scaleAlt = String.raw`(celcius|celsius|fahrenheit|reamur|kelvin)`;
   const m =
-    clean.match(new RegExp(`${NUM}\\s*(?:derajat\\s+)?${scaleAlt}\\b[^?]*?\\b(?:sama\\s+dengan|setara\\s+dengan|adalah|=|berapa)\\b[^?]*?${scaleAlt}\\b`, "i")) ||
-    clean.match(new RegExp(`(?:konversi(?:kan)?|ubah(?:lah)?)\\s+${NUM}\\s*(?:derajat\\s+)?${scaleAlt}\\b[^?]*?\\b(?:ke|menjadi|dalam)\\b[^?]*?${scaleAlt}\\b`, "i"));
+    clean.match(new RegExp(`${WORD_NUM}\\s*(?:derajat\\s+)?${scaleAlt}\\b[^?]*?\\b(?:sama\\s+dengan|setara\\s+dengan|adalah|=|berapa)\\b[^?]*?${scaleAlt}\\b`, "i")) ||
+    clean.match(new RegExp(`(?:konversi(?:kan)?|ubah(?:lah)?)\\s+${WORD_NUM}\\s*(?:derajat\\s+)?${scaleAlt}\\b[^?]*?\\b(?:ke|menjadi|dalam)\\b[^?]*?${scaleAlt}\\b`, "i"));
   if (!m) return null;
-  const value = parseIdNumber(m[1]);
+  const value = parseWordOrDigit(m[1]);
   const from = m[2].toLowerCase();
   const to = m[3].toLowerCase();
   if (from === to) return null;
@@ -186,9 +204,9 @@ export function solveUnitConversion(text: string): MathResult | null {
   if (temp) return temp;
 
   // Special conventional calendar conversions across dimensions.
-  const yearDay = clean.match(new RegExp(`^[^?]*?${NUM}\\s*tahun\\b[^?]*?berapa\\s+(hari|minggu|bulan)\\b`, "i"));
+  const yearDay = clean.match(new RegExp(`^[^?]*?${WORD_NUM}\\s*tahun\\b[^?]*?berapa\\s+(hari|minggu|bulan)\\b`, "i"));
   if (yearDay && /\b(sama\s+dengan|setara|adalah|=|berapa)\b/i.test(clean)) {
-    const years = parseIdNumber(yearDay[1]);
+    const years = parseWordOrDigit(yearDay[1]);
     const target = yearDay[2];
     if (target === "hari") {
       return result(`${formatIdNumber(years * 365)} hari`, `1 tahun = 365 hari, jadi ${formatIdNumber(years)} tahun = ${formatIdNumber(years * 365)} hari.`);
@@ -203,7 +221,7 @@ export function solveUnitConversion(text: string): MathResult | null {
   // "2 kg 500 gram berapa gram?"
   const compound = clean.match(
     new RegExp(
-      `${NUM}\\s*(${UNIT_ALTERNATION})\\b\\s+(?:dan\\s+)?${NUM}\\s*(${UNIT_ALTERNATION})\\b[^?]*?\\b(?:sama\\s+dengan|setara\\s+dengan|adalah|=)?\\s*berapa\\s+(${UNIT_ALTERNATION})\\b`,
+      `${WORD_NUM}\\s*(${UNIT_ALTERNATION})\\b\\s+(?:dan\\s+)?${WORD_NUM}\\s*(${UNIT_ALTERNATION})\\b[^?]*?\\b(?:sama\\s+dengan|setara\\s+dengan|adalah|=)?\\s*berapa\\s+(${UNIT_ALTERNATION})\\b`,
       "i"
     )
   );
@@ -214,11 +232,11 @@ export function solveUnitConversion(text: string): MathResult | null {
     const target = UNITS[targetRaw.toLowerCase()];
     if (u1 && u2 && target && u1.dimension === u2.dimension && u1.dimension === target.dimension) {
       const total =
-        convertValue(parseIdNumber(v1raw), u1, target) + convertValue(parseIdNumber(v2raw), u2, target);
+        convertValue(parseWordOrDigit(v1raw), u1, target) + convertValue(parseWordOrDigit(v2raw), u2, target);
       const formatted = formatIdNumber(total);
       return result(
         `${formatted} ${target.display}`,
-        `${formatIdNumber(parseIdNumber(v1raw))} ${u1.display} + ${formatIdNumber(parseIdNumber(v2raw))} ${u2.display} = ${formatted} ${target.display}.`
+        `${formatIdNumber(parseWordOrDigit(v1raw))} ${u1.display} + ${formatIdNumber(parseWordOrDigit(v2raw))} ${u2.display} = ${formatted} ${target.display}.`
       );
     }
     return null;
@@ -226,26 +244,26 @@ export function solveUnitConversion(text: string): MathResult | null {
 
   // "berapa <unit> dalam <n> <unit>?"
   const inPattern = clean.match(
-    new RegExp(`berapa\\s+(${UNIT_ALTERNATION})\\b[^?]*?\\bdalam\\s+${NUM}\\s*(${UNIT_ALTERNATION})\\b`, "i")
+    new RegExp(`berapa\\s+(${UNIT_ALTERNATION})\\b[^?]*?\\bdalam\\s+${WORD_NUM}\\s*(${UNIT_ALTERNATION})\\b`, "i")
   );
   // "<n> <unit> sama dengan berapa <unit>?" / "<n> <unit> berapa <unit>?" /
   // "konversikan <n> <unit> ke <unit>" / "<n> <unit> dinyatakan dalam <unit>"
   const directPattern =
     clean.match(
       new RegExp(
-        `${NUM}\\s*(${UNIT_ALTERNATION})\\b\\s*(?:sama\\s+dengan|setara\\s+dengan|adalah|=)?\\s*berapa\\s+(${UNIT_ALTERNATION})\\b`,
+        `${WORD_NUM}\\s*(${UNIT_ALTERNATION})\\b\\s*(?:sama\\s+dengan|setara\\s+dengan|adalah|=)?\\s*berapa\\s+(${UNIT_ALTERNATION})\\b`,
         "i"
       )
     ) ||
     clean.match(
       new RegExp(
-        `(?:konversi(?:kan)?|ubah(?:lah)?|nyatakan)\\s+${NUM}\\s*(${UNIT_ALTERNATION})\\b[^?]*?\\b(?:ke|menjadi|dalam)\\s+(?:satuan\\s+)?(${UNIT_ALTERNATION})\\b`,
+        `(?:konversi(?:kan)?|ubah(?:lah)?|nyatakan)\\s+${WORD_NUM}\\s*(${UNIT_ALTERNATION})\\b[^?]*?\\b(?:ke|menjadi|dalam)\\s+(?:satuan\\s+)?(${UNIT_ALTERNATION})\\b`,
         "i"
       )
     ) ||
     clean.match(
       new RegExp(
-        `${NUM}\\s*(${UNIT_ALTERNATION})\\b[^?]*?\\b(?:dinyatakan|diubah|dikonversi)\\s+(?:ke\\s+)?dalam\\s+(?:satuan\\s+)?(${UNIT_ALTERNATION})\\b`,
+        `${WORD_NUM}\\s*(${UNIT_ALTERNATION})\\b[^?]*?\\b(?:dinyatakan|diubah|dikonversi)\\s+(?:ke\\s+)?dalam\\s+(?:satuan\\s+)?(${UNIT_ALTERNATION})\\b`,
         "i"
       )
     );
@@ -255,10 +273,10 @@ export function solveUnitConversion(text: string): MathResult | null {
   let to: UnitDef | undefined;
   if (inPattern) {
     to = UNITS[inPattern[1].toLowerCase()];
-    value = parseIdNumber(inPattern[2]);
+    value = parseWordOrDigit(inPattern[2]);
     from = UNITS[inPattern[3].toLowerCase()];
   } else if (directPattern) {
-    value = parseIdNumber(directPattern[1]);
+    value = parseWordOrDigit(directPattern[1]);
     from = UNITS[directPattern[2].toLowerCase()];
     to = UNITS[directPattern[3].toLowerCase()];
   } else {
@@ -689,8 +707,12 @@ export function solveDayOffset(text: string): MathResult | null {
 
 export function solveNextTermSequence(text: string): MathResult | null {
   const clean = text.toLowerCase();
-  if (!/\b(pola|barisan|deret|suku)\b/.test(clean)) return null;
-  if (!/\b(berikutnya|selanjutnya|berikut|lanjutannya)\b/.test(clean)) return null;
+  const continuation = /\b(berikutnya|selanjutnya|berikut|lanjutannya|dilanjutkan|dilanjut|lanjutkan|lanjutan|diteruskan|teruskan)\b/.test(clean);
+  if (!continuation) return null;
+  // Structural gate: either an explicit sequence noun, or a bare number list
+  // plus a continuation verb ("2, 5, 11, 23 dilanjutkan ..."). A list alone
+  // (prices, years, scores) never triggers this solver.
+  if (!/\b(pola|barisan|deret|suku|bilangan|angka)\b/.test(clean) && !/(-?\d+(?:\s*,\s*-?\d+){3,})/.test(clean)) return null;
   const listMatch = clean.match(/(-?\d+(?:\s*,\s*-?\d+){3,})/);
   if (!listMatch) return null;
   const terms = listMatch[1].split(",").map((s) => parseInt(s.trim(), 10));
@@ -708,6 +730,26 @@ export function solveNextTermSequence(text: string): MathResult | null {
     if (ratio !== 1 && terms.every((t, i) => i === 0 || t === terms[i - 1] * ratio)) {
       const next = terms[terms.length - 1] * ratio;
       return result(formatIdNumber(next), `Barisan geometri dengan rasio ${ratio}; suku berikutnya = ${terms[terms.length - 1]} x ${ratio} = ${next}.`);
+    }
+  }
+  // Multiply-add pattern (x*a + b, differences multiply by a each step):
+  // derive a,b from the first two transitions, then require EVERY term to
+  // fit exactly. Integer a in [2..9] and integer b only; anything else
+  // escalates instead of guessing a pattern from partial resemblance.
+  if (terms.length >= 4 && terms[1] !== terms[0]) {
+    const numerator = terms[2] - terms[1];
+    const denominator = terms[1] - terms[0];
+    if (denominator !== 0 && numerator % denominator === 0) {
+      const a = numerator / denominator;
+      const b = terms[1] - a * terms[0];
+      if (Number.isInteger(a) && a >= 2 && a <= 9 && Number.isInteger(b) &&
+          terms.every((t, i) => i === 0 || t === a * terms[i - 1] + b)) {
+        const next = a * terms[terms.length - 1] + b;
+        return result(
+          formatIdNumber(next),
+          `Pola bilangan dikali ${a} lalu ${b >= 0 ? `ditambah ${b}` : `dikurangi ${Math.abs(b)}`} setiap langkah; suku berikutnya = ${terms[terms.length - 1]} x ${a} ${b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`} = ${next}.`
+        );
+      }
     }
   }
   // Constant second difference (quadratic pattern)
@@ -729,15 +771,15 @@ export function solveNextTermSequence(text: string): MathResult | null {
 
 const ORGAN_FUNCTIONS: Array<{ pattern: RegExp; answer: string; explanation: string }> = [
   { pattern: /\borgan\b[^?]*\bmemompa\s+darah\b/i, answer: "Jantung", explanation: "Organ yang memompa darah ke seluruh tubuh adalah jantung." },
-  { pattern: /\borgan\b[^?]*\bmenyaring\s+darah\b/i, answer: "Ginjal", explanation: "Organ yang menyaring darah dan menghasilkan urine adalah ginjal." },
+  { pattern: /\borgan\b[^?]*\b(?:menyaring|memfiltrasi)\s+darah\b/i, answer: "Ginjal", explanation: "Organ yang menyaring darah dan menghasilkan urine adalah ginjal." },
   { pattern: /\borgan\s+pernapasan\b/i, answer: "Paru-paru", explanation: "Organ pernapasan utama manusia adalah paru-paru." },
   { pattern: /\borgan\s+(?:tubuh\s+)?terbesar\b/i, answer: "Kulit", explanation: "Organ terbesar pada tubuh manusia adalah kulit." },
   { pattern: /\b(?:bagian\s+otak|otak)\b[^?]*\bkeseimbangan\b/i, answer: "Otak kecil (serebelum)", explanation: "Bagian otak yang mengatur keseimbangan tubuh adalah otak kecil (serebelum)." },
-  { pattern: /\bsel\s+darah\b[^?]*\bmengangkut\s+oksigen\b/i, answer: "Sel darah merah (eritrosit)", explanation: "Sel darah yang mengangkut oksigen adalah sel darah merah (eritrosit), dibantu hemoglobin." },
+  { pattern: /\b(?:sel|komponen|bagian)\s+darah\b[^?]*\b(?:mengangkut|membawa|mengedarkan)\s+oksigen\b/i, answer: "Sel darah merah (eritrosit)", explanation: "Sel darah yang mengangkut oksigen adalah sel darah merah (eritrosit), dibantu hemoglobin." },
   { pattern: /\bvitamin\b[^?]*\bsinar\s+matahari\b/i, answer: "Vitamin D", explanation: "Vitamin yang dihasilkan kulit dengan bantuan sinar matahari adalah vitamin D." },
-  { pattern: /\borgan\b[^?]*\b(?:menghasilkan|memproduksi)\s+insulin\b/i, answer: "Pankreas", explanation: "Organ yang menghasilkan hormon insulin adalah pankreas." },
-  { pattern: /\borgan\b[^?]*\bmenyerap\s+sari(?:-sari)?\s+makanan\b/i, answer: "Usus halus", explanation: "Organ yang menyerap sari-sari makanan adalah usus halus." },
-  { pattern: /\borgan\b[^?]*\bmemproduksi\s+empedu\b/i, answer: "Hati", explanation: "Organ yang memproduksi cairan empedu adalah hati." },
+  { pattern: /\borgan\b[^?]*\b(?:menghasilkan|memproduksi|membuat)\s+(?:hormon\s+)?insulin\b/i, answer: "Pankreas", explanation: "Organ yang menghasilkan hormon insulin adalah pankreas." },
+  { pattern: /\borgan\b[^?]*\bmenyerap\s+(?:sari(?:-sari)?\s+makanan|nutrisi|zat\s+makanan)\b/i, answer: "Usus halus", explanation: "Organ yang menyerap sari-sari makanan adalah usus halus." },
+  { pattern: /\borgan\b[^?]*\b(?:memproduksi|menghasilkan|membuat)\s+(?:cairan\s+)?empedu\b/i, answer: "Hati", explanation: "Organ yang memproduksi cairan empedu adalah hati." },
 ];
 
 const RANKED_SUPERLATIVES: Array<{ pattern: RegExp; answer: string; explanation: string }> = [
@@ -806,15 +848,6 @@ export function validateAnswerTarget(question: string, answer: string): boolean 
 // (1.3-4.5 s + tokens). Strict trigger phrasing only.
 // ============================================================================
 
-const WORD_NUMBERS: Record<string, number> = {
-  satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7,
-  delapan: 8, sembilan: 9, sepuluh: 10, sebelas: 11, "dua belas": 12,
-};
-const WORD_NUM = String.raw`(\d+(?:[.,]\d+)*|satu|dua belas|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas)`;
-function parseWordOrDigit(raw: string): number {
-  const key = raw.trim().toLowerCase();
-  return WORD_NUMBERS[key] !== undefined ? WORD_NUMBERS[key] : parseIdNumber(key);
-}
 
 /** "seharga Rp180.000 didiskon 25 persen. Berapa yang harus dibayar?" */
 export function solveDiscountPrice(text: string): MathResult | null {
@@ -853,19 +886,19 @@ export function solveDiscountPrice(text: string): MathResult | null {
 /** "melaju 60 km per jam selama 2,5 jam. Berapa km jarak yang ditempuh?" */
 export function solveDistanceSpeedTime(text: string): MathResult | null {
   const clean = text.toLowerCase();
-  if (!/\bjarak\b/.test(clean)) return null;
+  if (!/\bjarak(?:nya)?\b/.test(clean)) return null;
   if (/\b(?:peta|skala|sebenarnya)\b/.test(clean)) return null;
   const speedMatch = clean.match(
-    new RegExp(String.raw`(?:kecepatan(?:\s+rata-rata)?\s+(?:sebesar\s+)?|melaju\s+(?:dengan\s+kecepatan\s+)?|berjalan\s+(?:dengan\s+kecepatan\s+)?|bergerak\s+(?:dengan\s+kecepatan\s+)?)${NUM}\s*(km\/jam|km per jam|m\/detik|meter per detik)`, "i")
+    new RegExp(String.raw`(?:kecepatan(?:\s+rata-rata)?\s+(?:sebesar\s+)?|melaju\s+(?:dengan\s+kecepatan\s+)?|berjalan\s+(?:dengan\s+kecepatan\s+)?|bergerak\s+(?:dengan\s+kecepatan\s+)?|berlari\s+(?:dengan\s+kecepatan\s+)?|berkendara\s+(?:dengan\s+kecepatan\s+)?)${WORD_NUM}\s*(km\/jam|km per jam|m\/detik|meter per detik)`, "i")
   );
   const timeMatch = clean.match(
-    new RegExp(String.raw`\bselama\s+${NUM}\s*(jam|menit|detik)\b`, "i")
+    new RegExp(String.raw`\bselama\s+${WORD_NUM}\s*(jam|menit|detik)\b`, "i")
   );
   if (!speedMatch || !timeMatch) return null;
-  if (!/\bberapa\b[^?]*\bjarak\b|\bjarak(?:nya)?\s+(?:yang\s+ditempuh\s+)?(?:adalah|berapa)\b/.test(clean)) return null;
-  let speedKmh = parseIdNumber(speedMatch[1]);
+  if (!/\bberapa\b[^?]*\bjarak(?:nya)?\b|\bjarak(?:nya)?\s+(?:yang\s+ditempuh(?:nya)?\s+)?(?:adalah|berapa)\b|\bjarak\s+tempuh(?:nya)?\s+(?:adalah|berapa)\b/.test(clean)) return null;
+  let speedKmh = parseWordOrDigit(speedMatch[1]);
   if (speedMatch[2].startsWith("m/") || speedMatch[2].startsWith("meter")) speedKmh *= 3.6;
-  let hours = parseIdNumber(timeMatch[1]);
+  let hours = parseWordOrDigit(timeMatch[1]);
   if (timeMatch[2] === "menit") hours /= 60;
   if (timeMatch[2] === "detik") hours /= 3600;
   if (!(speedKmh > 0) || !(hours > 0)) return null;
