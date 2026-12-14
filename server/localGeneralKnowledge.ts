@@ -947,6 +947,111 @@ function formatOptionAnswer(
 // MAIN SOLVER DISPATCHER
 // ============================================================================
 
+
+// ============================================================================
+// CITY -> REGION (provinsi/wilayah/negara bagian) BANK (v1.2.8)
+// Follow-up chains ask "Kota itu berada di provinsi/wilayah apa?" after a
+// capital answer. Only banked cities answer; unknown cities escalate.
+// Indonesian provincial capitals are derived from PROVINSI_IBUKOTA so the
+// bank stays in sync with the province table.
+// ============================================================================
+const CITY_REGION_BANK: Record<string, string> = {
+  "buenos aires": "Kota Otonom Buenos Aires (CABA)",
+  "santiago": "Wilayah Metropolitan Santiago",
+  "lima": "Provinsi Lima",
+  "bogota": "Distrik Ibu Kota Bogota",
+  "quito": "Provinsi Pichincha",
+  "asuncion": "Distrik Ibu Kota Asuncion",
+  "caracas": "Distrik Ibu Kota Caracas",
+  "brasilia": "Distrik Federal Brasilia",
+  "mexico city": "Kota Meksiko (CDMX)",
+  "ottawa": "Ontario",
+  "toronto": "Ontario",
+  "vancouver": "British Columbia",
+  "montreal": "Quebec",
+  "canberra": "Australian Capital Territory (ACT)",
+  "sydney": "New South Wales",
+  "melbourne": "Victoria",
+  "perth": "Australia Barat",
+  "brisbane": "Queensland",
+  "washington d.c.": "District of Columbia",
+  "new york": "Negara Bagian New York",
+  "los angeles": "California",
+  "chicago": "Illinois",
+  "houston": "Texas",
+  "tokyo": "Prefektur Tokyo",
+  "osaka": "Prefektur Osaka",
+  "kyoto": "Prefektur Kyoto",
+  "seoul": "Wilayah Ibu Kota Seoul",
+  "beijing": "Kota Madya Beijing",
+  "shanghai": "Kota Madya Shanghai",
+  "new delhi": "Wilayah Ibu Kota Nasional Delhi",
+  "mumbai": "Maharashtra",
+  "bangkok": "Wilayah Metropolitan Bangkok",
+  "kuala lumpur": "Wilayah Persekutuan Kuala Lumpur",
+  "manila": "Metro Manila",
+  "hanoi": "Kota Madya Hanoi",
+  "jakarta": "DKI Jakarta",
+  "surabaya": "Jawa Timur",
+  "bandung": "Jawa Barat",
+  "medan": "Sumatera Utara",
+  "semarang": "Jawa Tengah",
+  "makassar": "Sulawesi Selatan",
+  "palembang": "Sumatera Selatan",
+  "yogyakarta": "DI Yogyakarta",
+  "denpasar": "Bali",
+  "balikpapan": "Kalimantan Timur",
+  "pontianak": "Kalimantan Barat",
+  "banjarmasin": "Kalimantan Selatan",
+  "manado": "Sulawesi Utara",
+  "jayapura": "Papua",
+  "london": "Inggris (England)",
+  "paris": "Ile-de-France",
+  "berlin": "Negara Bagian Berlin",
+  "munchen": "Bayern (Bavaria)",
+  "roma": "Lazio",
+  "madrid": "Komunitas Madrid",
+  "barcelona": "Catalunya",
+  "amsterdam": "Holland Utara",
+  "moskow": "Oblast Moskow",
+  "kairo": "Kegubernuran Kairo",
+  "nairobi": "County Nairobi",
+  "johannesburg": "Gauteng",
+  "cape town": "Western Cape",
+  "pretoria": "Gauteng",
+};
+for (const [prov, capital] of Object.entries(PROVINSI_IBUKOTA)) {
+  const key = capital.toLowerCase().replace(/\s*\([^)]*\)/g, "").trim();
+  if (key && !CITY_REGION_BANK[key]) {
+    CITY_REGION_BANK[key] = prov.replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
+
+export function solveCityRegion(text: string): MathResult | null {
+  if (!text || typeof text !== "string") return null;
+  const clean = text.toLowerCase().trim().replace(/\(objek:[^)]*\)/gi, "").trim();
+  // Structural shape only: "<city> (berada|terletak) di (provinsi|wilayah|
+  // negara bagian|prefektur|distrik|county|oblast) apa" and variants.
+  if (!/\b(?:provinsi|wilayah|negara\s+bagian|prefektur|distrik|county|oblast|kegubernuran|komunitas|daerah)\s+apa\b/.test(clean)) return null;
+  if (/\b(?:ibu\s*kota|negara\s+apa|benua\s+apa|pulau\s+apa)\b/.test(clean)) return null;
+  const cities = Object.keys(CITY_REGION_BANK).sort((a, b) => b.length - a.length);
+  for (const city of cities) {
+    const re = new RegExp(`\\b${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+    if (re.test(clean)) {
+      const display = city.replace(/\b\w/g, (c) => c.toUpperCase());
+      return {
+        answer: CITY_REGION_BANK[city],
+        category: "GEOGRAFI",
+        confidence: 1,
+        explanation: `${display} berada di ${CITY_REGION_BANK[city]}.`,
+        engine: "LOCAL",
+        latencyMs: 0,
+      };
+    }
+  }
+  return null; // unknown city -> escalate, never guess
+}
+
 function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<string, string>): MathResult | null {
   if (!text || typeof text !== "string") return null;
   const clean = text.toLowerCase().trim();
@@ -963,6 +1068,9 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       options
     );
   }
+
+  const cityRegionRes = solveCityRegion(clean);
+  if (cityRegionRes) return formatOptionAnswer(cityRegionRes.answer, cityRegionRes.explanation, cityRegionRes.category, options);
 
   // Special negation queries with known categorical exceptions
   if (
@@ -3927,8 +4035,11 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       }
     }
 
-    // Samudra / Lautan terbesar
-    if (clean.includes("samudra") || clean.includes("lautan")) {
+    // Samudra / Lautan terbesar — world scope only. A regional scope
+    // ("laut terluas di Indonesia/Asia/...") must not be answered with the
+    // world ocean; escalate when the bank has no regional answer.
+    const seaRegionalScope = /\bdi\s+(?:indonesia|asia|eropa|afrika|amerika|australia|oseania|jawa|sumatera|sumatra|kalimantan|sulawesi|papua|bali)\b/.test(clean);
+    if ((clean.includes("samudra") || clean.includes("lautan") || (clean.includes("laut") && clean.includes("dunia"))) && !seaRegionalScope) {
       return formatOptionAnswer(
         "Samudra Pasifik",
         "Samudra terbesar dan terdalam di dunia adalah Samudra Pasifik.",
@@ -4337,7 +4448,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
   }
 
   // Samudra terluas / terdalam & Palung:
-  if (clean.includes("samudra") && !hasSuperlativeOrdinal && (clean.includes("terluas") || clean.includes("terbesar") || clean.includes("paling luas"))) {
+  if (clean.includes("samudra") && !hasSuperlativeOrdinal && (clean.includes("terluas") || clean.includes("terbesar") || clean.includes("paling luas")) && !/\bdi\s+(?:indonesia|asia|eropa|afrika|amerika|australia|oseania)\b/.test(clean)) {
     return formatOptionAnswer(
       "Samudra Pasifik",
       "Samudra terluas dan terdalam di bumi adalah Samudra Pasifik (mencakup lebih dari sepertiga luas permukaan bumi).",

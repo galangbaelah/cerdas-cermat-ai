@@ -2446,6 +2446,9 @@ function solveGeometry(text: string): MathResult | null {
 
 function solveStatistics(text: string): MathResult | null {
   const clean = text.trim();
+  // Decimal-comma list ambiguity: "median dari 1,5, 2,5, 3,5" cannot be
+  // parsed safely as comma-separated items; escalate instead of guessing.
+  if (/\b(?:median|nilai\s+tengah)(?:nya)?\b/i.test(clean) && /\d,\d/.test(clean) && !clean.includes(";")) return null;
 
   // Guard: Speed, combined/weighted averages, given target mean ("adalah 80"), unknowns (x, y), frequency tables, or story units
   if (
@@ -4975,6 +4978,209 @@ function solveLetterSequences(text: string): MathResult | null {
 // MASTER SOLVER & DETECTOR WITH MULTIPLE CHOICE MATCHING
 // ============================================================================
 
+
+// ============================================================================
+// ROUND-9 DETERMINISTIC SOLVERS (v1.2.8)
+// Strict structural patterns with confidence gates: anything ambiguous,
+// missing a required element, or outside the pattern returns null and
+// escalates. Tested with phrasing/number/name variations, trap lookalikes
+// with different answers, and out-of-pattern negatives.
+// ============================================================================
+
+function round9Result(answer: string, category: string, explanation: string): MathResult {
+  return { answer, category, confidence: 1, explanation, engine: "LOCAL", latencyMs: 0 };
+}
+function fmtNum(n: number): string {
+  const r = Math.round(n * 10000) / 10000;
+  return Number.isInteger(r) ? String(r) : String(r).replace(".", ",");
+}
+function fmtRp(n: number): string {
+  return "Rp" + Math.round(n).toLocaleString("id-ID");
+}
+
+/** Universal syllogism: "Semua <group> <predicate>. <Entity> adalah <group>.
+ *  Kesimpulan apa yang ditarik?" -> "<Entity> <predicate>".
+ *  Also entity-first order. Partikular premises ("Sebagian...") never fire. */
+function solveUniversalSyllogism(text: string): MathResult | null {
+  const clean = text.trim();
+  if (/\b(?:sebagian|beberapa|ada\s+yang|tidak\s+semua)\b/i.test(clean)) return null;
+  const sentences = clean.split(/\.\s+/).map((x) => x.replace(/[?.!]+$/, "").trim()).filter(Boolean);
+  if (sentences.length < 2 || sentences.length > 3) return null;
+  const ask = sentences[sentences.length - 1];
+  if (!/\b(?:kesimpulan|simpulan|jadi|maka|dapat\s+disimpulkan)\b/i.test(ask) && sentences.length !== 2) return null;
+  const premises = sentences.slice(0, sentences.length - (sentences.length === 3 ? 1 : 0));
+  if (premises.length !== 2) return null;
+  let universal: string | null = null;
+  let membership: string | null = null;
+  for (const prem of premises) {
+    if (/^semua\s+/i.test(prem)) universal = prem;
+    else if (/\b(?:adalah|merupakan|termasuk)\b/i.test(prem)) membership = prem;
+  }
+  if (!universal || !membership) return null;
+  const mem = membership.match(/^(.+?)\s+(?:adalah|merupakan|termasuk(?:\s+kelompok)?)\s+(.+)$/i);
+  if (!mem) return null;
+  const entity = mem[1].trim();
+  const group = mem[2].trim().toLowerCase();
+  if (!entity || entity.split(/\s+/).length > 4) return null;
+  if (group.split(/\s+/).length > 3) return null;
+  const univBody = universal.replace(/^semua\s+/i, "").trim();
+  const lowerBody = univBody.toLowerCase();
+  if (!lowerBody.startsWith(group + " ")) return null;
+  const predicate = univBody.slice(group.length).trim();
+  if (!predicate || predicate.split(/\s+/).length > 8) return null;
+  if (/^(?:adalah|merupakan)\s+/i.test(predicate)) {
+    const predNoun = predicate.replace(/^(?:adalah|merupakan)\s+/i, "").trim();
+    if (!predNoun) return null;
+    const ent = entity.charAt(0).toUpperCase() + entity.slice(1);
+    return round9Result(`${ent} adalah ${predNoun}`, "LOGIKA",
+      `Semua ${group} adalah ${predNoun} dan ${entity} adalah ${group}, jadi ${entity} adalah ${predNoun}.`);
+  }
+  const ent = entity.charAt(0).toUpperCase() + entity.slice(1);
+  return round9Result(`${ent} ${predicate}`, "LOGIKA",
+    `Semua ${group} ${predicate} dan ${entity} adalah ${group}, jadi ${entity} ${predicate}.`);
+}
+
+/** Price percent change: "Harga Rp250.000 naik 12 persen. Berapa harga
+ *  barunya?" / turun/diskon variants. Exactly one percent, explicit
+ *  direction, explicit final-price question. */
+function solvePricePercentChange(text: string): MathResult | null {
+  const clean = text.toLowerCase().trim();
+  if (/\b(?:bunga|pajak|untung|rugi|laba|tabungan|pinjaman|bruto|netto|tara)\b/.test(clean)) return null;
+  // Reverse percent ("naik 20% menjadi Rp360.000, berapa harga awalnya?")
+  // is a different problem owned by the engine-boost solver.
+  if (/\b(?:harga\s+(?:awal|semula|sebelumnya|asli)|sebelum\s+(?:naik|turun|diskon))\b/.test(clean)) return null;
+  if (/\bmenjadi\s+rp/.test(clean)) return null;
+  const pctMatches = [...clean.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:%|persen\b)/g)];
+  if (pctMatches.length !== 1) return null;
+  const dir = clean.match(/\b(naik|meningkat|bertambah|dinaikkan|turun|menurun|berkurang|diturunkan|diskon|didiskon|potongan)\b/);
+  if (!dir) return null;
+  const isUp = /^(?:naik|meningkat|bertambah|dinaikkan)$/.test(dir[1]);
+  if (!/\b(?:harga\s+(?:baru|sekarang|akhir|setelah|yang\s+dibayar)|dibayar|bayar|berapa(?:kah)?\s+(?:harga|yang\s+dibayar|total)|total(?:nya)?\s+berapa|menjadi\s+berapa)\b/.test(clean)) return null;
+  const amount = clean.match(/(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)\s*(ribu|juta)?\b(?![\d.,]*\s*(?:%|persen))/);
+  if (!amount) return null;
+  let base = parseFloat(amount[1].replace(/\./g, "").replace(",", "."));
+  if (amount[2] === "ribu") base *= 1000;
+  if (amount[2] === "juta") base *= 1000000;
+  const pct = parseFloat(pctMatches[0][1].replace(",", "."));
+  if (!(base > 0) || !(pct > 0) || pct > 100) return null;
+  if (!isUp && pct >= 100) return null;
+  const final = isUp ? base * (1 + pct / 100) : base * (1 - pct / 100);
+  return round9Result(fmtRp(final), "MATEMATIKA",
+    `${fmtRp(base)} ${isUp ? "naik" : "turun"} ${fmtNum(pct)}% menjadi ${fmtRp(final)}.`);
+}
+
+/** Median / nilai tengah of an explicit number list, either order. */
+function solveMedianNilaiTengah(text: string): MathResult | null {
+  const clean = text.toLowerCase().trim();
+  if (!/\b(?:median|nilai\s+tengah)(?:nya)?\b/.test(clean)) return null;
+  if (/\b(?:frekuensi|tabel|rata-rata|mean|modus|jangkauan|range)\b/.test(clean) || /\b[xy]\b/.test(clean)) return null;
+  // Explicit list only: comma/semicolon separated pure numbers (decimal
+  // comma allowed inside an item when items are semicolon separated, or
+  // when every comma is followed by a space).
+  const listMatch = clean.match(/(\d+(?:[.,]\d+)?(?:\s*[,;]\s*\d+(?:[.,]\d+)?)+(?:\s*,?\s*dan\s+\d+(?:[.,]\d+)?)?)/);
+  if (!listMatch) return null;
+  const rawList = listMatch[1];
+  if (/\d,\d/.test(rawList) && !rawList.includes(";")) return null; // decimal-comma ambiguity
+  const nums = rawList
+    .split(rawList.includes(";") ? /\s*;\s*|\s+dan\s+/ : /\s*,\s*|\s+dan\s+/)
+    .map((tok) => tok.trim())
+    .filter((tok) => /^\d+(?:[.,]\d+)?$/.test(tok))
+    .map((tok) => parseFloat(tok.replace(",", ".")))
+    .filter((n) => !isNaN(n))
+    .sort((a, b) => a - b);
+  if (nums.length < 3 || nums.length > 15) return null;
+  const mid = Math.floor(nums.length / 2);
+  const median = nums.length % 2 !== 0 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
+  return round9Result(fmtNum(median), "MATEMATIKA",
+    `Data terurut ${nums.map(fmtNum).join(", ")}; nilai tengahnya ${fmtNum(median)}.`);
+}
+
+/** Plane figures with explicit dimensions, any word order. Asking both
+ *  luas AND keliling, or missing a dimension, escalates. */
+function solvePlaneFigureGeneral(text: string): MathResult | null {
+  const clean = text.toLowerCase().trim();
+  const askLuas = /\bluas(?:nya)?\b/.test(clean);
+  const askKeliling = /\bkeliling(?:nya)?\b/.test(clean);
+  if (askLuas === askKeliling) return null; // both or neither -> escalate
+  if (/\b(?:harga|biaya|rp\.?|ubin|keramik|pagar|dipagari|ditanami|pohon|tiang)\b/.test(clean)) return null;
+  const num = "(\\d+(?:[.,]\\d+)?)";
+  const unit = "(mm|cm|dm|meter|m|km)?";
+  const val = (x: string) => parseFloat(x.replace(",", "."));
+  const unitOf = (u?: string) => (u === "meter" ? "m" : u || "");
+  const finish = (value: number, u: string, formula: string) => {
+    const spelledSquare = askLuas && /\b(?:sentimeter|meter|milimeter|desimeter)\s+persegi\b/.test(clean);
+    const suffix = u ? (askLuas ? (spelledSquare ? ` ${u} persegi` : ` ${u}²`) : ` ${u}`) : "";
+    return round9Result(`${fmtNum(value)}${suffix}`, "MATEMATIKA", `${formula} = ${fmtNum(value)}${suffix}.`);
+  };
+
+  // Persegi panjang A x/kali B (not panjang/lebar wording; existing solver)
+  let m = clean.match(new RegExp(`persegi\\s+panjang\\s+(?:berukuran\\s+)?${num}\\s*${unit}\\s*(?:x|×|kali)\\s*${num}\\s*${unit}`));
+  if (m) {
+    const a = val(m[1]), b = val(m[3]);
+    const u = unitOf(m[2] || m[4]);
+    if (m[2] && m[4] && unitOf(m[2]) !== unitOf(m[4])) return null;
+    return askLuas
+      ? finish(a * b, u, `Luas persegi panjang = ${fmtNum(a)} × ${fmtNum(b)}`)
+      : finish(2 * (a + b), u, `Keliling persegi panjang = 2 × (${fmtNum(a)} + ${fmtNum(b)})`);
+  }
+  // Persegi sisi A (any order)
+  if (/\bpersegi\b/.test(clean) && !/persegi\s+panjang/.test(clean)) {
+    m = clean.match(new RegExp(`sisi(?:nya)?\\s*(?:sepanjang\\s+)?${num}\\s*${unit}`));
+    if (m) {
+      const a = val(m[1]);
+      return askLuas
+        ? finish(a * a, unitOf(m[2]), `Luas persegi = ${fmtNum(a)} × ${fmtNum(a)}`)
+        : finish(4 * a, unitOf(m[2]), `Keliling persegi = 4 × ${fmtNum(a)}`);
+    }
+    return null;
+  }
+  // Segitiga / jajar genjang alas A tinggi B (luas only)
+  if (askLuas && /\b(?:segitiga|jajar\s*genjang)\b/.test(clean)) {
+    const alas = clean.match(new RegExp(`alas(?:nya)?\\s*(?:sepanjang\\s+)?${num}\\s*${unit}`));
+    const tinggi = clean.match(new RegExp(`tinggi(?:nya)?\\s*(?:sepanjang\\s+)?${num}\\s*${unit}`));
+    if (alas && tinggi) {
+      const a = val(alas[1]), t = val(tinggi[1]);
+      const u = unitOf(alas[2] || tinggi[2]);
+      const isTri = /\bsegitiga\b/.test(clean);
+      return finish(isTri ? 0.5 * a * t : a * t, u,
+        isTri ? `Luas segitiga = ½ × ${fmtNum(a)} × ${fmtNum(t)}` : `Luas jajar genjang = ${fmtNum(a)} × ${fmtNum(t)}`);
+    }
+    return null;
+  }
+  // Trapesium: dua sisi sejajar a dan b, tinggi t (luas only)
+  if (askLuas && /\btrapesium\b/.test(clean)) {
+    const sejajar = clean.match(new RegExp(`sisi\\s+sejajar(?:nya)?\\s*(?:adalah\\s+)?${num}\\s*${unit}\\s*(?:dan|,)\\s*${num}\\s*${unit}`));
+    const tinggi = clean.match(new RegExp(`tinggi(?:nya)?\\s*(?:sepanjang\\s+)?${num}\\s*${unit}`));
+    if (sejajar && tinggi) {
+      const a = val(sejajar[1]), b = val(sejajar[3]), t = val(tinggi[1]);
+      return finish(0.5 * (a + b) * t, unitOf(sejajar[2] || sejajar[4] || tinggi[2]),
+        `Luas trapesium = ½ × (${fmtNum(a)} + ${fmtNum(b)}) × ${fmtNum(t)}`);
+    }
+    return null;
+  }
+  // Belah ketupat / layang-layang: diagonal d1 dan d2 (luas only)
+  if (askLuas && /\b(?:belah\s+ketupat|layang-layang)\b/.test(clean)) {
+    const diag = clean.match(new RegExp(`diagonal(?:nya)?\\s*(?:adalah\\s+)?${num}\\s*${unit}\\s*(?:dan|,)\\s*${num}\\s*${unit}`));
+    if (diag) {
+      const d1 = val(diag[1]), d2 = val(diag[3]);
+      return finish(0.5 * d1 * d2, unitOf(diag[2] || diag[4]),
+        `Luas = ½ × diagonal₁ × diagonal₂ = ½ × ${fmtNum(d1)} × ${fmtNum(d2)}`);
+    }
+    return null;
+  }
+  return null;
+}
+
+export function solveRound9Deterministic(text: string): MathResult | null {
+  if (!text || typeof text !== "string") return null;
+  return (
+    solveUniversalSyllogism(text) ||
+    solvePricePercentChange(text) ||
+    solveMedianNilaiTengah(text) ||
+    solvePlaneFigureGeneral(text)
+  );
+}
+
 export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   if (!rawQuestion || typeof rawQuestion !== "string") return null;
 
@@ -5041,6 +5247,10 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   // 0c. Parity list selection (negated even/odd among listed integers) — before
   // generic arithmetic extraction can hijack the number list.
   res = solveParityListSelection(targetQuestion);
+
+  // 0d0. Round-9 strict deterministic solvers (syllogism, price percent
+  // change, median/nilai tengah, plane figures) before looser patterns.
+  if (!res) res = solveRound9Deterministic(targetQuestion);
 
   // 0d. Engine-boost deterministic patterns (unit conversion, debit, travel
   // time, reverse percentage, ratio sum/difference, map scale all directions,

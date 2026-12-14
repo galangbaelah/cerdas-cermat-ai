@@ -171,7 +171,7 @@ export function inferEntityType(name: string): "PERSON" | "COUNTRY" | "CITY" | "
     return "UNKNOWN";
   }
   const countries = ["jerman", "indonesia", "amerika serikat", "jepang", "inggris", "prancis", "italia", "polandia", "spanyol", "belanda", "kanada", "australia", "rusia", "mesir", "india", "tanzania", "brazil", "brasil", "china", "tiongkok", "korea selatan", "afrika selatan", "peru", "kolombia", "maroko", "chili", "chile", "argentina", "meksiko", "turki", "vietnam", "thailand", "filipina", "malaysia", "singapura", "selandia baru", "norwegia", "swedia", "denmark", "finlandia", "portugal", "belgia", "austria", "hungaria", "ukraina", "iran", "irak", "pakistan", "bangladesh", "sri lanka", "nepal", "myanmar", "kamboja", "laos", "brunei", "kenya", "etiopia", "nigeria", "ghana", "tunisia", "aljazair", "libya", "sudan", "angola", "mozambik", "madagaskar", "venezuela", "bolivia", "uruguay", "kuba", "panama", "guatemala", "honduras", "nikaragua", "kosta rika", "jamaika", "haiti", "kuwait", "qatar", "oman", "yaman", "yordania", "lebanon", "suriah", "israel", "georgia", "armenia", "azerbaijan", "kazakhstan", "uzbekistan", "mongol", "korea utara", "taiwan", "hong kong", "paraguay", "ekuador", "islandia", "yunani", "swiss", "vatikan"];
-  const cities = ["berlin", "jakarta", "tokyo", "london", "paris", "roma", "warsawa", "warsaw", "madrid", "amsterdam", "ottawa", "canberra", "moskow", "kairo", "new delhi", "pretoria", "cape town", "lima", "bogota", "rabat", "santiago", "asuncion", "quito", "reykjavik", "athena", "bern", "ulm", "salzburg", "palangka raya", "blitar", "kuwait city", "panama city", "mexico city", "tunis"];
+  const cities = ["berlin", "jakarta", "tokyo", "london", "paris", "roma", "warsawa", "warsaw", "madrid", "amsterdam", "ottawa", "canberra", "moskow", "kairo", "new delhi", "pretoria", "cape town", "lima", "bogota", "rabat", "santiago", "asuncion", "quito", "reykjavik", "athena", "bern", "ulm", "salzburg", "palangka raya", "blitar", "kuwait city", "panama city", "mexico city", "tunis", "buenos aires", "santiago de chile", "brasilia", "caracas", "havana", "washington d.c.", "washington dc", "stockholm", "oslo", "helsinki", "lisbon", "wina", "budapest", "kyiv", "teheran", "baghdad", "islamabad", "dhaka", "kathmandu", "hanoi", "bangkok", "manila", "kuala lumpur", "wellington", "ankara", "seoul", "beijing", "new delhi", "nairobi", "doha", "muskat", "muscat", "amman", "beirut", "damaskus", "tbilisi", "yerevan", "baku", "ulaanbaatar", "taipei", "abuja", "addis ababa", "kopenhagen", "dublin", "praha", "brussel", "bandar seri begawan", "phnom penh", "naypyidaw", "vientiane", "dili", "suva", "port moresby", "astana", "tashkent", "kabul", "riyadh", "abu dhabi", "manama", "sanaa", "pyongyang", "thimphu", "male"];
   const orgs = ["singasari", "majapahit", "mataram", "sriwijaya", "tarumanegara", "pbb", "who", "unesco", "imf", "bpupki", "ppki"];
   // Continents/regions are multi-word capitalized like person names ("Amerika
   // Selatan"); without this they fall through to the PERSON heuristic below and
@@ -179,7 +179,7 @@ export function inferEntityType(name: string): "PERSON" | "COUNTRY" | "CITY" | "
   const continents = ["amerika selatan", "amerika utara", "amerika tengah", "amerika latin", "asia", "asia tenggara", "asia timur", "asia selatan", "asia barat", "asia tengah", "afrika", "eropa", "oseania", "antartika", "australasia", "eurasia"];
   if (continents.includes(lower) || lower.startsWith("benua ")) return "UNKNOWN";
   const planets = ["merkurius", "venus", "bumi", "mars", "jupiter", "saturnus", "uranus", "neptunus", "pluto"];
-  const mountains = ["everest", "k2", "kilimanjaro", "fuji", "rinjani", "semeru", "bromo", "jayawijaya", "elbrus", "aconcagua", "puncak jaya", "kerinci", "agung", "merapi", "lawu", "slamet", "ciremai", "tambora", "latimojong", "binaiya", "leuser", "dempo", "raung", "kelud", "ijen", "batur", "klabat", "soputan", "gamalama", "trikora", "mandala", "krakatau", "galunggung", "papandayan", "tangkuban perahu", "logan", "kosciuszko", "kinabalu", "rantemario", "denali", "apo", "hallasan", "fansipan"];
+  const mountains = ["everest", "k2", "kilimanjaro", "fuji", "rinjani", "semeru", "bromo", "jayawijaya", "elbrus", "aconcagua", "puncak jaya", "kerinci", "agung", "merapi", "lawu", "slamet", "ciremai", "tambora", "latimojong", "binaiya", "leuser", "dempo", "raung", "kelud", "ijen", "batur", "klabat", "soputan", "gamalama", "trikora", "mandala", "krakatau", "galunggung", "papandayan", "tangkuban perahu", "logan", "kosciuszko", "kinabalu", "rantemario", "denali", "apo", "hallasan", "fansipan", "ojos del salado", "aconcagua", "mont blanc", "matterhorn", "vinson", "kilimanjaro", "elbrus", "everest", "k2", "makalu", "lhotse", "cho oyu", "dhaulagiri", "manaslu", "nanga parbat", "annapurna", "gasherbrum", "broad peak", "shishapangma", "puncak jaya", "carstensz", "huascaran", "chimborazo", "cotopaxi", "pico de orizaba", "mount kenya", "mount fuji", "gunung fuji", "table mountain", "mount cook", "aoraki", "gunung tahan", "doi inthanon", "phou bia", "mount victoria", "nat ma taung"];
 
   if (planets.includes(lower) || lower.startsWith("planet ")) return "PLANET";
   if (mountains.includes(lower) || lower.startsWith("gunung ") || lower.startsWith("puncak ")) return "MOUNTAIN";
@@ -704,10 +704,10 @@ export function resolveFollowUpQuery(
   for (const demo of demonstrativeTypes) {
     if (!demo.re.test(lower)) continue;
     let anchor = "";
-    if (demo.entityType && ctx.activeEntity?.type === demo.entityType) anchor = ctx.activeEntity.name;
-    if (!anchor && demo.answerRe.test((prevAnswer || "").trim())) anchor = prevAnswer.trim();
-    if (!anchor && demo.entityType && inferEntityType(prevAnswer) === demo.entityType) anchor = prevAnswer.trim();
-    if (!anchor && ctx.history) {
+    // Newest answered object wins: scan history newest-first BEFORE the
+    // active/previous slots, which can hold a stale entity from an older
+    // chain (e.g. Logan) after a newer peak (Ojos del Salado) was answered.
+    if (ctx.history) {
       for (let i = ctx.history.length - 1; i >= 0; i--) {
         const h = ctx.history[i];
         const ans = (h.answer || "").trim();
@@ -720,6 +720,9 @@ export function resolveFollowUpQuery(
         }
       }
     }
+    if (!anchor && demo.answerRe.test((prevAnswer || "").trim())) anchor = prevAnswer.trim();
+    if (!anchor && demo.entityType && inferEntityType(prevAnswer) === demo.entityType) anchor = prevAnswer.trim();
+    if (!anchor && demo.entityType && ctx.activeEntity?.type === demo.entityType) anchor = ctx.activeEntity.name;
     if (!anchor) {
       if (detectUnanchoredAnaphor(rawQuestion)) {
         return {

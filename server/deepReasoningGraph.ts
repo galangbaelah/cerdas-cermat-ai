@@ -3144,7 +3144,11 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
           engine: "COMPARISON",
         };
       }
-      if (dimension === "AREA" && (q.includes("samudra") || q.includes("laut") || q.includes("perairan")) && !q.includes("mamalia") && !q.includes("hewan") && !q.includes("binatang")) {
+      // Scope guard: "laut terluas di Indonesia" asks within a region, not
+      // the world. Answering Samudra Pasifik there is a scope error; when
+      // the bank has no regional sea answer, escalate instead.
+      const seaRegionalScope = /\bdi\s+(?:indonesia|asia|eropa|afrika|amerika|australia|oseania|jawa|sumatera|sumatra|kalimantan|sulawesi|papua|bali)\b/.test(q);
+      if (dimension === "AREA" && (q.includes("samudra") || q.includes("laut") || q.includes("perairan")) && !seaRegionalScope && !q.includes("mamalia") && !q.includes("hewan") && !q.includes("binatang")) {
         if (hasOrdinalBeyondSecond) return null;
         if (operator === "MIN" || q.includes("terkecil") || q.includes("paling kecil") || q.includes("sempit")) {
           return {
