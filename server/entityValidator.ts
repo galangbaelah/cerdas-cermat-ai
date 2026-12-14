@@ -27,6 +27,7 @@ export type RequestedEntityType =
   | "ABBREVIATION"
   | "EXPANSION"
   | "GEOGRAPHIC"
+  | "ISLAND"
   | "ORGANIZATION"
   | "EVENT"
   | "NUMBER"
@@ -206,6 +207,12 @@ export function detectRequestedEntityType(question: string): RequestedEntityType
     return "PERSON";
   }
 
+  // 2c. Island target ("Di pulau apa Tokyo berada?"): island wins over
+  // country/city identifiers; a country/continent answer is a mismatch.
+  if (/\b(?:di\s+)?pulau\s+(?:apa|mana|manakah)\b/i.test(clean) || /\bnama\s+pulau\b/i.test(clean)) {
+    return "ISLAND";
+  }
+
   // 3. Capital City / Pusat Pemerintahan (Ibu Kota) — only when the capital
   // itself is the target, not an identifier ("beribu kota X" + other target).
   if (
@@ -355,6 +362,28 @@ export function validateAndTransformAnswer(
         detectedEntityType: requestedType,
         originalAnswer: candidateAnswer,
         reason: `Premise conflict: Answer "${candidateAnswer}" is used as a reference anchor/contrast in the question.`,
+      };
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // RULE 1a: ISLAND TARGET — reject country/continent/city answers
+  // ("Di pulau apa Tokyo berada?" answered "Jepang", live v1.2.2).
+  // --------------------------------------------------------------------------
+  if (requestedType === "ISLAND") {
+    const NON_ISLAND_ANSWERS = new Set([
+      "jepang","indonesia","inggris","britania raya","prancis","jerman","italia","spanyol",
+      "amerika serikat","kanada","australia","filipina","malaysia","thailand","vietnam",
+      "asia","eropa","afrika","amerika utara","amerika selatan","oseania","antartika",
+      "tokyo","jakarta","london","paris","manila","osaka","denpasar","makassar","medan",
+    ]);
+    const bare = ansClean.replace(/^pulau\s+/, "").trim();
+    if (NON_ISLAND_ANSWERS.has(bare) || NON_ISLAND_ANSWERS.has(ansClean)) {
+      return {
+        isValid: false,
+        detectedEntityType: requestedType,
+        originalAnswer: candidateAnswer,
+        reason: `Entity mismatch: Expected ISLAND, but candidate "${candidateAnswer}" is a country/continent/city.`,
       };
     }
   }

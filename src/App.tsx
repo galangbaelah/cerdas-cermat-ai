@@ -21,6 +21,7 @@ import {
   formatAnswerForDiscord,
 } from './utils/clipboardOutput';
 import { tryInstantClientSolve, saveToInstantCache } from './utils/instantClientSolver';
+import { stripIrrelevantTrapWarning, stripIrrelevantMisconception } from './utils/trapWarningGuard';
 import { captureSingleScreenFrame } from './utils/screenCapture';
 import { cleanDiscordPaste } from './utils/discordCleaner';
 import { openDocumentPipWindow } from './utils/pipHelper';
@@ -331,7 +332,7 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          setHistory(parsed);
+          setHistory(parsed.map((r: any) => (r && r.question ? stripIrrelevantTrapWarning(r.question, r) : r)));
         }
       }
     } catch {
@@ -655,7 +656,7 @@ export default function App() {
             id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
             question: queryToSubmit,
             answer: validation.sanitizedAnswer,
-            explanation: instantHit.explanation,
+            explanation: stripIrrelevantMisconception(queryToSubmit, instantHit.explanation),
             category: instantHit.category,
             mode,
             detectedType: instantHit.detectedType,
@@ -1113,7 +1114,7 @@ export default function App() {
         judgeProvider: json.data.judgeProvider,
         knowledgeGapStatus: json.data.knowledgeGapStatus,
         isTrapQuestion: json.data.isTrapQuestion,
-        trapWarning: json.data.trapWarning,
+        trapWarning: stripIrrelevantTrapWarning(queryToSubmit, { trapWarning: json.data.trapWarning }).trapWarning,
         parsedQuestion: json.data.parsedQuestion,
         verifyEligible: shouldAutoVerify,
         verificationStatus: shouldAutoVerify

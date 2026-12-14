@@ -5,13 +5,13 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.2.2';
+export const APP_VERSION_NUMBER = '1.2.3';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '14 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.2.2',
+    version: 'v1.2.3',
     date: '14 Desember 2026',
     title: 'Sinkronisasi Konteks Client & Target Multi-Hop',
     highlights: [

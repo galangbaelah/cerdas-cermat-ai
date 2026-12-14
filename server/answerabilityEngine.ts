@@ -132,6 +132,10 @@ const UNKNOWABLE_PRECISION_PATTERNS = [
   // exactness marker and a "right now" marker, so census-year questions still answer.
   /\b(?:jumlah\s+penduduk|populasi|jumlah\s+warga)\b[^?]*\b(?:secara\s+tepat|tepat|persis|eksak)\b[^?]*\b(?:hari\s+ini|saat\s+ini|sekarang|detik\s+ini)\b/i,
   /\b(?:jumlah\s+penduduk|populasi|jumlah\s+warga)\b[^?]*\b(?:hari\s+ini|saat\s+ini|detik\s+ini)\b[^?]*\b(?:secara\s+tepat|tepat|persis|eksak)\b/i,
+  // Any word order, incl. "Berapa tepatnya jumlah penduduk X hari ini?"
+  // (live v1.2.2 rode Groq 3.3s because "tepatnya" missed \btepat\b and the
+  // exactness marker preceded the population noun).
+  /(?=[^?]*\b(?:jumlah\s+penduduk|populasi|jumlah\s+warga)\b)(?=[^?]*\b(?:tepat|persis|eksak)(?:nya)?\b)(?=[^?]*\b(?:hari\s+ini|saat\s+ini|sekarang|detik\s+ini)\b)/i,
 ];
 
 /**
@@ -213,6 +217,25 @@ export function evaluateAnswerability(params: {
       confidence: 100,
       reason: premiseEval.reason || "Pertanyaan mengandung premis faktual yang keliru atau bertentangan.",
       enforcedAnswer: premiseEval.enforcedAnswer,
+      hallucinationRisk: "HIGH",
+    };
+  }
+
+  // 3c. Future winner/champion ("Siapa yang akan memenangkan Piala Dunia
+  // berikutnya?"): undecided by definition, answer locally instead of
+  // riding a multi-second AI call. Past editions (explicit past year, no
+  // future marker) stay answerable.
+  const futureWinner =
+    /\b(?:akan|bakal)\s+(?:memenangkan|menjuarai|menang|juara)\b[^?]*\b(?:berikutnya|mendatang|nanti|tahun\s+depan|yang\s+akan\s+datang)\b/i.test(lowerQ) ||
+    /\b(?:pemenang|juara|kampiun)\b[^?]*\b(?:berikutnya|mendatang|tahun\s+depan|yang\s+akan\s+datang)\b/i.test(lowerQ) ||
+    /\bsiapa\s+yang\s+akan\s+(?:memenangkan|menjuarai|menang)\b/i.test(lowerQ);
+  if (futureWinner) {
+    return {
+      answerable: false,
+      status: "UNRESOLVED",
+      confidence: 100,
+      reason: "Pemenang peristiwa yang belum berlangsung belum dapat diketahui secara faktual.",
+      enforcedAnswer: "TIDAK PASTI (Peristiwa masa depan belum ditentukan)",
       hallucinationRisk: "HIGH",
     };
   }

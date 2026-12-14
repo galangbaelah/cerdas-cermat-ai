@@ -1135,6 +1135,94 @@ function solveTransitiveComparison(raw: string, lower: string): SmartSolverHit |
   };
 }
 
+
+// ============================================================================
+// #18 SILOGISME SEDERHANA (premis universal + premis khusus -> kesimpulan)
+// "Semua burung bisa terbang. Penguin adalah burung. Kesimpulan?" must not
+// ride a 6s DeepSeek call; it is pure deduction from the stated premises,
+// even when a premise is false in the real world.
+// ============================================================================
+
+function solveSyllogism(raw: string, lower: string): SmartSolverHit | null {
+  if (!/\b(?:kesimpulan(?:nya)?|simpulan(?:nya)?|ditarik|disimpulkan)\b/.test(lower)) return null;
+  // Partial quantifiers do not license a certain conclusion.
+  if (/\b(?:sebagian|beberapa|ada\s+yang|kebanyakan|biasanya|umumnya)\b/.test(lower)) return null;
+
+  const sentences = raw
+    .split(/(?<=[.!?])\s+/)
+    .map((x) => x.replace(/[.!?]+$/, '').trim())
+    .filter(Boolean);
+  if (sentences.length < 2) return null;
+
+  interface Universal { subject: string; predicate: string; negative: boolean }
+  const universals: Universal[] = [];
+  const particulars: Array<{ subject: string; group: string }> = [];
+
+  for (const sentence of sentences) {
+    const s = sentence.trim();
+    // "Semua/Setiap <A> adalah <B>" | "Semua <A> <predikat frasa>"
+    let m = s.match(/^(?:semua|setiap|seluruh)\s+(.+?)\s+adalah\s+(.+)$/i);
+    if (m) {
+      universals.push({ subject: m[1].trim(), predicate: `adalah ${m[2].trim()}`, negative: false });
+      continue;
+    }
+    m =
+      s.match(/^(?:semua|setiap|seluruh)\s+(\S+)\s+((?:bisa|dapat|mampu|memiliki|mempunyai|ber\w+|ter\w+|hidup|tinggal|makan|minum)\b.*)$/i) ||
+      s.match(/^(?:semua|setiap|seluruh)\s+(\S+\s+\S+)\s+((?:bisa|dapat|mampu|memiliki|mempunyai|ber\w+|ter\w+|hidup|tinggal|makan|minum)\b.*)$/i);
+    if (m) {
+      universals.push({ subject: m[1].trim(), predicate: m[2].trim(), negative: false });
+      continue;
+    }
+    // "Tidak ada <A> yang <B>"
+    m = s.match(/^tidak\s+ada\s+(.+?)\s+yang\s+(.+)$/i);
+    if (m) {
+      universals.push({ subject: m[1].trim(), predicate: m[2].trim(), negative: true });
+      continue;
+    }
+    // "<X> adalah <A>" (particular premise; skip the question sentence)
+    if (!/\b(?:kesimpulan(?:nya)?|simpulan(?:nya)?|apa|apakah|siapa)\b/i.test(s)) {
+      m = s.match(/^(.+?)\s+adalah\s+(?:seekor\s+|seorang\s+|sebuah\s+)?(.+)$/i);
+      if (m) particulars.push({ subject: m[1].trim(), group: m[2].trim() });
+    }
+  }
+  if (universals.length === 0) return null;
+
+  const norm = (x: string) => x.toLowerCase().replace(/\s+/g, ' ').trim();
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
+  // Chain: Semua A adalah B. Semua B adalah C. -> Semua A adalah C.
+  if (universals.length >= 2 && particulars.length === 0) {
+    for (const u1 of universals) {
+      const mid = u1.predicate.replace(/^adalah\s+/i, '');
+      const u2 = universals.find((u) => norm(u.subject) === norm(mid) && u !== u1);
+      if (u2 && !u1.negative && !u2.negative) {
+        const answer = `Semua ${u1.subject} ${u2.predicate}`;
+        return {
+          answer,
+          explanation: `Dari premis: semua ${u1.subject} ${u1.predicate}, dan semua ${u2.subject} ${u2.predicate}. Jadi kesimpulannya: ${answer.charAt(0).toLowerCase() + answer.slice(1)}.`,
+          category: 'LOGIKA',
+        };
+      }
+    }
+    return null;
+  }
+
+  // Particular: X adalah A + Semua A <P> -> X <P>; Tidak ada A yang B -> X tidak B.
+  for (const part of particulars) {
+    const u = universals.find((x) => norm(x.subject) === norm(part.group));
+    if (!u) continue;
+    const answer = u.negative
+      ? `${cap(part.subject)} tidak ${u.predicate}`
+      : `${cap(part.subject)} ${u.predicate}`;
+    return {
+      answer,
+      explanation: `Dari premis: ${u.negative ? `tidak ada ${u.subject} yang ${u.predicate}` : `semua ${u.subject} ${u.predicate}`}, dan ${part.subject} adalah ${part.group}. Jadi kesimpulannya: ${answer.charAt(0).toLowerCase() + answer.slice(1)}.`,
+      category: 'LOGIKA',
+    };
+  }
+  return null;
+}
+
 // ============================================================================
 // UNIFIED ENTRY POINT
 // ============================================================================
@@ -1148,6 +1236,7 @@ export function solveSmartLocalSolvers(question: string): SmartSolverHit | null 
   const lower = raw.toLowerCase().replace(/\s+/g, ' ');
 
   return (
+    solveSyllogism(raw, lower) ||
     solveTransitiveComparison(raw, lower) ||
     solveRomanAndUnits(raw, lower) ||
     solveCalendarAndDays(lower) ||

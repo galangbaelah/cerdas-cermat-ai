@@ -616,7 +616,7 @@ export const ENTITY_GRAPH: Record<string, DeepEntity> = {
     aliases: ["tokyo"],
     type: "CITY",
     attributes: { population_m: 14 },
-    relations: { LOCATED_IN: "jepang", CONTINENT: "Asia" },
+    relations: { LOCATED_IN: "jepang", CONTINENT: "Asia", ISLAND: "Honshu" },
   },
   "paris": {
     id: "paris",
@@ -640,7 +640,7 @@ export const ENTITY_GRAPH: Record<string, DeepEntity> = {
     aliases: ["london"],
     type: "CITY",
     attributes: { population_m: 8.9 },
-    relations: { LOCATED_IN: "inggris", CONTINENT: "Eropa" },
+    relations: { LOCATED_IN: "inggris", CONTINENT: "Eropa", ISLAND: "Britania Raya" },
   },
   "berlin": {
     id: "berlin",
@@ -697,6 +697,491 @@ export const ENTITY_GRAPH: Record<string, DeepEntity> = {
     type: "CITY",
     attributes: { population_m: 0.8 },
     relations: { LOCATED_IN: "tanzania", CONTINENT: "Afrika" },
+  },
+
+  // --- ISLAND CITIES (general knowledge: city -> island) ---
+  "jakarta": {
+    id: "jakarta",
+    name: "Jakarta",
+    aliases: ["jakarta"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Jawa" },
+  },
+  "surabaya": {
+    id: "surabaya",
+    name: "Surabaya",
+    aliases: ["surabaya"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Jawa" },
+  },
+  "bandung": {
+    id: "bandung",
+    name: "Bandung",
+    aliases: ["bandung"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Jawa" },
+  },
+  "yogyakarta_kota": {
+    id: "yogyakarta_kota",
+    name: "Yogyakarta",
+    aliases: ["yogyakarta"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Jawa" },
+  },
+  "medan": {
+    id: "medan",
+    name: "Medan",
+    aliases: ["medan"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Sumatera" },
+  },
+  "palembang": {
+    id: "palembang",
+    name: "Palembang",
+    aliases: ["palembang"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Sumatera" },
+  },
+  "makassar": {
+    id: "makassar",
+    name: "Makassar",
+    aliases: ["makassar"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Sulawesi" },
+  },
+  "manado": {
+    id: "manado",
+    name: "Manado",
+    aliases: ["manado"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Sulawesi" },
+  },
+  "denpasar": {
+    id: "denpasar",
+    name: "Denpasar",
+    aliases: ["denpasar"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Bali" },
+  },
+  "pontianak": {
+    id: "pontianak",
+    name: "Pontianak",
+    aliases: ["pontianak"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Kalimantan" },
+  },
+  "banjarmasin": {
+    id: "banjarmasin",
+    name: "Banjarmasin",
+    aliases: ["banjarmasin"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Kalimantan" },
+  },
+  "jayapura": {
+    id: "jayapura",
+    name: "Jayapura",
+    aliases: ["jayapura"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Papua" },
+  },
+  "ambon": {
+    id: "ambon",
+    name: "Ambon",
+    aliases: ["ambon"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Ambon" },
+  },
+  "kupang": {
+    id: "kupang",
+    name: "Kupang",
+    aliases: ["kupang"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Timor" },
+  },
+  "mataram": {
+    id: "mataram",
+    name: "Mataram",
+    aliases: ["mataram"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "indonesia", CONTINENT: "Asia", ISLAND: "Lombok" },
+  },
+  "manila": {
+    id: "manila",
+    name: "Manila",
+    aliases: ["manila"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "filipina", CONTINENT: "Asia", ISLAND: "Luzon" },
+  },
+  "osaka": {
+    id: "osaka",
+    name: "Osaka",
+    aliases: ["osaka"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "jepang", CONTINENT: "Asia", ISLAND: "Honshu" },
+  },
+  "sapporo": {
+    id: "sapporo",
+    name: "Sapporo",
+    aliases: ["sapporo"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "jepang", CONTINENT: "Asia", ISLAND: "Hokkaido" },
+  },
+  "fukuoka": {
+    id: "fukuoka",
+    name: "Fukuoka",
+    aliases: ["fukuoka"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "jepang", CONTINENT: "Asia", ISLAND: "Kyushu" },
+  },
+  "dublin": {
+    id: "dublin",
+    name: "Dublin",
+    aliases: ["dublin"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "irlandia", CONTINENT: "Eropa", ISLAND: "Irlandia" },
+  },
+  "havana": {
+    id: "havana",
+    name: "Havana",
+    aliases: ["havana"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "kuba", CONTINENT: "Amerika Utara", ISLAND: "Kuba" },
+  },
+  "reykjavik": {
+    id: "reykjavik",
+    name: "Reykjavik",
+    aliases: ["reykjavik"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "islandia", CONTINENT: "Eropa", ISLAND: "Islandia" },
+  },
+  "auckland": {
+    id: "auckland",
+    name: "Auckland",
+    aliases: ["auckland"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "selandia_baru", CONTINENT: "Oseania", ISLAND: "Pulau Utara" },
+  },
+  "wellington": {
+    id: "wellington",
+    name: "Wellington",
+    aliases: ["wellington"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "selandia_baru", CONTINENT: "Oseania", ISLAND: "Pulau Utara" },
+  },
+  "christchurch": {
+    id: "christchurch",
+    name: "Christchurch",
+    aliases: ["christchurch"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "selandia_baru", CONTINENT: "Oseania", ISLAND: "Pulau Selatan" },
+  },
+  "honolulu": {
+    id: "honolulu",
+    name: "Honolulu",
+    aliases: ["honolulu"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "amerika_serikat", CONTINENT: "Amerika Utara", ISLAND: "Oahu" },
+  },
+
+
+  // --- CAPITAL CITIES as country identifiers ("negara beribu kota X") ---
+  "ankara": {
+    id: "ankara",
+    name: "Ankara",
+    aliases: ["ankara"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "turki", CONTINENT: "Asia" },
+  },
+  "brasilia": {
+    id: "brasilia",
+    name: "Brasilia",
+    aliases: ["brasilia"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "brasil", CONTINENT: "Amerika Selatan" },
+  },
+  "kairo": {
+    id: "kairo",
+    name: "Kairo",
+    aliases: ["kairo"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "mesir", CONTINENT: "Afrika" },
+  },
+  "lima": {
+    id: "lima",
+    name: "Lima",
+    aliases: ["lima"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "peru", CONTINENT: "Amerika Selatan" },
+  },
+  "buenos_aires": {
+    id: "buenos_aires",
+    name: "Buenos Aires",
+    aliases: ["buenos aires"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "argentina", CONTINENT: "Amerika Selatan" },
+  },
+  "santiago": {
+    id: "santiago",
+    name: "Santiago",
+    aliases: ["santiago"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "chile", CONTINENT: "Amerika Selatan" },
+  },
+  "bogota": {
+    id: "bogota",
+    name: "Bogota",
+    aliases: ["bogota"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "kolombia", CONTINENT: "Amerika Selatan" },
+  },
+  "mexico_city": {
+    id: "mexico_city",
+    name: "Mexico City",
+    aliases: ["mexico city"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "meksiko", CONTINENT: "Amerika Utara" },
+  },
+  "amsterdam": {
+    id: "amsterdam",
+    name: "Amsterdam",
+    aliases: ["amsterdam"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "belanda", CONTINENT: "Eropa" },
+  },
+  "stockholm": {
+    id: "stockholm",
+    name: "Stockholm",
+    aliases: ["stockholm"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "swedia", CONTINENT: "Eropa" },
+  },
+  "oslo": {
+    id: "oslo",
+    name: "Oslo",
+    aliases: ["oslo"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "norwegia", CONTINENT: "Eropa" },
+  },
+  "helsinki": {
+    id: "helsinki",
+    name: "Helsinki",
+    aliases: ["helsinki"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "finlandia", CONTINENT: "Eropa" },
+  },
+  "kopenhagen": {
+    id: "kopenhagen",
+    name: "Kopenhagen",
+    aliases: ["kopenhagen"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "denmark", CONTINENT: "Eropa" },
+  },
+  "warsawa": {
+    id: "warsawa",
+    name: "Warsawa",
+    aliases: ["warsawa"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "polandia", CONTINENT: "Eropa" },
+  },
+  "athena": {
+    id: "athena",
+    name: "Athena",
+    aliases: ["athena"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "yunani", CONTINENT: "Eropa" },
+  },
+  "moskow": {
+    id: "moskow",
+    name: "Moskow",
+    aliases: ["moskow"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "rusia", CONTINENT: "Eropa" },
+  },
+  "beijing": {
+    id: "beijing",
+    name: "Beijing",
+    aliases: ["beijing"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "tiongkok", CONTINENT: "Asia" },
+  },
+  "new_delhi": {
+    id: "new_delhi",
+    name: "New Delhi",
+    aliases: ["new delhi"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "india", CONTINENT: "Asia" },
+  },
+  "bangkok": {
+    id: "bangkok",
+    name: "Bangkok",
+    aliases: ["bangkok"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "thailand", CONTINENT: "Asia" },
+  },
+  "hanoi": {
+    id: "hanoi",
+    name: "Hanoi",
+    aliases: ["hanoi"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "vietnam", CONTINENT: "Asia" },
+  },
+  "kuala_lumpur": {
+    id: "kuala_lumpur",
+    name: "Kuala Lumpur",
+    aliases: ["kuala lumpur"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "malaysia", CONTINENT: "Asia" },
+  },
+  "pretoria": {
+    id: "pretoria",
+    name: "Pretoria",
+    aliases: ["pretoria"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "afrika_selatan", CONTINENT: "Afrika" },
+  },
+  "nairobi": {
+    id: "nairobi",
+    name: "Nairobi",
+    aliases: ["nairobi"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "kenya", CONTINENT: "Afrika" },
+  },
+  "teheran": {
+    id: "teheran",
+    name: "Teheran",
+    aliases: ["teheran"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "iran", CONTINENT: "Asia" },
+  },
+  "baghdad": {
+    id: "baghdad",
+    name: "Baghdad",
+    aliases: ["baghdad"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "irak", CONTINENT: "Asia" },
+  },
+  "riyadh": {
+    id: "riyadh",
+    name: "Riyadh",
+    aliases: ["riyadh"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "arab_saudi", CONTINENT: "Asia" },
+  },
+  "doha": {
+    id: "doha",
+    name: "Doha",
+    aliases: ["doha"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "qatar", CONTINENT: "Asia" },
+  },
+  "islamabad": {
+    id: "islamabad",
+    name: "Islamabad",
+    aliases: ["islamabad"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "pakistan", CONTINENT: "Asia" },
+  },
+  "dhaka": {
+    id: "dhaka",
+    name: "Dhaka",
+    aliases: ["dhaka"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "bangladesh", CONTINENT: "Asia" },
+  },
+  "kathmandu": {
+    id: "kathmandu",
+    name: "Kathmandu",
+    aliases: ["kathmandu"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "nepal", CONTINENT: "Asia" },
+  },
+  "phnom_penh": {
+    id: "phnom_penh",
+    name: "Phnom Penh",
+    aliases: ["phnom penh"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "kamboja", CONTINENT: "Asia" },
+  },
+  "vientiane": {
+    id: "vientiane",
+    name: "Vientiane",
+    aliases: ["vientiane"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "laos", CONTINENT: "Asia" },
+  },
+  "dili": {
+    id: "dili",
+    name: "Dili",
+    aliases: ["dili"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "timor_leste", CONTINENT: "Asia" },
+  },
+  "taipei": {
+    id: "taipei",
+    name: "Taipei",
+    aliases: ["taipei"],
+    type: "CITY",
+    attributes: {},
+    relations: { LOCATED_IN: "taiwan", CONTINENT: "Asia" },
   },
 
   // --- OCEANS ---
@@ -1180,8 +1665,16 @@ function detectTargetRelationPath(q: string, startEntity?: DeepEntity | null): s
         : /\bmata\s+uang\s+(?:resmi\s+)?(?:apa|negara|dari|di|yang)\b/.test(norm) ||
             /^(?:apa\s+)?mata\s+uang\b/.test(norm)
           ? "CURRENCY"
-          : null;
+          : /\b(?:di\s+)?benua\s+(?:apa|mana|manakah)\b/.test(norm)
+            ? "CONTINENT"
+            : /\b(?:di\s+)?pulau\s+(?:apa|mana|manakah)\b/.test(norm)
+              ? "ISLAND"
+              : null;
   if (headTarget && startEntity) {
+    if ((headTarget === "ISLAND" || headTarget === "CONTINENT") && startEntity.relations?.[headTarget]) {
+      return [headTarget];
+    }
+    if (headTarget === "ISLAND") return [];
     if (startEntity.type === "COUNTRY") {
       return startEntity.relations?.[headTarget] ? [headTarget] : [];
     }
@@ -1497,6 +1990,13 @@ export function resolveUntilTargetType(
   const hopMetadataList: HopMetadata[] = [];
   const reasoningChain: string[] = [`Mulai dari entitas: ${startEntity.name} (${startEntity.type})`];
 
+  // Island target: only an explicit ISLAND relation may answer. Falling
+  // through LOCATED_IN answered the country ("Jepang" for Tokyo's island,
+  // live v1.2.2); unknown island must stay silent for the AI router.
+  if (/\b(?:pulau)\s+(?:apa|mana|manakah)\b/.test(norm) && !startEntity.relations?.ISLAND) {
+    return null;
+  }
+
   let current: any = startEntity;
   let hopDepth = 0;
   const MAX_HOPS = 6;
@@ -1519,11 +2019,11 @@ export function resolveUntilTargetType(
     if (t === "EVENT") return nType === "EVENT";
     if (t === "ELEMENT") return nType === "CONCEPT" || (typeof node === "string" && (node.startsWith("Fe") || node.includes("Besi") || node.includes("Emas")));
     if (t === "PROVINCE") return nType === "REGION" || nType === "PLACE" || (typeof node === "string" && (node.toLowerCase().includes("jawa") || node.toLowerCase().includes("sumatera") || node.toLowerCase().includes("kalimantan") || node.toLowerCase().includes("sulawesi") || node.toLowerCase().includes("papua") || node.toLowerCase().includes("bali")));
-    if (t === "ISLAND" || t === "PULAU") return (typeof node === "string" && ["jawa", "sumatera", "kalimantan", "sulawesi", "papua", "bali", "lombok", "madura"].includes(node.toLowerCase()));
+    if (t === "ISLAND" || t === "PULAU") return (typeof node === "string" && ["jawa", "sumatera", "kalimantan", "sulawesi", "papua", "bali", "lombok", "madura", "honshu", "hokkaido", "kyushu", "shikoku", "britania raya", "irlandia", "luzon", "mindanao", "timor", "ambon", "kuba", "islandia", "oahu", "pulau utara", "pulau selatan", "singapura"].includes(node.toLowerCase()));
     if (t === "CONTINENT") return nType === "CONTINENT" || (typeof node === "string" && ["asia", "eropa", "afrika", "amerika utara", "amerika selatan", "australia", "antartika"].includes(node.toLowerCase()));
     if (t === "CURRENCY") return typeof node === "string" && ["euro", "rupiah", "dolar as", "pound sterling", "yen", "rubel", "rupee", "rand", "ringgit", "won", "sol", "shilling", "riel", "dinar", "dirham"].some(c => node.toLowerCase().includes(c));
     if (t === "LANGUAGE") return typeof node === "string" && (node.toLowerCase().includes("bahasa") || ["inggris", "prancis", "mandarin", "arab", "rusia", "jepang", "korea"].includes(node.toLowerCase()));
-    if (t === "PLACE") return ["CITY", "COUNTRY", "CONTINENT", "REGION", "PLACE", "RIVER", "LAKE", "MOUNTAIN"].includes(nType) || (typeof node === "string" && ["jawa", "sumatera", "kalimantan", "magelang"].includes(node.toLowerCase()));
+    if (t === "PLACE") return ["CITY", "COUNTRY", "CONTINENT", "REGION", "PLACE", "RIVER", "LAKE", "MOUNTAIN"].includes(nType) || (typeof node === "string" && ["jawa", "sumatera", "kalimantan", "sulawesi", "papua", "bali", "honshu", "hokkaido", "kyushu", "britania raya", "irlandia", "luzon", "timor", "magelang"].includes(node.toLowerCase()));
     return false;
   };
 
@@ -2023,22 +2523,31 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
   const startEntity = findStartingEntity(question, universalIR);
   if (!startEntity) return null;
 
-  // Try Leaf Target Traversal if target answer type is known
-  if (universalIR?.answerType && universalIR.answerType !== "UNKNOWN") {
-    const leafResult = resolveUntilTargetType(startEntity, universalIR.answerType, question, universalIR);
-    if (leafResult) {
-      return leafResult;
+  // Head-target relation path first when the question identifies the country
+  // indirectly ("negara beribu kota X") or asks island/continent/language/
+  // currency/leader: the IR answerType can still be CITY from the identifier
+  // phrase, and leaf traversal would answer the identifier city (v1.2.2).
+  const headRelPath = detectTargetRelationPath(question, startEntity);
+  const hasHeadTarget =
+    /\b(?:bahasa\s+(?:resmi|nasional|apa)|mata\s+uang|benua\s+(?:apa|mana)|pulau\s+(?:apa|mana)|(?:siapa|siapakah)\s+(?:nama\s+)?(?:presiden|perdana\s+menteri|raja|kaisar|kepala\s+negara|pemimpin))\b/i.test(question);
+  const relPath = hasHeadTarget && headRelPath.length > 0 ? headRelPath : null;
+  if (!relPath) {
+    // Try Leaf Target Traversal if target answer type is known
+    if (universalIR?.answerType && universalIR.answerType !== "UNKNOWN") {
+      const leafResult = resolveUntilTargetType(startEntity, universalIR.answerType, question, universalIR);
+      if (leafResult) {
+        return leafResult;
+      }
     }
   }
-
-  const relPath = detectTargetRelationPath(question, startEntity);
-  if (relPath.length === 0) return null;
+  const finalRelPath = relPath ?? headRelPath;
+  if (finalRelPath.length === 0) return null;
 
   let current: any = startEntity;
   const reasoningChain: string[] = [`Mulai dari entitas: ${startEntity.name} (${startEntity.type})`];
 
-  for (let i = 0; i < relPath.length; i++) {
-    const rel = relPath[i];
+  for (let i = 0; i < finalRelPath.length; i++) {
+    const rel = finalRelPath[i];
     const targetKey = current.relations ? current.relations[rel] : null;
 
     if (!targetKey) {
@@ -2093,7 +2602,7 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
     universalIR?.answerType === "PERSON" ||
     (/^(?:siapa|siapakah)\b/i.test(normLower) &&
       !/\b(?:negara|kota|kerajaan|dinasti|peradaban|organisasi|partai|perusahaan|tim|klub)\b/i.test(normLower));
-  const lastRel = relPath[relPath.length - 1];
+  const lastRel = finalRelPath[finalRelPath.length - 1];
   const nonPersonRelations = new Set(["CONTINENT", "LOCATED_IN", "CAPITAL", "CITY", "KABUPATEN", "REGION", "PROVINCE", "CURRENCY", "LANGUAGE", "ISLAND"]);
   const continentLiteralSet = new Set(["asia", "eropa", "afrika", "australia", "amerika utara", "amerika selatan", "antartika"]);
 
@@ -2111,10 +2620,10 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
   return {
     answer: finalAnswer,
     confidence: 1.0,
-    explanation: `${startEntity.name} -> ${relPath.join(" -> ")} -> ${finalAnswer}. ${reasoningChain.join(" | ")}`,
+    explanation: `${startEntity.name} -> ${finalRelPath.join(" -> ")} -> ${finalAnswer}. ${reasoningChain.join(" | ")}`,
     category: "REASONING_GRAPH",
     reasoningChain,
-    hopCount: relPath.length,
+    hopCount: finalRelPath.length,
     engine: "DEEP_GRAPH",
   };
 }
