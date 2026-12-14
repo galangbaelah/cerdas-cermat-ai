@@ -82,7 +82,13 @@ export function detectTrapQuestion(question: string): TrapCheckResult {
   }
 
   // 6. Jebakan Ibu Kota Dunia (Sering Salah Tebak)
-  if (q.includes('ibu kota') || q.includes('ibukota')) {
+  // Capital must be the TARGET: identifier-only mentions ("negara beribu
+  // kota Brasilia", target bahasa/mata uang/presiden/benua) must not banner.
+  const capitalIsIdentifierOnly =
+    /\bberibu\s*kota\b/i.test(q) ||
+    /\bnegara\s+yang\s+(?:ber)?ibu\s*kota(?:nya)?\b/i.test(q) ||
+    /\b(?:bahasa|mata\s+uang|presiden|perdana\s+menteri|kepala\s+negara|benua|bendera)\b/i.test(q);
+  if ((q.includes('ibu kota') || q.includes('ibukota')) && !capitalIsIdentifierOnly) {
     if (q.includes('australia')) {
       return {
         isTrap: true,
@@ -128,7 +134,7 @@ export function detectTrapQuestion(question: string): TrapCheckResult {
         suggestedAnswer: 'Bern',
       };
     }
-    if (q.includes('amerika serikat') || q.includes('usa')) {
+    if (q.includes('amerika serikat') || /\b(?:usa|u\.s\.a|u\.s)\b/i.test(q)) {
       return {
         isTrap: true,
         trapType: 'MISKONSEPSI_GEOGRAFI',

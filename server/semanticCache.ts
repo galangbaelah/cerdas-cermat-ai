@@ -332,6 +332,9 @@ export function isEligibleForPersistentCache(
 
 export function getSemanticCache(key: string, questionText?: string): EngineAnswerResult | null {
   if (isSimulationActive()) return null;
+  // Elliptical follow-ups are context-bound; never serve them from a
+  // question-only cache entry (another entity's answer).
+  if (questionText && detectUnanchoredAnaphor(questionText) && !key.includes(':CTX_')) return null;
 
   const entry = localSemanticCache.get(key);
   if (entry) {
@@ -400,6 +403,7 @@ export function setSemanticCache(
   rawQuestion?: string
 ): boolean {
   if (isSimulationActive()) return false;
+  if (rawQuestion && detectUnanchoredAnaphor(rawQuestion) && !key.includes(':CTX_')) { skippedUnreliable++; return false; }
   if (!data?.answer || !data.answer.trim()) {
     skippedUnreliable++;
     return false;

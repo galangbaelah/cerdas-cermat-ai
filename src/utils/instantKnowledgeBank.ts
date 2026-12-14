@@ -290,6 +290,18 @@ const CURATED_FACT_RULES: Array<{
     category: 'SEJARAH',
   },
   {
+    pattern: /^(?:di\s+jalan\s+apa|di\s*mana|dimana)\b.*\bproklamasi\b.*$/i,
+    answer: 'Jalan Pegangsaan Timur No. 56, Jakarta',
+    explanation: 'Teks Proklamasi dibacakan di Jalan Pegangsaan Timur No. 56, Jakarta, pada 17 Agustus 1945.',
+    category: 'SEJARAH',
+  },
+  {
+    pattern: /^(?:pukul|jam)\s+berapa\b.*\bproklamasi\b.*$/i,
+    answer: 'Pukul 10.00 WIB',
+    explanation: 'Teks Proklamasi dibacakan sekitar pukul 10.00 WIB pada 17 Agustus 1945.',
+    category: 'SEJARAH',
+  },
+  {
     pattern: /^(?:siapakah|siapa)\s+(?:yang\s+)?mengetik\s+(?:naskah\s+|teks\s+)?proklamasi\??$/i,
     answer: 'Sayuti Melik',
     explanation: 'Sayuti Melik mengetik naskah Proklamasi Kemerdekaan RI.',

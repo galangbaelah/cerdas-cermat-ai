@@ -47,6 +47,18 @@ let cacheHydrated = false;
 const TEMPORAL_SENSITIVE_REGEX =
   /\b(sekarang|saat\s+ini|hari\s+ini|terbaru|terkini|tahun\s+ini|kemarin|besok|bulan\s+ini|minggu\s+ini|2026|2027|2028|live|klasemen|skor|kurs|harga\s+emas|cuaca)\b/i;
 
+// Context-dependent (elliptical follow-up) questions must never be served
+// from or written to the question-only instant cache: the same surface text
+// ("Berapa ketinggian gunung itu?") refers to a different entity each
+// conversation, so a cached answer is another entity's answer (live
+// 2026-12-14: Fuji 3776 m served for Kosciuszko follow-up).
+const CONTEXT_DEPENDENT_REGEX =
+  /\b(?:gunung|kota|negara|sungai|danau|pulau|planet|bangunan|gedung|jembatan|istana|kerajaan|film|buku|lagu|tempat|wilayah|provinsi|tokoh|presiden|raja|kaisar)\s+(?:itu|tersebut|tadi)\b|\b(?:dia|ia|beliau|di\s+sana|di\s+situ)\b|\b(?:ketinggiannya|tingginya|panjangnya|luasnya|penduduknya|ibukotanya|ibu\s*kotanya|presidennya|mata\s*uangnya|bahasanya|namanya)\b/i;
+
+export function isContextDependentQuestion(question: string): boolean {
+  return CONTEXT_DEPENDENT_REGEX.test(question || '');
+}
+
 const RIDDLE_OR_TRAP_REGEX =
   /\b(musa|bahtera|menyalip|posisi\s+kedua|28\s+hari|presiden\s+kerajaan|tebak|jebakan|ketik\s+ulang|salin\s+kalimat)\b/i;
 
@@ -131,6 +143,7 @@ export function saveToInstantCache(question: string, mode: QuizMode, result: Qui
   const trimmedAns = result.answer.trim();
   if (!trimmedAns || /^tidak\s+pasti$/i.test(trimmedAns)) return;
   if (TEMPORAL_SENSITIVE_REGEX.test(question)) return;
+  if (isContextDependentQuestion(question)) return;
 
   hydrateCacheOnce();
   const key = normalizeInstantCacheKey(question, mode);
@@ -537,7 +550,7 @@ function matchMathAnswerToOptions(
   // 5. Normalized Browser Cache (after deterministic solvers so updates override stale AI answers)
   if (!TEMPORAL_SENSITIVE_REGEX.test(clean)) {
     const key = normalizeInstantCacheKey(clean, mode);
-    const cached = memoryCache.get(key);
+    const cached = isContextDependentQuestion(clean) ? undefined : memoryCache.get(key);
     if (cached) {
       if (isCurrentInstantCacheEntry(cached, Date.now(), INSTANT_CACHE_TTL_MS)) {
         return finalizeLocalHit({
