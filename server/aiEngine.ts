@@ -348,7 +348,7 @@ function startPreFiredVerification(question: string, mode: string): string {
     reasoningEffort: "none",
   }).catch((err: any) => ({
     answer: "",
-    model: "deepseek-v4.1-flash",
+    model: "deepseek-v4-flash",
     provider: "bangunweb",
     latencyMs: Date.now() - now,
     success: false,
@@ -2043,6 +2043,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     mode: selectedMode,
     image,
     groqAvailable: simulateGroqError ? true : undefined,
+    deepseekAvailable:
+      !simulateGroqError && !simulateApiFailure && isBangunWebAvailable() && isProviderHealthy("DEEPSEEK"),
     skipLocalChecks: true,
   });
 
@@ -2230,7 +2232,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             ...(wikiResResults ? { results: wikiResResults, wikiLatencyMs } : {}),
             engine: "DEEPSEEK",
             modelUsed: dsRetry.model,
-            providerDisplay: "DEEPSEEK V4.1 FLASH",
+            providerDisplay: "DEEPSEEK V4 FLASH",
           };
         }
       }
@@ -2350,9 +2352,10 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       }
     }
 
-    // SMART DIFFICULTY ROUTER:
-    // Route tricky, multi-step, negation, MCQ, and nuanced Indonesian questions directly to DeepSeek V4.1 Flash (~1.4s, 97-100% IQ).
-    // Simple direct factual trivia stays on ultra-fast GROQ (~0.25s) + silent background DeepSeek auto-verify!
+    // SMART DIFFICULTY ROUTER (DeepSeek-first since 2026-12-15):
+    // All external AUTO questions go to DeepSeek V4 Flash first (50/50, 1.91s avg,
+    // 940 tok in the 50-question A/B vs v4.1); Groq is fallback on failure/timeout.
+    // Simple tier timeout is capped at 3.5s so the Groq fallback stays fast.
     const hasOptionsInQuery = detectOptionStructure(cleanQuestion).hasOptions;
     const difficulty = classifyQuestionDifficulty(cleanQuestion, selectedMode, hasOptionsInQuery, Boolean(image));
 
@@ -2368,6 +2371,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
 
     if (
       hasExplicitWebRiddleClue &&
+      decidedEngine !== "DEEPSEEK" &&
       !simulateGroqError &&
       !simulateApiFailure &&
       isGroqAvailable()
@@ -2436,11 +2440,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       !simulateGroqError &&
       !simulateApiFailure &&
       (searchEngineUsed !== "TAVILY" || isUnseenRiddleQuery) &&
-      (difficulty.tier === "SMART_COMPLEX" || isGroqCooldownFailoverToDeepSeek) &&
+      (difficulty.tier === "SMART_COMPLEX" || isGroqCooldownFailoverToDeepSeek || decidedEngine === "DEEPSEEK") &&
       isBangunWebAvailable() &&
       isProviderHealthy("DEEPSEEK")
     ) {
-      const remainingForDeepSeek = Math.min(6000, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
+      const remainingForDeepSeek = Math.min(difficulty.tier === "SMART_COMPLEX" ? 6000 : 3500, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
       if (remainingForDeepSeek > 1200) {
         let dsCallStart = Date.now();
         try {
@@ -2461,7 +2465,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
                     complete,
                     engine: "DEEPSEEK",
                     modelUsed,
-                    providerDisplay: "DEEPSEEK V4.1 FLASH",
+                    providerDisplay: "DEEPSEEK V4 FLASH",
                     elapsedMs: Date.now() - startTime,
                   });
                 }
@@ -2581,7 +2585,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               providerLatencyMs: dsProviderLatencyMs,
               timestamp: new Date().toISOString(),
               modelUsed: finalDsModel,
-              providerDisplay: "DEEPSEEK V4.1 FLASH",
+              providerDisplay: "DEEPSEEK V4 FLASH",
               engine: "DEEPSEEK",
               fallbackUsed: isGroqCooldownFailoverToDeepSeek,
               ...(isGroqCooldownFailoverToDeepSeek ? { fallbackFrom: "GROQ" as EngineType } : {}),

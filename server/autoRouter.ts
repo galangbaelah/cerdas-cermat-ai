@@ -23,6 +23,8 @@ export interface RouteQuestionInput {
   mode?: string;
   image?: { mimeType: string; data: string } | null;
   groqAvailable?: boolean;
+  /** DeepSeek (BangunWeb) reachable & healthy; when true it outranks Groq in AUTO. */
+  deepseekAvailable?: boolean;
   skipLocalChecks?: boolean;
 }
 
@@ -147,9 +149,9 @@ export function isBooleanLiteral(input: string | null | undefined): "TRUE" | "FA
  *      - Else -> GROQ (with GEMINI fallback) - NEVER allow direct-fact knowledge base to hijack options!
  * 4. Valid math expression -> LOCAL
  * 5. Direct Fact (verified local knowledge answer) -> LOCAL
- * 6. Riddle detected -> GROQ
+ * 6. Riddle detected -> DEEPSEEK (Groq fallback)
  * 7. Cultural / Regional Indonesian Languages -> GEMINI
- * 8. Default Faktual -> GROQ (with GEMINI fallback)
+ * 8. Default Faktual -> DEEPSEEK (Groq fallback, GEMINI terakhir)
  */
 export function routeQuestion(input: RouteQuestionInput): EngineType {
   // 1. IF image exists -> GEMINI
@@ -212,6 +214,8 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
         return "LOCAL";
       }
       // 1c.3 Option-aware LLM routing (never route options to direct-fact knowledge base)
+      // DeepSeek-first (user decision 2026-12-15): Groq is fallback only.
+      if (input.deepseekAvailable) return "DEEPSEEK";
       const groqAvailable = input.groqAvailable !== undefined ? input.groqAvailable : isGroqAvailable();
       return groqAvailable ? "GROQ" : "GEMINI";
     }
@@ -230,8 +234,9 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
   const groqAvailable = input.groqAvailable !== undefined ? input.groqAvailable : isGroqAvailable();
   const groqHealthy = input.groqAvailable !== undefined ? groqAvailable : groqAvailable && isProviderHealthy("GROQ");
 
-  // 3. ELSE IF riddle detected -> GROQ (Ultra-fast LLM with Riddle Rules)
+  // 3. ELSE IF riddle detected -> DeepSeek first, Groq fallback
   if (cleanQuestion && isRiddleQuestion(cleanQuestion)) {
+    if (input.deepseekAvailable) return "DEEPSEEK";
     return groqHealthy ? "GROQ" : "GEMINI";
   }
 
@@ -240,7 +245,11 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
     return "GEMINI";
   }
 
-  // 5. ELSE (Faktual / Pilihan Ganda non-math) -> GROQ (with GEMINI fallback)
+  // 5. ELSE (Faktual / Pilihan Ganda non-math) -> DeepSeek first (2026-12-15),
+  // Groq fallback bila DeepSeek gagal/timeout, Gemini terakhir.
+  if (input.deepseekAvailable) {
+    return "DEEPSEEK";
+  }
   if (groqHealthy) {
     return "GROQ";
   }

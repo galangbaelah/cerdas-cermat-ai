@@ -729,7 +729,7 @@ export default function App() {
       ...(deepSeekOnlyMode
         ? {
             engine: 'DEEPSEEK',
-            providerDisplay: 'DEEPSEEK V4.1 FLASH',
+            providerDisplay: 'DEEPSEEK V4 FLASH',
             liveApi: true,
             deepSeekStatus: 'MENUNGGU DEEPSEEK',
           }
@@ -911,15 +911,15 @@ export default function App() {
         if (!responseOk || !json.success) {
           const isTimeout =
             responseStatus === 504 || Boolean(json.isTimeout) || json.errorType === 'TIMEOUT';
-          const dsErrMsg = json.error || 'DeepSeek V4.1 Flash gagal merespons.';
+          const dsErrMsg = json.error || 'DeepSeek V4 Flash gagal merespons.';
           setError(dsErrMsg);
           setRequestTiming({
             status: isTimeout ? 'TIMEOUT' : 'ERROR',
             totalLatencyMs: measuredTotalMs,
             providerLatencyMs: json?.data?.providerLatencyMs,
             engine: 'DEEPSEEK',
-            modelUsed: json?.data?.modelUsed || 'deepseek-v4.1-flash',
-            providerDisplay: 'DEEPSEEK V4.1 FLASH',
+            modelUsed: json?.data?.modelUsed || 'deepseek-v4-flash',
+            providerDisplay: 'DEEPSEEK V4 FLASH',
             fallbackUsed: false,
             cached: false,
             liveApi: true,
@@ -950,8 +950,8 @@ export default function App() {
           completionTokens: typeof json.data.completionTokens === 'number' ? json.data.completionTokens : undefined,
           totalTokens: typeof json.data.totalTokens === 'number' ? json.data.totalTokens : undefined,
           timestamp: json.data.timestamp || new Date().toISOString(),
-          modelUsed: json.data.modelUsed || 'deepseek-v4.1-flash',
-          providerDisplay: 'DEEPSEEK V4.1 FLASH',
+          modelUsed: json.data.modelUsed || 'deepseek-v4-flash',
+          providerDisplay: 'DEEPSEEK V4 FLASH',
           fallbackUsed: false,
           cached: false,
           liveApi: true,
@@ -970,7 +970,7 @@ export default function App() {
           totalTokens: dsResult.totalTokens,
           engine: 'DEEPSEEK',
           modelUsed: dsResult.modelUsed,
-          providerDisplay: 'DEEPSEEK V4.1 FLASH',
+          providerDisplay: 'DEEPSEEK V4 FLASH',
           fallbackUsed: false,
           cached: false,
           liveApi: true,
@@ -1204,7 +1204,7 @@ export default function App() {
                 consensusStatus: vData.consensusStatus || 'AGREED',
                 consensusProviders: Array.isArray(vData.consensusProviders)
                   ? vData.consensusProviders
-                  : ['GROQ', 'DEEPSEEK V4.1 FLASH'],
+                  : ['GROQ', 'DEEPSEEK V4 FLASH'],
               });
               setCurrentResult((prev) =>
                 prev && prev.id === resultIdSnapshot ? patchAgreed(prev) : prev
@@ -1225,7 +1225,7 @@ export default function App() {
                   ? vData.consensusProviders
                   : ['GROQ', 'GEMINI FLASH'],
                 alternativeAnswer: vData.alternativeAnswer,
-                alternativeProvider: vData.alternativeProvider || 'DEEPSEEK V4.1 FLASH',
+                alternativeProvider: vData.alternativeProvider || 'DEEPSEEK V4 FLASH',
                 judgeProvider: vData.judgeProvider || 'GEMINI FLASH',
                 explanation: vData.explanation || result.explanation,
                 ...(vData.searchEngineUsed ? { searchEngineUsed: vData.searchEngineUsed } : {}),
@@ -1264,8 +1264,8 @@ export default function App() {
               answer: correctedAnswer,
               explanation: vData.explanation || result.explanation,
               engine: (vData.engine === 'GROQ' || vData.engine === 'DEEPSEEK' ? vData.engine : 'DEEPSEEK') as QuizResult['engine'],
-              modelUsed: vData.modelUsed || 'deepseek-v4.1-flash',
-              providerDisplay: vData.providerDisplay || 'DEEPSEEK V4.1 FLASH',
+              modelUsed: vData.modelUsed || 'deepseek-v4-flash',
+              providerDisplay: vData.providerDisplay || 'DEEPSEEK V4 FLASH',
               providerLatencyMs: vData.providerLatencyMs ?? result.providerLatencyMs,
               promptTokens: typeof vData.promptTokens === 'number' ? vData.promptTokens : result.promptTokens,
               completionTokens: typeof vData.completionTokens === 'number' ? vData.completionTokens : result.completionTokens,
@@ -1393,7 +1393,7 @@ export default function App() {
           ...(deepSeekOnlyMode
             ? {
                 engine: 'DEEPSEEK',
-                providerDisplay: 'DEEPSEEK V4.1 FLASH',
+                providerDisplay: 'DEEPSEEK V4 FLASH',
                 liveApi: true,
                 deepSeekStatus: 'GAGAL',
               }
@@ -1404,7 +1404,7 @@ export default function App() {
         setClipboardStatus('NO ANSWER');
       } else if ((isAbort && abortReasonRef.current === 'timeout') || /timeout/i.test(String(err?.message || ''))) {
         const timeoutMsg = deepSeekOnlyMode
-          ? 'Request ke DeepSeek V4.1 Flash melebihi batas waktu (timeout).'
+          ? 'Request ke DeepSeek V4 Flash melebihi batas waktu (timeout).'
           : 'Permintaan melebihi batas waktu (timeout).';
         setError(timeoutMsg);
         setRequestTiming({
@@ -1413,7 +1413,7 @@ export default function App() {
           ...(deepSeekOnlyMode
             ? {
                 engine: 'DEEPSEEK',
-                providerDisplay: 'DEEPSEEK V4.1 FLASH',
+                providerDisplay: 'DEEPSEEK V4 FLASH',
                 liveApi: true,
                 deepSeekStatus: 'TIMEOUT',
                 fallbackUsed: false,
@@ -1434,7 +1434,7 @@ export default function App() {
           ...(deepSeekOnlyMode
             ? {
                 engine: 'DEEPSEEK',
-                providerDisplay: 'DEEPSEEK V4.1 FLASH',
+                providerDisplay: 'DEEPSEEK V4 FLASH',
                 liveApi: true,
                 deepSeekStatus: 'GAGAL',
                 fallbackUsed: false,
@@ -2053,7 +2053,7 @@ export default function App() {
               <span className="font-semibold text-[#10A37F]">DeepSeek Only Live Test Mode</span>
               <span aria-hidden="true" className="text-white/20">·</span>
               <span className="text-[#8E8E8E]">
-                Provider: <strong className="text-[#ECECEC]">DEEPSEEK V4.1 FLASH</strong> (tanpa LOCAL, GROQ, GEMINI, atau cache)
+                Provider: <strong className="text-[#ECECEC]">DEEPSEEK V4 FLASH</strong> (tanpa LOCAL, GROQ, GEMINI, atau cache)
               </span>
             </div>
             <button

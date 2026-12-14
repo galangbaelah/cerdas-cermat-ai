@@ -3,8 +3,8 @@
  * Location: server/smartDifficultyRouter.ts
  *
  * Routes text questions intelligently between:
- * - FAST_SIMPLE: ultra-fast Groq (~0.25s) + silent background DeepSeek V4.1 Flash verification
- * - SMART_COMPLEX: direct DeepSeek V4.1 Flash (~1.4s, 97-100% accuracy) for riddles, traps,
+ * - FAST_SIMPLE: ultra-fast Groq (~0.25s) + silent background DeepSeek V4 Flash verification
+ * - SMART_COMPLEX: direct DeepSeek V4 Flash (~1.4s, 97-100% accuracy) for riddles, traps,
  *   negations, multi-step word problems, complex MCQs, and nuanced Indonesian questions
  */
 
