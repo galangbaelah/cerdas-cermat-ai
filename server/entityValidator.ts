@@ -388,6 +388,46 @@ export function validateAndTransformAnswer(
     }
   }
 
+
+  // --------------------------------------------------------------------------
+  // RULE 1c: HIGHEST-PEAK COUNTRY MISMATCH — a world-famous peak cannot be
+  // the highest mountain of a country it is not in (live: Australia ->
+  // Everest). Reject so routing can fall through instead of serving it.
+  // --------------------------------------------------------------------------
+  if (/\b(?:gunung|puncak)\b/i.test(qClean) && /\b(?:tertinggi|paling\s+tinggi)\b/i.test(qClean)) {
+    const PEAK_COUNTRIES: Record<string, string[]> = {
+      "everest": ["nepal", "cina", "tiongkok", "tibet"],
+      "k2": ["pakistan", "cina", "tiongkok"],
+      "kangchenjunga": ["india", "nepal"],
+      "kilimanjaro": ["tanzania"],
+      "fuji": ["jepang"],
+      "denali": ["amerika serikat"],
+      "aconcagua": ["argentina"],
+      "elbrus": ["rusia"],
+      "mont blanc": ["prancis", "italia"],
+      "kosciuszko": ["australia"],
+      "kinabalu": ["malaysia"],
+      "puncak jaya": ["indonesia"],
+      "semeru": ["indonesia"],
+      "kerinci": ["indonesia"],
+    };
+    for (const [peak, countries] of Object.entries(PEAK_COUNTRIES)) {
+      if (ansClean.includes(peak)) {
+        const mentioned = countries.some((c) => qClean.includes(c));
+        const asksWorld = /\b(?:dunia|bumi|planet)\b/i.test(qClean);
+        const asksCountry = /\bdi\s+(?:negara\s+)?[a-z]/.test(qClean) && !asksWorld;
+        if (asksCountry && !mentioned) {
+          return {
+            isValid: false,
+            detectedEntityType: requestedType,
+            originalAnswer: candidateAnswer,
+            reason: `Peak-country mismatch: "${candidateAnswer}" is not in the country asked about.`,
+          };
+        }
+      }
+    }
+  }
+
   // --------------------------------------------------------------------------
   // RULE 1b: YEAR INTENT ENFORCEMENT
   // If the question explicitly asks "tahun berapa", extract the year from a full date

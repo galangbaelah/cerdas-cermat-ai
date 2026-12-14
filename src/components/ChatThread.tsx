@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { speakText, stopSpeaking } from '../utils/audioAlerts';
 import { detectTrapQuestion } from '../utils/trapDetector';
+import { isTrapWarningRelevant } from '../utils/trapWarningGuard';
 import {
   validateFinalOutput,
   safeCopyToClipboard,
@@ -282,7 +283,21 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
     result.explanation!.trim().toLowerCase() !== (result.answer || '').trim().toLowerCase();
 
   const clientTrap = detectTrapQuestion(result.question);
-  const isTrap = result.isTrapQuestion || Boolean(result.trapWarning) || clientTrap.isTrap;
+  // Render-time relevance gate: never banner a capital misconception unless
+  // THIS question targets that country's capital (guards history/cache and
+  // client-detector false positives alike).
+  const serverWarning = isTrapWarningRelevant(result.question, result.trapWarning)
+    ? result.trapWarning
+    : undefined;
+  const clientWarning =
+    clientTrap.isTrap &&
+    isTrapWarningRelevant(
+      result.question,
+      `${clientTrap.warningTitle || ''}: ${clientTrap.warningDetail || ''}`
+    )
+      ? clientTrap
+      : null;
+  const isTrap = Boolean(serverWarning) || Boolean(clientWarning);
   const isFastTypingChallenge =
     result.category === 'CHALLENGE KETIK CEPAT' || result.category === 'TEBAK KATA TERBALIK';
 
@@ -330,11 +345,11 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
             <div>
               <span className="font-semibold text-amber-300">
-                {result.trapWarning?.split(':')[0] || clientTrap.warningTitle || 'Soal Jebakan Terdeteksi'}:
+                {serverWarning?.split(':')[0] || clientWarning?.warningTitle || 'Soal Jebakan Terdeteksi'}:
               </span>{' '}
               <span>
-                {result.trapWarning?.split(':')[1]?.trim() ||
-                  clientTrap.warningDetail ||
+                {serverWarning?.split(':').slice(1).join(':').trim() ||
+                  clientWarning?.warningDetail ||
                   'Premis pertanyaan diperiksa untuk menghindari jebakan.'}
               </span>
             </div>

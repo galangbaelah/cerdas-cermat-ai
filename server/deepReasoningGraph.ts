@@ -2965,6 +2965,60 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
             engine: "COMPARISON",
           };
         }
+
+        // Highest peak per country (general knowledge bank). Without this,
+        // countries outside the special cases above fell through to AI,
+        // which answered the world peak (live: Australia -> Everest).
+        const COUNTRY_HIGHEST_PEAK: Array<[RegExp, string, string]> = [
+          [/\baustralia\b/i, "Gunung Kosciuszko", "2.228 m"],
+          [/\bselandia\s+baru\b/i, "Aoraki / Gunung Cook", "3.724 m"],
+          [/\bkanada\b/i, "Gunung Logan", "5.959 m"],
+          [/\bbrasil\b/i, "Pico da Neblina", "2.995 m"],
+          [/\bamerika\s+serikat\b/i, "Gunung Denali", "6.190 m"],
+          [/\bargentina\b/i, "Gunung Aconcagua", "6.961 m"],
+          [/\btanzania\b/i, "Gunung Kilimanjaro", "5.895 m"],
+          [/\bturki\b/i, "Gunung Ararat", "5.137 m"],
+          [/\biran\b/i, "Gunung Damavand", "5.609 m"],
+          [/\bfilipina\b/i, "Gunung Apo", "2.954 m"],
+          [/\bmalaysia\b/i, "Gunung Kinabalu", "4.095 m"],
+          [/\bvietnam\b/i, "Gunung Fansipan", "3.147 m"],
+          [/\bthailand\b/i, "Gunung Inthanon", "2.565 m"],
+          [/\bmyanmar\b/i, "Hkakabo Razi", "5.881 m"],
+          [/\bkorea\s+selatan\b/i, "Gunung Hallasan", "1.947 m"],
+          [/\binggris\b|\bbritania\s+raya\b/i, "Ben Nevis", "1.345 m"],
+          [/\bprancis\b/i, "Mont Blanc", "4.808 m"],
+          [/\bspanyol\b/i, "Gunung Teide", "3.718 m"],
+          [/\bjerman\b/i, "Zugspitze", "2.962 m"],
+          [/\bswiss\b/i, "Monte Rosa", "4.634 m"],
+          [/\baustria\b/i, "Grossglockner", "3.798 m"],
+          [/\brusia\b/i, "Gunung Elbrus", "5.642 m"],
+          [/\b(?:cina|tiongkok|nepal)\b/i, "Gunung Everest", "8.848 m"],
+          [/\bindia\b/i, "Kangchenjunga", "8.586 m"],
+          [/\bpakistan\b/i, "K2", "8.611 m"],
+          [/\bchile\b/i, "Ojos del Salado", "6.893 m"],
+          [/\bperu\b/i, "Gunung Huascaran", "6.768 m"],
+          [/\bmeksiko\b/i, "Pico de Orizaba", "5.636 m"],
+          [/\bkenya\b/i, "Gunung Kenya", "5.199 m"],
+          [/\betiopia\b/i, "Ras Dashen", "4.550 m"],
+          [/\bmesir\b/i, "Gunung Catherine", "2.629 m"],
+          [/\bmaroko\b/i, "Gunung Toubkal", "4.167 m"],
+          [/\bpapua\s+nugini\b/i, "Gunung Wilhelm", "4.509 m"],
+        ];
+        if (!hasOrdinalBeyondFirst && !isVolcanoQuery) {
+          for (const [re, peak, height] of COUNTRY_HIGHEST_PEAK) {
+            if (re.test(q)) {
+              return {
+                answer: peak,
+                confidence: 1.0,
+                explanation: `Gunung tertinggi di negara tersebut adalah ${peak} (${height}).`,
+                category: "KOMPARASI",
+                reasoningChain: [`Dimensi: Ketinggian gunung per negara`, `${peak}: ${height}`],
+                hopCount: 1,
+                engine: "COMPARISON",
+              };
+            }
+          }
+        }
         const hasOtherMountainRegion =
           /\b(?:afrika|eropa|amerika|sumatera|sumatra|jawa|sulawesi|kalimantan|papua|bali|lombok|ntb|ntt|maluku|indonesia|australia|oseania|antartika|cina|tiongkok|india|inggris|swiss|rusia|italia|spanyol|korea|berapi|mars|tata\s+surya|planet|bulan|bawah\s+laut|asia\s+tenggara|jepang|selain|ke-?[3-9]|ketiga)\b/i.test(
             q

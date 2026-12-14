@@ -1469,6 +1469,39 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       };
     }
   }
+  // Multi-fact entry: headline must follow the question word. "Di jalan
+  // apa teks Proklamasi dibacakan?" was headlined with the date (live
+  // 2026-12-14) because the date branch below matched any Proklamasi query.
+  if (/\bproklamasi\b/i.test(clean) && /\b(?:jalan|alamat|di\s*mana|dimana|lokasi|tempat)\b/i.test(clean) && !/\b(?:kapan|tanggal)\b/i.test(clean)) {
+    return {
+      answer: "Jalan Pegangsaan Timur No. 56, Jakarta",
+      category: "SEJARAH INDONESIA",
+      confidence: 1,
+      explanation: "Teks Proklamasi Kemerdekaan Indonesia dibacakan di Jalan Pegangsaan Timur No. 56, Jakarta, pada 17 Agustus 1945.",
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
+  }
+  if (/\bproklamasi\b/i.test(clean) && /\b(?:pukul|jam\s+berapa)\b/i.test(clean)) {
+    return {
+      answer: "Pukul 10.00 WIB",
+      category: "SEJARAH INDONESIA",
+      confidence: 1,
+      explanation: "Teks Proklamasi Kemerdekaan Indonesia dibacakan sekitar pukul 10.00 WIB pada 17 Agustus 1945.",
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
+  }
+  if (/\bproklamasi\b/i.test(clean) && /\bsiapa\b/i.test(clean) && /\b(?:membacakan|dibacakan\s+oleh|pembaca)\b/i.test(clean)) {
+    return {
+      answer: "Ir. Soekarno",
+      category: "SEJARAH INDONESIA",
+      confidence: 1,
+      explanation: "Teks Proklamasi Kemerdekaan Indonesia dibacakan oleh Ir. Soekarno didampingi Drs. Mohammad Hatta.",
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
+  }
   if (
     /\b(?:kapan|tanggal\s+berapa(?:kah)?)\b.*?\b(?:proklamasi|kemerdekaan|indonesia\s+merdeka)\b/i.test(clean) ||
     /\bproklamasi\s+(?:kemerdekaan\s+)?(?:republik\s+indonesia|indonesia|ri)\b/i.test(clean) && !clean.includes("pengetik") && !clean.includes("penjahit") && !clean.includes("pengibar") && !clean.includes("bapak") && !clean.includes("tokoh") ||
