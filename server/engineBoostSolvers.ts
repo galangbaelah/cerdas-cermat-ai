@@ -799,6 +799,191 @@ export function validateAnswerTarget(question: string, answer: string): boolean 
   return true;
 }
 
+
+// ============================================================================
+// 13. WORD-PROBLEM MATH (diskon, jarak, persegi panjang, pekerja, berurutan)
+// Common cerdas-cermat word problems that used to escalate to DeepSeek
+// (1.3-4.5 s + tokens). Strict trigger phrasing only.
+// ============================================================================
+
+const WORD_NUMBERS: Record<string, number> = {
+  satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7,
+  delapan: 8, sembilan: 9, sepuluh: 10, sebelas: 11, "dua belas": 12,
+};
+const WORD_NUM = String.raw`(\d+(?:[.,]\d+)*|satu|dua belas|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas)`;
+function parseWordOrDigit(raw: string): number {
+  const key = raw.trim().toLowerCase();
+  return WORD_NUMBERS[key] !== undefined ? WORD_NUMBERS[key] : parseIdNumber(key);
+}
+
+/** "seharga Rp180.000 didiskon 25 persen. Berapa yang harus dibayar?" */
+export function solveDiscountPrice(text: string): MathResult | null {
+  const clean = text.toLowerCase();
+  if (!/\b(?:didiskon|diskon|potongan(?:\s+harga)?|rabat)\b/.test(clean)) return null;
+  // Reverse questions (harga awal/semula) belong to solveReversePercentage.
+  if (/\b(?:awal(?:nya)?|semula|sebelum(?:nya)?)\b/.test(clean)) return null;
+  if (/\b(?:pajak|ppn|bunga|cicilan|kredit)\b/.test(clean)) return null;
+  // Chained discounts ("didiskon 25% lalu didiskon lagi 10%") belong to the
+  // sequential-percentage solver, not this single-discount pattern.
+  if ((clean.match(/\b(?:didiskon|diskon|dipotong)\b/g) || []).length > 1) return null;
+  const priceMatch =
+    clean.match(new RegExp(String.raw`(?:seharga|harga(?:nya)?(?:\s+awal)?|senilai)\s+rp\.?\s*${NUM}`, "i")) ||
+    clean.match(new RegExp(String.raw`rp\.?\s*${NUM}[^?]*?\b(?:diskon|potongan|rabat)\b`, "i"));
+  const pctMatch = clean.match(new RegExp(String.raw`\b(?:didiskon|diskon|dipotong|potongan(?:\s+harga)?|rabat)(?:\s+sebesar)?\s+${NUM}\s*(?:%|persen)`, "i"));
+  if (!priceMatch || !pctMatch) return null;
+  const price = parseIdNumber(priceMatch[1]);
+  const pct = parseIdNumber(pctMatch[1]);
+  if (!(price > 0) || !(pct > 0 && pct < 100)) return null;
+  const asksDiscountAmount = /\bberapa\s+(?:rupiah\s+)?(?:besar\s+)?(?:diskon|potongan)(?:nya)?\b/.test(clean) ||
+    /\b(?:besar|jumlah)\s+(?:diskon|potongan)(?:nya)?\s+(?:adalah|sebesar|berapa)\b/.test(clean);
+  const discount = (price * pct) / 100;
+  if (asksDiscountAmount) {
+    return result(
+      formatRupiah(discount),
+      `Diskon = ${formatIdNumber(pct)}% x ${formatRupiah(price)} = ${formatRupiah(discount)}.`
+    );
+  }
+  const pay = price - discount;
+  return result(
+    formatRupiah(pay),
+    `Diskon = ${formatIdNumber(pct)}% x ${formatRupiah(price)} = ${formatRupiah(discount)}. Yang dibayar = ${formatRupiah(price)} - ${formatRupiah(discount)} = ${formatRupiah(pay)}.`
+  );
+}
+
+/** "melaju 60 km per jam selama 2,5 jam. Berapa km jarak yang ditempuh?" */
+export function solveDistanceSpeedTime(text: string): MathResult | null {
+  const clean = text.toLowerCase();
+  if (!/\bjarak\b/.test(clean)) return null;
+  if (/\b(?:peta|skala|sebenarnya)\b/.test(clean)) return null;
+  const speedMatch = clean.match(
+    new RegExp(String.raw`(?:kecepatan(?:\s+rata-rata)?\s+(?:sebesar\s+)?|melaju\s+(?:dengan\s+kecepatan\s+)?|berjalan\s+(?:dengan\s+kecepatan\s+)?|bergerak\s+(?:dengan\s+kecepatan\s+)?)${NUM}\s*(km\/jam|km per jam|m\/detik|meter per detik)`, "i")
+  );
+  const timeMatch = clean.match(
+    new RegExp(String.raw`\bselama\s+${NUM}\s*(jam|menit|detik)\b`, "i")
+  );
+  if (!speedMatch || !timeMatch) return null;
+  if (!/\bberapa\b[^?]*\bjarak\b|\bjarak(?:nya)?\s+(?:yang\s+ditempuh\s+)?(?:adalah|berapa)\b/.test(clean)) return null;
+  let speedKmh = parseIdNumber(speedMatch[1]);
+  if (speedMatch[2].startsWith("m/") || speedMatch[2].startsWith("meter")) speedKmh *= 3.6;
+  let hours = parseIdNumber(timeMatch[1]);
+  if (timeMatch[2] === "menit") hours /= 60;
+  if (timeMatch[2] === "detik") hours /= 3600;
+  if (!(speedKmh > 0) || !(hours > 0)) return null;
+  const distKm = speedKmh * hours;
+  const asksMeter = /\bberapa\s+(?:meter|m)\b/.test(clean) && !/\bberapa\s+(?:kilometer|km)\b/.test(clean);
+  const out = asksMeter ? distKm * 1000 : distKm;
+  const unit = asksMeter ? "meter" : "km";
+  return result(
+    `${formatIdNumber(out)} ${unit}`,
+    `Jarak = kecepatan x waktu = ${formatIdNumber(speedKmh)} km/jam x ${formatIdNumber(hours)} jam = ${formatIdNumber(distKm)} km.`,
+    "FISIKA"
+  );
+}
+
+/** "persegi panjang berukuran 12 cm kali 7 cm. Berapa kelilingnya?" (+ luas) */
+export function solveRectangle(text: string): MathResult | null {
+  const clean = text.toLowerCase();
+  if (!/\bpersegi\s+panjang\b/.test(clean)) return null;
+  const asksKeliling = /\bkeliling(?:nya)?\b/.test(clean);
+  const asksLuas = /\bluas(?:nya)?\b/.test(clean);
+  if (asksKeliling === asksLuas) return null; // both or neither: escalate
+  if (/\b(?:biaya|harga|rp\.?|pagar|dipagari|ubin|keramik|ditanami|pohon|tiang)\b/.test(clean)) return null;
+  const unitAlt = String.raw`(cm|sentimeter|m|meter|mm|milimeter|dm|desimeter|km|kilometer)`;
+  const dims =
+    clean.match(new RegExp(String.raw`berukuran\s+${NUM}\s*${unitAlt}\s*(?:kali|x|×)\s*${NUM}\s*${unitAlt}`, "i")) ||
+    clean.match(new RegExp(String.raw`panjang(?:nya)?\s+${NUM}\s*${unitAlt}[^?]*?lebar(?:nya)?\s+${NUM}\s*${unitAlt}`, "i")) ||
+    clean.match(new RegExp(String.raw`lebar(?:nya)?\s+${NUM}\s*${unitAlt}[^?]*?panjang(?:nya)?\s+${NUM}\s*${unitAlt}`, "i"));
+  if (!dims) return null;
+  const toCm = (v: number, u: string) =>
+    u.startsWith("km") || u === "kilometer" ? v * 100000
+    : u === "m" || u === "meter" ? v * 100
+    : u === "dm" || u === "desimeter" ? v * 10
+    : u === "mm" || u === "milimeter" ? v / 10
+    : v;
+  const pCm = toCm(parseIdNumber(dims[1]), dims[2]);
+  const lCm = toCm(parseIdNumber(dims[3]), dims[4]);
+  if (!(pCm > 0) || !(lCm > 0)) return null;
+  // Answer in the unit the question asks about ("berapa sentimeter..."),
+  // else the unit of the given dimensions when both agree.
+  const askedUnit = /\bberapa\s+(?:sentimeter|cm)\b/.test(clean) ? "cm"
+    : /\bberapa\s+(?:meter|m)\b/.test(clean) ? "meter"
+    : dims[2] === dims[4] ? (dims[2] === "sentimeter" ? "cm" : dims[2])
+    : "cm";
+  const fromCm = (cm: number) =>
+    askedUnit === "meter" || askedUnit === "m" ? cm / 100
+    : askedUnit === "km" || askedUnit === "kilometer" ? cm / 100000
+    : askedUnit === "dm" || askedUnit === "desimeter" ? cm / 10
+    : askedUnit === "mm" || askedUnit === "milimeter" ? cm * 10
+    : cm;
+  if (asksKeliling) {
+    const keliling = fromCm(2 * (pCm + lCm));
+    return result(
+      `${formatIdNumber(keliling)} ${askedUnit}`,
+      `Keliling persegi panjang = 2 x (${formatIdNumber(fromCm(pCm))} + ${formatIdNumber(fromCm(lCm))}) = ${formatIdNumber(keliling)} ${askedUnit}.`
+    );
+  }
+  const luas = fromCm(pCm) * fromCm(lCm);
+  return result(
+    `${formatIdNumber(luas)} ${askedUnit} persegi`,
+    `Luas persegi panjang = ${formatIdNumber(fromCm(pCm))} x ${formatIdNumber(fromCm(lCm))} = ${formatIdNumber(luas)} ${askedUnit} persegi.`
+  );
+}
+
+/** "Tiga pekerja ... 12 hari. Jika pekerja ditambah menjadi enam orang, berapa hari?" */
+export function solveWorkersInverse(text: string): MathResult | null {
+  const clean = text.toLowerCase();
+  if (!/\b(?:pekerja|buruh|tukang|kuli)\b/.test(clean)) return null;
+  if (/\b(?:tambahan\s+pekerja|pekerja\s+tambahan|ditambah\s+(?:\d+|satu|dua|tiga|empat|lima|enam)\s+(?:orang\s+)?pekerja|berhenti|keluar|sakit)\b/.test(clean)) return null;
+  const worker = String.raw`(?:orang\s+)?(?:pekerja|buruh|tukang|kuli|karyawan|pegawai|orang)`;
+  const m = clean.match(
+    new RegExp(String.raw`${WORD_NUM}\s+${worker}\b[^?]*?\b(?:dalam|selama)\s+${WORD_NUM}\s+(hari|jam|menit|minggu)\b[^?]*?\b(?:menjadi|dikerjakan\s+oleh|oleh|dengan)\s+${WORD_NUM}\s+${worker}\b`, "i")
+  );
+  if (!m) return null;
+  const p1 = parseWordOrDigit(m[1]);
+  const t1 = parseWordOrDigit(m[2]);
+  const unit = m[3];
+  const p2 = parseWordOrDigit(m[4]);
+  if (!(p1 > 0) || !(t1 > 0) || !(p2 > 0) || p1 === p2) return null;
+  const t2 = (p1 * t1) / p2;
+  return result(
+    `${formatIdNumber(t2)} ${unit}`,
+    `Perbandingan berbalik nilai: (${formatIdNumber(p1)} pekerja x ${formatIdNumber(t1)} ${unit}) / ${formatIdNumber(p2)} pekerja = ${formatIdNumber(t2)} ${unit}.`
+  );
+}
+
+/** "Jumlah tiga bilangan ganjil berurutan adalah 57. Bilangan terbesarnya?" */
+export function solveConsecutiveNumbers(text: string): MathResult | null {
+  const clean = text.toLowerCase();
+  const m = clean.match(
+    new RegExp(String.raw`\bjumlah\s+${WORD_NUM}\s+bilangan\s+(ganjil|genap)?\s*berurutan\s+(?:adalah|=|sebesar)\s+${NUM}`, "i")
+  );
+  if (!m) return null;
+  const n = parseWordOrDigit(m[1]);
+  const parity = m[2] || "";
+  const total = parseIdNumber(m[3]);
+  if (!Number.isInteger(n) || n < 2 || n > 10 || !(total > 0)) return null;
+  const step = parity ? 2 : 1;
+  // total = n*first + step * n(n-1)/2
+  const first = (total - (step * n * (n - 1)) / 2) / n;
+  if (!Number.isInteger(first)) return null;
+  if (parity === "ganjil" && Math.abs(first % 2) !== 1) return null;
+  if (parity === "genap" && first % 2 !== 0) return null;
+  const nums = Array.from({ length: n }, (_, i) => first + i * step);
+  const label = parity ? `bilangan ${parity} berurutan` : "bilangan berurutan";
+  if (/\bterbesar(?:nya)?\b/.test(clean)) {
+    return result(formatIdNumber(nums[n - 1]), `${n} ${label} berjumlah ${formatIdNumber(total)} adalah ${nums.join(", ")}. Bilangan terbesarnya ${formatIdNumber(nums[n - 1])}.`);
+  }
+  if (/\bterkecil(?:nya)?\b/.test(clean)) {
+    return result(formatIdNumber(nums[0]), `${n} ${label} berjumlah ${formatIdNumber(total)} adalah ${nums.join(", ")}. Bilangan terkecilnya ${formatIdNumber(nums[0])}.`);
+  }
+  if (/\b(?:tengah|kedua|ketiga)(?:nya)?\b/.test(clean) && n >= 3) {
+    const idx = /\bkedua\b/.test(clean) ? 1 : /\bketiga\b/.test(clean) ? 2 : Math.floor(n / 2);
+    if (idx >= n) return null;
+    return result(formatIdNumber(nums[idx]), `${n} ${label} berjumlah ${formatIdNumber(total)} adalah ${nums.join(", ")}.`);
+  }
+  return null;
+}
+
 // ============================================================================
 // ENTRY POINT (deterministic patterns, strictest first)
 // ============================================================================
@@ -806,6 +991,11 @@ export function validateAnswerTarget(question: string, answer: string): boolean 
 export function solveEngineBoostDeterministic(text: string): MathResult | null {
   if (!text || typeof text !== "string") return null;
   return (
+    solveDiscountPrice(text) ||
+    solveDistanceSpeedTime(text) ||
+    solveRectangle(text) ||
+    solveWorkersInverse(text) ||
+    solveConsecutiveNumbers(text) ||
     solveRatioSumDifference(text) ||
     solveMapScale(text) ||
     solveDebitVolume(text) ||

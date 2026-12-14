@@ -930,9 +930,12 @@ function solveStatistics(lower: string): BrowserWordMathHit | null {
     return null;
   }
 
-  // Extract explicit comma-delimited number sequence (at least 3 numbers)
+  // Extract explicit comma-delimited number sequence (at least 3 numbers).
+  // The final item is often joined with ", dan" ("8, 12, 16, dan 20") —
+  // the separator must accept comma+dan together or the last number is
+  // silently dropped and the mean/median comes out wrong.
   const listAreaMatch = lower.match(
-    /(?:data|nilai|bilangan|angka|berat(?:\s+badan)?|tinggi(?:\s+badan)?|skor|berikut|dari|:)\s*([0-9]+(?:[.,][0-9]+)?(?:\s*(?:,|;|dan)\s*[0-9]+(?:[.,][0-9]+)?){2,})/i
+    /(?:data|nilai|bilangan|angka|berat(?:\s+badan)?|tinggi(?:\s+badan)?|skor|berikut|dari|:)\s*([0-9]+(?:[.,][0-9]+)?(?:(?:\s*,\s*(?:dan|serta)\s+|\s*[,;]\s*|\s+(?:dan|serta)\s+)[0-9]+(?:[.,][0-9]+)?){2,})/i
   );
   if (!listAreaMatch) return null;
 
@@ -940,7 +943,7 @@ function solveStatistics(lower: string): BrowserWordMathHit | null {
   // Require commas or semicolons so decimal commas alone aren't confused unless space-separated items exist
   if (!/[,;]/.test(rawList)) return null;
 
-  const parts = rawList.split(/\s*(?:,|;|\bdan\b)\s*/).filter(Boolean);
+  const parts = rawList.split(/\s*,\s*(?:dan|serta)\s+|\s*[,;]\s*|\s+(?:dan|serta)\s+/).filter(Boolean);
   const nums = parts.map((p) => parseIndoNumber(p)).filter((n) => Number.isFinite(n));
   if (nums.length < 3 || nums.length !== parts.length) return null;
 

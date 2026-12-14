@@ -84,10 +84,10 @@ export function inferEntityType(name: string): "PERSON" | "COUNTRY" | "CITY" | "
   const continents = ["amerika selatan", "amerika utara", "amerika tengah", "amerika latin", "asia", "asia tenggara", "asia timur", "asia selatan", "asia barat", "asia tengah", "afrika", "eropa", "oseania", "antartika", "australasia", "eurasia"];
   if (continents.includes(lower) || lower.startsWith("benua ")) return "UNKNOWN";
   const planets = ["merkurius", "venus", "bumi", "mars", "jupiter", "saturnus", "uranus", "neptunus", "pluto"];
-  const mountains = ["everest", "k2", "kilimanjaro", "fuji", "rinjani", "semeru", "bromo", "jayawijaya", "elbrus", "aconcagua"];
+  const mountains = ["everest", "k2", "kilimanjaro", "fuji", "rinjani", "semeru", "bromo", "jayawijaya", "elbrus", "aconcagua", "puncak jaya", "kerinci", "agung", "merapi", "lawu", "slamet", "ciremai", "tambora", "latimojong", "binaiya", "leuser", "dempo", "raung", "kelud", "ijen", "batur", "klabat", "soputan", "gamalama", "trikora", "mandala", "krakatau", "galunggung", "papandayan", "tangkuban perahu"];
 
   if (planets.includes(lower) || lower.startsWith("planet ")) return "PLANET";
-  if (mountains.includes(lower) || lower.startsWith("gunung ")) return "MOUNTAIN";
+  if (mountains.includes(lower) || lower.startsWith("gunung ") || lower.startsWith("puncak ")) return "MOUNTAIN";
   if (lower.startsWith("kota ") || lower.startsWith("kabupaten ") || lower.startsWith("provinsi ") || lower.includes("blitar") || cities.includes(lower)) return "CITY";
   if (lower.startsWith("negara ") || countries.includes(lower) || lower.includes("rusia") || lower.includes("kanada")) return "COUNTRY";
   if (orgs.includes(lower)) return "ORGANIZATION";
@@ -177,7 +177,10 @@ export function detectUnanchoredAnaphor(rawQuestion: string): boolean {
   if (!hasNamedLocation && /\b(?:negara\s+tersebut|kota\s+tersebut|tempat\s+tersebut|di\s+sana|di\s+situ)\b/i.test(lower)) {
     return true;
   }
-  if (!hasNamedLocation && /\b(?:siapa\s+presidennya|apa\s+ibukotanya|apa\s+nama\s+ibukotanya|siapa\s+gubernurnya|siapa\s+walikotanya|apa\s+mata\s+uang(?:nya|\s+resminya)?|mata\s+uang(?:\s+resmi)?nya)\b/i.test(lower)) {
+  // Possessive forms only: "Apa mata uang negara tempat Taj Mahal berada?"
+  // is a complete standalone question (the antecedent is inside it), not an
+  // anaphor. Bare "apa mata uang ..." without "-nya" must never trip this.
+  if (!hasNamedLocation && /\b(?:siapa\s+presidennya|apa\s+ibukotanya|apa\s+nama\s+ibukotanya|siapa\s+gubernurnya|siapa\s+walikotanya|apa\s+mata\s+uang(?:nya|\s+resminya)|mata\s+uang(?:\s+resmi)?nya)\b/i.test(lower)) {
     return true;
   }
   // Private subjective/unobservable user state or unmeasurable physical counts
@@ -463,21 +466,75 @@ export function resolveFollowUpQuery(
   }
 
   // 2. Spatial / Location pronoun resolution ("di sana", "di situ", "negara tersebut", "kota tersebut", "tempat itu")
+  // The anchor must match the anaphor's type and come from the most recent
+  // turn: after "Apa ibu kota Jepang?" -> "Tokyo", "kota itu" is Tokyo (the
+  // previous answer), while "negara tersebut" is Jepang (the country named
+  // in that question). A stale activeLocation slot must never win over the
+  // last thing actually discussed.
   const spatialMatch = /\b(?:di\s+sana|di\s+situ|negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|kota\s+tersebut|negara\s+itu|kota\s+itu|tempat\s+itu|tempat\s+tersebut)\b/i.test(lower);
-  const locCandidate = locationEntity?.name || ctx.activeLocation?.name || (["COUNTRY", "CITY"].includes(inferEntityType(prevAnswer)) ? prevAnswer : "");
-  if (spatialMatch && locCandidate) {
-    const locName = locCandidate;
-    const resolved = q
-      .replace(/\b(?:di\s+sana|di\s+situ)\b/gi, `di ${locName}`)
-      .replace(/\b(?:negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|negara\s+itu)\b/gi, locName)
-      .replace(/\b(?:kota\s+tersebut|kota\s+itu)\b/gi, locName)
-      .replace(/\b(?:tempat\s+itu|tempat\s+tersebut)\b/gi, locName);
-
-    return {
-      resolvedQuestion: resolved,
-      referentEntity: locationEntity || ctx.activeLocation,
-      isFollowUp: true,
+  if (spatialMatch) {
+    const historyTurns = ctx.history || [];
+    const findInHistory = (type: "COUNTRY" | "CITY"): string => {
+      for (let i = historyTurns.length - 1; i >= 0; i--) {
+        const h = historyTurns[i];
+        if (h.entity && h.entity.type === type) return h.entity.name;
+        if (inferEntityType(h.answer || "") === type) return (h.answer || "").trim();
+        const inQuestion = resolveAllEntities(h.question || "").find((e) => e.type === type);
+        if (inQuestion) return inQuestion.name;
+      }
+      return "";
     };
+    const prevAnswerType = inferEntityType(prevAnswer);
+    const cityAnchor =
+      (prevAnswerType === "CITY" ? prevAnswer : "") ||
+      findInHistory("CITY") ||
+      (locationEntity?.type === "CITY" ? locationEntity.name : "") ||
+      (ctx.activeLocation?.type === "CITY" ? ctx.activeLocation.name : "");
+    const countryAnchor =
+      findInHistory("COUNTRY") ||
+      (prevAnswerType === "COUNTRY" ? prevAnswer : "") ||
+      (locationEntity?.type === "COUNTRY" ? locationEntity.name : "") ||
+      (ctx.activeLocation?.type === "COUNTRY" ? ctx.activeLocation.name : "");
+    const anyLocAnchor =
+      (["COUNTRY", "CITY"].includes(prevAnswerType) ? prevAnswer : "") ||
+      cityAnchor ||
+      countryAnchor ||
+      locationEntity?.name ||
+      ctx.activeLocation?.name ||
+      "";
+
+    let resolved = q;
+    let usedAnchor = "";
+    if (/\b(?:kota\s+tersebut|kota\s+itu)\b/i.test(lower) && cityAnchor) {
+      resolved = resolved.replace(/\b(?:kota\s+tersebut|kota\s+itu)\b/gi, cityAnchor);
+      usedAnchor = cityAnchor;
+    }
+    if (/\b(?:negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|negara\s+itu)\b/i.test(lower) && countryAnchor) {
+      resolved = resolved.replace(/\b(?:negara\s+(?:kelahiran\s+)?beliau\s+tersebut|negara\s+tersebut|negara\s+itu)\b/gi, countryAnchor);
+      usedAnchor = countryAnchor;
+    }
+    if (/\b(?:di\s+sana|di\s+situ|tempat\s+itu|tempat\s+tersebut)\b/i.test(lower) && anyLocAnchor) {
+      resolved = resolved
+        .replace(/\b(?:di\s+sana|di\s+situ)\b/gi, `di ${anyLocAnchor}`)
+        .replace(/\b(?:tempat\s+itu|tempat\s+tersebut)\b/gi, anyLocAnchor);
+      usedAnchor = anyLocAnchor;
+    }
+    if (usedAnchor && resolved !== q) {
+      return {
+        resolvedQuestion: resolved,
+        referentEntity: locationEntity || ctx.activeLocation,
+        isFollowUp: true,
+      };
+    }
+    if (detectUnanchoredAnaphor(rawQuestion)) {
+      return {
+        resolvedQuestion: rawQuestion,
+        isFollowUp: false,
+        hasUnresolvedAnaphor: true,
+        unresolvedReason: "Rujukan tempat/kota/negara tidak memiliki anteseden yang sesuai dalam konteks percakapan.",
+      };
+    }
+    return { resolvedQuestion: rawQuestion, isFollowUp: false };
   }
 
   // 2b. Demonstrative object reference ("planet tersebut", "gunung tersebut")
@@ -503,7 +560,16 @@ export function resolveFollowUpQuery(
   }
 
   if (/\b(?:gunung\s+tersebut|gunung\s+itu)\b/i.test(lower)) {
-    const mountainAnchor = (ctx.activeEntity?.type === "MOUNTAIN" ? ctx.activeEntity.name : "") || (inferEntityType(prevAnswer) === "MOUNTAIN" ? prevAnswer : "");
+    let mountainAnchor = (ctx.activeEntity?.type === "MOUNTAIN" ? ctx.activeEntity.name : "") || (inferEntityType(prevAnswer) === "MOUNTAIN" ? prevAnswer : "");
+    if (!mountainAnchor && ctx.history) {
+      for (let i = ctx.history.length - 1; i >= 0; i--) {
+        const h = ctx.history[i];
+        if (h.entity && h.entity.type === "MOUNTAIN") { mountainAnchor = h.entity.name; break; }
+        if (inferEntityType(h.answer || "") === "MOUNTAIN") { mountainAnchor = (h.answer || "").trim(); break; }
+        const inQuestion = resolveAllEntities(h.question || "").find((e) => e.type === "MOUNTAIN");
+        if (inQuestion) { mountainAnchor = inQuestion.name; break; }
+      }
+    }
     if (!mountainAnchor) {
       if (detectUnanchoredAnaphor(rawQuestion)) {
         return {

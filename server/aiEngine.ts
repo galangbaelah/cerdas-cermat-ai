@@ -890,6 +890,12 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
   const cachedResult = getFromCache(cacheKey, cleanQuestion);
   if (cachedResult) {
     console.log(`[AI ENGINE] Semantic Cache Hit (${cachedResult.cacheType || "EXACT"}) for "${cleanQuestion.slice(0, 40)}" (${Date.now() - startTime}ms)`);
+    // A semantic-cache neighbour may carry a misconception banner from a
+    // different question; only keep it if this question itself is a trap.
+    if ((cachedResult as any).trapWarning && !detectTrapQuestion(rawCleanQuestion).isTrap) {
+      const { trapWarning, isTrapQuestion, ...rest } = cachedResult as any;
+      return rest;
+    }
     return cachedResult;
   }
 
