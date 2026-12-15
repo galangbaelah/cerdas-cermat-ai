@@ -1231,6 +1231,33 @@ function solveSyllogism(raw: string, lower: string): SmartSolverHit | null {
 // targetnya langsung; guard di mathSolver/localMath menolak sisanya.
 // ============================================================================
 
+export function parseExplicitPi(lower: string): number | 'unparsed' | null {
+  const m = lower.match(/(?:π|\bpi\b)\s*(?:=|≈|~|sama\s+dengan|adalah|sebesar|bernilai|:)?\s*(\d+)\s*\/\s*(\d+)/)
+    || lower.match(/(?:π|\bpi\b)\s*(?:=|≈|~|sama\s+dengan|adalah|sebesar|bernilai|:)\s*(\d+(?:[.,]\d+)?)/);
+  if (m) return m[2] ? Number(m[1]) / Number(m[2]) : parseNum(m[1]);
+  // π mentioned together with a fraction/decimal nearby but not parseable above
+  if (/(?:π|\bpi\b)/.test(lower) && /\d+\s*\/\s*\d+|\d+[.,]\d+/.test(lower)) return 'unparsed';
+  return null;
+}
+
+export function solveFractionComparison(raw: string, lower: string): SmartSolverHit | null {
+  if (!/\b(?:lebih\s+(?:besar|kecil|banyak|sedikit)|paling\s+(?:besar|kecil)|mana(?:kah)?\s+yang|bandingkan|terbesar|terkecil)\b/.test(lower)) return null;
+  const fracs = [...lower.matchAll(/(\d+)\s*\/\s*(\d+)/g)].map((m) => ({ n: Number(m[1]), d: Number(m[2]), label: `${m[1]}/${m[2]}` }));
+  if (fracs.length !== 2 || fracs.some((f) => f.d === 0)) return null;
+  // Guard: a π value (22/7) in a geometry question is not a comparison operand.
+  if (/\b(?:lingkaran|keliling|luas|tabung|kerucut|bola|jari-jari|diameter)\b/.test(lower)) return null;
+  const [a, b] = fracs;
+  const left = a.n * b.d, right = b.n * a.d;
+  if (left === right) return { answer: 'Sama besar', explanation: `${a.label} = ${b.label} karena kali silang ${a.n}×${b.d} = ${b.n}×${a.d} = ${left}.`, category: 'MATEMATIKA' };
+  const smaller = /\b(?:lebih\s+(?:kecil|sedikit)|paling\s+kecil|terkecil)\b/.test(lower);
+  const winner = smaller ? (left < right ? a : b) : (left > right ? a : b);
+  return {
+    answer: winner.label,
+    explanation: `Kali silang: ${a.n}×${b.d}=${left} dan ${b.n}×${a.d}=${right}, jadi yang lebih ${smaller ? 'kecil' : 'besar'} adalah ${winner.label}.`,
+    category: 'MATEMATIKA',
+  };
+}
+
 function solveCircleGeometry(raw: string, lower: string): SmartSolverHit | null {
   if (!/\blingkaran\b/.test(lower)) return null;
   const asksCircumference = /\bkeliling(?:nya)?\b/.test(lower);
@@ -1242,8 +1269,13 @@ function solveCircleGeometry(raw: string, lower: string): SmartSolverHit | null 
   if (radiusMatch) r = parseNum(radiusMatch[1]);
   else if (diameterMatch) r = parseNum(diameterMatch[1]) / 2;
   if (r === null || !(r > 0)) return null;
-  const piMatch = lower.match(/(?:π|pi)\s*=\s*(\d+)\s*\/\s*(\d+)/) || lower.match(/(?:π|pi)\s*=\s*(\d+(?:[.,]\d+)?)/);
-  const pi = piMatch ? (piMatch[2] ? Number(piMatch[1]) / Number(piMatch[2]) : parseNum(piMatch[1])) : Math.PI;
+  // Round17 single π parser: explicit π value in ANY phrasing ("π=22/7",
+  // "pi sama dengan 22/7", "gunakan π 22/7", "π ≈ 3,14") must be honored;
+  // if π is mentioned with a value we cannot parse, refuse instead of
+  // silently falling back to Math.PI.
+  const piParsed = parseExplicitPi(lower);
+  if (piParsed === 'unparsed') return null;
+  const pi = piParsed ?? (r % 7 === 0 ? 22 / 7 : Math.PI); // konvensi sekolah, konsisten solver lain
   const unitMatch = lower.match(/\b(cm|mm|m|km|dm)\b/);
   const unit = unitMatch ? unitMatch[1] : '';
   if (asksCircumference) {
@@ -1332,7 +1364,7 @@ export function solveSmartLocalSolvers(question: string): SmartSolverHit | null 
   // Target-aware solvers run before the negation guard: numeric-option
   // questions legitimately contain "bukan" and must not fall through to
   // the raw expression parser.
-  const targeted = solveCircleGeometry(raw, lower) || solveNumericOptions(raw, lower);
+  const targeted = solveFractionComparison(raw, lower) || solveCircleGeometry(raw, lower) || solveNumericOptions(raw, lower);
   if (targeted) return targeted;
 
   if (UNSAFE_SOLVER_PATTERN.test(raw)) return null;

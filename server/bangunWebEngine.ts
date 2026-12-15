@@ -59,6 +59,10 @@ export interface BangunWebQueryOptions {
   retrievedContext?: string;
   /** Optional real-time streaming callback invoked as soon as `"answer"` tokens arrive */
   onPartialAnswer?: (partial: string, complete: boolean, modelUsed: string) => void;
+  /** Round17: caller AbortSignal forwarded to the provider fetch. */
+  signal?: AbortSignal;
+  /** Round17: opaque per-request id for token reconciliation (no question content). */
+  requestId?: string;
 }
 
 export interface BangunWebBenchmarkResult {
@@ -89,6 +93,23 @@ export function getBangunWebConfig(): BangunWebConfig {
     hasApiKey: Boolean(apiKey && apiKey.trim().length > 0),
   };
 }
+
+// Round17 token instrumentation: every BangunWeb call (DeepSeek + web-search
+// model) records usage numbers only — never question/answer content — so
+// billed tokens can be reconciled against displayed usage per request.
+export interface BangunWebTokenLedgerEntry {
+  requestId: string; model: string; attempt: number; success: boolean;
+  promptTokens?: number; completionTokens?: number; totalTokens?: number;
+  latencyMs: number; httpStatus?: number; aborted?: boolean; at: string;
+}
+const tokenLedger: BangunWebTokenLedgerEntry[] = [];
+export function recordBangunWebTokenUsage(entry: BangunWebTokenLedgerEntry): void {
+  tokenLedger.push(entry);
+  if (tokenLedger.length > 500) tokenLedger.splice(0, tokenLedger.length - 500);
+  console.log(`[BANGUNWEB TOKEN] ${JSON.stringify(entry)}`);
+}
+export function getBangunWebTokenLedger(): BangunWebTokenLedgerEntry[] { return [...tokenLedger]; }
+export function clearBangunWebTokenLedger(): void { tokenLedger.length = 0; }
 
 export function isBangunWebAvailable(): boolean {
   return getBangunWebConfig().hasApiKey;
@@ -511,9 +532,16 @@ export async function queryBangunWebDeepSeek(
   let lastError = "Unknown error";
   let lastHttpStatus: number | undefined;
 
+  const requestId = options.requestId || `bw_${startTime.toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (options.signal?.aborted) {
+      recordBangunWebTokenUsage({ requestId, model: config.model, attempt, success: false, latencyMs: Date.now() - startTime, aborted: true, at: new Date().toISOString() });
+      return { answer: "", model: config.model, provider: providerName, latencyMs: Date.now() - startTime, success: false, error: "Request dibatalkan oleh pemanggil (AbortSignal).", isTimeout: false };
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onExternalAbort = () => controller.abort();
+    options.signal?.addEventListener("abort", onExternalAbort, { once: true });
 
     try {
       const useStreaming = Boolean(options.onPartialAnswer && !options.fetchImpl);
@@ -759,22 +787,25 @@ export async function queryBangunWebDeepSeek(
         }
       }
 
+      recordBangunWebTokenUsage({ requestId, model: actualModel, attempt, success: true, promptTokens: result.promptTokens, completionTokens: result.completionTokens, totalTokens: result.totalTokens, latencyMs: result.latencyMs, httpStatus: response.status, at: new Date().toISOString() });
       return result;
     } catch (err: any) {
       clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onExternalAbort);
       const isAbort = err?.name === "AbortError" || String(err?.message || "").toLowerCase().includes("abort");
       lastError = isAbort
         ? `Request timeout setelah ${timeoutMs}ms.`
         : redactSecrets(err?.message || "Network error saat menghubungi BangunWeb.", apiKey);
 
       if (attempt >= maxRetries) {
+        recordBangunWebTokenUsage({ requestId, model: config.model, attempt, success: false, latencyMs: Date.now() - startTime, httpStatus: lastHttpStatus, aborted: Boolean(options.signal?.aborted), at: new Date().toISOString() });
         return {
           answer: "",
           model: config.model,
           provider: providerName,
           latencyMs: Date.now() - startTime,
           success: false,
-          error: lastError,
+          error: options.signal?.aborted ? "Request dibatalkan oleh pemanggil (AbortSignal)." : lastError,
           ...(isAbort ? { isTimeout: true } : {}),
           ...(lastHttpStatus !== undefined ? { httpStatus: lastHttpStatus } : {}),
         };

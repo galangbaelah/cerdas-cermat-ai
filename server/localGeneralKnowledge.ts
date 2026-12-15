@@ -15,7 +15,7 @@ import { MathResult } from "./localMath";
 import { resolveTemporalFact, getReferenceDate } from "./temporalEngine";
 import { solveRelationalTarget } from "./relationalTargetClassifier";
 import { validateAndTransformAnswer, COUNTRY_OFFICIAL_LANGUAGE } from "./entityValidator";
-import { detectOptionStructure, isWhApakahQuery } from "./quizUtils";
+import { detectOptionStructure, isWhApakahQuery, binaryGateRejects } from "./quizUtils";
 
 // ============================================================================
 // DATA TABLES
@@ -5105,7 +5105,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       clean
     );
   if (clean.includes("negara") && !isNonCountrySuperlative) {
-    if (clean.includes("terluas") || clean.includes("terbesar") || clean.includes("paling luas")) {
+    if ((clean.includes("terluas") || clean.includes("terbesar") || clean.includes("paling luas")) && !binaryGateRejects(clean, "Rusia")) {
       return formatOptionAnswer(
         "Rusia (~17,1 juta km²)",
         "Negara dengan wilayah terluas di dunia adalah Federasi Rusia (~17,1 juta km²).",
@@ -5113,7 +5113,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
         options
       );
     }
-    if (clean.includes("terkecil") || clean.includes("paling kecil")) {
+    if ((clean.includes("terkecil") || clean.includes("paling kecil")) && !binaryGateRejects(clean, "Vatikan")) {
       return formatOptionAnswer(
         "Vatikan (~0,44 km²)",
         "Negara berdaulat terkecil di dunia adalah Vatikan (luas hanya ~0,44 km²).",

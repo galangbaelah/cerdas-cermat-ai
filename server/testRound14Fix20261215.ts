@@ -48,8 +48,8 @@ const has = (q: string, frag: string) => (local(q) || "").includes(frag);
 
 async function main() {
   // --- Version / cache sync ---
-  check("versi aplikasi 1.3.5", APP_VERSION_NUMBER, "1.3.5");
-  check("cache version naik .19", ENGINE_CACHE_VERSION, "20261215.19");
+  check("versi aplikasi 1.3.6", APP_VERSION_NUMBER, "1.3.6");
+  check("cache version naik .20", ENGINE_CACHE_VERSION, "20261215.20");
   check("cache client == server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
 
   // --- 1. Animal superlative class filter ---

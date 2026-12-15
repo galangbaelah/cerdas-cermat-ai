@@ -43,9 +43,9 @@ check("label baru di aiEngine", readFileSync("server/aiEngine.ts", "utf8").inclu
 
 // Version + cache sync
 check("cache client=server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
-check("cache .19", ENGINE_CACHE_VERSION, "20261215.19");
-check("package 1.3.5", JSON.parse(readFileSync("package.json", "utf8")).version, "1.3.5");
-check("appVersion 1.3.5", readFileSync("src/constants/appVersion.ts", "utf8").includes("APP_VERSION_NUMBER = '1.3.5'"), true);
+check("cache .20", ENGINE_CACHE_VERSION, "20261215.20");
+check("package 1.3.6", JSON.parse(readFileSync("package.json", "utf8")).version, "1.3.6");
+check("appVersion 1.3.6", readFileSync("src/constants/appVersion.ts", "utf8").includes("APP_VERSION_NUMBER = '1.3.6'"), true);
 
 console.log(`round16: ${pass} PASS, ${fail} FAIL`);
 if (fail) process.exit(1);

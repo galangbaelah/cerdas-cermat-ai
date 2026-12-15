@@ -5,13 +5,13 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.3.5';
+export const APP_VERSION_NUMBER = '1.3.6';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.3.5',
+    version: 'v1.3.6',
     date: '15 Desember 2026',
     title: 'DeepSeek V4 Flash Jadi Prioritas di Atas Groq',
     highlights: [

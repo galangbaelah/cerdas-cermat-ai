@@ -2218,6 +2218,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
           maxRetries: 0,
           promptVariant: "optimized",
           reasoningEffort: "none",
+          signal,
         });
         if (
           dsRetry.success &&
@@ -2245,6 +2246,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             retrievedContext: combinedContext,
             questionIR: universalIR,
             maxTimeoutMs: Math.min(2500, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime)),
+            signal,
           });
           const cand = (groqRetry.answer || "").trim();
           if (cand && !/^tidak\s+pasti$/i.test(cand)) {
@@ -2458,6 +2460,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             maxTokens: computeDeepSeekMaxTokens(cleanQuestion, selectedMode, hasOptionsInQuery),
             promptVariant: "optimized",
             reasoningEffort: "none",
+            signal,
             onPartialAnswer: onPartialAnswer
               ? (partial, complete, modelUsed) => {
                   onPartialAnswer({
@@ -2686,6 +2689,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             questionIR: universalIR,
             maxTimeoutMs: remainingForGroq,
             allowWeakFallback: !hasStrongExternalAlternative,
+            signal,
             onPartialAnswer: onPartialAnswer
               ? (partial, complete, modelUsed) => {
                   onPartialAnswer({

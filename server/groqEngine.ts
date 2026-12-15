@@ -377,8 +377,11 @@ export async function processGroqQuery(options: {
   maxTimeoutMs?: number;
   allowWeakFallback?: boolean;
   onPartialAnswer?: (partial: string, complete: boolean, modelUsed: string) => void;
+  /** Round17: caller AbortSignal forwarded to the Groq SDK request. */
+  signal?: AbortSignal;
 }): Promise<GroqAnswerResult> {
-  const { question, mode = "AUTO", retrievedContext, questionIR, maxTimeoutMs, allowWeakFallback = true, onPartialAnswer } = options;
+  const { question, mode = "AUTO", retrievedContext, questionIR, maxTimeoutMs, allowWeakFallback = true, onPartialAnswer, signal } = options;
+  if (signal?.aborted) throw new GroqEngineError("Request dibatalkan oleh pemanggil (AbortSignal).", GroqErrorType.TEMPORARY, undefined, false);
   const client = getGroqClient();
   const requestTimeoutMs = maxTimeoutMs ? Math.min(GROQ_REQUEST_TIMEOUT_MS, Math.max(500, maxTimeoutMs)) : GROQ_REQUEST_TIMEOUT_MS;
 
@@ -467,6 +470,7 @@ export async function processGroqQuery(options: {
           const stream: any = await client.chat.completions.create(streamParams, {
             timeout: requestTimeoutMs,
             maxRetries: 0,
+            signal,
           });
           let lastEmitted = "";
           for await (const chunk of stream) {
@@ -509,6 +513,7 @@ export async function processGroqQuery(options: {
             completion = await client.chat.completions.create(retryParams, {
               timeout: requestTimeoutMs,
               maxRetries: 0,
+              signal,
             });
           } else {
             throw streamErr;
@@ -519,6 +524,7 @@ export async function processGroqQuery(options: {
           completion = await client.chat.completions.create(requestParams, {
             timeout: requestTimeoutMs,
             maxRetries: 0,
+            signal,
           });
         } catch (callErr: any) {
           const errMsg = String(callErr?.message || "");
@@ -546,6 +552,7 @@ export async function processGroqQuery(options: {
             completion = await client.chat.completions.create(retryParams, {
               timeout: requestTimeoutMs,
               maxRetries: 0,
+              signal,
             });
           } else {
             throw callErr;

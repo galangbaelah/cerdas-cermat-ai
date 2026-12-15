@@ -1813,3 +1813,28 @@ export function isWhApakahQuery(rawQuestion: string): boolean {
 }
 
 
+
+// --- Round17: binary-comparison candidate gate ---
+// "Antara Argentina dan Kazakhstan, mana yang lebih luas?" must be answered
+// with one of the named candidates; a superlative bank default (Rusia) is a
+// false positive. Returns the two candidate strings, or null when the
+// question is not a binary comparison naming both candidates.
+export function extractBinaryComparisonCandidates(question: string): string[] | null {
+  const q = String(question || "").trim();
+  if (!/\b(?:lebih|paling|ter(?:besar|kecil|luas|panjang|pendek|tinggi|rendah|cepat|lambat|banyak|sedikit|tua|muda|berat|ringan|jauh|dekat|kuat|lemah|panas|dingin|kaya|miskin|padat)|mana(?:kah)?\s+yang)\b/i.test(q)) return null;
+  const cleanCand = (x: string) => x.replace(/^(?:negara|kota|gunung|sungai|danau|pulau|benua)\s+/i, "").replace(/[?.!,;:]+$/g, "").trim();
+  let m = q.match(/\bantara\s+(.+?)\s+dan\s+(.+?)(?:,|\s+(?:negara|kota|gunung|sungai|danau|pulau|benua|mana|yang|siapa|apa)\b|[?.!]|$)/i);
+  if (!m) m = q.match(/^(.+?)\s+atau\s+(.+?)(?:,|\s+(?:mana|yang|siapa|apa)\b|[?.!]|$)/i);
+  if (!m) return null;
+  const cands = [cleanCand(m[1]), cleanCand(m[2])].filter((c) => c.length >= 2 && c.split(/\s+/).length <= 5);
+  return cands.length === 2 ? cands : null;
+}
+export function answerMatchesBinaryCandidate(answer: string, candidates: string[]): boolean {
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const a = norm(answer);
+  return candidates.some((c) => { const n = norm(c); return n.length >= 2 && (a === n || a.startsWith(n + " ") || a.includes(" " + n)); });
+}
+export function binaryGateRejects(question: string, answer: string): boolean {
+  const cands = extractBinaryComparisonCandidates(question);
+  return Boolean(cands && !answerMatchesBinaryCandidate(answer, cands));
+}
