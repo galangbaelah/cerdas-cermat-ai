@@ -12,7 +12,7 @@
  * 6. Unknown / Insufficient Knowledge Detection (Returns "TIDAK PASTI" for unrecorded/unknowable trivia)
  */
 
-import { detectOptionStructure } from "./quizUtils";
+import { detectOptionStructure, binaryGateRejects } from "./quizUtils";
 import { UniversalQuestionIR, UniversalAnswerType, HopMetadata } from "./types/universalQuestionIR";
 import { canonicalizeLexicalAnswer } from "./entityResolver";
 
@@ -3617,6 +3617,8 @@ export function solveComparisonQuery(question: string): DeepQueryResult | null {
           q
         );
       if (dimension === "AREA" && q.includes("negara") && !isNonCountryAreaEntity) {
+        // Round17 candidate gate: binary comparison must answer a named candidate.
+        if (binaryGateRejects(q, "Rusia") && binaryGateRejects(q, "Vatikan") && binaryGateRejects(q, "Kanada") && binaryGateRejects(q, "Indonesia")) return null;
         if (q.includes("kepulauan")) {
           return {
             answer: "Indonesia (atau Swedia)",

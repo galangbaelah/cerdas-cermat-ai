@@ -13,6 +13,7 @@
 import "./envLoader";
 import { executeTavilySearch, isTavilyAvailable, TavilySearchResultItem } from "./tavilySearch";
 import { isGenuineUncertainty, sanitizeFinalAnswer } from "./quizUtils";
+import { recordBangunWebTokenUsage } from "./bangunWebEngine";
 
 export type WebSearchIntent = "RIDDLE" | "LYRICS" | "FRESHNESS";
 
@@ -109,7 +110,8 @@ function extractConciseDirectAnswer(rawText: string): string {
 async function queryBangunWebSearchModel(
   question: string,
   timeoutMs: number,
-  intent: WebSearchIntent = "RIDDLE"
+  intent: WebSearchIntent = "RIDDLE",
+  signal?: AbortSignal
 ): Promise<{
   rawText: string;
   directAnswer: string;
@@ -143,6 +145,8 @@ async function queryBangunWebSearchModel(
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  signal?.addEventListener("abort", onExternalAbort, { once: true });
 
   try {
     const response = await fetch(`${baseURL}/chat/completions`, {
@@ -177,6 +181,8 @@ async function queryBangunWebSearchModel(
     }
 
     const data: any = await response.json();
+    signal?.removeEventListener("abort", onExternalAbort);
+    recordBangunWebTokenUsage({ requestId: `bwsearch_${t0.toString(36)}`, model: typeof data?.model === "string" ? data.model : "gpt-6-luna-search", attempt: 0, success: true, promptTokens: data?.usage?.prompt_tokens, completionTokens: data?.usage?.completion_tokens, totalTokens: data?.usage?.total_tokens, latencyMs: Date.now() - t0, httpStatus: response.status, at: new Date().toISOString() });
     const msg = data?.choices?.[0]?.message;
     const rawContent = typeof msg?.content === "string" ? msg.content.trim() : "";
     const cleanText = stripMarkdownCitations(rawContent);
@@ -268,7 +274,7 @@ function buildRiddleFocusedContext(
  */
 export async function searchWebContextForQuery(
   question: string,
-  options?: { timeoutMs?: number; intent?: WebSearchIntent }
+  options?: { timeoutMs?: number; intent?: WebSearchIntent; signal?: AbortSignal }
 ): Promise<RiddleWebSearchResult> {
   const startTime = Date.now();
   const cleanQuestion = String(question || "").trim();
@@ -336,7 +342,7 @@ export async function searchWebContextForQuery(
 
     // 2. Built-in Live Web Search via BangunWeb (`gpt-6-luna-search`)
     const remainingBudget = Math.max(1200, Math.min(3500, totalTimeout - (Date.now() - startTime)));
-    const webRes = await queryBangunWebSearchModel(cleanQuestion, remainingBudget, intent);
+    const webRes = await queryBangunWebSearchModel(cleanQuestion, remainingBudget, intent, options?.signal);
     if (webRes.rawText) {
       const searchSuffix =
         intent === "RIDDLE"
@@ -410,10 +416,11 @@ export async function searchWebContextForQuery(
  */
 export async function searchWebForUnseenRiddle(
   question: string,
-  options?: { timeoutMs?: number }
+  options?: { timeoutMs?: number; signal?: AbortSignal }
 ): Promise<RiddleWebSearchResult> {
   return searchWebContextForQuery(question, {
     timeoutMs: options?.timeoutMs,
+    signal: options?.signal,
     intent: "RIDDLE",
   });
 }

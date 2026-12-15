@@ -8,6 +8,7 @@
  */
 
 import { solveAdvancedLocalMath } from './advancedLocalMath';
+import { parseExplicitPi } from './smartLocalSolvers';
 import { extractRequestedTargetUnit, convertUnitValue } from './questionTargetGuard';
 
 export interface BrowserWordMathHit {
@@ -125,8 +126,10 @@ function solveTabung(lower: string): BrowserWordMathHit | null {
   // Avoid mixed-unit conversions silently; delegate mixed units to AI
   if (rUnit !== tUnit) return null;
 
+  const piParsed = parseExplicitPi(lower);
+  if (piParsed === 'unparsed') return null;
   const use22Per7 = /22\s*\/\s*7/.test(lower) || (!/3[.,]14/.test(lower) && (r % 7 === 0 || (r * 2) % 7 === 0));
-  const pi = use22Per7 ? 22 / 7 : 3.14;
+  const pi = piParsed ?? (use22Per7 ? 22 / 7 : 3.14);
   const frac = extractFillFraction(lower);
   const volBase = pi * r * r * t * frac.value;
   const converted = volumeToRequestedUnit(volBase, rUnit, lower);
@@ -211,11 +214,13 @@ function solveLingkaran(lower: string): BrowserWordMathHit | null {
 
   const r = rMatch ? parseIndoNumber(rMatch[1]) : parseIndoNumber(dMatch![1]) / 2;
   const unit = (rMatch?.[2] || dMatch?.[2] || extractDimensionUnit(lower)) as 'cm' | 'm' | 'dm' | 'mm';
+  const piParsed = parseExplicitPi(lower);
+  if (piParsed === 'unparsed') return null;
   const use22Per7 = /22\s*\/\s*7/.test(lower) || (!/3[.,]14/.test(lower) && (r % 7 === 0 || (r * 2) % 7 === 0));
-  const pi = use22Per7 ? 22 / 7 : 3.14;
+  const pi = piParsed ?? (use22Per7 ? 22 / 7 : 3.14);
   const frac = extractFillFraction(lower);
 
-  if (/\bkeliling\b/.test(lower)) {
+  if (/\bkeliling(?:nya)?\b/.test(lower)) {
     // Partial-circle perimeter includes straight boundary (+ d); delegate to AI to avoid silent wrong answers
     if (frac.value !== 1) return null;
     const k = 2 * pi * r;
@@ -226,7 +231,7 @@ function solveLingkaran(lower: string): BrowserWordMathHit | null {
     };
   }
 
-  if (/\bluas\b/.test(lower)) {
+  if (/\bluas(?:nya)?\b/.test(lower)) {
     const area = pi * r * r * frac.value;
     return {
       answer: `${formatNum(area)} ${unit}²`,
