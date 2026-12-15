@@ -321,7 +321,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
       className="flex items-start gap-3.5 sm:gap-4"
     >
       {/* Assistant Avatar */}
-      <div className="w-8 h-8 rounded-full bg-[#10A37F]/15 border border-[#10A37F]/35 flex items-center justify-center shrink-0 mt-0.5">
+      <div className="w-7 h-7 rounded-lg bg-[#10A37F]/12 border border-[#10A37F]/25 flex items-center justify-center shrink-0 mt-1">
         <Zap className="w-4 h-4 text-[#10A37F]" />
       </div>
 
@@ -359,7 +359,11 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
         {/* Primary Scannable Answer */}
         <div
           id={isLatest ? 'main-answer-text' : undefined}
-          className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-[1.15] text-[#ECECEC] break-words"
+          className={
+            isLatest
+              ? 'rounded-2xl border border-[#10A37F]/25 border-l-4 border-l-[#10A37F] bg-white/[0.035] px-4 py-4 sm:px-5 sm:py-5 text-[34px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-white break-words'
+              : 'text-xl sm:text-2xl font-bold tracking-tight leading-[1.2] text-[#E8E8E8] break-words'
+          }
         >
           {result.answer && result.answer.trim().length > 0 ? (
             result.answer
@@ -373,7 +377,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
 
         {/* Optional Concise Explanation */}
         {hasDistinctExplanation && (
-          <p className="text-sm text-[#B4B4B4] leading-relaxed max-w-2xl">
+          <p className="text-[13px] text-[#9A9A9A] leading-relaxed max-w-2xl">
             {result.explanation}
           </p>
         )}
@@ -537,7 +541,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
         )}
 
         {/* ChatGPT-style Inline Action Row */}
-        <div className="pt-1 flex flex-wrap items-center gap-1 text-xs text-[#8E8E8E]">
+        <div className="pt-0.5 flex flex-wrap items-center gap-0.5 text-[11px] text-[#8E8E8E] opacity-55 hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <button
             id={isLatest ? 'btn-copy-answer' : undefined}
             type="button"
@@ -693,7 +697,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
         {/* Quiet Zero-Pill Inline Metadata Line */}
         <div
           id={isLatest ? 'answer-response-timer' : undefined}
-          className="text-[11px] font-mono tabular-nums text-[#8E8E8E] flex flex-wrap items-center gap-x-2 gap-y-0.5"
+          className="text-[10px] font-mono tabular-nums text-[#666666] flex flex-wrap items-center gap-x-2 gap-y-0.5"
         >
           <span id={isLatest ? 'engine-badge' : undefined} title={result.modelUsed || engineLabel}>
             {engineLabel}
@@ -796,7 +800,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
       >
         <div className="w-full max-w-2xl mx-auto text-center space-y-6">
           <div className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#ECECEC]">
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
               {deepSeekOnlyMode ? 'DeepSeek V4 Flash Siap' : 'Mau jawab soal apa hari ini?'}
             </h1>
             <p className="text-sm text-[#8E8E8E] max-w-lg mx-auto leading-relaxed">
@@ -856,7 +860,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
   }
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-6 pb-8 space-y-8">
+    <div className="w-full max-w-3xl mx-auto px-3.5 sm:px-6 pt-5 pb-6 space-y-6">
       {/* Rendered Conversation Turns */}
       {messages.map((item, index) => {
         const isLatest = !isLoading && !hasErrorState && index === messages.length - 1;
@@ -864,7 +868,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
           <div key={item.id} className="space-y-5">
             {/* User Question Bubble (Right-aligned ChatGPT Style) */}
             <div className="flex justify-end">
-              <div className="max-w-[85%] sm:max-w-[78%] rounded-2xl bg-[#2F2F2F] border border-white/[0.06] px-4 py-3 text-sm sm:text-[15px] text-[#ECECEC] leading-relaxed space-y-2.5">
+              <div className="max-w-[88%] sm:max-w-[75%] rounded-2xl rounded-br-md bg-white/[0.05] border border-white/[0.05] px-3.5 py-2.5 text-[13px] sm:text-sm text-[#CFCFCF] leading-relaxed space-y-2.5">
                 {item.imagePreview && (
                   <img
                     src={item.imagePreview}
@@ -895,14 +899,14 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
         <div id="answer-result-loading" className="space-y-5">
           {requestTiming?.question && (
             <div className="flex justify-end">
-              <div className="max-w-[85%] sm:max-w-[78%] rounded-2xl bg-[#2F2F2F] border border-white/[0.06] px-4 py-3 text-sm sm:text-[15px] text-[#ECECEC] leading-relaxed">
+              <div className="max-w-[88%] sm:max-w-[75%] rounded-2xl rounded-br-md bg-white/[0.05] border border-white/[0.05] px-3.5 py-2.5 text-[13px] sm:text-sm text-[#CFCFCF] leading-relaxed">
                 <p className="whitespace-pre-wrap break-words">{requestTiming.question}</p>
               </div>
             </div>
           )}
 
           <div className="flex items-start gap-3.5 sm:gap-4">
-            <div className="w-8 h-8 rounded-full bg-[#10A37F]/15 border border-[#10A37F]/35 flex items-center justify-center shrink-0 mt-0.5">
+            <div className="w-7 h-7 rounded-lg bg-[#10A37F]/12 border border-[#10A37F]/25 flex items-center justify-center shrink-0 mt-1">
               <Loader2 className="w-4 h-4 text-[#10A37F] animate-spin" />
             </div>
 

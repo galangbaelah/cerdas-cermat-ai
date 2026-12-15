@@ -79,7 +79,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const avgSeconds = stats.averageLatencyMs > 0 ? (stats.averageLatencyMs / 1000).toFixed(2) : '0.00';
 
   return (
-    <header className="w-full h-14 border-b border-white/[0.06] bg-[#212121]/95 backdrop-blur-md sticky top-0 z-30 shrink-0">
+    <header className="w-full h-12 border-b border-white/[0.05] bg-[#0C100F]/90 backdrop-blur-md sticky top-0 z-30 shrink-0">
       <div className="h-full px-3 sm:px-5 flex items-center justify-between gap-2">
         {/* Left: Sidebar Toggle + New Chat + ChatGPT-style Mode/Model Dropdown */}
         <div className="flex items-center gap-1.5 min-w-0">
@@ -129,7 +129,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               type="button"
               disabled={disabled}
               onClick={() => setModeOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl hover:bg-[#2F2F2F] text-sm font-semibold text-[#ECECEC] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-sm font-semibold text-[#ECECEC] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
               title="Pilih mode cerdas cermat"
             >
               <Zap className="w-4 h-4 text-[#10A37F] shrink-0 hidden sm:block" />

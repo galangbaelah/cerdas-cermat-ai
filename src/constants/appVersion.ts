@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.3.7';
+export const APP_VERSION_NUMBER = '1.3.8';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.3.8',
+    date: '15 Desember 2026',
+    title: 'Rombak UI Minimalis Fokus Jawaban',
+    highlights: [
+      'Jawaban terbaru tampil sebagai kartu besar kontras tinggi (teks jauh lebih besar, aksen emerald) agar terbaca sekilas saat lomba; jawaban lama lebih kecil dan tenang.',
+      'Metadata engine/token dan tombol aksi sekunder diperkecil serta ditenangkan; gelembung soal lebih ringkas; header lebih ramping dengan pemilih mode berbentuk pill.',
+      'Layar PIN disatukan aksennya ke emerald aplikasi; latar lebih gelap, layout memakai 100dvh dan aman di mobile. Semua fungsi, mode, dan toggle tetap sama; logika mesin tidak berubah.',
+    ],
+  },
   {
     version: 'v1.3.7',
     date: '15 Desember 2026',

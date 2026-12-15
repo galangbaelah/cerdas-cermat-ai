@@ -1992,7 +1992,7 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen bg-[#212121] text-[#ECECEC] flex font-sans antialiased selection:bg-white/20 selection:text-white overflow-hidden">
+    <div className="h-[100dvh] bg-[#0C100F] text-[#F2F2F2] flex font-sans antialiased selection:bg-[#10A37F]/40 selection:text-white overflow-hidden">
       {/* ChatGPT-style Left History & Navigation Sidebar */}
       <ChatSidebar
         isOpen={isSidebarOpen}
@@ -2105,7 +2105,7 @@ export default function App() {
             </main>
 
             {/* Bottom Floating ChatGPT Composer */}
-            <section id="section-question-input" aria-label="Input Pertanyaan" className="shrink-0 bg-[#212121]">
+            <section id="section-question-input" aria-label="Input Pertanyaan" className="shrink-0 bg-[#0C100F]">
               <QuestionInput
                 question={question}
                 setQuestion={(val) => {
