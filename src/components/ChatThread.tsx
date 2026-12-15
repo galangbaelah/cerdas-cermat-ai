@@ -359,6 +359,8 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
         {/* Primary Scannable Answer */}
         <div
           id={isLatest ? 'main-answer-text' : undefined}
+          aria-live={isLatest ? 'polite' : undefined}
+          aria-atomic={isLatest ? true : undefined}
           className={
             isLatest
               ? 'rounded-2xl border border-[#10A37F]/25 border-l-4 border-l-[#10A37F] bg-white/[0.035] px-4 py-4 sm:px-5 sm:py-5 text-[34px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-white break-words'
@@ -541,12 +543,12 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
         )}
 
         {/* ChatGPT-style Inline Action Row */}
-        <div className="pt-0.5 flex flex-wrap items-center gap-0.5 text-[11px] text-[#8E8E8E] opacity-55 hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <div className="answer-action-row pt-0.5 flex flex-wrap items-center gap-1 text-[12px] text-[#8E8E8E] opacity-55 hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <button
             id={isLatest ? 'btn-copy-answer' : undefined}
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC] transition-colors cursor-pointer"
             title="Salin jawaban"
           >
             {copied ? (
@@ -566,7 +568,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             id={isLatest ? 'btn-speak-answer' : undefined}
             type="button"
             onClick={handleSpeak}
-            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               isSpeaking
                 ? 'bg-white text-[#171717] font-medium'
                 : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC]'
@@ -580,7 +582,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
           <button
             type="button"
             onClick={() => onToggleTag(result.id, 'favorite')}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               result.tag === 'favorite'
                 ? 'bg-amber-400/15 text-amber-300'
                 : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC]'
@@ -594,7 +596,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
           <button
             type="button"
             onClick={() => onToggleTag(result.id, 'passed')}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               result.tag === 'passed'
                 ? 'bg-[#10A37F]/15 text-[#10A37F]'
                 : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC]'
@@ -608,7 +610,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
           <button
             type="button"
             onClick={() => onToggleTag(result.id, 'review')}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               result.tag === 'review'
                 ? 'bg-rose-500/15 text-rose-300'
                 : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC]'
@@ -624,7 +626,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             type="button"
             onClick={handleReportWrong}
             disabled={reportingError}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               errorReported
                 ? 'bg-rose-500/15 text-rose-300'
                 : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-rose-300'
@@ -638,7 +640,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             id={isLatest ? 'btn-copy-chat-report' : undefined}
             type="button"
             onClick={() => void handleCopyChatReport()}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               chatReportCopied
                 ? 'text-[#10A37F]'
                 : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[#ECECEC]'
@@ -666,7 +668,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                 if (correctionSaved) setCorrectionSaved(false);
               }}
               placeholder="Jawaban yang seharusnya (opsional)..."
-              className="flex-1 rounded-lg bg-[#212121] border border-white/[0.1] focus:border-white/30 px-2.5 py-1.5 text-xs text-[#ECECEC] placeholder:text-[#8E8E8E] focus:outline-none"
+              className="flex-1 rounded-lg bg-[#212121] border border-white/[0.1] focus:border-white/30 px-2.5 py-1.5 text-xs text-[#ECECEC] placeholder:text-[#8E8E8E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10A37F]"
             />
             <div className="flex items-center gap-1.5 shrink-0">
               <button
@@ -697,7 +699,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
         {/* Quiet Zero-Pill Inline Metadata Line */}
         <div
           id={isLatest ? 'answer-response-timer' : undefined}
-          className="text-[10px] font-mono tabular-nums text-[#666666] flex flex-wrap items-center gap-x-2 gap-y-0.5"
+          className="text-[12px] font-mono tabular-nums text-[#8E8E8E] flex flex-wrap items-center gap-x-2 gap-y-0.5"
         >
           <span id={isLatest ? 'engine-badge' : undefined} title={result.modelUsed || engineLabel}>
             {engineLabel}

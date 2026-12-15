@@ -53,10 +53,10 @@ check("tinggi gunung menolak", area("Antara Argentina dan Kazakhstan, mana yang 
 check("gate round17 tetap menolak Rusia", binaryGateRejects("Antara Argentina dan Kazakhstan, negara mana yang wilayahnya lebih luas?", "Rusia"), true);
 
 // 5) Version/cache sync
-check("cache .22", ENGINE_CACHE_VERSION, "20261215.22");
-check("client cache .22", CLIENT_ENGINE_CACHE_VERSION, "20261215.22");
-check("package 1.3.8", JSON.parse(readFileSync("package.json", "utf8")).version, "1.3.8");
-check("appVersion 1.3.8", APP_VERSION_NUMBER, "1.3.8");
+check("cache .22", ENGINE_CACHE_VERSION, "20261215.23");
+check("client cache .22", CLIENT_ENGINE_CACHE_VERSION, "20261215.23");
+check("package 1.3.9", JSON.parse(readFileSync("package.json", "utf8")).version, "1.3.9");
+check("appVersion 1.3.9", APP_VERSION_NUMBER, "1.3.9");
 
 console.log(`round18: ${pass} PASS, ${fail} FAIL`);
 if (fail) process.exit(1);
