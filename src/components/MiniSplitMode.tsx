@@ -338,8 +338,8 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
 
   const outerWrapperClass =
     variant === 'floating'
-      ? 'fixed bottom-4 right-4 z-50 w-[min(410px,calc(100vw-24px))] max-h-[86vh] rounded-2xl bg-[#171717]/98 text-[#ECECEC] border border-white/[0.14] shadow-2xl shadow-black/80 flex flex-col overflow-hidden backdrop-blur-xl'
-      : 'min-h-screen bg-[#212121] text-[#ECECEC] flex flex-col';
+      ? 'fixed bottom-4 right-4 z-50 w-[min(410px,calc(100vw-24px))] max-h-[86vh] rounded-2xl bg-[var(--surface)]/98 text-[var(--text)] border border-white/[0.14] shadow-2xl shadow-black/80 flex flex-col overflow-hidden backdrop-blur-xl'
+      : 'min-h-screen bg-[var(--surface)] text-[var(--text)] flex flex-col';
 
   const contentBodyClass =
     variant === 'floating'
@@ -353,27 +353,27 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
       {/* Compact Sticky / Draggable Header Bar */}
       <header
         onPointerDown={handleHeaderPointerDown}
-        className={`sticky top-0 z-20 border-b border-white/[0.08] bg-[#171717]/95 backdrop-blur-md px-3 py-2 flex items-center justify-between gap-2 select-none ${
+        className={`sticky top-0 z-20 border-b border-white/[0.08] bg-[var(--surface)]/95 backdrop-blur-md px-3 py-2 flex items-center justify-between gap-2 select-none ${
           variant === 'floating' ? 'cursor-grab active:cursor-grabbing' : ''
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
           {variant === 'floating' && (
-            <GripHorizontal className="w-3.5 h-3.5 text-[#8E8E8E] shrink-0" />
+            <GripHorizontal className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
           )}
-          <span className="w-5 h-5 rounded-md bg-white/[0.08] border border-white/[0.12] flex items-center justify-center shrink-0">
-            <Zap className="w-3 h-3 text-[#ECECEC] fill-[#ECECEC]" />
+          <span className="w-5 h-5 rounded-lg bg-white/[0.08] border border-white/[0.12] flex items-center justify-center shrink-0">
+            <Zap className="w-3 h-3 text-[var(--text)] fill-[var(--text)]" />
           </span>
-          <span className="text-[11px] font-extrabold tracking-tight text-[#ECECEC] truncate">
+          <span className="text-xs font-extrabold tracking-tight text-[var(--text)] truncate">
             {variant === 'pip' ? 'POP-OUT DISCORD' : 'MINI POP-UP'}
           </span>
           {variant === 'pip' && (
-            <span className="text-[9px] font-mono font-bold text-[#10A37F] shrink-0">
+            <span className="text-xs font-mono font-bold text-[var(--accent)] shrink-0">
               · ON TOP
             </span>
           )}
           {deepSeekOnlyMode && (
-            <span className="text-[10px] font-mono font-semibold text-[#10A37F] shrink-0">
+            <span className="text-xs font-mono font-semibold text-[var(--accent)] shrink-0">
               · DS
             </span>
           )}
@@ -386,10 +386,10 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               id="btn-mini-popout-pip"
               type="button"
               onClick={onRequestPip}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#2A2A2A] hover:bg-[#343434] border border-white/[0.1] text-[10px] font-semibold text-[#ECECEC] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-white/[0.1] text-xs font-semibold text-[var(--text)] transition-colors cursor-pointer"
               title="Pop-out sebagai jendela Always-on-Top di atas Discord (Chrome/Edge)"
             >
-              <PictureInPicture2 className="w-3 h-3 text-[#B4B4B4]" />
+              <PictureInPicture2 className="w-3 h-3 text-[var(--muted-2)]" />
               <span className="hidden sm:inline">Pop-out</span>
             </button>
           )}
@@ -400,14 +400,14 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               id="btn-mini-switch-layout"
               type="button"
               onClick={() => onSwitchVariant(variant === 'floating' ? 'split' : 'floating')}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#2A2A2A] hover:bg-[#343434] border border-white/[0.08] text-[10px] font-medium text-[#ECECEC] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-white/[0.08] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer"
               title={
                 variant === 'floating'
                   ? 'Perluas ke Mode Belah Layar penuh'
                   : 'Ubah ke Pop-up Mengambang'
               }
             >
-              <Columns2 className="w-3 h-3 text-[#B4B4B4]" />
+              <Columns2 className="w-3 h-3 text-[var(--muted-2)]" />
               <span className="hidden sm:inline">
                 {variant === 'floating' ? 'Belah' : 'Mengambang'}
               </span>
@@ -420,10 +420,10 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               id="btn-mini-return-tab"
               type="button"
               onClick={() => onSwitchVariant('floating')}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#2A2A2A] hover:bg-[#343434] border border-white/[0.08] text-[10px] font-medium text-[#ECECEC] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-white/[0.08] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer"
               title="Kembalikan ke tab browser"
             >
-              <Minimize2 className="w-3 h-3 text-[#B4B4B4]" />
+              <Minimize2 className="w-3 h-3 text-[var(--muted-2)]" />
               <span>Ke Tab</span>
             </button>
           )}
@@ -433,10 +433,10 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
             id="btn-mini-toggle-autocopy"
             type="button"
             onClick={onToggleAutoCopy}
-            className={`px-2 py-1 rounded-lg text-[10px] font-medium border transition-colors cursor-pointer ${
+            className={`px-2 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
               autoCopy
-                ? 'bg-[#10A37F]/15 border-[#10A37F]/45 text-[#10A37F]'
-                : 'bg-[#2A2A2A] border-white/[0.08] text-[#8E8E8E]'
+                ? 'bg-[var(--accent)]/15 border-[var(--accent)]/45 text-[var(--accent)]'
+                : 'bg-[var(--surface-2)] border-white/[0.08] text-[var(--muted)]'
             }`}
             title="Auto-Copy jawaban ke clipboard setelah selesai"
           >
@@ -452,7 +452,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               id="btn-mini-collapse"
               type="button"
               onClick={() => setIsCollapsed((prev) => !prev)}
-              className="p-1.5 rounded-lg bg-[#2A2A2A] hover:bg-[#343434] border border-white/[0.08] text-[#8E8E8E] hover:text-[#ECECEC] transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
               title={isCollapsed ? 'Buka isi Pop-up' : 'Perkecil Pop-up'}
             >
               {isCollapsed ? <Maximize2 className="w-3 h-3" /> : <Minimize2 className="w-3 h-3" />}
@@ -464,7 +464,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               id="btn-mini-lock-app"
               type="button"
               onClick={onLockApp}
-              className="p-1.5 rounded-lg bg-[#2A2A2A] hover:bg-[#343434] border border-white/[0.1] text-[#8E8E8E] hover:text-[#ECECEC] transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-white/[0.1] text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
               title="Kunci aplikasi dengan PIN"
             >
               <Lock className="w-3 h-3" />
@@ -476,7 +476,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
             id="btn-exit-mini-mode"
             type="button"
             onClick={onExitMiniMode}
-            className="p-1.5 rounded-lg bg-[#2A2A2A] hover:bg-rose-500/20 border border-white/[0.1] text-[#8E8E8E] hover:text-rose-300 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-rose-500/20 border border-white/[0.1] text-[var(--muted)] hover:text-rose-300 transition-colors cursor-pointer"
             title="Tutup Mode Mini (Alt+M)"
           >
             <X className="w-3 h-3" />
@@ -486,12 +486,12 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
 
       {/* Collapsed Floating Summary Strip */}
       {variant === 'floating' && isCollapsed ? (
-        <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-[#212121]">
+        <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-[var(--surface)]">
           <div className="min-w-0 flex-1">
-            <div className="text-[10px] text-[#8E8E8E] truncate">
+            <div className="text-xs text-[var(--muted)] truncate">
               {isLoading ? 'Memproses...' : result?.question || 'Mode Mini siap'}
             </div>
-            <div className="text-sm font-extrabold text-[#ECECEC] truncate">
+            <div className="text-sm font-extrabold text-[var(--text)] truncate">
               {isLoading
                 ? streamingPreview?.answer || '...'
                 : result?.answer || 'Klik buka atau Ctrl+V'}
@@ -501,7 +501,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
             type="button"
             disabled={isLoading}
             onClick={handlePasteAndSolve}
-            className="px-2.5 py-1.5 rounded-lg bg-white text-[#171717] font-bold text-[11px] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg bg-white text-[var(--surface)] font-bold text-xs inline-flex items-center gap-1 shrink-0 cursor-pointer"
           >
             <ClipboardPaste className="w-3.5 h-3.5" />
             <span>Tempel</span>
@@ -513,7 +513,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
           {focusClipboardError && (
             <div
               id="mini-focus-clipboard-error"
-              className="rounded-xl bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-[11px] text-rose-200 flex items-start justify-between gap-2"
+              className="rounded-xl bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-xs text-rose-200 flex items-start justify-between gap-2"
             >
               <p className="leading-snug">{focusClipboardError}</p>
               {onDismissFocusClipboardError && (
@@ -533,7 +533,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
           {pipNotice && variant !== 'pip' && (
             <div
               id="mini-pip-notice"
-              className="rounded-xl bg-[#2A2A2A] border border-white/[0.12] px-3 py-2 text-[11px] text-[#ECECEC] flex items-start justify-between gap-2"
+              className="rounded-xl bg-[var(--surface-2)] border border-white/[0.12] px-3 py-2 text-xs text-[var(--text)] flex items-start justify-between gap-2"
             >
               <div className="space-y-1">
                 <p className="leading-snug">{pipNotice.message}</p>
@@ -542,7 +542,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                     href={standaloneUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-[#10A37F] hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
                   >
                     <span>Buka Tab Baru untuk Pop-out di atas Discord</span>
                     <ExternalLink className="w-3 h-3" />
@@ -552,7 +552,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               <button
                 type="button"
                 onClick={onDismissPipNotice}
-                className="p-0.5 text-[#8E8E8E] hover:text-[#ECECEC] cursor-pointer shrink-0"
+                className="p-0.5 text-[var(--muted)] hover:text-[var(--text)] cursor-pointer shrink-0"
                 title="Tutup info"
               >
                 <X className="w-3.5 h-3.5" />
@@ -563,31 +563,31 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
           {/* 1. DOMINANT HERO ANSWER ZONE */}
           <section
             id="mini-hero-answer"
-            className="rounded-xl bg-[#2A2A2A] border border-white/[0.09] p-3.5 flex flex-col justify-between gap-2.5"
+            className="rounded-xl bg-[var(--surface-2)] border border-white/[0.09] p-3.5 flex flex-col justify-between gap-2.5"
           >
             {isLoading ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-[#ECECEC] font-semibold">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#10A37F]" />
+                  <span className="inline-flex items-center gap-1.5 text-[var(--text)] font-semibold">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent)]" />
                     <span>
                       {streamingPreview?.providerDisplay ||
                         streamingPreview?.engine ||
                         (requestTiming?.duelMode ? 'Adu 2 AI Paralel...' : 'Memproses...')}
                     </span>
                   </span>
-                  <div className="flex items-center gap-2 font-mono tabular-nums text-[#B4B4B4]">
+                  <div className="flex items-center gap-2 font-mono tabular-nums text-[var(--muted-2)]">
                     <span>{liveSec}s</span>
                     <button
                       type="button"
                       onClick={onCancel}
-                      className="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px] font-sans cursor-pointer"
+                      className="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-sans cursor-pointer"
                     >
                       Batal
                     </button>
                   </div>
                 </div>
-                <div className="text-2xl font-extrabold tracking-tight text-[#ECECEC] break-words min-h-[36px]">
+                <div className="text-2xl font-extrabold tracking-tight text-[var(--text)] break-words min-h-[36px]">
                   {streamingPreview?.answer ||
                     (requestTiming?.duelMode
                       ? 'Mengadu Groq vs DeepSeek...'
@@ -596,20 +596,20 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               </div>
             ) : instantPreview && question.trim().length >= 3 ? (
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] text-[#10A37F]">
+                <div className="flex items-center justify-between text-xs text-[var(--accent)]">
                   <span className="font-semibold">
                     Pratinjau 0ms · {instantPreview.category}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopyText(instantPreview.answer, instantPreview.category, 'instant')}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#212121] border border-white/[0.08] text-[#ECECEC] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--surface)] border border-white/[0.08] text-[var(--text)] cursor-pointer"
                   >
-                    {copiedId === 'instant' ? <Check className="w-3 h-3 text-[#10A37F]" /> : <Copy className="w-3 h-3" />}
+                    {copiedId === 'instant' ? <Check className="w-3 h-3 text-[var(--accent)]" /> : <Copy className="w-3 h-3" />}
                     <span>{copiedId === 'instant' ? 'Disalin' : 'Salin'}</span>
                   </button>
                 </div>
-                <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#ECECEC] break-words">
+                <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text)] break-words">
                   {instantPreview.answer}
                 </div>
               </div>
@@ -624,13 +624,13 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                     id="btn-mini-copy-error-chat"
                     type="button"
                     onClick={() => void handleCopyDiagnosticToChat('ERROR')}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-[10px] font-semibold text-[#ECECEC] cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-semibold text-[var(--text)] cursor-pointer shrink-0"
                     title="Salin detail error lalu Paste (Ctrl+V) ke chat"
                   >
                     {copiedId === 'chat-report' ? (
                       <>
-                        <Check className="w-3 h-3 text-[#10A37F]" />
-                        <span className="text-[#10A37F]">Tersalin</span>
+                        <Check className="w-3 h-3 text-[var(--accent)]" />
+                        <span className="text-[var(--accent)]">Tersalin</span>
                       </>
                     ) : (
                       <>
@@ -640,25 +640,25 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                     )}
                   </button>
                 </div>
-                {quotaError?.detail && <p className="text-xs text-[#8E8E8E]">{quotaError.detail}</p>}
+                {quotaError?.detail && <p className="text-xs text-[var(--muted)]">{quotaError.detail}</p>}
               </div>
             ) : result ? (
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2 text-[11px] text-[#8E8E8E]">
+                <div className="flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
                   <div className="flex items-center gap-1.5 flex-wrap font-mono tabular-nums">
-                    <span className="text-[#ECECEC] font-semibold">{engineName}</span>
+                    <span className="text-[var(--text)] font-semibold">{engineName}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="text-[#B4B4B4]">{totalSec}s</span>
+                    <span className="text-[var(--muted-2)]">{totalSec}s</span>
                     {consensusLabel && (
                       <>
                         <span aria-hidden="true">·</span>
                         <span
                           className={
                             result.consensusStatus === 'AGREED'
-                              ? 'text-[#10A37F] font-semibold'
+                              ? 'text-[var(--accent)] font-semibold'
                               : result.consensusStatus === 'SPLIT'
                               ? 'text-amber-300 font-semibold'
-                              : 'text-[#ECECEC] font-semibold'
+                              : 'text-[var(--text)] font-semibold'
                           }
                         >
                           {consensusLabel}
@@ -668,7 +668,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                     {result.searchEngineUsed === 'WIKIPEDIA' && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="text-[#10A37F]">WIKI</span>
+                        <span className="text-[var(--accent)]">WIKI</span>
                       </>
                     )}
                   </div>
@@ -678,10 +678,10 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                       id="btn-mini-copy-chat-report"
                       type="button"
                       onClick={() => void handleCopyDiagnosticToChat('RESULT')}
-                      className={`inline-flex items-center gap-1 px-1.5 py-1 rounded-lg border text-[10px] font-medium cursor-pointer transition-colors ${
+                      className={`inline-flex items-center gap-1 px-1.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                         copiedId === 'chat-report'
-                          ? 'bg-[#10A37F]/15 border-[#10A37F]/40 text-[#10A37F]'
-                          : 'bg-[#212121] border-white/[0.08] text-[#8E8E8E] hover:text-[#ECECEC]'
+                          ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent)]'
+                          : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)]'
                       }`}
                       title="Salin masalah jawaban ini ke Chat"
                     >
@@ -697,25 +697,25 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                     <button
                       type="button"
                       onClick={handleSpeak}
-                      className="p-1.5 rounded-lg bg-[#212121] border border-white/[0.08] text-[#8E8E8E] hover:text-[#ECECEC] cursor-pointer"
+                      className="p-1.5 rounded-lg bg-[var(--surface)] border border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
                       title={isSpeaking ? 'Stop suara' : 'Bacakan'}
                     >
-                      {isSpeaking ? <VolumeX className="w-3 h-3 text-[#10A37F]" /> : <Volume2 className="w-3 h-3" />}
+                      {isSpeaking ? <VolumeX className="w-3 h-3 text-[var(--accent)]" /> : <Volume2 className="w-3 h-3" />}
                     </button>
                     <button
                       id="btn-mini-copy-hero"
                       type="button"
                       onClick={() => handleCopyText(result.answer, result.category, 'hero')}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#212121] hover:bg-[#343434] border border-white/[0.08] text-[11px] font-medium text-[#ECECEC] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-white/[0.08] text-xs font-medium text-[var(--text)] cursor-pointer"
                     >
                       {copiedId === 'hero' || clipboardStatus === 'COPIED' ? (
                         <>
-                          <Check className="w-3 h-3 text-[#10A37F]" />
-                          <span className="text-[#10A37F]">Disalin</span>
+                          <Check className="w-3 h-3 text-[var(--accent)]" />
+                          <span className="text-[var(--accent)]">Disalin</span>
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3 h-3 text-[#8E8E8E]" />
+                          <Copy className="w-3 h-3 text-[var(--muted)]" />
                           <span>Salin</span>
                         </>
                       )}
@@ -725,14 +725,14 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
 
                 <div
                   id="mini-main-answer"
-                  className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-[1.12] text-[#ECECEC] break-words selection:bg-white selection:text-[#171717]"
+                  className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-[1.12] text-[var(--text)] break-words selection:bg-white selection:text-[var(--surface)]"
                 >
                   {result.answer || 'Tidak Dapat Dipastikan'}
                 </div>
 
                 {result.explanation &&
                   result.explanation.trim().toLowerCase() !== result.answer.trim().toLowerCase() && (
-                    <p className="text-xs text-[#B4B4B4] leading-relaxed line-clamp-2">{result.explanation}</p>
+                    <p className="text-xs text-[var(--muted-2)] leading-relaxed line-clamp-2">{result.explanation}</p>
                   )}
 
                 {result.duelCandidates && result.duelCandidates.length >= 2 ? (
@@ -740,13 +740,13 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                     id="mini-duel-candidates"
                     className="pt-2 border-t border-white/[0.08] space-y-1.5"
                   >
-                    <div className="flex items-center justify-between text-[10px] font-semibold">
+                    <div className="flex items-center justify-between text-xs font-semibold">
                       <span
                         className={`inline-flex items-center gap-1 ${
                           result.consensusStatus === 'AGREED'
-                            ? 'text-[#10A37F]'
+                            ? 'text-[var(--accent)]'
                             : result.consensusStatus === 'TIE_BROKEN'
-                            ? 'text-[#ECECEC]'
+                            ? 'text-[var(--text)]'
                             : 'text-amber-300'
                         }`}
                       >
@@ -756,7 +756,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                           : 'Beda Pendapat · Klik Pilih & Salin'}
                       </span>
                       {result.judgeProvider && (
-                        <span className="text-[#B4B4B4]">Juri: {result.judgeProvider}</span>
+                        <span className="text-[var(--muted-2)]">Juri: {result.judgeProvider}</span>
                       )}
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -770,20 +770,20 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                             onClick={() => onSelectDuelCandidate?.(result.id, cand)}
                             className={`text-left rounded-lg p-2 border transition-colors cursor-pointer space-y-1 ${
                               isSelected
-                                ? 'bg-[#10A37F]/12 border-[#10A37F]/50'
-                                : 'bg-[#212121] border-white/[0.08] hover:border-white/25'
+                                ? 'bg-[var(--accent)]/12 border-[var(--accent)]/50'
+                                : 'bg-[var(--surface)] border-white/[0.08] hover:border-white/25'
                             }`}
                           >
-                            <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-[#8E8E8E]">
-                              <span className="font-semibold text-[#ECECEC] truncate">
+                            <div className="flex items-center justify-between text-xs font-mono tabular-nums text-[var(--muted)]">
+                              <span className="font-semibold text-[var(--text)] truncate">
                                 {cand.providerDisplay}
                               </span>
                               <span className="shrink-0">{(cand.latencyMs / 1000).toFixed(2)}s</span>
                             </div>
-                            <div className="text-xs font-bold text-[#ECECEC] truncate">
+                            <div className="text-xs font-bold text-[var(--text)] truncate">
                               {cand.answer}
                             </div>
-                            <div className="text-[10px] font-semibold text-[#10A37F]">
+                            <div className="text-xs font-semibold text-[var(--accent)]">
                               {isSelected && clipboardStatus === 'COPIED' ? 'Dipilih · Tersalin' : 'Pilih & Salin'}
                             </div>
                           </button>
@@ -793,17 +793,17 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                   </div>
                 ) : (
                   result.alternativeAnswer && (
-                    <div className="pt-1.5 border-t border-white/[0.07] text-[11px] text-[#8E8E8E] flex items-center justify-between gap-2">
+                    <div className="pt-1.5 border-t border-white/[0.07] text-xs text-[var(--muted)] flex items-center justify-between gap-2">
                       <span className="truncate">
                         Kandidat lain ({result.alternativeProvider || 'AI'}):{' '}
-                        <strong className="text-[#ECECEC]">{result.alternativeAnswer}</strong>
+                        <strong className="text-[var(--text)]">{result.alternativeAnswer}</strong>
                       </span>
                       <button
                         type="button"
                         onClick={() =>
                           void handleCopyText(result.alternativeAnswer!, result.category, 'alt')
                         }
-                        className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#212121] border border-white/[0.08] text-[10px] text-[#ECECEC] cursor-pointer whitespace-nowrap"
+                        className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--surface)] border border-white/[0.08] text-xs text-[var(--text)] cursor-pointer whitespace-nowrap"
                       >
                         {copiedId === 'alt' ? 'Disalin' : 'Salin'}
                       </button>
@@ -812,12 +812,12 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                 )}
 
                 {firstWikiSource && (
-                  <div className="pt-1 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
+                  <div className="pt-1 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs">
                     <a
                       href={firstWikiSource.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#B4B4B4] hover:text-[#ECECEC] hover:underline truncate"
+                      className="inline-flex items-center gap-1 text-[var(--muted-2)] hover:text-[var(--text)] hover:underline truncate"
                     >
                       <span>Sumber: {firstWikiSource.title}</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
@@ -827,17 +827,17 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               </div>
             ) : (
               <div className="py-1.5 space-y-1">
-                <p className="text-base font-bold text-[#ECECEC]/70 tracking-tight">Siap untuk soal Discord</p>
-                <p className="text-xs text-[#8E8E8E]">
+                <p className="text-base font-bold text-[var(--text)]/70 tracking-tight">Siap untuk soal Discord</p>
+                <p className="text-xs text-[var(--muted)]">
                   {autoFocusClipboard ? (
                     <>
-                      <strong className="text-[#ECECEC]">Auto-Baca Fokus ON:</strong> tekan <strong className="text-[#ECECEC]">Ctrl+C</strong> di Discord lalu
-                      klik jendela ini / <strong className="text-[#ECECEC]">Alt+Tab</strong>, langsung terjawab &amp; tersalin otomatis.
+                      <strong className="text-[var(--text)]">Auto-Baca Fokus ON:</strong> tekan <strong className="text-[var(--text)]">Ctrl+C</strong> di Discord lalu
+                      klik jendela ini / <strong className="text-[var(--text)]">Alt+Tab</strong>, langsung terjawab &amp; tersalin otomatis.
                     </>
                   ) : (
                     <>
-                      Salin pesan dari Discord lalu tekan <strong className="text-[#ECECEC]">Ctrl+V</strong> atau klik{' '}
-                      <strong className="text-[#ECECEC]">Tempel &amp; Jawab</strong>.
+                      Salin pesan dari Discord lalu tekan <strong className="text-[var(--text)]">Ctrl+V</strong> atau klik{' '}
+                      <strong className="text-[var(--text)]">Tempel &amp; Jawab</strong>.
                     </>
                   )}
                 </p>
@@ -846,18 +846,18 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
           </section>
 
           {/* 2. COMPACT QUESTION INPUT & 1-CLICK PASTE-SUBMIT */}
-          <section className="rounded-xl bg-[#2A2A2A] border border-white/[0.08] p-3 space-y-2">
+          <section className="rounded-xl bg-[var(--surface-2)] border border-white/[0.08] p-3 space-y-2">
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
-              <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[#212121] border border-white/[0.06]">
+              <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--surface)] border border-white/[0.06]">
                 {COMPACT_MODES.map((m) => (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => onSelectMode(m.id)}
-                    className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-colors cursor-pointer ${
+                    className={`px-2 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       mode === m.id
-                        ? 'bg-white text-[#171717]'
-                        : 'text-[#8E8E8E] hover:text-[#ECECEC]'
+                        ? 'bg-white text-[var(--surface)]'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
                     }`}
                   >
                     {m.label}
@@ -870,11 +870,11 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                   id="btn-mini-copy-format"
                   type="button"
                   onClick={onCycleDiscordCopyFormat}
-                  className="px-2 py-1 rounded-md text-[10px] font-medium border bg-[#212121] hover:bg-[#343434] border-white/[0.08] text-[#ECECEC] transition-colors cursor-pointer"
+                  className="px-2 py-1 rounded-lg text-xs font-medium border bg-[var(--surface)] hover:bg-[var(--surface-3)] border-white/[0.08] text-[var(--text)] transition-colors cursor-pointer"
                   title="Ubah format teks saat disalin ke Discord (Normal / KAPITAL / A-E)"
                 >
                   Salin:{' '}
-                  <span className="text-[#10A37F] font-semibold">
+                  <span className="text-[var(--accent)] font-semibold">
                     {discordCopyFormat === 'UPPERCASE'
                       ? 'KAPITAL'
                       : discordCopyFormat === 'LETTER_ONLY'
@@ -887,10 +887,10 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                   id="btn-mini-toggle-autofocus"
                   type="button"
                   onClick={onToggleAutoFocusClipboard}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium border transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                     autoFocusClipboard
-                      ? 'bg-[#10A37F]/15 border-[#10A37F]/45 text-[#10A37F]'
-                      : 'bg-[#212121] border-white/[0.08] text-[#8E8E8E]'
+                      ? 'bg-[var(--accent)]/15 border-[var(--accent)]/45 text-[var(--accent)]'
+                      : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)]'
                   }`}
                   title="Ctrl+C di Discord -> Alt+Tab/klik ke sini -> langsung baca clipboard, jawab & auto-copy"
                 >
@@ -902,10 +902,10 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                   id="btn-mini-toggle-autopaste"
                   type="button"
                   onClick={onToggleAutoSubmitOnPaste}
-                  className={`px-2 py-1 rounded-md text-[10px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-2 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                     autoSubmitOnPaste
-                      ? 'bg-[#10A37F]/15 border-[#10A37F]/45 text-[#10A37F]'
-                      : 'bg-[#212121] border-white/[0.08] text-[#8E8E8E]'
+                      ? 'bg-[var(--accent)]/15 border-[var(--accent)]/45 text-[var(--accent)]'
+                      : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)]'
                   }`}
                   title="Kirim otomatis tepat saat teks soal ditempel (Ctrl+V)"
                 >
@@ -918,10 +918,10 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                     type="button"
                     disabled={isLoading}
                     onClick={onToggleDuelMode}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                       duelMode
-                        ? 'bg-[#10A37F]/15 border-[#10A37F]/45 text-[#10A37F] font-semibold'
-                        : 'bg-[#212121] border-white/[0.08] text-[#8E8E8E]'
+                        ? 'bg-[var(--accent)]/15 border-[var(--accent)]/45 text-[var(--accent)] font-semibold'
+                        : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)]'
                     }`}
                     title="Adu 2 AI Paralel (Groq vs DeepSeek) sebelum jawaban disalin"
                   >
@@ -934,7 +934,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                   id="btn-mini-test-sound"
                   type="button"
                   onClick={() => soundEffects.playSuccessDing()}
-                  className="p-1 rounded-md bg-[#212121] hover:bg-[#343434] border border-white/[0.08] text-[#8E8E8E] hover:text-[#ECECEC] transition-colors cursor-pointer"
+                  className="p-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                   title="Uji bunyi notifikasi jawaban"
                 >
                   <Volume2 className="w-3 h-3" />
@@ -943,8 +943,8 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
             </div>
 
             {activePreset && (
-              <div className="px-2.5 py-1.5 rounded-lg bg-[#212121] border border-white/[0.1] text-[10px] text-[#B4B4B4] flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3 text-[#10A37F] shrink-0" />
+              <div className="px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-white/[0.1] text-xs text-[var(--muted-2)] flex items-center gap-1.5">
+                <Sparkles className="w-3 h-3 text-[var(--accent)] shrink-0" />
                 <span className="truncate">{activePreset.activePromptText}</span>
               </div>
             )}
@@ -963,13 +963,13 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                     ? activePreset.placeholder
                     : 'Tempel soal dari Discord di sini (Ctrl+V)...'
                 }
-                className="w-full rounded-xl bg-[#171717] border border-white/[0.09] focus:border-white/35 px-3 py-2 pr-8 text-sm text-[#ECECEC] placeholder:text-[#6B6B6B] focus:outline-none resize-none"
+                className="w-full rounded-xl bg-[var(--surface)] border border-white/[0.09] focus:border-white/35 px-3 py-2 pr-8 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none resize-none"
               />
               {question.trim() && (
                 <button
                   type="button"
                   onClick={() => setQuestion('')}
-                  className="absolute top-2 right-2 p-1 rounded-md text-[#8E8E8E] hover:text-[#ECECEC] hover:bg-white/[0.06] cursor-pointer"
+                  className="absolute top-2 right-2 p-1 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/[0.06] cursor-pointer"
                   title="Bersihkan teks (Esc)"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -983,7 +983,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={handlePasteAndSolve}
-                className="h-9 px-3 rounded-xl bg-white hover:bg-[#E5E5E5] disabled:opacity-60 text-[#171717] font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="h-9 px-3 rounded-xl bg-white hover:bg-[var(--text-strong)] disabled:opacity-60 text-[var(--surface)] font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <ClipboardPaste className="w-3.5 h-3.5" />
                 <span>Tempel &amp; Jawab</span>
@@ -994,9 +994,9 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                 type="button"
                 disabled={isLoading || !question.trim()}
                 onClick={() => onSubmit()}
-                className="h-9 px-3 rounded-xl bg-[#212121] hover:bg-[#343434] disabled:opacity-50 border border-white/[0.1] text-[#ECECEC] font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="h-9 px-3 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] disabled:opacity-50 border border-white/[0.1] text-[var(--text)] font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5 text-[#ECECEC]" />
+                <Send className="w-3.5 h-3.5 text-[var(--text)]" />
                 <span>Jawab</span>
               </button>
             </div>
@@ -1004,8 +1004,8 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
 
           {/* 3. COMPACT RECENT 4-ITEM RE-COPY STRIP */}
           {recentItems.length > 0 && (
-            <section className="rounded-xl bg-[#2A2A2A] border border-white/[0.07] px-3 py-2">
-              <div className="flex items-center justify-between text-[10px] text-[#8E8E8E] pb-1 border-b border-white/[0.06]">
+            <section className="rounded-xl bg-[var(--surface-2)] border border-white/[0.07] px-3 py-2">
+              <div className="flex items-center justify-between text-xs text-[var(--muted)] pb-1 border-b border-white/[0.06]">
                 <span className="font-medium">Riwayat Kilat (klik salin)</span>
                 <span className="font-mono">{recentItems.length} terbaru</span>
               </div>
@@ -1018,12 +1018,12 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                     className="w-full py-1.5 flex items-center justify-between gap-2.5 text-left hover:bg-white/[0.03] rounded px-1 transition-colors cursor-pointer"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="text-[10px] text-[#8E8E8E] truncate">{item.question}</div>
-                      <div className="text-xs font-bold text-[#ECECEC] truncate">{item.answer}</div>
+                      <div className="text-xs text-[var(--muted)] truncate">{item.question}</div>
+                      <div className="text-xs font-bold text-[var(--text)] truncate">{item.answer}</div>
                     </div>
-                    <span className="shrink-0 text-[#8E8E8E]">
+                    <span className="shrink-0 text-[var(--muted)]">
                       {copiedId === item.id ? (
-                        <Check className="w-3.5 h-3.5 text-[#10A37F]" />
+                        <Check className="w-3.5 h-3.5 text-[var(--accent)]" />
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
@@ -1033,7 +1033,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               </div>
             </section>
           )}
-          <div className="pt-1 text-center text-[10px] font-mono text-[#6B6B6B]">
+          <div className="pt-1 text-center text-xs font-mono text-[var(--muted)]">
             CERDAS CERMAT AI · {APP_VERSION}
           </div>
         </main>

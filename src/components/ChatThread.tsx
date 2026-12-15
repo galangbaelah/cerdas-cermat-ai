@@ -423,8 +423,8 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                     onClick={() => onSelectDuelCandidate(result.id, cand)}
                     className={`text-left rounded-xl p-3 border transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
                       isSelected
-                        ? 'bg-[#2F2F2F] border-[var(--accent)]/60'
-                        : 'bg-[var(--surface-2)] border-white/[0.08] hover:border-white/[0.2] hover:bg-[#2F2F2F]'
+                        ? 'bg-[var(--surface-2)] border-[var(--accent)]/60'
+                        : 'bg-[var(--surface-2)] border-white/[0.08] hover:border-white/[0.2] hover:bg-[var(--surface-2)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted)]">
@@ -478,7 +478,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                 className="pt-2 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]"
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <Scale className="w-3.5 h-3.5 text-[#B4B4B4]" />
+                  <Scale className="w-3.5 h-3.5 text-[var(--muted-2)]" />
                   <span>
                     Kandidat lain ({result.alternativeProvider || 'AI'}):{' '}
                     <strong className="text-[var(--text)]">{result.alternativeAnswer}</strong>
@@ -498,7 +498,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                       );
                       void safeCopyToClipboard(formatted);
                     }}
-                    className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-md bg-[var(--surface-2)] hover:bg-[var(--border)] border border-white/[0.08] text-xs font-medium text-[var(--text)] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--border)] border border-white/[0.08] text-xs font-medium text-[var(--text)] cursor-pointer whitespace-nowrap"
                   >
                     <Copy className="w-3 h-3" />
                     <span>Salin Alternatif</span>
@@ -523,7 +523,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             id={isLatest ? 'answer-grounding-sources' : undefined}
             className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted)]"
           >
-            <span className="font-medium text-[#B4B4B4]">
+            <span className="font-medium text-[var(--muted-2)]">
               {result.searchEngineUsed === 'WIKIPEDIA' ? 'Referensi Wikipedia:' : 'Referensi Web:'}
             </span>
             {result.webSearchResults.slice(0, 2).map((src, idx) => (
@@ -548,7 +548,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             id={isLatest ? 'btn-copy-answer' : undefined}
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[var(--text)] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
             title="Salin jawaban"
           >
             {copied ? (
@@ -570,8 +570,8 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             onClick={handleSpeak}
             className={`inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               isSpeaking
-                ? 'bg-white text-[var(--surface)] font-medium'
-                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[var(--text)]'
+                ? 'bg-[var(--text-strong)] text-[var(--bg)] font-medium'
+                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)]'
             }`}
             title={isSpeaking ? 'Hentikan suara' : 'Bacakan jawaban'}
           >
@@ -585,7 +585,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               result.tag === 'favorite'
                 ? 'bg-amber-400/15 text-amber-300'
-                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[var(--text)]'
+                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)]'
             }`}
             title="Tandai Favorit"
           >
@@ -599,7 +599,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               result.tag === 'passed'
                 ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
-                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[var(--text)]'
+                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)]'
             }`}
             title="Tandai Lolos"
           >
@@ -613,7 +613,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               result.tag === 'review'
                 ? 'bg-rose-500/15 text-rose-300'
-                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[var(--text)]'
+                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)]'
             }`}
             title="Tandai Review"
           >
@@ -629,7 +629,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               errorReported
                 ? 'bg-rose-500/15 text-rose-300'
-                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-rose-300'
+                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-rose-300'
             }`}
             title="Laporkan jawaban salah & isi jawaban benar"
           >
@@ -643,7 +643,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
               chatReportCopied
                 ? 'text-[var(--accent)]'
-                : 'hover:bg-white/[0.06] text-[#B4B4B4] hover:text-[var(--text)]'
+                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)]'
             }`}
             title="Salin detail soal & jawaban ini ke clipboard"
           >
@@ -798,11 +798,11 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
     return (
       <div
         id="answer-result-empty"
-        className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-10"
+        className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-12"
       >
-        <div className="w-full max-w-2xl mx-auto text-center space-y-6">
+        <div className="w-full max-w-2xl mx-auto text-center space-y-8">
           <div className="space-y-2">
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text-strong)]">
               {deepSeekOnlyMode ? 'DeepSeek V4 Flash Siap' : 'Mau jawab soal apa hari ini?'}
             </h1>
             <p className="text-sm text-[var(--muted)] max-w-lg mx-auto leading-relaxed">
@@ -830,10 +830,10 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                   onClick={() => onSelectMode(isActive ? 'AUTO' : preset.id)}
                   aria-pressed={isActive}
                   title={preset.description}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full border text-xs font-medium transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-white text-[var(--surface)] border-white font-semibold'
-                      : 'bg-[var(--surface-2)] hover:bg-[#323232] border-white/[0.08] text-[var(--text)]'
+                      ? 'bg-[var(--text-strong)] text-[var(--bg)] border-[var(--text-strong)] font-semibold'
+                      : 'bg-transparent hover:bg-white/[0.04] border-white/[0.1] text-[var(--text-2)] hover:text-[var(--text)]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -844,14 +844,14 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
           </div>
 
           {/* Clickable Sample Prompts */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left pt-1">
             {samples.slice(0, 4).map((sample, idx) => (
               <button
                 key={idx}
                 id={`sample-question-${idx}`}
                 type="button"
                 onClick={() => onUseSampleQuestion(sample)}
-                className="p-3.5 rounded-2xl bg-[var(--surface-2)]/75 hover:bg-[#2F2F2F] border border-white/[0.07] hover:border-white/[0.15] text-xs sm:text-[13px] text-[#D4D4D4] hover:text-[var(--text)] transition-colors cursor-pointer leading-snug line-clamp-2"
+                className="p-4 rounded-2xl bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-white/[0.06] hover:border-white/[0.12] text-xs sm:text-[13px] text-[var(--text-2)] hover:text-[var(--text)] transition-colors cursor-pointer leading-relaxed line-clamp-2"
               >
                 {sample}
               </button>
@@ -863,7 +863,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
   }
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-3.5 sm:px-6 pt-5 pb-6 space-y-6">
+    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-6 pb-8 space-y-8">
       {/* Rendered Conversation Turns */}
       {messages.map((item, index) => {
         const isLatest = !isLoading && !hasErrorState && index === messages.length - 1;
@@ -871,7 +871,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
           <div key={item.id} className="space-y-5">
             {/* User Question Bubble (Right-aligned ChatGPT Style) */}
             <div className="flex justify-end">
-              <div className="max-w-[88%] sm:max-w-[75%] rounded-2xl rounded-br-md bg-white/[0.05] border border-white/[0.05] px-3.5 py-2.5 text-[13px] sm:text-sm text-[#CFCFCF] leading-relaxed space-y-2.5">
+              <div className="max-w-[88%] sm:max-w-[75%] rounded-2xl rounded-br-md bg-white/[0.05] border border-white/[0.05] px-3.5 py-2.5 text-[13px] sm:text-sm text-[var(--text-2)] leading-relaxed space-y-2.5">
                 {item.imagePreview && (
                   <img
                     src={item.imagePreview}
@@ -902,7 +902,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
         <div id="answer-result-loading" className="space-y-5">
           {requestTiming?.question && (
             <div className="flex justify-end">
-              <div className="max-w-[88%] sm:max-w-[75%] rounded-2xl rounded-br-md bg-white/[0.05] border border-white/[0.05] px-3.5 py-2.5 text-[13px] sm:text-sm text-[#CFCFCF] leading-relaxed">
+              <div className="max-w-[88%] sm:max-w-[75%] rounded-2xl rounded-br-md bg-white/[0.05] border border-white/[0.05] px-3.5 py-2.5 text-[13px] sm:text-sm text-[var(--text-2)] leading-relaxed">
                 <p className="whitespace-pre-wrap break-words">{requestTiming.question}</p>
               </div>
             </div>
@@ -921,11 +921,11 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                 >
                   {streamingPreview.answer}
                   {!streamingPreview.complete && (
-                    <span className="inline-block w-1.5 h-7 ml-1.5 align-middle bg-[var(--accent)] animate-pulse rounded-sm" />
+                    <span className="inline-block w-1.5 h-7 ml-1.5 align-middle bg-[var(--accent)] animate-pulse rounded-lg" />
                   )}
                 </div>
               ) : (
-                <div className="text-base sm:text-lg font-semibold text-[#B4B4B4]">
+                <div className="text-base sm:text-lg font-semibold text-[var(--muted-2)]">
                   {deepSeekOnlyMode
                     ? 'Menunggu DeepSeek V4 Flash...'
                     : requestTiming?.duelMode
@@ -971,7 +971,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
         <div id="answer-result-quota-error" className="space-y-4">
           {requestTiming?.question && (
             <div className="flex justify-end">
-              <div className="max-w-[85%] rounded-2xl bg-[#2F2F2F] border border-white/[0.06] px-4 py-3 text-sm text-[var(--text)]">
+              <div className="max-w-[85%] rounded-2xl bg-[var(--surface-2)] border border-white/[0.06] px-4 py-3 text-sm text-[var(--text)]">
                 {requestTiming.question}
               </div>
             </div>
@@ -984,7 +984,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
 
             <div className="flex-1 min-w-0 rounded-2xl bg-[var(--surface-2)] border border-amber-500/30 p-4 space-y-2.5">
               <div className="text-base font-bold text-[var(--text)]">{quotaError.message}</div>
-              <p className="text-xs text-[#B4B4B4] leading-relaxed">{quotaError.detail}</p>
+              <p className="text-xs text-[var(--muted-2)] leading-relaxed">{quotaError.detail}</p>
               <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted)]">
                 <span>
                   HTTP 429 · {formatPerformanceSeconds(requestTiming?.totalLatencyMs ?? liveElapsedMs)}
@@ -1014,7 +1014,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
           <div id="answer-result-request-status" className="space-y-4">
             {requestTiming.question && (
               <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl bg-[#2F2F2F] border border-white/[0.06] px-4 py-3 text-sm text-[var(--text)]">
+                <div className="max-w-[85%] rounded-2xl bg-[var(--surface-2)] border border-white/[0.06] px-4 py-3 text-sm text-[var(--text)]">
                   {requestTiming.question}
                 </div>
               </div>
@@ -1048,7 +1048,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                     : 'Permintaan Gagal Diproses'}
                 </div>
                 {requestTiming.errorMessage && (
-                  <p className="text-xs text-[#B4B4B4] leading-relaxed">{requestTiming.errorMessage}</p>
+                  <p className="text-xs text-[var(--muted-2)] leading-relaxed">{requestTiming.errorMessage}</p>
                 )}
                 <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted)]">
                   <span>

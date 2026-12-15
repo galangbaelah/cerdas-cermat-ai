@@ -320,12 +320,12 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
       {activePreset && onSelectMode && (
         <div
           id="active-mode-prompt-banner"
-          className="rounded-2xl bg-[#2A2A2A] border border-white/[0.08] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+          className="rounded-2xl bg-[var(--surface-2)] border border-white/[0.08] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-3.5 h-3.5 text-[#10A37F] shrink-0" />
-            <span className="font-semibold text-[#ECECEC]">{activePreset.label}</span>
-            <span className="text-[#8E8E8E] truncate hidden sm:inline">
+            <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+            <span className="font-semibold text-[var(--text)]">{activePreset.label}</span>
+            <span className="text-[var(--muted)] truncate hidden sm:inline">
               · {activePreset.activePromptText}
             </span>
           </div>
@@ -334,7 +334,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
             type="button"
             disabled={isLoading}
             onClick={() => onSelectMode('AUTO')}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#212121] hover:bg-[#343434] border border-white/[0.08] text-[11px] text-[#B4B4B4] hover:text-[#ECECEC] cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-white/[0.08] text-xs text-[var(--muted-2)] hover:text-[var(--text)] cursor-pointer shrink-0"
           >
             <X className="w-3 h-3" />
             <span>Kembali ke AUTO</span>
@@ -346,14 +346,14 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
       {instantPreview && !isLoading && (
         <div
           id="live-instant-preview"
-          className="px-3.5 py-2 rounded-2xl bg-[#2A2A2A] border border-[#10A37F]/35 flex items-center justify-between gap-3"
+          className="px-3.5 py-2 rounded-2xl bg-[var(--surface-2)] border border-[var(--accent)]/35 flex items-center justify-between gap-3"
         >
           <div className="min-w-0 flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[#10A37F] shrink-0">
+            <span className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-[var(--accent)] shrink-0">
               <Zap className="w-3 h-3 fill-current" />
               {instantPreview.cached ? 'CACHE 0ms' : 'INSTAN 0ms'}
             </span>
-            <span className="text-sm font-bold text-[#ECECEC] truncate" title={instantPreview.answer}>
+            <span className="text-sm font-bold text-[var(--text)] truncate" title={instantPreview.answer}>
               {instantPreview.answer}
             </span>
           </div>
@@ -372,13 +372,13 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 setTimeout(() => setPreviewCopied(false), 1500);
               }
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#212121] hover:bg-[#343434] border border-white/[0.1] text-xs font-medium text-[#ECECEC] transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-white/[0.1] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer shrink-0"
             title="Salin jawaban instan tanpa menunggu"
           >
             {previewCopied ? (
               <>
-                <Check className="w-3 h-3 text-[#10A37F]" />
-                <span className="text-[#10A37F]">Disalin</span>
+                <Check className="w-3 h-3 text-[var(--accent)]" />
+                <span className="text-[var(--accent)]">Disalin</span>
               </>
             ) : (
               <>
@@ -392,20 +392,20 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
 
       {/* Floating Rounded ChatGPT Composer Box */}
       <div
-        className={`rounded-[26px] px-4 pt-3 pb-2.5 transition-colors border shadow-[0_8px_32px_rgba(0,0,0,0.35)] ${
+        className={`rounded-[26px] px-4 pt-3 pb-2.5 transition-colors border shadow-[0_8px_28px_rgba(0,0,0,0.28)] ${
           isDragging
-            ? 'bg-[#323232] border-[#10A37F]/60'
-            : 'bg-[#2F2F2F] border-white/[0.08] focus-within:border-white/[0.2]'
+            ? 'bg-[var(--surface-2)] border-[var(--accent)]/60'
+            : 'bg-[var(--surface)] border-white/[0.08] focus-within:border-[var(--accent)]/50'
         }`}
       >
         {/* Attached Image Preview inside Composer */}
         {selectedImage && (
           <div
             id="image-preview-card"
-            className="mb-2.5 p-2 rounded-xl bg-[#212121] border border-white/[0.08] flex items-center justify-between gap-3"
+            className="mb-2.5 p-2 rounded-xl bg-[var(--surface)] border border-white/[0.08] flex items-center justify-between gap-3"
           >
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-10 h-10 rounded-lg overflow-hidden bg-[#171717] border border-white/[0.08] shrink-0">
+              <div className="w-10 h-10 rounded-lg overflow-hidden bg-[var(--surface)] border border-white/[0.08] shrink-0">
                 <img
                   id="preview-image"
                   src={selectedImage}
@@ -414,10 +414,10 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 />
               </div>
               <div className="min-w-0">
-                <div className="text-xs text-[#ECECEC] font-medium truncate">
+                <div className="text-xs text-[var(--text)] font-medium truncate">
                   {selectedImageFile?.name || 'Gambar terunggah'}
                 </div>
-                <span className="text-[11px] text-[#8E8E8E] block">Siap dianalisis Vision AI</span>
+                <span className="text-xs text-[var(--muted)] block">Siap dianalisis Vision AI</span>
               </div>
             </div>
 
@@ -427,7 +427,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               disabled={isLoading}
               onClick={onRemoveImage}
               title="Hapus gambar"
-              className="p-1.5 rounded-lg hover:bg-white/[0.06] text-[#8E8E8E] hover:text-rose-300 transition-colors cursor-pointer shrink-0"
+              className="p-1.5 rounded-lg hover:bg-white/[0.06] text-[var(--muted)] hover:text-rose-300 transition-colors cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -452,7 +452,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
             }
             rows={1}
             disabled={isLoading}
-            className="w-full bg-transparent border-none text-sm sm:text-[15px] font-normal focus:ring-0 focus:outline-none placeholder:text-[#8E8E8E] text-[#ECECEC] resize-none leading-relaxed max-h-[180px] overflow-y-auto py-1"
+            className="w-full bg-transparent border-none text-sm sm:text-[15px] font-normal focus:ring-0 focus:outline-none placeholder:text-[var(--muted)] text-[var(--text)] resize-none leading-relaxed max-h-[180px] overflow-y-auto py-1"
           />
 
           {(question.trim() || selectedImage) && !isLoading && (
@@ -464,7 +464,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 if (selectedImage) onRemoveImage();
                 textareaRef.current?.focus();
               }}
-              className="p-1 rounded-lg text-[#8E8E8E] hover:text-[#ECECEC] hover:bg-white/[0.06] cursor-pointer shrink-0 mt-0.5"
+              className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/[0.06] cursor-pointer shrink-0 mt-0.5"
               title="Bersihkan teks"
             >
               <X className="w-4 h-4" />
@@ -481,7 +481,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               type="button"
               disabled={isLoading}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full hover:bg-white/[0.08] text-xs font-medium text-[#B4B4B4] hover:text-[#ECECEC] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full hover:bg-white/[0.08] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
               title="Upload gambar soal"
             >
               <ImageIcon className="w-4 h-4" />
@@ -494,7 +494,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={onScreenCapture}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full hover:bg-white/[0.08] text-xs font-medium text-[#B4B4B4] hover:text-[#ECECEC] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full hover:bg-white/[0.08] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 title="Tangkap layar soal 1-klik lalu langsung jawab dengan Vision"
               >
                 <Monitor className="w-4 h-4" />
@@ -507,7 +507,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               type="button"
               disabled={isLoading}
               onClick={handlePasteAndBlitz}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full hover:bg-white/[0.08] text-xs font-medium text-[#B4B4B4] hover:text-[#ECECEC] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full hover:bg-white/[0.08] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
               title="Tempel teks dari clipboard dan langsung jawab kilat"
             >
               <ClipboardPaste className="w-4 h-4" />
@@ -523,8 +523,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 isListening
                   ? 'bg-rose-500/20 text-rose-300 animate-pulse'
                   : !voiceSupported
-                  ? 'text-[#636363] cursor-not-allowed'
-                  : 'hover:bg-white/[0.08] text-[#B4B4B4] hover:text-[#ECECEC]'
+                  ? 'text-[var(--muted)] cursor-not-allowed'
+                  : 'hover:bg-white/[0.08] text-[var(--muted-2)] hover:text-[var(--text)]'
               }`}
               title={
                 !voiceSupported
@@ -546,8 +546,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 onClick={() => setSettingsOpen((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                   settingsOpen
-                    ? 'bg-white/[0.12] text-[#ECECEC]'
-                    : 'hover:bg-white/[0.08] text-[#B4B4B4] hover:text-[#ECECEC]'
+                    ? 'bg-white/[0.12] text-[var(--text)]'
+                    : 'hover:bg-white/[0.08] text-[var(--muted-2)] hover:text-[var(--text)]'
                 }`}
                 title="Pengaturan cepat otomatisasi & format salin Discord"
               >
@@ -556,8 +556,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               </button>
 
               {settingsOpen && (
-                <div className="absolute left-0 bottom-full mb-2 w-72 rounded-2xl bg-[#2A2A2A] border border-white/[0.12] shadow-[0_20px_50px_rgba(0,0,0,0.75)] p-3.5 z-50 space-y-3 text-xs">
-                  <div className="font-semibold text-[#ECECEC] pb-1.5 border-b border-white/[0.08]">
+                <div className="absolute left-0 bottom-full mb-2 w-72 rounded-2xl bg-[var(--surface-2)] border border-white/[0.12] shadow-[0_16px_40px_rgba(0,0,0,0.45)] p-3.5 z-50 space-y-3 text-xs">
+                  <div className="font-semibold text-[var(--text)] pb-1.5 border-b border-white/[0.08]">
                     Otomatisasi &amp; Format Discord
                   </div>
 
@@ -569,11 +569,11 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         onClick={onToggleAutoCopy}
                         className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                       >
-                        <span className="inline-flex items-center gap-2 text-[#ECECEC]">
-                          <ClipboardCheck className="w-3.5 h-3.5 text-[#8E8E8E]" />
+                        <span className="inline-flex items-center gap-2 text-[var(--text)]">
+                          <ClipboardCheck className="w-3.5 h-3.5 text-[var(--muted)]" />
                           <span>Auto-Copy Jawaban</span>
                         </span>
-                        <span className={`font-mono text-[11px] font-semibold ${autoCopy ? 'text-[#10A37F]' : 'text-[#8E8E8E]'}`}>
+                        <span className={`font-mono text-xs font-semibold ${autoCopy ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
                           {autoCopy ? 'ON' : 'OFF'}
                         </span>
                       </button>
@@ -585,11 +585,11 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         onClick={onToggleAutoSubmitOnPaste}
                         className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                       >
-                        <span className="inline-flex items-center gap-2 text-[#ECECEC]">
-                          <Zap className="w-3.5 h-3.5 text-[#8E8E8E]" />
+                        <span className="inline-flex items-center gap-2 text-[var(--text)]">
+                          <Zap className="w-3.5 h-3.5 text-[var(--muted)]" />
                           <span>Auto-Paste (Ctrl+V Kirim)</span>
                         </span>
-                        <span className={`font-mono text-[11px] font-semibold ${autoSubmitOnPaste ? 'text-[#10A37F]' : 'text-[#8E8E8E]'}`}>
+                        <span className={`font-mono text-xs font-semibold ${autoSubmitOnPaste ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
                           {autoSubmitOnPaste ? 'ON' : 'OFF'}
                         </span>
                       </button>
@@ -601,11 +601,11 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         onClick={onToggleAutoFocusClipboard}
                         className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                       >
-                        <span className="inline-flex items-center gap-2 text-[#ECECEC]">
-                          <ScanSearch className="w-3.5 h-3.5 text-[#8E8E8E]" />
+                        <span className="inline-flex items-center gap-2 text-[var(--text)]">
+                          <ScanSearch className="w-3.5 h-3.5 text-[var(--muted)]" />
                           <span>Auto-Baca Fokus</span>
                         </span>
-                        <span className={`font-mono text-[11px] font-semibold ${autoFocusClipboard ? 'text-[#10A37F]' : 'text-[#8E8E8E]'}`}>
+                        <span className={`font-mono text-xs font-semibold ${autoFocusClipboard ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
                           {autoFocusClipboard ? 'ON' : 'OFF'}
                         </span>
                       </button>
@@ -618,11 +618,11 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         onClick={onToggleDuelMode}
                         className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                       >
-                        <span className="inline-flex items-center gap-2 text-[#ECECEC]">
-                          <Scale className="w-3.5 h-3.5 text-[#8E8E8E]" />
+                        <span className="inline-flex items-center gap-2 text-[var(--text)]">
+                          <Scale className="w-3.5 h-3.5 text-[var(--muted)]" />
                           <span>Adu 2 AI Paralel</span>
                         </span>
-                        <span className={`font-mono text-[11px] font-semibold ${duelMode ? 'text-[#10A37F]' : 'text-[#8E8E8E]'}`}>
+                        <span className={`font-mono text-xs font-semibold ${duelMode ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
                           {duelMode ? 'ON' : 'OFF'}
                         </span>
                       </button>
@@ -634,11 +634,11 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         onClick={onToggleAutoVerifyDeepSeek}
                         className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                       >
-                        <span className="inline-flex items-center gap-2 text-[#ECECEC]">
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#8E8E8E]" />
+                        <span className="inline-flex items-center gap-2 text-[var(--text)]">
+                          <ShieldCheck className="w-3.5 h-3.5 text-[var(--muted)]" />
                           <span>Verify DeepSeek Latar</span>
                         </span>
-                        <span className={`font-mono text-[11px] font-semibold ${autoVerifyDeepSeek ? 'text-[#10A37F]' : 'text-[#8E8E8E]'}`}>
+                        <span className={`font-mono text-xs font-semibold ${autoVerifyDeepSeek ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
                           {autoVerifyDeepSeek ? 'ON' : 'OFF'}
                         </span>
                       </button>
@@ -651,11 +651,11 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         onClick={onToggleAutoSpeak}
                         className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                       >
-                        <span className="inline-flex items-center gap-2 text-[#ECECEC]">
-                          <Volume2 className="w-3.5 h-3.5 text-[#8E8E8E]" />
+                        <span className="inline-flex items-center gap-2 text-[var(--text)]">
+                          <Volume2 className="w-3.5 h-3.5 text-[var(--muted)]" />
                           <span>Bacakan Otomatis</span>
                         </span>
-                        <span className={`font-mono text-[11px] font-semibold ${autoSpeak ? 'text-amber-300' : 'text-[#8E8E8E]'}`}>
+                        <span className={`font-mono text-xs font-semibold ${autoSpeak ? 'text-amber-300' : 'text-[var(--muted)]'}`}>
                           {autoSpeak ? 'ON' : 'OFF'}
                         </span>
                       </button>
@@ -664,8 +664,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
 
                   {onSelectDiscordCopyFormat && (
                     <div className="pt-2 border-t border-white/[0.08] space-y-1.5">
-                      <div className="text-[11px] text-[#8E8E8E]">Format Salin ke Discord</div>
-                      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[#212121]">
+                      <div className="text-xs text-[var(--muted)]">Format Salin ke Discord</div>
+                      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--surface)]">
                         {(
                           [
                             { id: 'NORMAL', label: 'Normal' },
@@ -677,10 +677,10 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                             key={fmt.id}
                             type="button"
                             onClick={() => onSelectDiscordCopyFormat(fmt.id)}
-                            className={`py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                            className={`py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                               discordCopyFormat === fmt.id
-                                ? 'bg-white text-[#171717] font-semibold'
-                                : 'text-[#B4B4B4] hover:text-[#ECECEC]'
+                                ? 'bg-white text-[var(--surface)] font-semibold'
+                                : 'text-[var(--muted-2)] hover:text-[var(--text)]'
                             }`}
                           >
                             {fmt.label}
@@ -695,7 +695,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                       id="btn-test-sound-input"
                       type="button"
                       onClick={() => soundEffects.playSuccessDing()}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#212121] hover:bg-[#343434] border border-white/[0.08] text-[11px] font-medium text-[#ECECEC] transition-colors cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-white/[0.08] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer"
                     >
                       <Bell className="w-3 h-3" />
                       <span>Tes Bunyi Notifikasi</span>
@@ -713,7 +713,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 id="btn-cancel-input"
                 type="button"
                 onClick={onCancel}
-                className="w-8 h-8 rounded-full bg-white hover:bg-neutral-200 text-[#171717] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full bg-white hover:bg-neutral-200 text-[var(--surface)] flex items-center justify-center transition-colors cursor-pointer"
                 title="Batalkan permintaan (Esc)"
                 aria-label="Batalkan permintaan"
               >
@@ -727,8 +727,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 disabled={!canSubmit}
                 className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors select-none cursor-pointer ${
                   !canSubmit
-                    ? 'bg-[#424242] text-[#8E8E8E] cursor-not-allowed'
-                    : 'bg-white hover:bg-neutral-200 text-[#171717]'
+                    ? 'bg-[var(--surface-3)] text-[var(--muted)] cursor-not-allowed'
+                    : 'bg-white hover:bg-neutral-200 text-[var(--surface)]'
                 }`}
                 title={duelMode && !deepSeekOnlyMode && !selectedImage ? 'Adu 2 AI (Enter)' : 'Jawab Kilat (Enter)'}
                 aria-label="Kirim pertanyaan"
@@ -741,15 +741,15 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
       </div>
 
       {/* Ultra-Clean 1-Line Quick Toggle Strip Below Composer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#8E8E8E]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--muted)]">
         <div className="flex flex-wrap items-center gap-2">
           {onToggleAutoSubmitOnPaste && (
             <button
               id="btn-auto-paste-toggle"
               type="button"
               onClick={onToggleAutoSubmitOnPaste}
-              className={`hover:text-[#ECECEC] transition-colors cursor-pointer ${
-                autoSubmitOnPaste ? 'text-[#10A37F] font-medium' : ''
+              className={`hover:text-[var(--text)] transition-colors cursor-pointer ${
+                autoSubmitOnPaste ? 'text-[var(--accent)] font-medium' : ''
               }`}
             >
               Auto-Paste: {autoSubmitOnPaste ? 'ON' : 'OFF'}
@@ -763,8 +763,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 id="btn-auto-focus-clipboard-toggle"
                 type="button"
                 onClick={onToggleAutoFocusClipboard}
-                className={`hover:text-[#ECECEC] transition-colors cursor-pointer ${
-                  autoFocusClipboard ? 'text-[#10A37F] font-medium' : ''
+                className={`hover:text-[var(--text)] transition-colors cursor-pointer ${
+                  autoFocusClipboard ? 'text-[var(--accent)] font-medium' : ''
                 }`}
               >
                 Auto-Baca: {autoFocusClipboard ? 'ON' : 'OFF'}
@@ -780,8 +780,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={onToggleDuelMode}
-                className={`hover:text-[#ECECEC] transition-colors cursor-pointer ${
-                  duelMode ? 'text-[#ECECEC] font-semibold' : ''
+                className={`hover:text-[var(--text)] transition-colors cursor-pointer ${
+                  duelMode ? 'text-[var(--text)] font-semibold' : ''
                 }`}
               >
                 Adu 2 AI: {duelMode ? 'ON' : 'OFF'}
@@ -796,8 +796,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 id="btn-auto-verify-toggle"
                 type="button"
                 onClick={onToggleAutoVerifyDeepSeek}
-                className={`hover:text-[#ECECEC] transition-colors cursor-pointer ${
-                  autoVerifyDeepSeek ? 'text-[#10A37F] font-medium' : ''
+                className={`hover:text-[var(--text)] transition-colors cursor-pointer ${
+                  autoVerifyDeepSeek ? 'text-[var(--accent)] font-medium' : ''
                 }`}
               >
                 Verify: {autoVerifyDeepSeek ? 'ON' : 'OFF'}
@@ -815,11 +815,11 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 const order: DiscordCopyFormat[] = ['NORMAL', 'UPPERCASE', 'LETTER_ONLY'];
                 onSelectDiscordCopyFormat(order[(order.indexOf(discordCopyFormat) + 1) % order.length]);
               }}
-              className="hover:text-[#ECECEC] transition-colors cursor-pointer"
+              className="hover:text-[var(--text)] transition-colors cursor-pointer"
               title="Klik untuk ganti format Auto-Copy ke Discord"
             >
               Salin:{' '}
-              <span className="text-[#ECECEC]">
+              <span className="text-[var(--text)]">
                 {discordCopyFormat === 'UPPERCASE'
                   ? 'KAPITAL'
                   : discordCopyFormat === 'LETTER_ONLY'

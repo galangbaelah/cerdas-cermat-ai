@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.1';
+export const APP_VERSION_NUMBER = '1.4.2';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.2',
+    date: '15 Desember 2026',
+    title: 'UI Refit Menyeluruh: Elegan Zinc-950',
+    highlights: [
+      'Seluruh area (PIN, header, sidebar, layar kosong, kartu jawaban, composer, chip, dropdown, status, riwayat, panel saldo, Mode Mini, Bank Soal, Kalkulator, panel error) disatukan ke token warna zinc-950/amber/emerald; hex lama di komponen repo dibersihkan.',
+      'Whitespace lebih lega, hierarki tipografi lebih halus, border zinc tipis konsisten, bayangan dilembutkan dan glow emerald layar PIN dibuang; lantai teks 12px di semua area.',
+      'Layout, identitas, komponen, perilaku input/sidebar/mode, dan logika mesin tidak berubah (UI Refit, bukan redesign).',
+    ],
+  },
   {
     version: 'v1.4.1',
     date: '15 Desember 2026',
