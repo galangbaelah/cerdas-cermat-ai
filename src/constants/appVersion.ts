@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.3.6';
+export const APP_VERSION_NUMBER = '1.3.7';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.3.7',
+    date: '15 Desember 2026',
+    title: 'Health Versi, Cache Header, Bank Luas Negara',
+    highlights: [
+      '/api/health kini memuat version + cacheVersion non-sensitif dengan Cache-Control no-store, jadi pipeline bisa memverifikasi build live tanpa menebak dari bundle.',
+      'Header cache production: aset ber-hash immutable satu tahun, index.html no-store agar publish baru langsung terbaca.',
+      'Bank luas negara umum + solver perbandingan luas biner lokal (Argentina vs Kazakhstan kini dijawab lokal dengan benar, gate kandidat tetap berlaku).',
+    ],
+  },
   {
     version: 'v1.3.6',
     date: '15 Desember 2026',
