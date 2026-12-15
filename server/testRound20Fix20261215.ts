@@ -20,10 +20,10 @@ function lum(hex: string) {
 const contrast = (a: string, b: string) => (Math.max(lum(a),lum(b))+0.05)/(Math.min(lum(a),lum(b))+0.05);
 
 console.log('Versi & cache sinkron:');
-check('cache server .23', ENGINE_CACHE_VERSION, '20261215.24');
-check('cache client .23', CLIENT_ENGINE_CACHE_VERSION, '20261215.24');
-check('package 1.4.0', JSON.parse(read('package.json')).version, '1.4.0');
-check('appVersion 1.4.0', APP_VERSION_NUMBER, '1.4.0');
+check('cache server .23', ENGINE_CACHE_VERSION, '20261215.25');
+check('cache client .23', CLIENT_ENGINE_CACHE_VERSION, '20261215.25');
+check('package 1.4.1', JSON.parse(read('package.json')).version, '1.4.1');
+check('appVersion 1.4.1', APP_VERSION_NUMBER, '1.4.1');
 
 const thread = read('src/components/ChatThread.tsx');
 const header = read('src/components/DashboardHeader.tsx');
@@ -33,7 +33,7 @@ const index = read('index.html');
 console.log('P0-1 metadata terbaca:');
 check('metadata 12px #8E8E8E', thread.includes('text-[12px] font-mono tabular-nums text-[var(--muted)]'), true);
 check('metadata lama 10px #666 hilang', thread.includes('text-[10px] font-mono'), false);
-check('kontras #8E8E8E di #0C100F >= 4.5', contrast('#8E8E8E','#0C100F') >= 4.5, true);
+check('kontras #8E8E8E di #09090B >= 4.5', contrast('#8E8E8E','#09090B') >= 4.5, true);
 
 console.log('P0-2 aria-live + fokus terlihat:');
 check('aria-live polite jawaban terbaru', thread.includes("aria-live={isLatest ? 'polite' : undefined}"), true);

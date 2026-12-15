@@ -169,7 +169,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
           </div>
 
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--accent)] uppercase">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-[var(--accent)] uppercase">
               <Zap className="w-3.5 h-3.5 fill-[var(--accent)]" />
               <span>CERDAS CERMAT AI</span>
             </div>
@@ -316,7 +316,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               >
                 {error}
                 {cooldownSec > 0 && (
-                  <span className="block mt-1 font-mono text-[11px] text-rose-300">
+                  <span className="block mt-1 font-mono text-xs text-rose-300">
                     Coba lagi dalam {cooldownSec} detik
                   </span>
                 )}
@@ -342,9 +342,9 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               )}
             </button>
 
-            <div className="pt-2 border-t border-white/[0.06] text-[11px] text-[#929CAA] text-center leading-relaxed space-y-1">
+            <div className="pt-2 border-t border-white/[0.06] text-xs text-[#929CAA] text-center leading-relaxed space-y-1">
               <p>Diverifikasi langsung di server. Seluruh endpoint AI terkunci tanpa sesi PIN aktif.</p>
-              <p className="font-mono text-[10px] text-[#929CAA]/70">
+              <p className="font-mono text-xs text-[#929CAA]/70">
                 CERDAS CERMAT AI · {APP_VERSION}
               </p>
             </div>

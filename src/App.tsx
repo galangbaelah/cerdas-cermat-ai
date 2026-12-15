@@ -2060,7 +2060,7 @@ export default function App() {
               type="button"
               disabled={isLoading}
               onClick={handleToggleDeepSeekOnly}
-              className="px-2.5 py-1 rounded-lg bg-[#2A2A2A] hover:bg-[#343434] text-[var(--text)] border border-white/[0.1] font-medium text-[11px] transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--border)] text-[var(--text)] border border-white/[0.1] font-medium text-xs transition-colors cursor-pointer shrink-0"
             >
               Nonaktifkan
             </button>

@@ -144,7 +144,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
             {modeOpen && (
               <div className="absolute left-0 top-full mt-1.5 w-64 py-1.5 bg-[#2F2F2F] border border-white/[0.1] rounded-2xl shadow-[0_16px_44px_rgba(0,0,0,0.65)] z-50">
-                <div className="px-3 py-1.5 text-[11px] font-medium text-[var(--muted)]">
+                <div className="px-3 py-1.5 text-xs font-medium text-[var(--muted)]">
                   Mode Penjawab
                 </div>
                 {MODE_OPTIONS.map((m) => {
@@ -167,7 +167,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="truncate">{m.label}</div>
-                        <div className="text-[10px] text-[var(--muted)] font-normal truncate">{m.hint}</div>
+                        <div className="text-xs text-[var(--muted)] font-normal truncate">{m.hint}</div>
                       </div>
                       {isActive && <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />}
                     </button>
@@ -178,7 +178,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           </div>
 
           {deepSeekOnlyMode && (
-            <span className="hidden md:inline-block text-[11px] font-mono text-[var(--accent)] whitespace-nowrap shrink-0 pl-1">
+            <span className="hidden md:inline-block text-xs font-mono text-[var(--accent)] whitespace-nowrap shrink-0 pl-1">
               · DeepSeek Only
             </span>
           )}
@@ -205,7 +205,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 miniMode
                   ? 'bg-[var(--accent)]/15 border-[var(--accent)]/45 text-[var(--accent)]'
-                  : 'bg-[#2A2A2A] border-white/[0.08] text-[var(--text)] hover:bg-[#343434]'
+                  : 'bg-[var(--surface-2)] border-white/[0.08] text-[var(--text)] hover:bg-[var(--border)]'
               }`}
               title="Buka Pop-up Mode Mini / Always-on-Top Discord (Alt+M)"
             >

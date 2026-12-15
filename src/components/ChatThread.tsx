@@ -330,7 +330,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
         {isFastTypingChallenge && (
           <div
             id={isLatest ? 'chat-challenge-alert' : undefined}
-            className="px-3.5 py-2 rounded-xl bg-[#2A2A2A] border border-white/[0.1] flex items-center gap-2 text-xs text-[var(--text)]"
+            className="px-3.5 py-2 rounded-xl bg-[var(--surface-2)] border border-white/[0.1] flex items-center gap-2 text-xs text-[var(--text)]"
           >
             <Zap className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             <span>Tantangan ketik cepat terdeteksi — siap disalin.</span>
@@ -424,10 +424,10 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                     className={`text-left rounded-xl p-3 border transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
                       isSelected
                         ? 'bg-[#2F2F2F] border-[var(--accent)]/60'
-                        : 'bg-[#2A2A2A] border-white/[0.08] hover:border-white/[0.2] hover:bg-[#2F2F2F]'
+                        : 'bg-[var(--surface-2)] border-white/[0.08] hover:border-white/[0.2] hover:bg-[#2F2F2F]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[var(--muted)]">
+                    <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted)]">
                       <span className="font-semibold text-[var(--text)] truncate">
                         {cand.providerDisplay}
                         {cand.isJudgeWinner && (
@@ -441,7 +441,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                       {cand.answer}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06] text-[11px]">
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06] text-xs">
                       <span className="text-[var(--muted)] truncate">
                         {cand.agreed ? 'Kompak sama' : `Kandidat ${cand.id}`}
                       </span>
@@ -498,7 +498,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                       );
                       void safeCopyToClipboard(formatted);
                     }}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#2A2A2A] hover:bg-[#343434] border border-white/[0.08] text-[11px] font-medium text-[var(--text)] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-md bg-[var(--surface-2)] hover:bg-[var(--border)] border border-white/[0.08] text-xs font-medium text-[var(--text)] cursor-pointer whitespace-nowrap"
                   >
                     <Copy className="w-3 h-3" />
                     <span>Salin Alternatif</span>
@@ -657,7 +657,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
           <form
             id={isLatest ? 'wrong-answer-correction-box' : undefined}
             onSubmit={handleSaveCorrectionAndCopy}
-            className="rounded-xl bg-[#2A2A2A] border border-white/[0.1] p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs"
+            className="rounded-xl bg-[var(--surface-2)] border border-white/[0.1] p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs"
           >
             <input
               id={isLatest ? 'input-expected-answer' : undefined}
@@ -668,14 +668,14 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                 if (correctionSaved) setCorrectionSaved(false);
               }}
               placeholder="Jawaban yang seharusnya (opsional)..."
-              className="flex-1 rounded-lg bg-[#212121] border border-white/[0.1] focus:border-white/30 px-2.5 py-1.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              className="flex-1 rounded-lg bg-[var(--surface)] border border-white/[0.1] focus:border-white/30 px-2.5 py-1.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             />
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 id={isLatest ? 'btn-save-correction-copy' : undefined}
                 type="submit"
                 disabled={savingCorrection}
-                className="px-3 py-1.5 rounded-lg bg-white hover:bg-neutral-200 text-[var(--surface)] font-semibold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] px-3 py-2 rounded-lg bg-white hover:bg-neutral-200 text-[var(--surface)] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
               >
                 {savingCorrection
                   ? 'Menyimpan...'
@@ -688,7 +688,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
               <button
                 type="button"
                 onClick={() => setShowCorrectionBox(false)}
-                className="px-2 py-1.5 rounded-lg hover:bg-white/[0.06] text-[11px] text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+                className="min-h-[44px] px-3 py-2 rounded-lg hover:bg-white/[0.06] text-xs text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
               >
                 Tutup
               </button>
@@ -833,7 +833,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                   className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-white text-[var(--surface)] border-white font-semibold'
-                      : 'bg-[#2A2A2A] hover:bg-[#323232] border-white/[0.08] text-[var(--text)]'
+                      : 'bg-[var(--surface-2)] hover:bg-[#323232] border-white/[0.08] text-[var(--text)]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -851,7 +851,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                 id={`sample-question-${idx}`}
                 type="button"
                 onClick={() => onUseSampleQuestion(sample)}
-                className="p-3.5 rounded-2xl bg-[#2A2A2A]/75 hover:bg-[#2F2F2F] border border-white/[0.07] hover:border-white/[0.15] text-xs sm:text-[13px] text-[#D4D4D4] hover:text-[var(--text)] transition-colors cursor-pointer leading-snug line-clamp-2"
+                className="p-3.5 rounded-2xl bg-[var(--surface-2)]/75 hover:bg-[#2F2F2F] border border-white/[0.07] hover:border-white/[0.15] text-xs sm:text-[13px] text-[#D4D4D4] hover:text-[var(--text)] transition-colors cursor-pointer leading-snug line-clamp-2"
               >
                 {sample}
               </button>
@@ -956,7 +956,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                   id="btn-cancel-request"
                   type="button"
                   onClick={onCancelRequest}
-                  className="ml-1 px-2.5 py-0.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 font-sans text-[11px] font-medium text-rose-300 transition-colors cursor-pointer"
+                  className="ml-1 inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 font-sans text-xs font-medium text-rose-300 transition-colors cursor-pointer"
                 >
                   Batalkan
                 </button>
@@ -982,7 +982,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
               <AlertTriangle className="w-4 h-4 text-amber-400" />
             </div>
 
-            <div className="flex-1 min-w-0 rounded-2xl bg-[#2A2A2A] border border-amber-500/30 p-4 space-y-2.5">
+            <div className="flex-1 min-w-0 rounded-2xl bg-[var(--surface-2)] border border-amber-500/30 p-4 space-y-2.5">
               <div className="text-base font-bold text-[var(--text)]">{quotaError.message}</div>
               <p className="text-xs text-[#B4B4B4] leading-relaxed">{quotaError.detail}</p>
               <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted)]">
@@ -993,7 +993,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                   id="btn-copy-error-to-chat"
                   type="button"
                   onClick={() => void handleCopyErrorReport('QUOTA')}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#212121] hover:bg-[#343434] border border-white/[0.1] font-sans text-[11px] font-medium text-[var(--text)] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] hover:bg-[var(--border)] border border-white/[0.1] font-sans text-xs font-medium text-[var(--text)] cursor-pointer"
                 >
                   {errorCopied ? <Check className="w-3 h-3 text-[var(--accent)]" /> : <Copy className="w-3 h-3" />}
                   <span>{errorCopied ? 'Tersalin ke Chat' : 'Salin Error ke Chat'}</span>
@@ -1024,7 +1024,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border ${
                   requestTiming.status === 'CANCELLED'
-                    ? 'bg-[#2A2A2A] border-white/[0.1] text-[var(--muted)]'
+                    ? 'bg-[var(--surface-2)] border-white/[0.1] text-[var(--muted)]'
                     : 'bg-rose-500/15 border-rose-500/35 text-rose-400'
                 }`}
               >
@@ -1036,7 +1036,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
               </div>
 
               <div
-                className={`flex-1 min-w-0 rounded-2xl bg-[#2A2A2A] border p-4 space-y-2 ${
+                className={`flex-1 min-w-0 rounded-2xl bg-[var(--surface-2)] border p-4 space-y-2 ${
                   requestTiming.status === 'CANCELLED' ? 'border-white/[0.08]' : 'border-rose-500/30'
                 }`}
               >
@@ -1064,7 +1064,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                           requestTiming.status === 'TIMEOUT' ? 'TIMEOUT' : 'API_ERROR'
                         )
                       }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#212121] hover:bg-[#343434] border border-white/[0.1] font-sans text-[11px] font-medium text-[var(--text)] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] hover:bg-[var(--border)] border border-white/[0.1] font-sans text-xs font-medium text-[var(--text)] cursor-pointer"
                     >
                       {errorCopied ? <Check className="w-3 h-3 text-[var(--accent)]" /> : <Copy className="w-3 h-3" />}
                       <span>{errorCopied ? 'Tersalin ke Chat' : 'Salin Error ke Chat'}</span>
