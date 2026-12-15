@@ -1992,7 +1992,7 @@ export default function App() {
   }
 
   return (
-    <div className="h-[100dvh] bg-[#0C100F] text-[#F2F2F2] flex font-sans antialiased selection:bg-[#10A37F]/40 selection:text-white overflow-hidden">
+    <div className="h-[100dvh] bg-[var(--bg)] text-[var(--text)] flex font-sans antialiased selection:bg-[var(--accent)]/40 selection:text-white overflow-hidden">
       {/* ChatGPT-style Left History & Navigation Sidebar */}
       <ChatSidebar
         isOpen={isSidebarOpen}
@@ -2047,20 +2047,20 @@ export default function App() {
         {deepSeekOnlyMode && (
           <div
             id="deepseek-only-mode-banner"
-            className="bg-[#171717] border-b border-white/[0.08] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
+            className="bg-[var(--surface)] border-b border-white/[0.08] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
           >
-            <div className="flex flex-wrap items-center gap-2 text-[#ECECEC]">
-              <span className="font-semibold text-[#10A37F]">DeepSeek Only Live Test Mode</span>
+            <div className="flex flex-wrap items-center gap-2 text-[var(--text)]">
+              <span className="font-semibold text-[var(--accent)]">DeepSeek Only Live Test Mode</span>
               <span aria-hidden="true" className="text-white/20">·</span>
-              <span className="text-[#8E8E8E]">
-                Provider: <strong className="text-[#ECECEC]">DEEPSEEK V4 FLASH</strong> (tanpa LOCAL, GROQ, GEMINI, atau cache)
+              <span className="text-[var(--muted)]">
+                Provider: <strong className="text-[var(--text)]">DEEPSEEK V4 FLASH</strong> (tanpa LOCAL, GROQ, GEMINI, atau cache)
               </span>
             </div>
             <button
               type="button"
               disabled={isLoading}
               onClick={handleToggleDeepSeekOnly}
-              className="px-2.5 py-1 rounded-lg bg-[#2A2A2A] hover:bg-[#343434] text-[#ECECEC] border border-white/[0.1] font-medium text-[11px] transition-colors cursor-pointer shrink-0"
+              className="px-2.5 py-1 rounded-lg bg-[#2A2A2A] hover:bg-[#343434] text-[var(--text)] border border-white/[0.1] font-medium text-[11px] transition-colors cursor-pointer shrink-0"
             >
               Nonaktifkan
             </button>
@@ -2105,7 +2105,7 @@ export default function App() {
             </main>
 
             {/* Bottom Floating ChatGPT Composer */}
-            <section id="section-question-input" aria-label="Input Pertanyaan" className="shrink-0 bg-[#0C100F]">
+            <section id="section-question-input" aria-label="Input Pertanyaan" className="shrink-0 bg-[var(--bg)] pb-[env(safe-area-inset-bottom)]">
               <QuestionInput
                 question={question}
                 setQuestion={(val) => {

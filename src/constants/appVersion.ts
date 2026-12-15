@@ -5,13 +5,23 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.3.9';
+export const APP_VERSION_NUMBER = '1.4.0';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.3.9',
+    version: 'v1.4.0',
+    date: '15 Desember 2026',
+    title: 'UI Tahap B (P1): Token Warna, Reduced Motion, Streaming Stabil',
+    highlights: [
+      'Warna UI kini token semantik CSS variables (--bg, --surface, --text, --muted, --accent, --warn, --danger) dengan nilai identik; abu yang drift disatukan dan sisa bayangan cyan layar PIN dibuang.',
+      'Hormati prefers-reduced-motion, ukuran jawaban streaming disamakan dengan final agar tidak melompat, dan composer menghormati safe-area ponsel ber-notch.',
+      'Dropdown mode dan chip preset kini punya aria-expanded/aria-pressed; bobot font mono yang tak dipakai dipangkas. Logika mesin tidak berubah.',
+    ],
+  },
+  {
+    version: 'v1.4.0',
     date: '15 Desember 2026',
     title: 'Aksesibilitas P0: Metadata Terbaca, Fokus Terlihat, Target Sentuh',
     highlights: [
