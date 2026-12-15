@@ -79,7 +79,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const avgSeconds = stats.averageLatencyMs > 0 ? (stats.averageLatencyMs / 1000).toFixed(2) : '0.00';
 
   return (
-    <header className="w-full h-12 border-b border-white/[0.05] bg-[#0C100F]/90 backdrop-blur-md sticky top-0 z-30 shrink-0">
+    <header className="w-full h-12 border-b border-white/[0.05] bg-[var(--bg)]/90 backdrop-blur-md sticky top-0 z-30 shrink-0">
       <div className="h-full px-3 sm:px-5 flex items-center justify-between gap-2">
         {/* Left: Sidebar Toggle + New Chat + ChatGPT-style Mode/Model Dropdown */}
         <div className="flex items-center gap-1.5 min-w-0">
@@ -88,7 +88,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               id="btn-open-sidebar"
               type="button"
               onClick={onToggleSidebar}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B4B4B4] hover:text-[#ECECEC] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B4B4B4] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
               title="Buka bilah samping"
               aria-label="Buka bilah samping"
             >
@@ -100,7 +100,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleSidebar}
-            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B4B4B4] hover:text-[#ECECEC] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 lg:hidden ${
+            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B4B4B4] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 lg:hidden ${
               !isSidebarOpen ? 'hidden' : ''
             }`}
             title="Buka menu & riwayat"
@@ -114,7 +114,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               id="btn-new-chat-header"
               type="button"
               onClick={onNewChat}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B4B4B4] hover:text-[#ECECEC] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B4B4B4] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
               title="Obrolan Baru"
               aria-label="Obrolan Baru"
             >
@@ -129,20 +129,22 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               type="button"
               disabled={disabled}
               onClick={() => setModeOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-full border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-sm font-semibold text-[#ECECEC] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+              aria-haspopup="menu"
+              aria-expanded={modeOpen}
+              className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-full border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-sm font-semibold text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
               title="Pilih mode cerdas cermat"
             >
-              <Zap className="w-4 h-4 text-[#10A37F] shrink-0 hidden sm:block" />
+              <Zap className="w-4 h-4 text-[var(--accent)] shrink-0 hidden sm:block" />
               <span className="truncate">Cerdas Cermat AI</span>
-              <span className="text-xs font-normal text-[#8E8E8E]">
+              <span className="text-xs font-normal text-[var(--muted)]">
                 · {activeTab === 'rumus' ? 'Rumus' : activeTab === 'bank' ? 'Bank Soal' : activeMeta.shortLabel}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#8E8E8E] shrink-0" />
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             </button>
 
             {modeOpen && (
               <div className="absolute left-0 top-full mt-1.5 w-64 py-1.5 bg-[#2F2F2F] border border-white/[0.1] rounded-2xl shadow-[0_16px_44px_rgba(0,0,0,0.65)] z-50">
-                <div className="px-3 py-1.5 text-[11px] font-medium text-[#8E8E8E]">
+                <div className="px-3 py-1.5 text-[11px] font-medium text-[var(--muted)]">
                   Mode Penjawab
                 </div>
                 {MODE_OPTIONS.map((m) => {
@@ -159,15 +161,15 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                       }}
                       className={`w-full text-left px-3 min-h-[44px] text-xs transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                         isActive
-                          ? 'bg-white/[0.08] text-[#ECECEC] font-semibold'
+                          ? 'bg-white/[0.08] text-[var(--text)] font-semibold'
                           : 'text-[#D4D4D4] hover:bg-white/[0.05]'
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="truncate">{m.label}</div>
-                        <div className="text-[10px] text-[#8E8E8E] font-normal truncate">{m.hint}</div>
+                        <div className="text-[10px] text-[var(--muted)] font-normal truncate">{m.hint}</div>
                       </div>
-                      {isActive && <Check className="w-3.5 h-3.5 text-[#10A37F] shrink-0" />}
+                      {isActive && <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />}
                     </button>
                   );
                 })}
@@ -176,7 +178,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           </div>
 
           {deepSeekOnlyMode && (
-            <span className="hidden md:inline-block text-[11px] font-mono text-[#10A37F] whitespace-nowrap shrink-0 pl-1">
+            <span className="hidden md:inline-block text-[11px] font-mono text-[var(--accent)] whitespace-nowrap shrink-0 pl-1">
               · DeepSeek Only
             </span>
           )}
@@ -186,7 +188,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         <div className="flex items-center gap-1.5 shrink-0">
           <span
             id="header-avg-latency"
-            className="hidden md:inline-block text-xs font-mono tabular-nums text-[#8E8E8E] pr-2 whitespace-nowrap shrink-0"
+            className="hidden md:inline-block text-xs font-mono tabular-nums text-[var(--muted)] pr-2 whitespace-nowrap shrink-0"
             title={`Rata-rata respons produksi (${stats.totalAnswered} soal)`}
           >
             Avg {avgSeconds}s
@@ -199,10 +201,11 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               id="btn-toggle-mini-mode"
               type="button"
               onClick={onToggleMiniMode}
+              aria-pressed={!!miniMode}
               className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 miniMode
-                  ? 'bg-[#10A37F]/15 border-[#10A37F]/45 text-[#10A37F]'
-                  : 'bg-[#2A2A2A] border-white/[0.08] text-[#ECECEC] hover:bg-[#343434]'
+                  ? 'bg-[var(--accent)]/15 border-[var(--accent)]/45 text-[var(--accent)]'
+                  : 'bg-[#2A2A2A] border-white/[0.08] text-[var(--text)] hover:bg-[#343434]'
               }`}
               title="Buka Pop-up Mode Mini / Always-on-Top Discord (Alt+M)"
             >
@@ -215,7 +218,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             <button
               type="button"
               onClick={onLockApp}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#B4B4B4] hover:text-[#ECECEC] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 lg:hidden"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#B4B4B4] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 lg:hidden"
               title="Kunci aplikasi dengan PIN"
               aria-label="Kunci aplikasi"
             >

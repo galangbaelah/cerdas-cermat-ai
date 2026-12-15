@@ -20,10 +20,10 @@ function lum(hex: string) {
 const contrast = (a: string, b: string) => (Math.max(lum(a),lum(b))+0.05)/(Math.min(lum(a),lum(b))+0.05);
 
 console.log('Versi & cache sinkron:');
-check('cache server .23', ENGINE_CACHE_VERSION, '20261215.23');
-check('cache client .23', CLIENT_ENGINE_CACHE_VERSION, '20261215.23');
-check('package 1.3.9', JSON.parse(read('package.json')).version, '1.3.9');
-check('appVersion 1.3.9', APP_VERSION_NUMBER, '1.3.9');
+check('cache server .23', ENGINE_CACHE_VERSION, '20261215.24');
+check('cache client .23', CLIENT_ENGINE_CACHE_VERSION, '20261215.24');
+check('package 1.4.0', JSON.parse(read('package.json')).version, '1.4.0');
+check('appVersion 1.4.0', APP_VERSION_NUMBER, '1.4.0');
 
 const thread = read('src/components/ChatThread.tsx');
 const header = read('src/components/DashboardHeader.tsx');
@@ -31,17 +31,17 @@ const pin = read('src/components/PinLockScreen.tsx');
 const index = read('index.html');
 
 console.log('P0-1 metadata terbaca:');
-check('metadata 12px #8E8E8E', thread.includes('text-[12px] font-mono tabular-nums text-[#8E8E8E]'), true);
+check('metadata 12px #8E8E8E', thread.includes('text-[12px] font-mono tabular-nums text-[var(--muted)]'), true);
 check('metadata lama 10px #666 hilang', thread.includes('text-[10px] font-mono'), false);
 check('kontras #8E8E8E di #0C100F >= 4.5', contrast('#8E8E8E','#0C100F') >= 4.5, true);
 
 console.log('P0-2 aria-live + fokus terlihat:');
 check('aria-live polite jawaban terbaru', thread.includes("aria-live={isLatest ? 'polite' : undefined}"), true);
 check('aria-atomic jawaban terbaru', thread.includes('aria-atomic'), true);
-check('focus-visible global emerald', index.includes(':focus-visible') && index.includes('#10A37F'), true);
+check('focus-visible global emerald', index.includes(':focus-visible') && index.includes('--accent: #10A37F'), true);
 check('tak ada focus:outline-none tanpa ring (thread+pin)',
   !thread.includes('focus:outline-none') && !pin.includes('focus:outline-none'), true);
-check('ring fokus input koreksi+PIN', thread.includes('focus-visible:ring-[#10A37F]') && pin.includes('focus-visible:ring-[#10A37F]'), true);
+check('ring fokus input koreksi+PIN', thread.includes('focus-visible:ring-[var(--accent)]') && pin.includes('focus-visible:ring-[var(--accent)]'), true);
 
 console.log('P0-3 target sentuh + opacity sentuh:');
 check('aksi jawaban min 44px', (thread.match(/min-h-\[44px\] min-w-\[44px\]/g) || []).length >= 7, true);
@@ -52,7 +52,7 @@ check('baris aksi ber-class answer-action-row', thread.includes('answer-action-r
 console.log('ID benchmark & fungsi tetap:');
 check('id jawaban/engine tetap', thread.includes("'main-answer-text'") && thread.includes("'engine-badge'"), true);
 check('tombol aksi tetap', ['btn-copy-answer','btn-speak-answer','btn-report-wrong-answer','btn-copy-chat-report'].every(id => thread.includes(id)), true);
-check('kartu jawaban besar tetap', thread.includes('border-l-4 border-l-[#10A37F]') && thread.includes('sm:text-5xl'), true);
+check('kartu jawaban besar tetap', thread.includes('border-l-4 border-l-[var(--accent)]') && thread.includes('sm:text-5xl'), true);
 
 console.log(`\nRound20: ${pass} PASS, ${fail} FAIL`);
 if (fail > 0) process.exit(1);
