@@ -84,12 +84,12 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
           isRunning
             ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
             : isOpen
-            ? 'bg-[#2F2F2F] text-[#ECECEC] border-white/[0.15]'
-            : 'bg-transparent hover:bg-[#2F2F2F] text-[#B4B4B4] hover:text-[#ECECEC] border-transparent'
+            ? 'bg-[var(--surface-2)] text-[var(--text-strong)] border-white/[0.16]'
+            : 'bg-transparent hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)] border-transparent'
         }`}
         title="Timer Rebutan Cerdas Cermat"
       >
-        <Timer className={`w-3.5 h-3.5 ${isRunning ? 'text-rose-400' : 'text-[#B4B4B4]'}`} />
+        <Timer className={`w-3.5 h-3.5 ${isRunning ? 'text-rose-400' : 'text-[var(--muted-2)]'}`} />
         <span className="hidden sm:inline">Timer</span>
         {isRunning && (
           <span className="ml-0.5 px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-mono font-bold tabular-nums leading-none">
@@ -103,54 +103,54 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
         id="btn-header-buzzer"
         type="button"
         onClick={triggerInstantBuzzer}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-transparent hover:bg-[#2F2F2F] text-[#B4B4B4] hover:text-[#ECECEC] border border-transparent transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-transparent hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--gold)] border border-transparent transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
         title="Bunyikan Buzzer Rebutan Langsung"
       >
-        <Bell className="w-3.5 h-3.5 text-[#B4B4B4]" />
+        <Bell className="w-3.5 h-3.5" />
         {!compact && <span>Buzzer</span>}
       </button>
 
       {/* Timer Rebutan Popover */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] p-4 bg-[#2A2A2A] border border-white/[0.12] rounded-2xl shadow-[0_20px_48px_rgba(0,0,0,0.65)] z-50">
+        <div className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] p-4 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl shadow-[0_20px_48px_rgba(0,0,0,0.65)] z-50">
           <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-white/[0.08]">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#ECECEC] flex items-center gap-1.5">
-              <Timer className="w-3.5 h-3.5 text-[#10A37F]" />
+            <span className="text-[11px] font-semibold tracking-wide text-[var(--text-strong)] flex items-center gap-1.5">
+              <Timer className="w-3.5 h-3.5 text-[var(--gold)]" />
               Timer Rebutan
             </span>
             <button
               type="button"
               onClick={() => setSoundEnabled((prev) => !prev)}
-              className="inline-flex items-center gap-1 text-[11px] text-[#B4B4B4] hover:text-[#ECECEC] px-2 py-1 rounded-lg bg-[#212121] border border-white/[0.08] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-[11px] text-[var(--muted-2)] hover:text-[var(--text)] px-2 py-1 rounded-lg bg-[var(--surface)] border border-white/[0.08] transition-colors cursor-pointer"
               title={soundEnabled ? 'Matikan suara buzzer' : 'Aktifkan suara buzzer'}
             >
               {soundEnabled ? (
                 <>
-                  <Volume2 className="w-3 h-3 text-[#10A37F]" />
+                  <Volume2 className="w-3 h-3 text-[var(--accent)]" />
                   <span>Suara ON</span>
                 </>
               ) : (
                 <>
-                  <VolumeX className="w-3 h-3 text-[#8E8E8E]" />
+                  <VolumeX className="w-3 h-3 text-[var(--muted)]" />
                   <span>Mute</span>
                 </>
               )}
             </button>
           </div>
 
-          <div className="text-center py-3 mb-3 bg-[#212121] rounded-xl border border-white/[0.06]">
+          <div className="text-center py-3 mb-3 bg-[var(--surface)] rounded-xl border border-white/[0.06]">
             <div
               className={`text-4xl font-bold font-mono tabular-nums tracking-tight ${
                 timeLeft === 0
                   ? 'text-rose-400'
                   : timeLeft <= 2
                   ? 'text-amber-400'
-                  : 'text-[#ECECEC]'
+                  : 'text-[var(--text-strong)]'
               }`}
             >
-              {timeLeft} <span className="text-sm font-sans font-medium text-[#8E8E8E]">detik</span>
+              {timeLeft} <span className="text-sm font-sans font-medium text-[var(--muted)]">detik</span>
             </div>
-            <div className="text-[11px] text-[#8E8E8E] mt-1">
+            <div className="text-[11px] text-[var(--muted)] mt-1">
               {isRunning ? 'Waktu menjawab berjalan' : timeLeft === 0 ? 'Waktu habis' : 'Siap dimulai'}
             </div>
           </div>
@@ -163,8 +163,8 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
                 onClick={() => startTimer(sec)}
                 className={`py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer border tabular-nums ${
                   selectedDuration === sec && isRunning
-                    ? 'bg-white text-[#171717] border-white'
-                    : 'bg-[#212121] text-[#ECECEC] border-white/[0.08] hover:border-white/[0.25]'
+                    ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                    : 'bg-[var(--surface)] text-[var(--text)] border-white/[0.08] hover:border-white/[0.25]'
                 }`}
               >
                 {sec}s
@@ -178,8 +178,8 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
               onClick={() => (isRunning ? setIsRunning(false) : startTimer(selectedDuration))}
               className={`flex-1 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 isRunning
-                  ? 'bg-amber-400 hover:bg-amber-300 text-[#171717]'
-                  : 'bg-white hover:bg-neutral-200 text-[#171717]'
+                  ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                  : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white'
               }`}
             >
               {isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
@@ -188,7 +188,7 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
             <button
               type="button"
               onClick={resetTimer}
-              className="p-2 rounded-xl bg-[#212121] hover:bg-[#343434] border border-white/[0.08] text-[#B4B4B4] hover:text-[#ECECEC] transition-colors cursor-pointer"
+              className="p-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-white/[0.08] text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
               title="Reset Timer"
             >
               <RotateCcw className="w-3.5 h-3.5" />

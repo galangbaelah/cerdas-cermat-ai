@@ -140,20 +140,20 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
     balance?.connectionStatus === 'RATE_LIMIT' || balance?.connectionStatus === 'TIMEOUT';
 
   const statusDotColor = isConnected
-    ? 'bg-[#10A37F]'
+    ? 'bg-[var(--accent)]'
     : isWarning
-    ? 'bg-amber-400'
+    ? 'bg-[var(--gold)]'
     : isAuthOrForbidden
     ? 'bg-rose-400'
-    : 'bg-[#8E8E8E]';
+    : 'bg-[var(--muted)]';
 
   const statusLabelColor = isConnected
-    ? 'text-[#10A37F]'
+    ? 'text-[var(--accent)]'
     : isWarning
     ? 'text-amber-300'
     : isAuthOrForbidden
     ? 'text-rose-300'
-    : 'text-[#8E8E8E]';
+    : 'text-[var(--muted)]';
 
   const hasRemaining = Boolean(balance?.available && balance.tokensRemaining !== null);
   const remainingValue = hasRemaining ? formatTokenNumber(balance!.tokensRemaining!) : null;
@@ -171,12 +171,12 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
       <section
         id="token-balance-monitor"
         aria-label="Token Balance Monitor Akun BangunWeb Router"
-        className="rounded-xl bg-[#212121] border border-white/[0.08] px-3 py-2.5 space-y-2"
+        className="rounded-xl bg-[var(--surface-2)] border border-[var(--border)] px-3 py-2.5 space-y-2"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0 text-[11px]">
-            <Layers className="w-3.5 h-3.5 text-[#B4B4B4] shrink-0" />
-            <span className="font-medium text-[#ECECEC] truncate">Saldo Token</span>
+            <Layers className="w-3.5 h-3.5 text-[var(--muted-2)] shrink-0" />
+            <span className="font-medium text-[var(--text)] truncate">Saldo Token</span>
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDotColor}`} />
           </div>
 
@@ -186,7 +186,7 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               type="button"
               disabled={isRefreshing}
               onClick={fetchBalance}
-              className="p-1 rounded-md text-[#8E8E8E] hover:text-[#ECECEC] hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
+              className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer disabled:opacity-50"
               title="Perbarui saldo token"
             >
               <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -195,7 +195,7 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               id="btn-toggle-balance-details"
               type="button"
               onClick={toggleCollapsed}
-              className="p-1 rounded-md text-[#8E8E8E] hover:text-[#ECECEC] hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer"
               title={isCollapsed ? 'Lihat detail token' : 'Ringkas'}
             >
               {isCollapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
@@ -205,11 +205,11 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
 
         <div className="flex items-baseline justify-between gap-2 text-xs">
           {hasRemaining ? (
-            <span id="balance-tokens-remaining" className="font-mono font-semibold text-[#ECECEC] tabular-nums truncate">
-              {remainingValue} <span className="text-[11px] font-sans font-normal text-[#8E8E8E]">tersisa</span>
+            <span id="balance-tokens-remaining" className="font-mono font-semibold text-[var(--text-strong)] tabular-nums truncate">
+              {remainingValue} <span className="text-[11px] font-sans font-normal text-[var(--muted)]">tersisa</span>
             </span>
           ) : (
-            <span id="balance-tokens-remaining" className="text-[11px] text-[#8E8E8E] truncate">
+            <span id="balance-tokens-remaining" className="text-[11px] text-[var(--muted)] truncate">
               {isRefreshing && !balance ? 'Memeriksa...' : 'Tidak tersedia'}
             </span>
           )}
@@ -219,14 +219,14 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
         </div>
 
         {!isCollapsed && (
-          <div className="pt-2 border-t border-white/[0.07] space-y-1 text-[11px] text-[#8E8E8E] tabular-nums">
+          <div className="pt-2 border-t border-[var(--border)] space-y-1 text-[11px] text-[var(--muted)] tabular-nums">
             <div id="balance-tokens-used" className="flex items-center justify-between gap-2">
               <span>Terpakai</span>
-              <span className="text-[#ECECEC] font-mono">{usedValue ?? '—'}</span>
+              <span className="text-[var(--text)] font-mono">{usedValue ?? '—'}</span>
             </div>
             <div id="balance-initial-credit" className="flex items-center justify-between gap-2">
               <span>7 hari</span>
-              <span className="text-[#ECECEC] font-mono">
+              <span className="text-[var(--text)] font-mono">
                 {limitValue !== null
                   ? limitValue
                   : balance?.available && balance.last7DaysBilledTokens !== null
@@ -236,7 +236,7 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
             </div>
             <div id="balance-last-updated" className="flex items-center justify-between gap-2">
               <span>Update</span>
-              <span className="text-[#B4B4B4] truncate">{formatLastUpdated(balance?.fetchedAt)}</span>
+              <span className="text-[var(--muted-2)] truncate">{formatLastUpdated(balance?.fetchedAt)}</span>
             </div>
             {clientError && (
               <div id="balance-error-notice" className="pt-1 text-[10px] text-rose-300 leading-snug">
@@ -253,24 +253,24 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
     <section
       id="token-balance-monitor"
       aria-label="Token Balance Monitor Akun BangunWeb Router"
-      className="rounded-2xl bg-[#2A2A2A] border border-white/[0.08] px-5 sm:px-6 py-3.5 space-y-3"
+      className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] px-5 sm:px-6 py-3.5 space-y-3"
     >
       {isCollapsed ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#ECECEC]">
-              <Layers className="w-3.5 h-3.5 text-[#B4B4B4] shrink-0" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-strong)]">
+              <Layers className="w-3.5 h-3.5 text-[var(--muted-2)] shrink-0" />
               <span>Token Balance</span>
             </span>
-            <span aria-hidden="true" className="text-white/20">·</span>
+            <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
             <span id="balance-connection-status" className={`inline-flex items-center gap-1.5 font-medium ${statusLabelColor}`}>
               <span className={`w-1.5 h-1.5 rounded-full ${statusDotColor}`} />
               <span>{isRefreshing && !balance ? 'Memeriksa...' : balance?.statusLabel || 'Belum diperiksa'}</span>
             </span>
             {hasRemaining && (
               <>
-                <span aria-hidden="true" className="text-white/20">·</span>
-                <span id="balance-tokens-remaining" className="font-mono font-bold text-[#ECECEC] tabular-nums">
+                <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
+                <span id="balance-tokens-remaining" className="font-mono font-bold text-[var(--text-strong)] tabular-nums">
                   {remainingValue} tersisa
                 </span>
               </>
@@ -283,7 +283,7 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               type="button"
               disabled={isRefreshing}
               onClick={fetchBalance}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#212121] hover:bg-[#343434] border border-white/[0.08] text-xs font-medium text-[#ECECEC] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
@@ -292,7 +292,7 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               id="btn-toggle-balance-details"
               type="button"
               onClick={toggleCollapsed}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-transparent hover:bg-[#343434] border border-white/[0.08] text-xs font-medium text-[#B4B4B4] hover:text-[#ECECEC] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-transparent hover:bg-[var(--surface-2)] border border-[var(--border)] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
             >
               <span>Detail</span>
               <ChevronDown className="w-3.5 h-3.5" />
@@ -304,8 +304,8 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-6 py-1">
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <Layers className="w-4 h-4 text-[#B4B4B4] shrink-0" />
-                <h2 className="text-sm font-semibold text-[#ECECEC]">Token Balance</h2>
+                <Layers className="w-4 h-4 text-[var(--muted-2)] shrink-0" />
+                <h2 className="text-sm font-semibold text-[var(--text-strong)]">Token Balance</h2>
                 <span
                   id="balance-connection-status"
                   className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusLabelColor}`}
@@ -321,21 +321,21 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
 
               <div className="flex items-baseline gap-2 flex-wrap">
                 {isRefreshing && !balance ? (
-                  <div className="h-8 w-36 rounded-lg bg-[#343434] animate-pulse" />
+                  <div className="h-8 w-36 rounded-lg bg-[var(--surface-2)]" />
                 ) : hasRemaining ? (
                   <>
                     <span
                       id="balance-tokens-remaining"
-                      className="text-2xl sm:text-3xl font-bold text-[#ECECEC] tabular-nums tracking-tight"
+                      className="text-2xl sm:text-3xl font-bold text-[var(--text-strong)] tabular-nums tracking-tight"
                     >
                       {remainingValue}
                     </span>
-                    <span className="text-sm text-[#8E8E8E]">token tersisa</span>
+                    <span className="text-sm text-[var(--muted)]">token tersisa</span>
                   </>
                 ) : (
                   <span
                     id="balance-tokens-remaining"
-                    className="text-base sm:text-lg font-semibold text-[#8E8E8E]"
+                    className="text-base sm:text-lg font-semibold text-[var(--muted)]"
                   >
                     Tidak tersedia melalui API
                   </span>
@@ -343,17 +343,17 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               </div>
             </div>
 
-            <div className="lg:border-l lg:border-white/[0.08] lg:pl-6 space-y-1 text-sm tabular-nums">
-              <div id="balance-tokens-used" className="text-[#ECECEC] font-semibold">
+            <div className="lg:border-l lg:border-[var(--border)] lg:pl-6 space-y-1 text-sm tabular-nums">
+              <div id="balance-tokens-used" className="text-[var(--text)] font-semibold">
                 {usedValue !== null ? (
                   <>
-                    {usedValue} <span className="font-normal text-[#8E8E8E]">terpakai</span>
+                    {usedValue} <span className="font-normal text-[var(--muted)]">terpakai</span>
                   </>
                 ) : (
-                  <span className="font-normal text-[#8E8E8E]">Penggunaan tidak tersedia</span>
+                  <span className="font-normal text-[var(--muted)]">Penggunaan tidak tersedia</span>
                 )}
               </div>
-              <div id="balance-initial-credit" className="text-xs text-[#8E8E8E]">
+              <div id="balance-initial-credit" className="text-xs text-[var(--muted)]">
                 {limitValue !== null
                   ? `dari total ${limitValue} token`
                   : balance?.available &&
@@ -366,11 +366,11 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               </div>
             </div>
 
-            <div className="lg:border-l lg:border-white/[0.08] lg:pl-6 flex items-start gap-2.5 text-xs">
-              <Calendar className="w-4 h-4 text-[#B4B4B4] shrink-0 mt-0.5" />
+            <div className="lg:border-l lg:border-[var(--border)] lg:pl-6 flex items-start gap-2.5 text-xs">
+              <Calendar className="w-4 h-4 text-[var(--muted-2)] shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <div className="text-[#8E8E8E]">Terakhir diperbarui:</div>
-                <div id="balance-last-updated" className="text-sm font-medium text-[#ECECEC] tabular-nums">
+                <div className="text-[var(--muted)]">Terakhir diperbarui:</div>
+                <div id="balance-last-updated" className="text-sm font-medium text-[var(--text)] tabular-nums">
                   {formatLastUpdated(balance?.fetchedAt)}
                 </div>
               </div>
@@ -382,16 +382,16 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
                 type="button"
                 disabled={isRefreshing}
                 onClick={fetchBalance}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#212121] hover:bg-[#343434] border border-white/[0.10] text-xs sm:text-sm font-medium text-[#ECECEC] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-xs sm:text-sm font-medium text-[var(--text)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
               >
-                <RefreshCw className={`w-4 h-4 text-[#ECECEC] ${isRefreshing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 text-[var(--text)] ${isRefreshing ? 'animate-spin' : ''}`} />
                 <span>{isRefreshing ? 'Memuat...' : 'Refresh'}</span>
               </button>
               <button
                 id="btn-toggle-balance-details"
                 type="button"
                 onClick={toggleCollapsed}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-transparent hover:bg-[#343434] border border-white/[0.08] text-xs font-medium text-[#B4B4B4] hover:text-[#ECECEC] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-transparent hover:bg-[var(--surface-2)] border border-[var(--border)] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Ringkas</span>
                 <ChevronUp className="w-3.5 h-3.5" />

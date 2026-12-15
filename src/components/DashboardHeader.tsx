@@ -7,7 +7,7 @@ import {
   Columns2,
   Lock,
   Check,
-  Zap,
+  Trophy,
 } from 'lucide-react';
 import { BuzzerTrainer } from './BuzzerTrainer';
 
@@ -79,18 +79,18 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const avgSeconds = stats.averageLatencyMs > 0 ? (stats.averageLatencyMs / 1000).toFixed(2) : '0.00';
 
   return (
-    <header className="w-full h-12 border-b border-white/[0.05] bg-[var(--bg)]/90 backdrop-blur-md sticky top-0 z-30 shrink-0">
+    <header className="w-full h-14 border-b border-[var(--border)]/70 bg-[var(--surface)]/90 backdrop-blur-md sticky top-0 z-30 shrink-0">
       <div className="h-full px-3 sm:px-5 flex items-center justify-between gap-2">
-        {/* Left: Sidebar Toggle + New Chat + ChatGPT-style Mode/Model Dropdown */}
+        {/* Left: Navigation Rail Toggle + New Session + Quiz Mode Selector */}
         <div className="flex items-center gap-1.5 min-w-0">
           {!isSidebarOpen && (
             <button
               id="btn-open-sidebar"
               type="button"
               onClick={onToggleSidebar}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
-              title="Buka bilah samping"
-              aria-label="Buka bilah samping"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer shrink-0"
+              title="Buka panel navigasi"
+              aria-label="Buka panel navigasi"
             >
               <PanelLeft className="w-4 h-4" />
             </button>
@@ -100,7 +100,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleSidebar}
-            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 lg:hidden ${
+            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer shrink-0 lg:hidden ${
               !isSidebarOpen ? 'hidden' : ''
             }`}
             title="Buka menu & riwayat"
@@ -114,15 +114,15 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               id="btn-new-chat-header"
               type="button"
               onClick={onNewChat}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
-              title="Obrolan Baru"
-              aria-label="Obrolan Baru"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer shrink-0"
+              title="Sesi Baru"
+              aria-label="Sesi Baru"
             >
               <SquarePen className="w-4 h-4" />
             </button>
           )}
 
-          {/* ChatGPT-style Model & Mode Selector */}
+          {/* Arena Mode Selector */}
           <div ref={modeRef} className="relative min-w-0">
             <button
               id="btn-mode-selector"
@@ -131,21 +131,21 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               onClick={() => setModeOpen((prev) => !prev)}
               aria-haspopup="menu"
               aria-expanded={modeOpen}
-              className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-full border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-sm font-semibold text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-3 min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 hover:bg-[var(--surface-2)] text-sm font-semibold text-[var(--text-strong)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
               title="Pilih mode cerdas cermat"
             >
-              <Zap className="w-4 h-4 text-[var(--accent)] shrink-0 hidden sm:block" />
+              <Trophy className="w-4 h-4 text-[var(--gold)] shrink-0 hidden sm:block" />
               <span className="truncate">Cerdas Cermat AI</span>
-              <span className="text-xs font-normal text-[var(--muted)]">
+              <span className="text-xs font-medium text-[var(--accent)]">
                 · {activeTab === 'rumus' ? 'Rumus' : activeTab === 'bank' ? 'Bank Soal' : activeMeta.shortLabel}
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             </button>
 
             {modeOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-64 py-1.5 bg-[var(--surface-2)] border border-white/[0.1] rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] z-50">
-                <div className="px-3 py-1.5 text-xs font-medium text-[var(--muted)]">
-                  Mode Penjawab
+              <div className="absolute left-0 top-full mt-1.5 w-72 py-1.5 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.55)] z-50">
+                <div className="px-3.5 py-1.5 text-xs font-semibold text-[var(--muted-2)] border-b border-white/[0.06] mb-1">
+                  Mode Kompetisi Soal
                 </div>
                 {MODE_OPTIONS.map((m) => {
                   const isActive = currentMode === m.id;
@@ -159,9 +159,9 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                         onSelectTab('console');
                         setModeOpen(false);
                       }}
-                      className={`w-full text-left px-3 min-h-[44px] text-xs transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                      className={`w-full text-left px-3.5 min-h-[44px] text-xs transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                         isActive
-                          ? 'bg-white/[0.08] text-[var(--text)] font-semibold'
+                          ? 'bg-[var(--accent)]/15 text-[var(--text-strong)] font-semibold'
                           : 'text-[var(--text-2)] hover:bg-white/[0.05]'
                       }`}
                     >
@@ -178,17 +178,17 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           </div>
 
           {deepSeekOnlyMode && (
-            <span className="hidden md:inline-block text-xs font-mono text-[var(--accent)] whitespace-nowrap shrink-0 pl-1">
+            <span className="hidden md:inline-block text-xs font-mono text-[var(--gold)] whitespace-nowrap shrink-0 pl-1">
               · DeepSeek Only
             </span>
           )}
         </div>
 
-        {/* Right: Clean Single-Line Quick Utilities */}
+        {/* Right: Single-Line Quick Arena Utilities */}
         <div className="flex items-center gap-1.5 shrink-0">
           <span
             id="header-avg-latency"
-            className="hidden md:inline-block text-xs font-mono tabular-nums text-[var(--muted)] pr-2 whitespace-nowrap shrink-0"
+            className="hidden md:inline-block text-xs font-mono tabular-nums text-[var(--muted-2)] pr-2 whitespace-nowrap shrink-0"
             title={`Rata-rata respons produksi (${stats.totalAnswered} soal)`}
           >
             Avg {avgSeconds}s

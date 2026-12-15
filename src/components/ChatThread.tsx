@@ -26,6 +26,8 @@ import {
   Image as ImageIcon,
   Music,
   Award,
+  Trophy,
+  History,
 } from 'lucide-react';
 import { speakText, stopSpeaking } from '../utils/audioAlerts';
 import { detectTrapQuestion } from '../utils/trapDetector';
@@ -106,6 +108,12 @@ const WELCOME_SAMPLES: Record<QuizMode, string[]> = {
     'Logo burung biru atau tanda centang hijau bulat dengan tiga garis suara hitam',
     'Logo huruf G berwarna merah, kuning, hijau, biru',
   ],
+  'LOKAL KETAT': [
+    'Apakah ibu kota negara Indonesia?',
+    'Berapa hasil dari 17 x 8?',
+    'Siapakah presiden pertama Republik Indonesia?',
+    'Manakah kata baku yang benar: Apotek atau Apotik?',
+  ],
 };
 
 function formatPerformanceSeconds(ms: number): string {
@@ -127,8 +135,9 @@ function formatTokenUsage(result: {
   return null;
 }
 
-interface AssistantTurnProps {
+interface RoundCardProps {
   result: QuizResult;
+  roundNumber: number;
   isLatest: boolean;
   clipboardStatus: ClipboardOutputStatus;
   discordCopyFormat: DiscordCopyFormat;
@@ -137,8 +146,9 @@ interface AssistantTurnProps {
   onErrorReported: () => void;
 }
 
-const AssistantTurn: React.FC<AssistantTurnProps> = ({
+const RoundCard: React.FC<RoundCardProps> = ({
   result,
+  roundNumber,
   isLatest,
   clipboardStatus,
   discordCopyFormat,
@@ -283,9 +293,6 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
     result.explanation!.trim().toLowerCase() !== (result.answer || '').trim().toLowerCase();
 
   const clientTrap = detectTrapQuestion(result.question);
-  // Render-time relevance gate: never banner a capital misconception unless
-  // THIS question targets that country's capital (guards history/cache and
-  // client-detector false positives alike).
   const serverWarning = isTrapWarningRelevant(result.question, result.trapWarning)
     ? result.trapWarning
     : undefined;
@@ -315,22 +322,68 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
       ? 'Dikoreksi DeepSeek'
       : null;
 
+  const formattedRound = String(roundNumber).padStart(2, '0');
+
   return (
-    <div
+    <article
       id={isLatest ? 'answer-result-card' : undefined}
-      className="flex items-start gap-3.5 sm:gap-4"
+      className={
+        isLatest
+          ? 'rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl shadow-black/25 overflow-hidden'
+          : 'rounded-xl bg-[var(--surface)]/75 hover:bg-[var(--surface)] border border-[var(--border)]/80 transition-colors overflow-hidden'
+      }
     >
-      {/* Assistant Avatar */}
-      <div className="w-7 h-7 rounded-lg bg-[var(--accent)]/12 border border-[var(--accent)]/25 flex items-center justify-center shrink-0 mt-1">
-        <Zap className="w-4 h-4 text-[var(--accent)]" />
+      {/* Question Header Strip (Full-width Arena Round Header) */}
+      <div
+        className={
+          isLatest
+            ? 'px-4 sm:px-5 py-3 bg-[var(--surface-2)]/70 border-b border-[var(--border)] flex flex-col gap-2'
+            : 'px-4 py-2.5 bg-[var(--surface-2)]/40 border-b border-[var(--border)]/70 flex flex-col gap-2'
+        }
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <span
+              className={`font-mono text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md shrink-0 mt-0.5 ${
+                isLatest
+                  ? 'bg-[var(--gold)]/15 text-[var(--gold)] border border-[var(--gold)]/30'
+                  : 'bg-[var(--surface-3)] text-[var(--muted-2)] border border-[var(--border)]'
+              }`}
+            >
+              #{formattedRound}
+            </span>
+            <p
+              className={`whitespace-pre-wrap break-words min-w-0 leading-relaxed ${
+                isLatest ? 'text-sm text-[var(--text)] font-medium' : 'text-xs sm:text-[13px] text-[var(--text-2)]'
+              }`}
+            >
+              {result.question}
+            </p>
+          </div>
+
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--muted)] pt-0.5">
+            {formatPerformanceSeconds(totalMs)}
+          </span>
+        </div>
+
+        {result.imagePreview && (
+          <div className="pl-9">
+            <img
+              src={result.imagePreview}
+              alt="Gambar soal"
+              className="max-h-44 rounded-xl object-contain border border-[var(--border)] bg-[var(--bg)]"
+            />
+          </div>
+        )}
       </div>
 
-      <div className="flex-1 min-w-0 space-y-3">
+      {/* Main Answer Stage */}
+      <div className={isLatest ? 'p-4 sm:p-6 space-y-4' : 'p-4 space-y-3'}>
         {/* Contextual Alerts */}
         {isFastTypingChallenge && (
           <div
             id={isLatest ? 'chat-challenge-alert' : undefined}
-            className="px-3.5 py-2 rounded-xl bg-[var(--surface-2)] border border-white/[0.1] flex items-center gap-2 text-xs text-[var(--text)]"
+            className="px-3.5 py-2 rounded-xl bg-[var(--accent)]/10 border border-[var(--accent)]/25 flex items-center gap-2 text-xs text-[var(--text)]"
           >
             <Zap className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             <span>Tantangan ketik cepat terdeteksi — siap disalin.</span>
@@ -340,9 +393,9 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
         {isTrap && (
           <div
             id={isLatest ? 'trap-question-alert' : undefined}
-            className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-200"
+            className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-200"
           >
-            <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <ShieldAlert className="w-4 h-4 text-[var(--gold)] shrink-0 mt-0.5" />
             <div>
               <span className="font-semibold text-amber-300">
                 {serverWarning?.split(':')[0] || clientWarning?.warningTitle || 'Soal Jebakan Terdeteksi'}:
@@ -356,30 +409,75 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
           </div>
         )}
 
-        {/* Primary Scannable Answer */}
+        {/* Spotlight Answer Box + Primary Copy CTA */}
         <div
-          id={isLatest ? 'main-answer-text' : undefined}
-          aria-live={isLatest ? 'polite' : undefined}
-          aria-atomic={isLatest ? true : undefined}
           className={
             isLatest
-              ? 'rounded-2xl border border-[var(--accent)]/25 border-l-4 border-l-[var(--accent)] bg-white/[0.035] px-4 py-4 sm:px-5 sm:py-5 text-[34px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-white break-words'
-              : 'text-xl sm:text-2xl font-bold tracking-tight leading-[1.2] text-[var(--text)] break-words'
+              ? 'rounded-xl bg-[var(--surface-2)]/80 border border-[var(--accent)]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4'
+              : 'flex flex-col sm:flex-row sm:items-center justify-between gap-3'
           }
         >
-          {result.answer && result.answer.trim().length > 0 ? (
-            result.answer
-          ) : (
-            <span className="inline-flex items-center gap-2 text-amber-300 text-xl sm:text-2xl font-bold">
-              <AlertTriangle className="w-5 h-5 shrink-0" />
-              Tidak Dapat Dipastikan
-            </span>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            {isLatest && (
+              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                <Trophy className="w-3.5 h-3.5 text-[var(--gold)] shrink-0" />
+                <span>Jawaban Spotlight</span>
+                <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
+                <span className="text-[var(--muted-2)] font-mono">{result.category}</span>
+              </div>
+            )}
+
+            <div
+              id={isLatest ? 'main-answer-text' : undefined}
+              aria-live={isLatest ? 'polite' : undefined}
+              aria-atomic={isLatest ? true : undefined}
+              className={
+                isLatest
+                  ? 'text-[32px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-[var(--text-strong)] break-words'
+                  : 'text-xl sm:text-2xl font-bold tracking-tight leading-[1.2] text-[var(--text)] break-words'
+              }
+            >
+              {result.answer && result.answer.trim().length > 0 ? (
+                result.answer
+              ) : (
+                <span className="inline-flex items-center gap-2 text-amber-300 text-xl sm:text-2xl font-bold">
+                  <AlertTriangle className="w-5 h-5 shrink-0" />
+                  Tidak Dapat Dipastikan
+                </span>
+              )}
+            </div>
+          </div>
+
+          {isLatest && result.answer && result.answer.trim().length > 0 && (
+            <button
+              id="btn-copy-answer"
+              type="button"
+              onClick={handleCopy}
+              className={`shrink-0 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
+                copied
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                  : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white shadow-sm shadow-black/30'
+              }`}
+              title="Salin jawaban"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-4 h-4 shrink-0" />
+                  <span>Tersalin</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4 shrink-0" />
+                  <span>Salin Jawaban</span>
+                </>
+              )}
+            </button>
           )}
         </div>
 
         {/* Optional Concise Explanation */}
         {hasDistinctExplanation && (
-          <p className="text-[13px] text-[var(--muted)] leading-relaxed max-w-2xl">
+          <p className="text-[13px] text-[var(--muted-2)] leading-relaxed max-w-2xl">
             {result.explanation}
           </p>
         )}
@@ -388,7 +486,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
         {result.duelCandidates && result.duelCandidates.length >= 2 ? (
           <div
             id={isLatest ? 'duel-comparison-panel' : undefined}
-            className="pt-2 space-y-2.5"
+            className="pt-1 space-y-2.5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span
@@ -423,25 +521,25 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                     onClick={() => onSelectDuelCandidate(result.id, cand)}
                     className={`text-left rounded-xl p-3 border transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
                       isSelected
-                        ? 'bg-[var(--surface-2)] border-[var(--accent)]/60'
-                        : 'bg-[var(--surface-2)] border-white/[0.08] hover:border-white/[0.2] hover:bg-[var(--surface-2)]'
+                        ? 'bg-[var(--surface-2)] border-[var(--accent)]'
+                        : 'bg-[var(--surface-2)]/70 border-[var(--border)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted)]">
                       <span className="font-semibold text-[var(--text)] truncate">
                         {cand.providerDisplay}
                         {cand.isJudgeWinner && (
-                          <span className="text-[var(--accent)] font-sans font-semibold"> · Pilihan Juri</span>
+                          <span className="text-[var(--gold)] font-sans font-semibold"> · Pilihan Juri</span>
                         )}
                       </span>
                       <span className="shrink-0">{candLatencySec}s</span>
                     </div>
 
-                    <div className="text-base font-bold text-[var(--text)] break-words leading-snug">
+                    <div className="text-base font-bold text-[var(--text-strong)] break-words leading-snug">
                       {cand.answer}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06] text-xs">
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)] text-xs">
                       <span className="text-[var(--muted)] truncate">
                         {cand.agreed ? 'Kompak sama' : `Kandidat ${cand.id}`}
                       </span>
@@ -475,7 +573,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             {result.alternativeAnswer && (
               <div
                 id={isLatest ? 'consensus-comparison-strip' : undefined}
-                className="pt-2 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]"
+                className="pt-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <Scale className="w-3.5 h-3.5 text-[var(--muted-2)]" />
@@ -486,7 +584,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                 </span>
                 <div className="flex items-center gap-2">
                   {result.judgeProvider && (
-                    <span className="text-[var(--accent)] font-medium">Juri: {result.judgeProvider}</span>
+                    <span className="text-[var(--gold)] font-medium">Juri: {result.judgeProvider}</span>
                   )}
                   <button
                     type="button"
@@ -498,7 +596,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                       );
                       void safeCopyToClipboard(formatted);
                     }}
-                    className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--border)] border border-white/[0.08] text-xs font-medium text-[var(--text)] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-xs font-medium text-[var(--text)] cursor-pointer whitespace-nowrap"
                   >
                     <Copy className="w-3 h-3" />
                     <span>Salin Alternatif</span>
@@ -532,7 +630,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                 href={src.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[var(--text)] hover:underline truncate max-w-[260px]"
+                className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline truncate max-w-[260px]"
                 title={src.content}
               >
                 <span className="truncate">{src.title}</span>
@@ -542,114 +640,118 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
           </div>
         )}
 
-        {/* ChatGPT-style Inline Action Row */}
-        <div className="answer-action-row pt-0.5 flex flex-wrap items-center gap-1 text-[12px] text-[var(--muted)] opacity-55 hover:opacity-100 focus-within:opacity-100 transition-opacity">
-          <button
-            id={isLatest ? 'btn-copy-answer' : undefined}
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
-            title="Salin jawaban"
-          >
-            {copied ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-[var(--accent)]" />
-                <span className="text-[var(--accent)]">Disalin</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5" />
-                <span>Salin</span>
-              </>
+        {/* Action Bar */}
+        <div className="answer-action-row pt-1 border-t border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
+          <div className="flex flex-wrap items-center gap-1">
+            {(!isLatest || !result.answer || result.answer.trim().length === 0) && (
+              <button
+                id={isLatest ? 'btn-copy-answer' : undefined}
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                title="Salin jawaban"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    <span className="text-[var(--accent)]">Disalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Salin</span>
+                  </>
+                )}
+              </button>
             )}
-          </button>
 
-          <button
-            id={isLatest ? 'btn-speak-answer' : undefined}
-            type="button"
-            onClick={handleSpeak}
-            className={`inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-              isSpeaking
-                ? 'bg-[var(--text-strong)] text-[var(--bg)] font-medium'
-                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)]'
-            }`}
-            title={isSpeaking ? 'Hentikan suara' : 'Bacakan jawaban'}
-          >
-            {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-            <span>{isSpeaking ? 'Stop' : 'Suara'}</span>
-          </button>
+            <button
+              id={isLatest ? 'btn-speak-answer' : undefined}
+              type="button"
+              onClick={handleSpeak}
+              className={`inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
+                isSpeaking
+                  ? 'bg-[var(--accent)] text-white font-medium'
+                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
+              }`}
+              title={isSpeaking ? 'Hentikan suara' : 'Bacakan jawaban'}
+            >
+              {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+              <span>{isSpeaking ? 'Stop' : 'Suara'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onToggleTag(result.id, 'favorite')}
-            className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-              result.tag === 'favorite'
-                ? 'bg-amber-400/15 text-amber-300'
-                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)]'
-            }`}
-            title="Tandai Favorit"
-          >
-            <Star className={`w-3.5 h-3.5 ${result.tag === 'favorite' ? 'fill-current' : ''}`} />
-            <span className="hidden sm:inline">Favorit</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => onToggleTag(result.id, 'favorite')}
+              className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
+                result.tag === 'favorite'
+                  ? 'bg-[var(--gold)]/15 text-[var(--gold)]'
+                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
+              }`}
+              title="Tandai Favorit"
+            >
+              <Star className={`w-3.5 h-3.5 ${result.tag === 'favorite' ? 'fill-current' : ''}`} />
+              <span className="hidden sm:inline">Favorit</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onToggleTag(result.id, 'passed')}
-            className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-              result.tag === 'passed'
-                ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
-                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)]'
-            }`}
-            title="Tandai Lolos"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Lolos</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => onToggleTag(result.id, 'passed')}
+              className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
+                result.tag === 'passed'
+                  ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
+              }`}
+              title="Tandai Lolos"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Lolos</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onToggleTag(result.id, 'review')}
-            className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-              result.tag === 'review'
-                ? 'bg-rose-500/15 text-rose-300'
-                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)]'
-            }`}
-            title="Tandai Review"
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Review</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => onToggleTag(result.id, 'review')}
+              className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
+                result.tag === 'review'
+                  ? 'bg-rose-500/15 text-rose-300'
+                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
+              }`}
+              title="Tandai Review"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Review</span>
+            </button>
 
-          <button
-            id={isLatest ? 'btn-report-wrong-answer' : undefined}
-            type="button"
-            onClick={handleReportWrong}
-            disabled={reportingError}
-            className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-              errorReported
-                ? 'bg-rose-500/15 text-rose-300'
-                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-rose-300'
-            }`}
-            title="Laporkan jawaban salah & isi jawaban benar"
-          >
-            <span>{errorReported ? 'Tercatat Salah' : reportingError ? 'Mencatat...' : 'Salah?'}</span>
-          </button>
+            <button
+              id={isLatest ? 'btn-report-wrong-answer' : undefined}
+              type="button"
+              onClick={handleReportWrong}
+              disabled={reportingError}
+              className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
+                errorReported
+                  ? 'bg-rose-500/15 text-rose-300'
+                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-rose-300'
+              }`}
+              title="Laporkan jawaban salah & isi jawaban benar"
+            >
+              <span>{errorReported ? 'Tercatat Salah' : reportingError ? 'Mencatat...' : 'Salah?'}</span>
+            </button>
 
-          <button
-            id={isLatest ? 'btn-copy-chat-report' : undefined}
-            type="button"
-            onClick={() => void handleCopyChatReport()}
-            className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-              chatReportCopied
-                ? 'text-[var(--accent)]'
-                : 'hover:bg-white/[0.06] text-[var(--muted-2)] hover:text-[var(--text)]'
-            }`}
-            title="Salin detail soal & jawaban ini ke clipboard"
-          >
-            {chatReportCopied ? <Check className="w-3.5 h-3.5" /> : <MessageSquareWarning className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{chatReportCopied ? 'Tersalin' : 'Salin Laporan'}</span>
-          </button>
+            <button
+              id={isLatest ? 'btn-copy-chat-report' : undefined}
+              type="button"
+              onClick={() => void handleCopyChatReport()}
+              className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
+                chatReportCopied
+                  ? 'text-[var(--accent)]'
+                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
+              }`}
+              title="Salin detail soal & jawaban ini ke clipboard"
+            >
+              {chatReportCopied ? <Check className="w-3.5 h-3.5" /> : <MessageSquareWarning className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{chatReportCopied ? 'Tersalin' : 'Salin Laporan'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Optional Quick Correction Form */}
@@ -657,7 +759,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
           <form
             id={isLatest ? 'wrong-answer-correction-box' : undefined}
             onSubmit={handleSaveCorrectionAndCopy}
-            className="rounded-xl bg-[var(--surface-2)] border border-white/[0.1] p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs"
+            className="rounded-xl bg-[var(--surface-2)] border border-[var(--border)] p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs"
           >
             <input
               id={isLatest ? 'input-expected-answer' : undefined}
@@ -668,14 +770,14 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
                 if (correctionSaved) setCorrectionSaved(false);
               }}
               placeholder="Jawaban yang seharusnya (opsional)..."
-              className="flex-1 rounded-lg bg-[var(--surface)] border border-white/[0.1] focus:border-white/30 px-2.5 py-1.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              className="flex-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] focus:border-[var(--accent)] px-2.5 py-1.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             />
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 id={isLatest ? 'btn-save-correction-copy' : undefined}
                 type="submit"
                 disabled={savingCorrection}
-                className="min-h-[44px] px-3 py-2 rounded-lg bg-white hover:bg-neutral-200 text-[var(--surface)] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
               >
                 {savingCorrection
                   ? 'Menyimpan...'
@@ -688,7 +790,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
               <button
                 type="button"
                 onClick={() => setShowCorrectionBox(false)}
-                className="min-h-[44px] px-3 py-2 rounded-lg hover:bg-white/[0.06] text-xs text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+                className="min-h-[44px] px-3 py-2 rounded-lg hover:bg-[var(--surface-3)] text-xs text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
               >
                 Tutup
               </button>
@@ -699,7 +801,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
         {/* Quiet Zero-Pill Inline Metadata Line */}
         <div
           id={isLatest ? 'answer-response-timer' : undefined}
-          className="text-[12px] font-mono tabular-nums text-[var(--muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5"
+          className="text-[11px] font-mono tabular-nums text-[var(--muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5"
         >
           <span id={isLatest ? 'engine-badge' : undefined} title={result.modelUsed || engineLabel}>
             {engineLabel}
@@ -720,7 +822,9 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
             </>
           )}
           <span aria-hidden="true">·</span>
-          <span>{result.cached ? 'CACHE' : sourceLabel === 'API' ? 'LIVE API' : sourceLabel}</span>
+          <span className={result.cached ? 'text-[var(--gold)]' : 'text-[var(--text-2)]'}>
+            {result.cached ? 'CACHE' : sourceLabel === 'API' ? 'LIVE API' : sourceLabel}
+          </span>
           {result.fallbackUsed && (
             <>
               <span aria-hidden="true">·</span>
@@ -737,7 +841,7 @@ const AssistantTurn: React.FC<AssistantTurnProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 };
 
@@ -759,7 +863,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
   onSelectDuelCandidate,
   onErrorReported,
 }) => {
-  const bottomAnchorRef = useRef<HTMLDivElement>(null);
+  const topAnchorRef = useRef<HTMLDivElement>(null);
   const [errorCopied, setErrorCopied] = useState(false);
 
   const hasErrorState = Boolean(
@@ -771,8 +875,8 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
   );
 
   useEffect(() => {
-    bottomAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, isLoading, streamingPreview?.answer, quotaError?.message, requestTiming?.status]);
+    topAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [messages.length, isLoading, quotaError?.message, requestTiming?.status]);
 
   const handleCopyErrorReport = async (kind: 'QUOTA' | 'API_ERROR' | 'TIMEOUT') => {
     const report = buildErrorChatReport({
@@ -792,198 +896,238 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
     }
   };
 
-  // EMPTY / WELCOME STATE (ChatGPT Style Centered Start)
+  // EMPTY / ARENA START DECK STATE
   if (messages.length === 0 && !isLoading && !hasErrorState) {
     const samples = WELCOME_SAMPLES[mode] || WELCOME_SAMPLES.AUTO;
     return (
       <div
         id="answer-result-empty"
-        className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-12"
+        className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-3 pb-6"
       >
-        <div className="w-full max-w-2xl mx-auto text-center space-y-8">
+        <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col items-center text-center border-b border-[var(--border)] pb-3.5">
+            <div className="relative flex justify-center mb-2">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -mx-6 -my-1 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(236,72,153,0.16)_0%,rgba(24,16,28,0)_72%)]"
+              />
+              <img
+                id="brand-logo-mysugarbloom"
+                src="/images/my-sugarbloom.png"
+                alt="My Sugarbloom"
+                width={200}
+                height={133}
+                loading="eager"
+                decoding="async"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (img.dataset.fallbackApplied !== '1') {
+                    img.dataset.fallbackApplied = '1';
+                    img.src = '/assets/aistudio/image_8c1a78d7.png';
+                  }
+                }}
+                className="relative w-[155px] sm:w-[180px] md:w-[200px] max-w-[220px] h-auto object-contain select-none"
+              />
+            </div>
+
+            <div className="space-y-1 max-w-lg mx-auto">
+              <div className="inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--gold)]">
+                <Trophy className="w-3.5 h-3.5 shrink-0" />
+                <span>{deepSeekOnlyMode ? 'Mode Pengujian Langsung' : 'Meja Arena Cerdas Cermat'}</span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-strong)]">
+                {deepSeekOnlyMode ? 'DeepSeek V4 Flash Siap' : 'Mau jawab soal apa hari ini?'}
+              </h1>
+              <p className="text-xs text-[var(--muted)] leading-relaxed">
+                {deepSeekOnlyMode
+                  ? 'Semua soal dikirim langsung ke API DeepSeek tanpa cache.'
+                  : 'Tempel soal Discord dengan Ctrl+V, tekan / untuk ketik, atau Alt+M untuk Mode Mini.'}
+              </p>
+            </div>
+          </div>
+
+          {/* 3 Specialized Preset Cards */}
           <div className="space-y-2">
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text-strong)]">
-              {deepSeekOnlyMode ? 'DeepSeek V4 Flash Siap' : 'Mau jawab soal apa hari ini?'}
-            </h1>
-            <p className="text-sm text-[var(--muted)] max-w-lg mx-auto leading-relaxed">
-              {deepSeekOnlyMode
-                ? 'Mode pengujian langsung aktif. Semua soal dikirim ke API DeepSeek tanpa cache.'
-                : 'Tempel soal Discord dengan Ctrl+V, tekan / untuk mengetik, atau Alt+M untuk Mode Mini.'}
-            </p>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              Preset Kategori Khusus
+            </div>
+            <div id="ai-preset-buttons-strip" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {AI_SPECIALIZED_PRESETS.map((preset) => {
+                const isActive = mode === preset.id;
+                const Icon =
+                  preset.id === 'SOAL GAMBAR'
+                    ? ImageIcon
+                    : preset.id === 'TEBAK LIRIK'
+                    ? Music
+                    : Award;
+                return (
+                  <button
+                    key={preset.id}
+                    id={`btn-preset-${preset.id.toLowerCase().replace(/\s+/g, '-')}`}
+                    type="button"
+                    onClick={() => onSelectMode(isActive ? 'AUTO' : preset.id)}
+                    aria-pressed={isActive}
+                    title={preset.description}
+                    className={`flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[var(--accent)]/15 text-[var(--text-strong)] border-[var(--accent)]'
+                        : 'bg-[var(--surface-2)]/70 hover:bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-2)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
+                        isActive
+                          ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                          : 'bg-[var(--surface)] text-[var(--gold)] border-[var(--border)]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold truncate">{preset.label}</div>
+                      <div className="text-[11px] text-[var(--muted)] truncate">{preset.description}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* 3 Specialized Preset Chips */}
-          <div id="ai-preset-buttons-strip" className="flex flex-wrap items-center justify-center gap-2">
-            {AI_SPECIALIZED_PRESETS.map((preset) => {
-              const isActive = mode === preset.id;
-              const Icon =
-                preset.id === 'SOAL GAMBAR'
-                  ? ImageIcon
-                  : preset.id === 'TEBAK LIRIK'
-                  ? Music
-                  : Award;
-              return (
+          {/* Clickable Sample Questions (Numbered Grid) */}
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              Uji Cepat Contoh Soal ({mode})
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
+              {samples.slice(0, 4).map((sample, idx) => (
                 <button
-                  key={preset.id}
-                  id={`btn-preset-${preset.id.toLowerCase().replace(/\s+/g, '-')}`}
+                  key={idx}
+                  id={`sample-question-${idx}`}
                   type="button"
-                  onClick={() => onSelectMode(isActive ? 'AUTO' : preset.id)}
-                  aria-pressed={isActive}
-                  title={preset.description}
-                  className={`inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full border text-xs font-medium transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[var(--text-strong)] text-[var(--bg)] border-[var(--text-strong)] font-semibold'
-                      : 'bg-transparent hover:bg-white/[0.04] border-white/[0.1] text-[var(--text-2)] hover:text-[var(--text)]'
-                  }`}
+                  onClick={() => onUseSampleQuestion(sample)}
+                  className="flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--accent)]/50 text-xs sm:text-[13px] text-[var(--text-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer leading-snug"
                 >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{preset.label}</span>
+                  <span className="font-mono text-[11px] font-bold text-[var(--gold)] tabular-nums shrink-0 mt-0.5">
+                    0{idx + 1}
+                  </span>
+                  <span className="line-clamp-2">{sample}</span>
                 </button>
-              );
-            })}
-          </div>
-
-          {/* Clickable Sample Prompts */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left pt-1">
-            {samples.slice(0, 4).map((sample, idx) => (
-              <button
-                key={idx}
-                id={`sample-question-${idx}`}
-                type="button"
-                onClick={() => onUseSampleQuestion(sample)}
-                className="p-4 rounded-2xl bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-white/[0.06] hover:border-white/[0.12] text-xs sm:text-[13px] text-[var(--text-2)] hover:text-[var(--text)] transition-colors cursor-pointer leading-relaxed line-clamp-2"
-              >
-                {sample}
-              </button>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </div>
     );
   }
 
+  const latestResult =
+    !isLoading && !hasErrorState && messages.length > 0 ? messages[messages.length - 1] : null;
+  const previousResults = (
+    isLoading || hasErrorState ? [...messages] : messages.slice(0, -1)
+  )
+    .map((item, idx) => ({ item, roundNumber: idx + 1 }))
+    .reverse();
+
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-6 pb-8 space-y-8">
-      {/* Rendered Conversation Turns */}
-      {messages.map((item, index) => {
-        const isLatest = !isLoading && !hasErrorState && index === messages.length - 1;
-        return (
-          <div key={item.id} className="space-y-5">
-            {/* User Question Bubble (Right-aligned ChatGPT Style) */}
-            <div className="flex justify-end">
-              <div className="max-w-[88%] sm:max-w-[75%] rounded-2xl rounded-br-md bg-white/[0.05] border border-white/[0.05] px-3.5 py-2.5 text-[13px] sm:text-sm text-[var(--text-2)] leading-relaxed space-y-2.5">
-                {item.imagePreview && (
-                  <img
-                    src={item.imagePreview}
-                    alt="Gambar soal"
-                    className="max-h-48 rounded-xl object-contain border border-white/[0.08]"
-                  />
-                )}
-                <p className="whitespace-pre-wrap break-words">{item.question}</p>
-              </div>
-            </div>
+    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 pb-10 space-y-6">
+      <div ref={topAnchorRef} />
 
-            {/* Assistant Answer Block */}
-            <AssistantTurn
-              result={item}
-              isLatest={isLatest}
-              clipboardStatus={clipboardStatus}
-              discordCopyFormat={discordCopyFormat}
-              onToggleTag={onToggleTag}
-              onSelectDuelCandidate={onSelectDuelCandidate}
-              onErrorReported={onErrorReported}
-            />
-          </div>
-        );
-      })}
-
-      {/* Pending / Streaming Turn */}
+      {/* 1. PENDING / STREAMING SPOTLIGHT CARD */}
       {isLoading && (
-        <div id="answer-result-loading" className="space-y-5">
+        <section
+          id="answer-result-loading"
+          className="rounded-2xl bg-[var(--surface)] border border-[var(--accent)]/40 shadow-xl shadow-black/25 overflow-hidden"
+        >
           {requestTiming?.question && (
-            <div className="flex justify-end">
-              <div className="max-w-[88%] sm:max-w-[75%] rounded-2xl rounded-br-md bg-white/[0.05] border border-white/[0.05] px-3.5 py-2.5 text-[13px] sm:text-sm text-[var(--text-2)] leading-relaxed">
-                <p className="whitespace-pre-wrap break-words">{requestTiming.question}</p>
-              </div>
+            <div className="px-4 sm:px-5 py-3 bg-[var(--surface-2)]/70 border-b border-[var(--border)] flex items-start gap-2.5">
+              <span className="font-mono text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30 shrink-0 mt-0.5">
+                LIVE
+              </span>
+              <p className="text-sm text-[var(--text)] font-medium whitespace-pre-wrap break-words leading-relaxed">
+                {requestTiming.question}
+              </p>
             </div>
           )}
 
-          <div className="flex items-start gap-3.5 sm:gap-4">
-            <div className="w-7 h-7 rounded-lg bg-[var(--accent)]/12 border border-[var(--accent)]/25 flex items-center justify-center shrink-0 mt-1">
-              <Loader2 className="w-4 h-4 text-[var(--accent)] animate-spin" />
-            </div>
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="flex items-start gap-3.5">
+              <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/15 border border-[var(--accent)]/30 flex items-center justify-center shrink-0 mt-0.5">
+                <Loader2 className="w-4 h-4 text-[var(--accent)] animate-spin" />
+              </div>
 
-            <div className="flex-1 min-w-0 space-y-3">
-              {streamingPreview?.answer ? (
-                <div
-                  id="streaming-live-answer"
-                  className="text-[34px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-[var(--text)] break-words"
-                >
-                  {streamingPreview.answer}
-                  {!streamingPreview.complete && (
-                    <span className="inline-block w-1.5 h-7 ml-1.5 align-middle bg-[var(--accent)] animate-pulse rounded-lg" />
-                  )}
-                </div>
-              ) : (
-                <div className="text-base sm:text-lg font-semibold text-[var(--muted-2)]">
-                  {deepSeekOnlyMode
-                    ? 'Menunggu DeepSeek V4 Flash...'
-                    : requestTiming?.duelMode
-                    ? 'Mengadu Groq vs DeepSeek...'
-                    : 'Mencari jawaban tercepat...'}
-                </div>
-              )}
-
-              <div
-                id="answer-response-timer"
-                className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-[var(--muted)]"
-              >
-                <span>
-                  {streamingPreview?.providerDisplay ||
-                    streamingPreview?.engine ||
-                    (deepSeekOnlyMode
-                      ? 'DEEPSEEK V4 FLASH'
+              <div className="flex-1 min-w-0 space-y-3">
+                {streamingPreview?.answer ? (
+                  <div
+                    id="streaming-live-answer"
+                    className="text-[32px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-[var(--text-strong)] break-words"
+                  >
+                    {streamingPreview.answer}
+                    {!streamingPreview.complete && (
+                      <span className="inline-block w-1.5 h-7 ml-1.5 align-middle bg-[var(--accent)] rounded-sm" />
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-base sm:text-lg font-semibold text-[var(--text)]">
+                    {deepSeekOnlyMode
+                      ? 'Menunggu DeepSeek V4 Flash...'
                       : requestTiming?.duelMode
-                      ? 'GROQ vs DEEPSEEK'
-                      : 'MULTI-ENGINE')}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span id="live-timer-counter" className="inline-flex items-center gap-1 text-[var(--text)]">
-                  <Clock className="w-3 h-3" />
-                  {formatPerformanceSeconds(liveElapsedMs)}
-                </span>
-                <button
-                  id="btn-cancel-request"
-                  type="button"
-                  onClick={onCancelRequest}
-                  className="ml-1 inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 font-sans text-xs font-medium text-rose-300 transition-colors cursor-pointer"
+                      ? 'Mengadu Groq vs DeepSeek...'
+                      : 'Mencari jawaban tercepat...'}
+                  </div>
+                )}
+
+                <div
+                  id="answer-response-timer"
+                  className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-[var(--muted)]"
                 >
-                  Batalkan
-                </button>
+                  <span>
+                    {streamingPreview?.providerDisplay ||
+                      streamingPreview?.engine ||
+                      (deepSeekOnlyMode
+                        ? 'DEEPSEEK V4 FLASH'
+                        : requestTiming?.duelMode
+                        ? 'GROQ vs DEEPSEEK'
+                        : 'MULTI-ENGINE')}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span id="live-timer-counter" className="inline-flex items-center gap-1 text-[var(--gold)] font-semibold">
+                    <Clock className="w-3 h-3" />
+                    {formatPerformanceSeconds(liveElapsedMs)}
+                  </span>
+                  <button
+                    id="btn-cancel-request"
+                    type="button"
+                    onClick={onCancelRequest}
+                    className="ml-1 inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 font-sans text-xs font-medium text-rose-300 transition-colors cursor-pointer"
+                  >
+                    Batalkan
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Quota Exhausted Turn */}
+      {/* 2. QUOTA EXHAUSTED SPOTLIGHT */}
       {!isLoading && quotaError && (
-        <div id="answer-result-quota-error" className="space-y-4">
+        <section
+          id="answer-result-quota-error"
+          className="rounded-2xl bg-[var(--surface)] border border-amber-500/35 overflow-hidden"
+        >
           {requestTiming?.question && (
-            <div className="flex justify-end">
-              <div className="max-w-[85%] rounded-2xl bg-[var(--surface-2)] border border-white/[0.06] px-4 py-3 text-sm text-[var(--text)]">
-                {requestTiming.question}
-              </div>
+            <div className="px-4 sm:px-5 py-3 bg-[var(--surface-2)]/70 border-b border-[var(--border)] text-sm text-[var(--text)]">
+              {requestTiming.question}
             </div>
           )}
 
-          <div className="flex items-start gap-3.5 sm:gap-4">
-            <div className="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0">
+          <div className="p-4 sm:p-5 flex items-start gap-3.5">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0">
               <AlertTriangle className="w-4 h-4 text-amber-400" />
             </div>
 
-            <div className="flex-1 min-w-0 rounded-2xl bg-[var(--surface-2)] border border-amber-500/30 p-4 space-y-2.5">
-              <div className="text-base font-bold text-[var(--text)]">{quotaError.message}</div>
+            <div className="flex-1 min-w-0 space-y-2.5">
+              <div className="text-base font-bold text-[var(--text-strong)]">{quotaError.message}</div>
               <p className="text-xs text-[var(--muted-2)] leading-relaxed">{quotaError.detail}</p>
               <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted)]">
                 <span>
@@ -993,7 +1137,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                   id="btn-copy-error-to-chat"
                   type="button"
                   onClick={() => void handleCopyErrorReport('QUOTA')}
-                  className="inline-flex items-center gap-1.5 inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] hover:bg-[var(--border)] border border-white/[0.1] font-sans text-xs font-medium text-[var(--text)] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] font-sans text-xs font-medium text-[var(--text)] cursor-pointer"
                 >
                   {errorCopied ? <Check className="w-3 h-3 text-[var(--accent)]" /> : <Copy className="w-3 h-3" />}
                   <span>{errorCopied ? 'Tersalin ke Chat' : 'Salin Error ke Chat'}</span>
@@ -1001,30 +1145,33 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Error / Timeout / Cancelled Turn */}
+      {/* 3. ERROR / TIMEOUT / CANCELLED SPOTLIGHT */}
       {!isLoading &&
         !quotaError &&
         requestTiming &&
         (requestTiming.status === 'ERROR' ||
           requestTiming.status === 'TIMEOUT' ||
           requestTiming.status === 'CANCELLED') && (
-          <div id="answer-result-request-status" className="space-y-4">
+          <section
+            id="answer-result-request-status"
+            className={`rounded-2xl bg-[var(--surface)] border overflow-hidden ${
+              requestTiming.status === 'CANCELLED' ? 'border-[var(--border)]' : 'border-rose-500/35'
+            }`}
+          >
             {requestTiming.question && (
-              <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl bg-[var(--surface-2)] border border-white/[0.06] px-4 py-3 text-sm text-[var(--text)]">
-                  {requestTiming.question}
-                </div>
+              <div className="px-4 sm:px-5 py-3 bg-[var(--surface-2)]/70 border-b border-[var(--border)] text-sm text-[var(--text)]">
+                {requestTiming.question}
               </div>
             )}
 
-            <div className="flex items-start gap-3.5 sm:gap-4">
+            <div className="p-4 sm:p-5 flex items-start gap-3.5">
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border ${
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
                   requestTiming.status === 'CANCELLED'
-                    ? 'bg-[var(--surface-2)] border-white/[0.1] text-[var(--muted)]'
+                    ? 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--muted)]'
                     : 'bg-rose-500/15 border-rose-500/35 text-rose-400'
                 }`}
               >
@@ -1035,12 +1182,8 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                 )}
               </div>
 
-              <div
-                className={`flex-1 min-w-0 rounded-2xl bg-[var(--surface-2)] border p-4 space-y-2 ${
-                  requestTiming.status === 'CANCELLED' ? 'border-white/[0.08]' : 'border-rose-500/30'
-                }`}
-              >
-                <div className="text-base font-bold text-[var(--text)]">
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="text-base font-bold text-[var(--text-strong)]">
                   {requestTiming.status === 'CANCELLED'
                     ? 'Permintaan Dibatalkan'
                     : requestTiming.status === 'TIMEOUT'
@@ -1064,7 +1207,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                           requestTiming.status === 'TIMEOUT' ? 'TIMEOUT' : 'API_ERROR'
                         )
                       }
-                      className="inline-flex items-center gap-1.5 inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] hover:bg-[var(--border)] border border-white/[0.1] font-sans text-xs font-medium text-[var(--text)] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] font-sans text-xs font-medium text-[var(--text)] cursor-pointer"
                     >
                       {errorCopied ? <Check className="w-3 h-3 text-[var(--accent)]" /> : <Copy className="w-3 h-3" />}
                       <span>{errorCopied ? 'Tersalin ke Chat' : 'Salin Error ke Chat'}</span>
@@ -1073,10 +1216,54 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                 </div>
               </div>
             </div>
-          </div>
+          </section>
         )}
 
-      <div ref={bottomAnchorRef} />
+      {/* 4. LATEST SPOTLIGHT ANSWER CARD */}
+      {latestResult && (
+        <RoundCard
+          key={latestResult.id}
+          result={latestResult}
+          roundNumber={messages.length}
+          isLatest={true}
+          clipboardStatus={clipboardStatus}
+          discordCopyFormat={discordCopyFormat}
+          onToggleTag={onToggleTag}
+          onSelectDuelCandidate={onSelectDuelCandidate}
+          onErrorReported={onErrorReported}
+        />
+      )}
+
+      {/* 5. COMPACT PREVIOUS ROUND LOG */}
+      {previousResults.length > 0 && (
+        <section className="space-y-3 pt-1">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              <History className="w-3.5 h-3.5 text-[var(--muted-2)]" />
+              <span>Riwayat Babak Sebelumnya</span>
+            </div>
+            <span className="text-[11px] font-mono tabular-nums text-[var(--muted)]">
+              {previousResults.length} babak
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {previousResults.map(({ item, roundNumber }) => (
+              <RoundCard
+                key={item.id}
+                result={item}
+                roundNumber={roundNumber}
+                isLatest={false}
+                clipboardStatus={clipboardStatus}
+                discordCopyFormat={discordCopyFormat}
+                onToggleTag={onToggleTag}
+                onSelectDuelCandidate={onSelectDuelCandidate}
+                onErrorReported={onErrorReported}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

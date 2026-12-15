@@ -2069,43 +2069,12 @@ export default function App() {
 
         {activeTab === 'console' ? (
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            {/* Scrollable Conversation Thread */}
-            <main
-              ref={resultRef}
-              id="section-answer-result"
-              aria-label="Percakapan Cerdas Cermat AI"
-              className="flex-1 overflow-y-auto flex flex-col"
+            {/* Top-Docked Quiz Input Deck */}
+            <section
+              id="section-question-input"
+              aria-label="Input Pertanyaan"
+              className="shrink-0 bg-[var(--bg)] border-b border-white/[0.06] pt-2"
             >
-              <ChatThread
-                messages={threadMessages}
-                mode={mode}
-                onSelectMode={(newMode) => {
-                  setMode(newMode);
-                  if (quotaError) setQuotaError(null);
-                }}
-                onUseSampleQuestion={(sample) => {
-                  setQuestion(sample);
-                  window.setTimeout(() => {
-                    (document.getElementById('question-textarea') as HTMLTextAreaElement | null)?.focus();
-                  }, 20);
-                }}
-                isLoading={isLoading}
-                liveElapsedMs={liveElapsedMs}
-                streamingPreview={streamingPreview}
-                requestTiming={requestTiming}
-                onCancelRequest={handleCancelRequest}
-                deepSeekOnlyMode={deepSeekOnlyMode}
-                quotaError={quotaError}
-                clipboardStatus={clipboardStatus}
-                discordCopyFormat={discordCopyFormat}
-                onToggleTag={handleToggleTag}
-                onSelectDuelCandidate={handleSelectDuelCandidate}
-                onErrorReported={fetchErrorCount}
-              />
-            </main>
-
-            {/* Bottom Floating ChatGPT Composer */}
-            <section id="section-question-input" aria-label="Input Pertanyaan" className="shrink-0 bg-[var(--bg)] pb-[env(safe-area-inset-bottom)]">
               <QuestionInput
                 question={question}
                 setQuestion={(val) => {
@@ -2146,6 +2115,41 @@ export default function App() {
                 instantPreview={instantPreview}
               />
             </section>
+
+            {/* Scrollable Spotlight Answer Stage & Compact Round Feed */}
+            <main
+              ref={resultRef}
+              id="section-answer-result"
+              aria-label="Papan Jawaban Cerdas Cermat AI"
+              className="flex-1 overflow-y-auto flex flex-col pb-[env(safe-area-inset-bottom)]"
+            >
+              <ChatThread
+                messages={threadMessages}
+                mode={mode}
+                onSelectMode={(newMode) => {
+                  setMode(newMode);
+                  if (quotaError) setQuotaError(null);
+                }}
+                onUseSampleQuestion={(sample) => {
+                  setQuestion(sample);
+                  window.setTimeout(() => {
+                    (document.getElementById('question-textarea') as HTMLTextAreaElement | null)?.focus();
+                  }, 20);
+                }}
+                isLoading={isLoading}
+                liveElapsedMs={liveElapsedMs}
+                streamingPreview={streamingPreview}
+                requestTiming={requestTiming}
+                onCancelRequest={handleCancelRequest}
+                deepSeekOnlyMode={deepSeekOnlyMode}
+                quotaError={quotaError}
+                clipboardStatus={clipboardStatus}
+                discordCopyFormat={discordCopyFormat}
+                onToggleTag={handleToggleTag}
+                onSelectDuelCandidate={handleSelectDuelCandidate}
+                onErrorReported={fetchErrorCount}
+              />
+            </main>
           </div>
         ) : (
           <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">

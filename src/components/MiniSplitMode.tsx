@@ -963,7 +963,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                     ? activePreset.placeholder
                     : 'Tempel soal dari Discord di sini (Ctrl+V)...'
                 }
-                className="w-full rounded-xl bg-[var(--surface)] border border-white/[0.09] focus:border-white/35 px-3 py-2 pr-8 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none resize-none"
+                className="w-full rounded-xl bg-[var(--surface)] border border-[var(--border)] focus:border-[var(--accent)] px-3 py-2 pr-8 text-sm text-[var(--text)] placeholder:text-[var(--muted)] outline-none focus:outline-none focus-visible:outline-none resize-none"
               />
               {question.trim() && (
                 <button

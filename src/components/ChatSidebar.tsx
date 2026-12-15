@@ -81,18 +81,18 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   }, [versionOpen]);
 
   const sidebarBody = (
-    <div className="flex flex-col h-full w-[260px] bg-[var(--surface)] text-[var(--text)] select-none">
-      {/* Top Row: Collapse + New Chat */}
-      <div className="h-14 px-3 flex items-center justify-between gap-2 shrink-0">
+    <div className="flex flex-col h-full w-[264px] bg-[var(--surface)] text-[var(--text)] select-none">
+      {/* Top Row: Arena Brand + Collapse + New Round */}
+      <div className="h-14 px-3 flex items-center justify-between gap-2 shrink-0 border-b border-white/[0.06]">
         <button
           type="button"
           onClick={() => {
             onCollapseDesktop();
             onCloseMobile();
           }}
-          className="p-2 rounded-lg text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer"
-          title="Tutup bilah samping"
-          aria-label="Tutup bilah samping"
+          className="p-2 rounded-lg text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+          title="Tutup panel navigasi"
+          aria-label="Tutup panel navigasi"
         >
           <PanelLeftClose className="w-4 h-4" />
         </button>
@@ -104,18 +104,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onNewChat();
             onCloseMobile();
           }}
-          className="flex-1 flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-transparent hover:bg-white/[0.06] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap"
+          className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[var(--accent)]/15 hover:bg-[var(--accent)]/25 border border-[var(--accent)]/35 text-xs font-semibold text-[var(--text-strong)] transition-colors cursor-pointer whitespace-nowrap"
           title="Mulai sesi pertanyaan baru"
         >
-          <span className="inline-flex items-center gap-2">
-            <SquarePen className="w-4 h-4 text-[var(--text)]" />
-            <span>Obrolan Baru</span>
-          </span>
+          <SquarePen className="w-3.5 h-3.5 text-[var(--accent)]" />
+          <span>Sesi Baru</span>
         </button>
       </div>
 
       {/* Primary Workspace Navigation */}
-      <nav className="px-2.5 pb-3 space-y-0.5 shrink-0 border-b border-white/[0.07]">
+      <nav className="px-2.5 py-3 space-y-1 shrink-0 border-b border-white/[0.06]">
         <button
           id="btn-nav-console"
           type="button"
@@ -123,14 +121,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onSelectTab('console');
             onCloseMobile();
           }}
-          className={`w-full flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+          className={`w-full flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap border ${
             activeTab === 'console'
-              ? 'bg-[var(--surface)] text-[var(--text)]'
-              : 'text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.04]'
+              ? 'bg-[var(--surface-2)] border-[var(--accent)]/40 text-[var(--text-strong)]'
+              : 'border-transparent text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]/60'
           }`}
         >
-          <MessageSquare className="w-4 h-4 shrink-0" />
-          <span>Konsol Chat</span>
+          <MessageSquare className={`w-4 h-4 shrink-0 ${activeTab === 'console' ? 'text-[var(--accent)]' : ''}`} />
+          <span>Arena Soal</span>
         </button>
 
         <button
@@ -140,13 +138,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onSelectTab('rumus');
             onCloseMobile();
           }}
-          className={`w-full flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+          className={`w-full flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap border ${
             activeTab === 'rumus'
-              ? 'bg-[var(--surface)] text-[var(--text)]'
-              : 'text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.04]'
+              ? 'bg-[var(--surface-2)] border-[var(--accent)]/40 text-[var(--text-strong)]'
+              : 'border-transparent text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]/60'
           }`}
         >
-          <Calculator className="w-4 h-4 shrink-0" />
+          <Calculator className={`w-4 h-4 shrink-0 ${activeTab === 'rumus' ? 'text-[var(--accent)]' : ''}`} />
           <span>Kalkulator Rumus</span>
         </button>
 
@@ -157,17 +155,17 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onSelectTab('bank');
             onCloseMobile();
           }}
-          className={`w-full flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+          className={`w-full flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-xl text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap border ${
             activeTab === 'bank'
-              ? 'bg-[var(--surface)] text-[var(--text)]'
-              : 'text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.04]'
+              ? 'bg-[var(--surface-2)] border-[var(--accent)]/40 text-[var(--text-strong)]'
+              : 'border-transparent text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]/60'
           }`}
         >
           <span className="inline-flex items-center gap-2.5">
-            <Landmark className="w-4 h-4 shrink-0" />
+            <Landmark className={`w-4 h-4 shrink-0 ${activeTab === 'bank' ? 'text-[var(--accent)]' : ''}`} />
             <span>Bank Soal</span>
           </span>
-          <span className="text-xs font-mono tabular-nums text-[var(--muted)]">{bankCount}</span>
+          <span className="text-xs font-mono tabular-nums text-[var(--muted-2)]">{bankCount}</span>
         </button>
 
         <button
@@ -177,10 +175,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onOpenErrorPanel();
             onCloseMobile();
           }}
-          className={`w-full flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+          className={`w-full flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-xl text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap border border-transparent ${
             errorCount > 0
               ? 'text-rose-300 hover:bg-rose-500/10'
-              : 'text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.04]'
+              : 'text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]/60'
           }`}
           title="Buka Antrean Evaluasi Kesalahan AI"
         >
@@ -190,7 +188,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           </span>
           <span
             className={`text-xs font-mono tabular-nums ${
-              errorCount > 0 ? 'text-rose-300 font-semibold' : 'text-[var(--muted)]'
+              errorCount > 0 ? 'text-rose-300 font-semibold' : 'text-[var(--muted-2)]'
             }`}
           >
             {errorCount}
@@ -198,11 +196,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         </button>
       </nav>
 
-      {/* Scrollable Recent Chat History */}
+      {/* Scrollable Recent Round Log */}
       <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1 min-h-0">
         <div className="px-2 pb-1.5 flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-[var(--muted)]">
-            {deepSeekOnlyMode ? 'Riwayat DeepSeek' : 'Riwayat Soal'}
+          <span className="text-xs font-semibold text-[var(--muted-2)]">
+            {deepSeekOnlyMode ? 'Log DeepSeek' : 'Log Babak Terakhir'}
           </span>
           {history.length > 0 && !deepSeekOnlyMode && (
             <button
@@ -219,18 +217,18 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
         {history.length === 0 ? (
           <div className="px-2 py-4 text-xs text-[var(--muted)] leading-relaxed">
-            Belum ada riwayat pertanyaan. Ketik atau tempel soal untuk memulai.
+            Belum ada soal dijawab. Tempel atau ketik soal di panel atas untuk memulai.
           </div>
         ) : (
-          history.slice(0, 40).map((item) => {
+          history.slice(0, 40).map((item, idx) => {
             const isActive = activeTab === 'console' && activeResultId === item.id;
             return (
               <div
                 key={item.id}
-                className={`group flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs transition-colors cursor-pointer ${
+                className={`group flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs transition-colors cursor-pointer border ${
                   isActive
-                    ? 'bg-[var(--surface-2)] text-[var(--text)]'
-                    : 'text-[var(--muted-2)] hover:bg-[var(--surface)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-strong)]'
+                    : 'border-transparent text-[var(--muted-2)] hover:bg-[var(--surface-2)]/60 hover:text-[var(--text)]'
                 }`}
                 onClick={() => {
                   onSelectHistoryItem(item);
@@ -238,10 +236,23 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 }}
                 title={`${item.question}\nJawaban: ${item.answer}`}
               >
+                <span className="text-[11px] font-mono tabular-nums text-[var(--muted)] shrink-0">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-normal leading-snug">{item.question}</div>
+                  <div className="truncate font-medium leading-snug">{item.question}</div>
                   {item.answer && (
-                    <div className="truncate text-xs text-[var(--muted)] mt-0.5">
+                    <div
+                      className={`truncate text-xs mt-0.5 font-medium ${
+                        item.tag === 'favorite'
+                          ? 'text-[var(--gold)]'
+                          : item.tag === 'review'
+                          ? 'text-rose-300'
+                          : isActive
+                          ? 'text-pink-300'
+                          : 'text-pink-300/80'
+                      }`}
+                    >
                       {item.answer}
                     </div>
                   )}

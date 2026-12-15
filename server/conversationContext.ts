@@ -663,7 +663,7 @@ export function resolveFollowUpQuery(
       "port moresby": "Papua Nugini", apia: "Samoa", "nuku'alofa": "Tonga",
       riyadh: "Arab Saudi", "abu dhabi": "Uni Emirat Arab", manama: "Bahrain",
       sanaa: "Yaman", jerusalem: "Israel", nicosia: "Siprus",
-      yerevan: "Armenia", astana: "Kazakhstan", tashkent: "Uzbekistan",
+      astana: "Kazakhstan", tashkent: "Uzbekistan",
       bishkek: "Kirgizstan", dushanbe: "Tajikistan", ashgabat: "Turkmenistan",
       bratislava: "Slowakia", ljubljana: "Slovenia", zagreb: "Kroasia",
       belgrade: "Serbia", sarajevo: "Bosnia dan Herzegovina", podgorica: "Montenegro",

@@ -8,8 +8,8 @@
 @layer base {
   html,
   body {
-    background-color: #212121;
-    color: #ECECEC;
+    background-color: var(--bg);
+    color: var(--text);
     font-family: var(--font-sans);
   }
 }
@@ -28,10 +28,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3B3B3B;
+  background: var(--surface-3);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #5A5A5A;
+  background: var(--border);
 }

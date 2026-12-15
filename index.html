@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#09090B" />
+    <meta name="theme-color" content="#110B14" />
     <title>CERDAS CERMAT AI - Latihan Cerdas Cermat Cepat &amp; Akurat</title>
     <meta name="description" content="Aplikasi latihan cerdas cermat kilat berbasis AI dengan fokus utama pada kecepatan, akurasi, dan jawaban singkat." />
     <meta property="og:title" content="CERDAS CERMAT AI - Latihan Cerdas Cermat Cepat &amp; Akurat" />
@@ -17,14 +17,14 @@
       rel="stylesheet"
     />
     <style>
-      /* Round21 P1: token warna semantik (nilai identik palet v1.3.9) */
+      /* My Sugarbloom Arena palette tokens */
       :root {
-        --bg: #09090B; --surface: #18181B; --surface-2: #27272A; --surface-3: #3F3F46; --border: #3F3F46;
-        --text: #ECECEC; --text-strong: #FAFAFA; --text-2: #D4D4D8; --muted: #8E8E8E; --muted-2: #A1A1AA;
-        --accent: #10A37F; --accent-hover: #0B8A6A; --warn: #F59E0B; --danger: #F43F5E;
+        --bg: #110B14; --surface: #18101C; --surface-2: #221727; --surface-3: #2C1F33; --border: #3A2942; --border-strong: #523B5C;
+        --text: #F4EAEF; --text-strong: #FFF7FA; --text-2: #DECAD5; --muted: #9D8596; --muted-2: #BCA4B5;
+        --accent: #EC4899; --accent-hover: #DB2777; --gold: #F5B841; --warn: #F5B841; --danger: #FB7185;
       }
-      /* Round20 P0: fokus keyboard terlihat + aksi penuh di layar sentuh */
-      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      /* Round20 P0: fokus keyboard terlihat pada tombol/link, tanpa kotak ganda di dalam textarea */
+      :focus-visible:not(#question-textarea) { outline: 2px solid var(--accent); outline-offset: 2px; }
       @media (hover: none) { .answer-action-row { opacity: 1 !important; } }
       /* Round21 P1: hormati reduced-motion, indikator loading tetap terlihat statis */
       @media (prefers-reduced-motion: reduce) {
