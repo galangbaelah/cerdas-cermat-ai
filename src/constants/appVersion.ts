@@ -5,13 +5,23 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.0';
+export const APP_VERSION_NUMBER = '1.4.1';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.4.0',
+    version: 'v1.4.1',
+    date: '15 Desember 2026',
+    title: 'UI Refit: Tema Zinc-950, Aksen Amber/Emerald',
+    highlights: [
+      'Tema disamakan ke dark zinc-950 dengan permukaan zinc selaras; emerald tetap aksen jawaban/aksi utama, amber untuk peringatan/highlight sekunder yang sudah ada.',
+      'Teks kecil 10-11px yang dibaca pengguna dinaikkan ke 12px dan tombol sekunder diperbesar target sentuhnya minimal 44px.',
+      'Layout, identitas, komponen, dan logika mesin tidak berubah (UI Refit, bukan redesign).',
+    ],
+  },
+  {
+    version: 'v1.4.1',
     date: '15 Desember 2026',
     title: 'UI Tahap B (P1): Token Warna, Reduced Motion, Streaming Stabil',
     highlights: [
@@ -21,7 +31,7 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     ],
   },
   {
-    version: 'v1.4.0',
+    version: 'v1.4.1',
     date: '15 Desember 2026',
     title: 'Aksesibilitas P0: Metadata Terbaca, Fokus Terlihat, Target Sentuh',
     highlights: [

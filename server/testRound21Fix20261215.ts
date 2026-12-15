@@ -18,14 +18,14 @@ const pin = read('src/components/PinLockScreen.tsx');
 const app = read('src/App.tsx');
 
 console.log('Versi & cache sinkron:');
-check('cache server .24', ENGINE_CACHE_VERSION, '20261215.24');
-check('cache client .24', CLIENT_ENGINE_CACHE_VERSION, '20261215.24');
-check('package 1.4.0', JSON.parse(read('package.json')).version, '1.4.0');
-check('appVersion 1.4.0', APP_VERSION_NUMBER, '1.4.0');
-check('changelog v1.4.0 teratas', read('src/constants/appVersion.ts').includes("version: 'v1.4.0'"), true);
+check('cache server .25', ENGINE_CACHE_VERSION, '20261215.25');
+check('cache client .25', CLIENT_ENGINE_CACHE_VERSION, '20261215.25');
+check('package 1.4.1', JSON.parse(read('package.json')).version, '1.4.1');
+check('appVersion 1.4.1', APP_VERSION_NUMBER, '1.4.1');
+check('changelog v1.4.1 teratas', read('src/constants/appVersion.ts').includes("version: 'v1.4.1'"), true);
 
 console.log('P1-1 token warna semantik:');
-for (const t of ['--bg: #0C100F','--surface: #171717','--text: #ECECEC','--muted: #8E8E8E','--accent: #10A37F','--warn:','--danger:'])
+for (const t of ['--bg: #09090B','--surface: #18181B','--text: #ECECEC','--muted: #8E8E8E','--accent: #10A37F','--warn:','--danger:'])
   check(`token ${t.split(':')[0]}`, index.includes(t), true);
 check('accent dipakai komponen', thread.includes('var(--accent)'), true);
 check('muted dipakai metadata', thread.includes('text-[12px] font-mono tabular-nums text-[var(--muted)]'), true);
