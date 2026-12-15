@@ -13,6 +13,7 @@
  */
 
 import { detectOptionStructure, binaryGateRejects } from "./quizUtils";
+import { solveBinaryCountryAreaComparison } from "./countryAreaBank";
 import { UniversalQuestionIR, UniversalAnswerType, HopMetadata } from "./types/universalQuestionIR";
 import { canonicalizeLexicalAnswer } from "./entityResolver";
 
@@ -2991,6 +2992,17 @@ export interface ComparisonItem {
 
 export function solveComparisonQuery(question: string): DeepQueryResult | null {
   const q = clean(question);
+
+  // Round18: binary country-area comparison from general area bank.
+  const areaCmp = solveBinaryCountryAreaComparison(question);
+  if (areaCmp) {
+    return {
+      answer: areaCmp.answer, confidence: 1.0, explanation: areaCmp.explanation,
+      category: "KOMPARASI",
+      reasoningChain: ["Dimensi: Luas wilayah negara", `${areaCmp.winner}: ~${areaCmp.winnerArea.toLocaleString("id-ID")} km²`, `${areaCmp.loser}: ~${areaCmp.loserArea.toLocaleString("id-ID")} km²`],
+      hopCount: 1, engine: "COMPARISON",
+    };
+  }
 
   // Relational entity comparison (e.g. "Negara yang ibu kotanya Canberra memiliki luas lebih besar atau lebih kecil dari Kanada?")
   if (

@@ -38,6 +38,8 @@ import {
 } from "./server/quizUtils";
 import { detectTrapQuestion } from "./server/trapDetector";
 import { enforceRequestedTargetUnit } from "./src/utils/questionTargetGuard";
+import { ENGINE_CACHE_VERSION } from "./server/learnedCache";
+import { APP_VERSION_NUMBER } from "./src/constants/appVersion";
 import {
   handleGetAuthStatus,
   handleSetupFirstPin,
@@ -131,10 +133,12 @@ function getGenAI(): GoogleGenAI {
   return genAIClient;
 }
 
-// Health check endpoint: public, so keep it to bare liveness only — no
-// configuration, provider, or model details.
+// Health check endpoint: public liveness + non-sensitive version fields so
+// the deployment pipeline can verify the live build without guessing from
+// the bundle. No configuration, provider, model, or secret details.
 app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", app: "CERDAS CERMAT AI" });
+  res.set("Cache-Control", "no-cache, no-store, must-revalidate");
+  res.json({ status: "ok", app: "CERDAS CERMAT AI", version: APP_VERSION_NUMBER, cacheVersion: ENGINE_CACHE_VERSION });
 });
 
 // Private Owner PIN Authentication Routes (public before unlock)
@@ -1795,8 +1799,19 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+    // Round18 cache headers: hashed Vite assets are immutable for a year;
+    // index.html must never be cached so a fresh publish is picked up at once.
+    app.use("/assets", express.static(path.join(distPath, "assets"), {
+      maxAge: "1y", immutable: true,
+      setHeaders: (res) => res.setHeader("Cache-Control", "public, max-age=31536000, immutable"),
+    }));
+    app.use(express.static(distPath, {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      },
+    }));
     app.get("*", (_req, res) => {
+      res.set("Cache-Control", "no-cache, no-store, must-revalidate");
       res.sendFile(path.join(distPath, "index.html"));
     });
   }

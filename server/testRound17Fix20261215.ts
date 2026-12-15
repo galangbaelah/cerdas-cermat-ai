@@ -35,7 +35,7 @@ check("gate menolak Rusia", binaryGateRejects("Antara Argentina dan Kazakhstan, 
 check("gate menerima Argentina", binaryGateRejects("Antara Argentina dan Kazakhstan, negara mana yang wilayahnya lebih luas?", "Argentina"), false);
 check("gate variasi nama", binaryGateRejects("Antara Brasil dan Peru, mana yang lebih luas?", "Rusia"), true);
 check("bukan biner -> tidak menolak", binaryGateRejects("Negara apa yang terluas di dunia?", "Rusia"), false);
-check("comparison Argentina/Kazakhstan bukan Rusia", solveComparisonQuery("Antara Argentina dan Kazakhstan, negara mana yang wilayahnya lebih luas?")?.answer ?? null, null);
+check("comparison Argentina/Kazakhstan kini lokal Argentina (round18 bank luas)", solveComparisonQuery("Antara Argentina dan Kazakhstan, negara mana yang wilayahnya lebih luas?")?.answer ?? null, "Argentina");
 check("superlatif umum tetap Rusia", solveComparisonQuery("Negara apa yang wilayahnya terluas di dunia?")?.answer ?? null, "Rusia (~17,1 juta km²)");
 
 // 3) Fraction comparison cross-multiply + traps
@@ -81,9 +81,9 @@ async function main() {
 
   // Version + cache sync
   check("cache client=server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
-  check("cache .20", ENGINE_CACHE_VERSION, "20261215.20");
-  check("package 1.3.6", JSON.parse(readFileSync("package.json", "utf8")).version, "1.3.6");
-  check("appVersion 1.3.6", readFileSync("src/constants/appVersion.ts", "utf8").includes("APP_VERSION_NUMBER = '1.3.6'"), true);
+  check("cache .21", ENGINE_CACHE_VERSION, "20261215.21");
+  check("package 1.3.7", JSON.parse(readFileSync("package.json", "utf8")).version, "1.3.7");
+  check("appVersion 1.3.7", readFileSync("src/constants/appVersion.ts", "utf8").includes("APP_VERSION_NUMBER = '1.3.7'"), true);
 
   console.log(`round17: ${pass} PASS, ${fail} FAIL`);
   if (fail) process.exit(1);
