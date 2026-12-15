@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.3.8';
+export const APP_VERSION_NUMBER = '1.3.9';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.3.9',
+    date: '15 Desember 2026',
+    title: 'Aksesibilitas P0: Metadata Terbaca, Fokus Terlihat, Target Sentuh',
+    highlights: [
+      'Metadata engine/token diperbesar dan diterangkan (kontras di atas 4,5:1) agar terbaca sekilas saat lomba.',
+      'Jawaban terbaru diumumkan screen reader (aria-live) dan fokus keyboard kini terlihat ring emerald di semua tombol/input.',
+      'Tombol aksi jawaban dan ikon header diperbesar target sentuhnya (minimal 44px) dan tidak lagi redup permanen di layar sentuh. Logika mesin tidak berubah.',
+    ],
+  },
   {
     version: 'v1.3.8',
     date: '15 Desember 2026',

@@ -270,7 +270,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                   disabled={submitting || cooldownSec > 0}
                   placeholder="Masukkan PIN..."
                   maxLength={64}
-                  className="w-full rounded-xl bg-[#0B0F16] border border-white/[0.1] focus:border-[#10A37F] px-4 py-3 pr-11 text-base tracking-widest text-[#F5F7FA] placeholder:text-[#636E7E] placeholder:tracking-normal focus:outline-none transition-colors"
+                  className="w-full rounded-xl bg-[#0B0F16] border border-white/[0.1] focus:border-[#10A37F] px-4 py-3 pr-11 text-base tracking-widest text-[#F5F7FA] placeholder:text-[#636E7E] placeholder:tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10A37F] transition-colors"
                 />
                 <button
                   type="button"
@@ -304,7 +304,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                   disabled={submitting}
                   placeholder="Ulangi PIN yang sama..."
                   maxLength={64}
-                  className="w-full rounded-xl bg-[#0B0F16] border border-white/[0.1] focus:border-[#10A37F] px-4 py-3 text-base tracking-widest text-[#F5F7FA] placeholder:text-[#636E7E] placeholder:tracking-normal focus:outline-none transition-colors"
+                  className="w-full rounded-xl bg-[#0B0F16] border border-white/[0.1] focus:border-[#10A37F] px-4 py-3 text-base tracking-widest text-[#F5F7FA] placeholder:text-[#636E7E] placeholder:tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10A37F] transition-colors"
                 />
               </div>
             )}

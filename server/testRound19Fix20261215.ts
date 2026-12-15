@@ -14,17 +14,17 @@ function check(name: string, actual: unknown, expected: unknown) {
 const read = (p: string) => readFileSync(p, 'utf8');
 
 console.log('Versi & cache sinkron:');
-check('cache server .22', ENGINE_CACHE_VERSION, '20261215.22');
-check('cache client .22', CLIENT_ENGINE_CACHE_VERSION, '20261215.22');
-check('package 1.3.8', JSON.parse(read('package.json')).version, '1.3.8');
-check('appVersion 1.3.8', APP_VERSION_NUMBER, '1.3.8');
-check('changelog v1.3.8 teratas', read('src/constants/appVersion.ts').includes("version: 'v1.3.8'"), true);
+check('cache server .22', ENGINE_CACHE_VERSION, '20261215.23');
+check('cache client .22', CLIENT_ENGINE_CACHE_VERSION, '20261215.23');
+check('package 1.3.9', JSON.parse(read('package.json')).version, '1.3.9');
+check('appVersion 1.3.9', APP_VERSION_NUMBER, '1.3.9');
+check('changelog v1.3.9 teratas', read('src/constants/appVersion.ts').includes("version: 'v1.3.9'"), true);
 
 console.log('UI fokus jawaban:');
 const thread = read('src/components/ChatThread.tsx');
 check('jawaban terbaru kartu besar', thread.includes('border-l-4 border-l-[#10A37F]') && thread.includes('sm:text-5xl'), true);
 check('jawaban lama lebih kecil', thread.includes('text-xl sm:text-2xl font-bold'), true);
-check('metadata kecil 10px', thread.includes('text-[10px] font-mono tabular-nums text-[#666666]'), true);
+check('metadata terbaca 12px (round20 P0)', thread.includes('text-[12px] font-mono tabular-nums text-[#8E8E8E]'), true);
 check('aksi sekunder tenang', thread.includes('opacity-55 hover:opacity-100'), true);
 check('gelembung soal ringkas', thread.includes('rounded-br-md bg-white/[0.05]'), true);
 check('id jawaban utama tetap', thread.includes("'main-answer-text'"), true);
