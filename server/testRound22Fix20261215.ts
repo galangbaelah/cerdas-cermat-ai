@@ -26,11 +26,11 @@ function lum(hex: string) {
 const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 console.log('Versi & cache sinkron:');
-check('cache server .25', ENGINE_CACHE_VERSION, '20261215.25');
-check('cache client .25', CLIENT_ENGINE_CACHE_VERSION, '20261215.25');
-check('package 1.4.1', JSON.parse(read('package.json')).version, '1.4.1');
-check('appVersion 1.4.1', APP_VERSION_NUMBER, '1.4.1');
-check('changelog v1.4.1', read('src/constants/appVersion.ts').includes("version: 'v1.4.1'"), true);
+check('cache server .25', ENGINE_CACHE_VERSION, '20261215.26');
+check('cache client .25', CLIENT_ENGINE_CACHE_VERSION, '20261215.26');
+check('package 1.4.2', JSON.parse(read('package.json')).version, '1.4.2');
+check('appVersion 1.4.2', APP_VERSION_NUMBER, '1.4.2');
+check('changelog v1.4.2', read('src/constants/appVersion.ts').includes("version: 'v1.4.2'"), true);
 
 console.log('Tema zinc-950 + amber/emerald:');
 check('--bg zinc-950', index.includes('--bg: #09090B'), true);

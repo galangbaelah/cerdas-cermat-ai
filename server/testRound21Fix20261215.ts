@@ -18,11 +18,11 @@ const pin = read('src/components/PinLockScreen.tsx');
 const app = read('src/App.tsx');
 
 console.log('Versi & cache sinkron:');
-check('cache server .25', ENGINE_CACHE_VERSION, '20261215.25');
-check('cache client .25', CLIENT_ENGINE_CACHE_VERSION, '20261215.25');
-check('package 1.4.1', JSON.parse(read('package.json')).version, '1.4.1');
-check('appVersion 1.4.1', APP_VERSION_NUMBER, '1.4.1');
-check('changelog v1.4.1 teratas', read('src/constants/appVersion.ts').includes("version: 'v1.4.1'"), true);
+check('cache server .25', ENGINE_CACHE_VERSION, '20261215.26');
+check('cache client .25', CLIENT_ENGINE_CACHE_VERSION, '20261215.26');
+check('package 1.4.2', JSON.parse(read('package.json')).version, '1.4.2');
+check('appVersion 1.4.2', APP_VERSION_NUMBER, '1.4.2');
+check('changelog v1.4.2 teratas', read('src/constants/appVersion.ts').includes("version: 'v1.4.2'"), true);
 
 console.log('P1-1 token warna semantik:');
 for (const t of ['--bg: #09090B','--surface: #18181B','--text: #ECECEC','--muted: #8E8E8E','--accent: #10A37F','--warn:','--danger:'])
@@ -32,7 +32,7 @@ check('muted dipakai metadata', thread.includes('text-[12px] font-mono tabular-n
 check('hex accent mentah hilang dari komponen', [thread,header,pin,app].some(s=>s.includes('#10A37F')), false);
 check('abu drift #E8E8E8/#9A9A9A hilang', [thread,header,pin,app].some(s=>s.includes('#E8E8E8')||s.includes('#9A9A9A')), false);
 check('bayangan cyan PIN hilang', pin.includes('0,213,242'), false);
-check('bayangan PIN emerald', pin.includes('rgba(16,163,127,0.22)'), true);
+check('glow PIN dibuang (round23 elegan)', pin.includes('rgba(16,163,127,0.22)'), false);
 
 console.log('P1-2 reduced motion:');
 check('media prefers-reduced-motion', index.includes('@media (prefers-reduced-motion: reduce)'), true);

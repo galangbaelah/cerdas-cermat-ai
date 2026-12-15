@@ -88,7 +88,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               id="btn-open-sidebar"
               type="button"
               onClick={onToggleSidebar}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B4B4B4] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
               title="Buka bilah samping"
               aria-label="Buka bilah samping"
             >
@@ -100,7 +100,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleSidebar}
-            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B4B4B4] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 lg:hidden ${
+            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 lg:hidden ${
               !isSidebarOpen ? 'hidden' : ''
             }`}
             title="Buka menu & riwayat"
@@ -114,7 +114,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               id="btn-new-chat-header"
               type="button"
               onClick={onNewChat}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B4B4B4] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
               title="Obrolan Baru"
               aria-label="Obrolan Baru"
             >
@@ -143,7 +143,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             </button>
 
             {modeOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-64 py-1.5 bg-[#2F2F2F] border border-white/[0.1] rounded-2xl shadow-[0_16px_44px_rgba(0,0,0,0.65)] z-50">
+              <div className="absolute left-0 top-full mt-1.5 w-64 py-1.5 bg-[var(--surface-2)] border border-white/[0.1] rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] z-50">
                 <div className="px-3 py-1.5 text-xs font-medium text-[var(--muted)]">
                   Mode Penjawab
                 </div>
@@ -162,7 +162,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                       className={`w-full text-left px-3 min-h-[44px] text-xs transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                         isActive
                           ? 'bg-white/[0.08] text-[var(--text)] font-semibold'
-                          : 'text-[#D4D4D4] hover:bg-white/[0.05]'
+                          : 'text-[var(--text-2)] hover:bg-white/[0.05]'
                       }`}
                     >
                       <div className="min-w-0">
@@ -218,7 +218,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             <button
               type="button"
               onClick={onLockApp}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#B4B4B4] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 lg:hidden"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 lg:hidden"
               title="Kunci aplikasi dengan PIN"
               aria-label="Kunci aplikasi"
             >
