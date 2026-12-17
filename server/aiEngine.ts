@@ -2494,17 +2494,21 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       isFreshnessQuery(cleanQuestion) &&
       !(
         !simulateApiFailure &&
+        !simulateGroqError &&
         !isTavilyAvailable() &&
-        !isBangunWebAvailable() &&
-        !isGroqAvailable() &&
         Boolean(process.env.GEMINI_API_KEY) &&
         isModelHealthy("gemini-google-search")
       )
     ) {
+      const canHandOffToGeminiSearch =
+        !simulateApiFailure &&
+        !simulateGroqError &&
+        Boolean(process.env.GEMINI_API_KEY) &&
+        isModelHealthy("gemini-google-search");
       const freshnessStartRemaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
       let parallelWikiPromise: Promise<Awaited<ReturnType<typeof executeWikiSearch>> | null> | null = null;
       const startParallelWiki = () => {
-        if (!parallelWikiPromise && shouldAttemptWikiLookup(cleanQuestion)) {
+        if (!canHandOffToGeminiSearch && !parallelWikiPromise && shouldAttemptWikiLookup(cleanQuestion)) {
           const wikiRem = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
           if (wikiRem >= 600) {
             parallelWikiPromise = executeWikiSearch(cleanQuestion, {
@@ -2532,7 +2536,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         }
       }
 
-      if (searchEngineUsed === "NONE" && !simulateApiFailure && isBangunWebAvailable()) {
+      if (searchEngineUsed === "NONE" && !simulateApiFailure && isBangunWebAvailable() && !canHandOffToGeminiSearch) {
         const remainingForFreshWeb = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
         if (remainingForFreshWeb >= 800) {
           const freshWebPromise = searchWebContextForQuery(cleanQuestion, {
@@ -2556,7 +2560,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         }
       }
 
-      if (searchEngineUsed === "NONE") {
+      if (searchEngineUsed === "NONE" && !canHandOffToGeminiSearch) {
         startParallelWiki();
         const wikiRes = parallelWikiPromise ? await parallelWikiPromise : null;
         if (wikiRes && wikiRes.success && wikiRes.results.length > 0) {
@@ -3212,7 +3216,7 @@ ATURAN UTAMA:
 5. PILIHAN GANDA: Bandingkan SEMUA opsi (A/B/C/D/E). Format wajib "HURUF. ISI JAWABAN" (atau dipisah koma jika diminta "TEPAT DUA/TIGA"). Perhatikan kata negasi (BUKAN, KECUALI, TIDAK BENAR, TIDAK TERMASUK).
 6. MATEMATIKA: Hitung cermat dari teks/gambar, output 'answer' hanya hasil akhir beserta satuan yang diminta.
 7. SOAL JEBAKAN, PREMIS KELIRU & FAKTA: Waspadai jebakan (Musa bukan pembawa bahtera -> Nuh; semua 12 bulan punya 28 hari; menyalip posisi 2 -> posisi 2; ibu kota Australia -> Canberra, Brazil -> Brasilia, Turki -> Ankara; jumlah provinsi RI -> 38; 1 gross = 144, 1 kodi = 20, 1 rim = 500). VERIFIKASI hubungan subjek-tindakan-objek-tahun/lokasi: JANGAN langsung mengambil angka/tahun dari soal ("Pada tahun berapa Edison menemukan telepon tahun 1876?") bila premis salah. Jika miskonsepsi/premis keliru punya koreksi faktual pasti, koreksi singkat & akurat ("Bukan Edison — telepon oleh Alexander Graham Bell (1876)"); jika dasar tidak cukup atau premis tidak berdasar, wajib jawab "TIDAK PASTI".
-8. TEMPORAL (tanggal acuan ${getReferenceDate().toISOString().slice(0, 10)}): Presiden RI: Prabowo Subianto, Wapres: Gibran Rakabuming Raka. Event masa depan yang belum terjadi setelah ${getReferenceDate().toISOString().slice(0, 10)} -> "TIDAK PASTI (Peristiwa masa depan belum ditentukan)".`;
+8. TEMPORAL (tanggal acuan ${getReferenceDate().toISOString().slice(0, 10)}): Presiden RI: Prabowo Subianto, Wapres: Gibran Rakabuming Raka. Event masa depan yang belum terjadi setelah ${getReferenceDate().toISOString().slice(0, 10)} -> "TIDAK PASTI (Peristiwa masa depan belum ditentukan)". Jika soal menanyakan "siapa pertama/pernah" untuk hal yang terverifikasi secara faktual BELUM terjadi atau belum ada keputusan resminya hingga tanggal acuan, jawab singkat "Belum ada".`;
 
     const baseGenerateConfig = {
       systemInstruction,
@@ -3320,14 +3324,31 @@ ATURAN UTAMA:
       try {
         console.log(`[AI ENGINE] Google Search Grounding via '${preferredModel}' (timeout ${timeoutMs}ms)...`);
         const isGemini4 = preferredModel.startsWith("gemini-4-");
-        const groundedSystemInstruction = `${systemInstruction}\n\nFORMAT WAJIB: Jawab HANYA dengan satu objek JSON valid tanpa markdown fence:\n{"answer":"...","category":"...","confidence":95,"detected_type":"NORMAL","explanation":"..."}`;
+        const refDateStr = getReferenceDate().toISOString().slice(0, 10);
+        const groundedModeNote =
+          selectedMode === "TEBAK LIRIK"
+            ? " Mode TEBAK LIRIK: jawab '<Judul Lagu> - <Penyanyi>' atau baris lanjutan lirik."
+            : selectedMode === "TEBAK-TEBAKAN"
+            ? " Mode TEBAK-TEBAKAN: jawab punchline singkat, jangan kaku."
+            : "";
+        const groundedSystemInstruction = `Mesin jawab cerdas cermat cepat & akurat (acuan: ${refDateStr}). Gunakan Google Search bila perlu verifikasi fakta terbaru.${groundedModeNote}
+Aturan:
+- "answer": inti jawaban paling singkat & tepat (entitas/angka+satuan). Fokus target terakhir (provinsi bukan ibu kota; bahasa = "Bahasa X").
+- Pilihan ganda: cek semua opsi A–H, perhatikan negasi BUKAN/KECUALI, format "HURUF. ISI".
+- Jika soal menanyakan "pertama/pernah" untuk hal yang terverifikasi BELUM terjadi/resmi hingga ${refDateStr} (mis. belum ada Keppres/penetapan), jawab "Belum ada". Jika event masa depan/tak terverifikasi, jawab "TIDAK PASTI".
+- "explanation": maks 10 kata sangat singkat.
+Kembalikan HANYA 1 JSON valid tanpa markdown fence:
+{"answer":"...","category":"FAKTUAL","confidence":95,"detected_type":"NORMAL","explanation":"..."}`;
         const interactionPromise = ai.interactions.create(
           {
             model: preferredModel,
             input: promptInput,
             system_instruction: groundedSystemInstruction,
             tools: [{ type: "google_search" }],
-            ...(isGemini4 ? { generation_config: { thinking_level: "low" as const } } : {}),
+            generation_config: {
+              max_output_tokens: hasOptionsInQuery ? 260 : 200,
+              ...(isGemini4 ? { thinking_level: "low" as const } : {}),
+            },
             store: false,
           },
           { signal: attemptController.signal, maxRetries: 0 }
@@ -3422,9 +3443,13 @@ ATURAN UTAMA:
 
       if (wantsProactiveGoogleSearch) {
         const remainingForSearch = GEMINI_TOTAL_BUDGET_MS - (Date.now() - startTime);
+        const compactSearchInput =
+          searchEngineUsed !== "NONE" && retrievedContext && retrievedContext.trim().length > 0
+            ? `${cleanQuestion}\n[Fakta: ${retrievedContext.trim().slice(0, 1200)}]`
+            : cleanQuestion || textPromptForSearch;
         const grounded = await tryGeminiGoogleSearch(
-          textPromptForSearch,
-          Math.min(5500, remainingForSearch),
+          compactSearchInput,
+          Math.min(4200, remainingForSearch),
           activeGeminiSequence[0] || PRIMARY_MODEL
         );
         if (grounded) {

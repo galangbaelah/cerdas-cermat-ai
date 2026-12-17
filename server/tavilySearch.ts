@@ -88,8 +88,12 @@ export function isFreshnessQuery(query: string): boolean {
     !isStaticOrHistoricalLast &&
     !isClearlyHistorical &&
     /\b((?:\d+\s+)?(?:hari|minggu|pekan|bulan|tahun|laga|pertandingan|babak|pemilu|pilpres|piala\s+dunia|musim|edisi|juara|update|rilis|episode)\s+terakhir|terakhir\s+(?:ini|kali|tercatat))\b/i.test(q);
+  const isIknLiveStatus =
+    /\b(ikn|ibu\s+kota\s+nusantara)\b/i.test(q) &&
+    /\b(presiden|keppres|resmi|pindah|pemindahan|menjabat|status|ibu\s+kota\s+negara|berfungsi|sudah|belum)\b/i.test(q);
   return (
     hasRecentLast ||
+    isIknLiveStatus ||
     /\b(sekarang|saat\s+ini|terbaru|terkini|hari\s+ini|kemarin|minggu\s+ini|bulan\s+ini|tahun\s+ini|2025|2026|skor|pertandingan|juara\s+terbaru|presiden\s+saat\s+ini|menteri\s+saat\s+ini|cuaca|kurs|gempa|berita)\b/i.test(q)
   );
 }
