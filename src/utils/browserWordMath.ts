@@ -599,13 +599,76 @@ function solveSequentialNumberPuzzle(lower: string): BrowserWordMathHit | null {
   };
 }
 
+
+function solveQuadraticEquation(raw: string, lower: string): BrowserWordMathHit | null {
+  // ax² + bx + c = 0 (also x^2). The simple-linear solver must never see this:
+  // it would match the "- 7x + 12 = 0" tail and answer -12/7.
+  const norm = raw.replace(/[−–]/g, '-').replace(/\s+/g, ' ');
+  const m = norm.match(/(-?\d*(?:[.,]\d+)?)\s*x\s*(?:²|\^\s*2)\s*([+-]\s*\d*(?:[.,]\d+)?\s*x)?\s*([+-]\s*\d+(?:[.,]\d+)?)?\s*=\s*0(?![\d.,])/i);
+  if (!m) return null;
+  const coef = (t: string | undefined, dflt: number) => {
+    if (!t) return dflt;
+    const c = t.replace(/\s+/g, '').replace(/x$/i, '');
+    if (c === '' || c === '+') return 1;
+    if (c === '-') return -1;
+    return parseIndoNumber(c);
+  };
+  const a = coef(m[1], 1);
+  const b = m[2] ? coef(m[2], 0) : 0;
+  const c = m[3] ? parseIndoNumber(m[3].replace(/\s+/g, '')) : 0;
+  if (!a || ![a, b, c].every(Number.isFinite)) return null;
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return null; // no real roots -> escalate, never guess
+  const sq = Math.sqrt(disc);
+  const r1 = (-b - sq) / (2 * a);
+  const r2 = (-b + sq) / (2 * a);
+  const lo = Math.min(r1, r2), hi = Math.max(r1, r2);
+  const expl = `Diskriminan = ${formatNum(b)}² - 4(${formatNum(a)})(${formatNum(c)}) = ${formatNum(disc)}; akar-akarnya ${formatNum(lo)} dan ${formatNum(hi)}.`;
+  if (/\b(jumlah|total)\b[^?]*\bakar/.test(lower)) return { answer: formatNum(r1 + r2), explanation: expl, category: 'MATEMATIKA' };
+  if (/\b(hasil\s+kali|perkalian)\b[^?]*\bakar/.test(lower)) return { answer: formatNum(r1 * r2), explanation: expl, category: 'MATEMATIKA' };
+  if (/\b(terbesar|tertinggi|paling\s+besar|maksimum)\b/.test(lower)) return { answer: formatNum(hi), explanation: expl, category: 'MATEMATIKA' };
+  if (/\b(terkecil|terendah|paling\s+kecil|minimum)\b/.test(lower)) return { answer: formatNum(lo), explanation: expl, category: 'MATEMATIKA' };
+  if (/\bakar(?:-akar)?(?:nya)?\b/.test(lower)) {
+    return { answer: lo === hi ? formatNum(lo) : `${formatNum(lo)} dan ${formatNum(hi)}`, explanation: expl, category: 'MATEMATIKA' };
+  }
+  return null;
+}
+
+function solvePhysicsEnergy(lower: string): BrowserWordMathHit | null {
+  const num = (re: RegExp) => { const mm = lower.match(re); return mm ? parseIndoNumber(mm[1]) : null; };
+  const mass = num(/(?:bermassa|massa(?:nya)?)\s*(?:adalah|=|:|sebesar)?\s*(\d+(?:[.,]\d+)?)\s*kg/);
+  if (mass === null || !(mass > 0)) return null;
+  if (/\benergi\s+potensial/.test(lower)) {
+    const h = num(/(?:ketinggian|tinggi(?:nya)?)\s*(?:adalah|=|:|sebesar)?\s*(\d+(?:[.,]\d+)?)\s*(?:m|meter)\b/)
+      ?? num(/(\d+(?:[.,]\d+)?)\s*(?:m|meter)\s+di\s+atas/);
+    if (h === null || !(h > 0)) return null;
+    const g = num(/\bg\s*=\s*(\d+(?:[.,]\d+)?)/) ?? 10;
+    const ep = mass * g * h;
+    return { answer: `${formatNum(ep)} joule`, explanation: `Energi potensial = m·g·h = ${formatNum(mass)} × ${formatNum(g)} × ${formatNum(h)} = ${formatNum(ep)} joule.`, category: 'FISIKA' };
+  }
+  if (/\benergi\s+kinetik/.test(lower)) {
+    const v = num(/(?:kecepatan(?:nya)?|bergerak\s+dengan\s+kecepatan)\s*(?:adalah|=|:|sebesar)?\s*(\d+(?:[.,]\d+)?)\s*m\/s/);
+    if (v === null || !(v > 0)) return null;
+    const ek = 0.5 * mass * v * v;
+    return { answer: `${formatNum(ek)} joule`, explanation: `Energi kinetik = ½·m·v² = ½ × ${formatNum(mass)} × ${formatNum(v)}² = ${formatNum(ek)} joule.`, category: 'FISIKA' };
+  }
+  return null;
+}
+
 function solveSimpleLinearAlgebra(raw: string, lower: string): BrowserWordMathHit | null {
   // Guard multi-equation SPLDV or derived target ("berapa nilai dari 4x + 1?", "nilai 3x?")
   if ((raw.match(/=/g) || []).length !== 1) return null;
   if (/\b(dan|serta)\b/.test(lower) && /[a-z]\s*[+\-]/i.test(lower)) return null;
 
+  // Never treat a quadratic tail or a given physics parameter ("jika g = 10 m/s²")
+  // as a linear equation to solve: the asked target is something else entirely.
+  if (/[²³]|\^\s*[23]/.test(raw)) return null;
+  if (/\b(?:jika|dengan|diketahui|ambil)\s+[a-z]\s*=/i.test(raw)) return null;
   const eqMatch = raw.match(/(?:^|[\s,:])(-?\d*)\s*([a-z])\s*([+-]\s*\d+(?:[.,]\d+)?)?\s*=\s*(-?\d+(?:[.,]\d+)?)(?:\s|$|[?,!.])/i);
   if (!eqMatch) return null;
+  // RHS carrying a physical unit means a parameter assignment, not an unknown.
+  const afterEq = raw.slice((eqMatch.index ?? 0) + eqMatch[0].length);
+  if (/^\s*(?:m\/s|kg|joule|newton|volt|ampere|ohm|watt|pascal|hz|cm|mm|km|meter)\b/i.test(afterEq)) return null;
 
   const aStr = eqMatch[1];
   const varName = eqMatch[2].toLowerCase();
@@ -1017,6 +1080,8 @@ export function solveBrowserWordMath(question: string): BrowserWordMathHit | nul
 
   return (
     solveAdvancedLocalMath(raw) ||
+    solveQuadraticEquation(raw, lower) ||
+    solvePhysicsEnergy(lower) ||
     solveTabung(lower) ||
     solveBalok(lower) ||
     solveKubus(lower) ||

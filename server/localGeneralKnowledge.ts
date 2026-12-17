@@ -3758,57 +3758,31 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     }
   }
 
-  // Defisiensi Vitamin
-  if (clean.includes("kekurangan vitamin") || clean.includes("defisiensi vitamin")) {
-    if (clean.includes("vitamin a") || clean.includes("rabun senja")) {
-      return {
-        answer: "Rabun Senja (Hemeralopi)",
-        category: "BIOLOGI",
-        confidence: 1,
-        explanation: "Kekurangan vitamin A menyebabkan gangguan penglihatan seperti rabun senja dan xerophthalmia.",
-        engine: "LOCAL",
-        latencyMs: 0,
-      };
-    }
-    if (clean.includes("vitamin c") || clean.includes("skorbut") || clean.includes("sariawan")) {
-      return {
-        answer: "Skorbut (Scurvy)",
-        category: "BIOLOGI",
-        confidence: 1,
-        explanation: "Kekurangan vitamin C menyebabkan skorbut (gusi berdarah, sariawan, dan luka lambat sembuh).",
-        engine: "LOCAL",
-        latencyMs: 0,
-      };
-    }
-    if (clean.includes("vitamin d") || clean.includes("rakhitis") || clean.includes("tulang rapuh")) {
-      return {
-        answer: "Rakhitis",
-        category: "BIOLOGI",
-        confidence: 1,
-        explanation: "Kekurangan vitamin D dan kalsium menyebabkan pelunakan tulang atau rakhitis pada anak-anak.",
-        engine: "LOCAL",
-        latencyMs: 0,
-      };
-    }
-    if (clean.includes("vitamin b1") || clean.includes("beri-beri")) {
-      return {
-        answer: "Beri-beri",
-        category: "BIOLOGI",
-        confidence: 1,
-        explanation: "Kekurangan vitamin B1 (tiamin) menyebabkan penyakit beri-beri.",
-        engine: "LOCAL",
-        latencyMs: 0,
-      };
-    }
-    if (clean.includes("vitamin k")) {
-      return {
-        answer: "Darah sukar membeku",
-        category: "BIOLOGI",
-        confidence: 1,
-        explanation: "Vitamin K berperan penting dalam pembekuan darah (koagulasi). Kekurangan vitamin K membuat darah sukar membeku.",
-        engine: "LOCAL",
-        latencyMs: 0,
-      };
+  // Defisiensi Vitamin — target-aware. Root bug: "vitamin apa" contains the
+  // substring "vitamin a", so a question asking WHICH vitamin causes scurvy
+  // matched the vitamin-A branch and answered the disease "Rabun Senja".
+  // Match the vitamin letter as a whole word and answer the asked target:
+  // vitamin name when the question asks "vitamin apa", disease otherwise.
+  if (clean.includes("kekurangan vitamin") || clean.includes("defisiensi vitamin") || /\bvitamin\s+(?:apa|manakah)\b/.test(clean)) {
+    const rows: Array<{ letter: string; disease: string; keys: RegExp; expl: string }> = [
+      { letter: "Vitamin A", disease: "Rabun Senja (Hemeralopi)", keys: /\bvitamin\s*a\b|rabun senja|xeroftalmia/, expl: "Kekurangan vitamin A menyebabkan gangguan penglihatan seperti rabun senja dan xerophthalmia." },
+      { letter: "Vitamin C", disease: "Skorbut (Scurvy)", keys: /\bvitamin\s*c\b|skorbut|sariawan/, expl: "Kekurangan vitamin C menyebabkan skorbut (gusi berdarah, sariawan, dan luka lambat sembuh)." },
+      { letter: "Vitamin D", disease: "Rakhitis", keys: /\bvitamin\s*d\b|rakhitis|rakitis|tulang rapuh/, expl: "Kekurangan vitamin D dan kalsium menyebabkan pelunakan tulang atau rakhitis pada anak-anak." },
+      { letter: "Vitamin B1", disease: "Beri-beri", keys: /\bvitamin\s*b1\b|beri-beri|beriberi/, expl: "Kekurangan vitamin B1 (tiamin) menyebabkan penyakit beri-beri." },
+      { letter: "Vitamin K", disease: "Darah sukar membeku", keys: /\bvitamin\s*k\b|darah sukar membeku/, expl: "Vitamin K berperan penting dalam pembekuan darah (koagulasi). Kekurangan vitamin K membuat darah sukar membeku." },
+    ];
+    const asksVitamin = /\bvitamin\s+(?:apa|manakah|yang\s+menyebabkan)\b/.test(clean) || /\bvitamin\s+apa\b/.test(clean);
+    for (const row of rows) {
+      if (row.keys.test(clean)) {
+        return {
+          answer: asksVitamin ? row.letter : row.disease,
+          category: "BIOLOGI",
+          confidence: 1,
+          explanation: row.expl,
+          engine: "LOCAL",
+          latencyMs: 0,
+        };
+      }
     }
   }
 

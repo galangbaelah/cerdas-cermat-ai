@@ -512,6 +512,29 @@ export function guardAnswerReliability(params: {
     }
   }
 
+  // Uncertain headline, but the explanation states exactly one year for a
+  // "tahun berapa" question ("...didirikan ... pada tahun 1293."): the
+  // headline contradicts its own explanation, so promote that year.
+  // Conservative: unique year, absent from the question, no hedging words.
+  if (
+    UNCERTAIN_START_REGEX.test(answer) &&
+    params.explanation &&
+    detectRequestedEntityType(question) === "YEAR" &&
+    !/\b(?:mungkin|kira-kira|diperkirakan|tidak\s+pasti|belum\s+pasti|sekitar)\b/i.test(params.explanation)
+  ) {
+    const years = [...new Set([...params.explanation.matchAll(/\b(1\d{3}|20\d{2})\b/g)].map((m) => m[1]))]
+      .filter((y) => !question.includes(y));
+    if (years.length === 1) {
+      return {
+        reliable: true,
+        finalAnswer: years[0],
+        overridden: true,
+        reason: "Headline tidak pasti bertentangan dengan penjelasan yang menyebut satu tahun konkret; tahun penjelasan dipromosikan.",
+        detectedIssue: "INTENT_MISMATCH",
+      };
+    }
+  }
+
   // Pass through explicit uncertainty/ambiguity markers cleanly (marked unreliable for permanent caching)
   if (
     UNCERTAIN_START_REGEX.test(answer) ||
