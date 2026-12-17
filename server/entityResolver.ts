@@ -1047,19 +1047,54 @@ function normalizeText(text: string): string {
 }
 
 export function levenshteinDistance(s1: string, s2: string): number {
+  // Two-row DP: identical result, far less allocation than a full matrix.
   const m = s1.length;
   const n = s2.length;
-  const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
-  for (let i = 0; i <= m; i++) dp[i][0] = i;
-  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  let curr = new Array<number>(n + 1).fill(0);
   for (let i = 1; i <= m; i++) {
+    curr[0] = i;
     for (let j = 1; j <= n; j++) {
-      if (s1[i - 1] === s2[j - 1]) dp[i][j] = dp[i - 1][j - 1];
-      else dp[i][j] = 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+      curr[j] =
+        s1[i - 1] === s2[j - 1]
+          ? prev[j - 1]
+          : 1 + Math.min(prev[j], curr[j - 1], prev[j - 1]);
+    }
+    [prev, curr] = [curr, prev];
+  }
+  return prev[n];
+}
+
+// Precomputed once at module load: rebuilding + normalizing + sorting the
+// candidate list and compiling a RegExp per alias on every call was the
+// hottest local path in CPU profiles (resolveAllEntities runs many times
+// per question across pipeline layers).
+const ENTITY_CANDIDATES: Array<{
+  alias: string;
+  aliasClean: string;
+  entity: CanonicalEntityDefinition;
+  regex: RegExp;
+}> = (() => {
+  const list: Array<{
+    alias: string;
+    aliasClean: string;
+    entity: CanonicalEntityDefinition;
+    regex: RegExp;
+  }> = [];
+  for (const ent of Object.values(CANONICAL_ENTITIES)) {
+    for (const al of ent.aliases) {
+      const aliasClean = normalizeText(al);
+      list.push({
+        alias: al,
+        aliasClean,
+        entity: ent,
+        regex: new RegExp(`\\b${aliasClean}\\b`, "i"),
+      });
     }
   }
-  return dp[m][n];
-}
+  list.sort((a, b) => b.aliasClean.length - a.aliasClean.length);
+  return list;
+})();
 
 /**
  * Resolves all entities present in the question text.
@@ -1072,26 +1107,7 @@ export function resolveAllEntities(text: string): ResolvedEntity[] {
   const found: ResolvedEntity[] = [];
   const matchedCanonicalIds = new Set<string>();
 
-  // Collect all (alias, entity) pairs sorted by alias length descending
-  const candidates: Array<{
-    alias: string;
-    aliasClean: string;
-    entity: CanonicalEntityDefinition;
-  }> = [];
-
-  for (const ent of Object.values(CANONICAL_ENTITIES)) {
-    for (const al of ent.aliases) {
-      candidates.push({
-        alias: al,
-        aliasClean: normalizeText(al),
-        entity: ent,
-      });
-    }
-  }
-
-  candidates.sort((a, b) => b.aliasClean.length - a.aliasClean.length);
-
-  for (const cand of candidates) {
+  for (const cand of ENTITY_CANDIDATES) {
     if (cand.aliasClean.length < 2) continue;
 
     // Context contradiction guard: do not match general Indonesian president alias if question explicitly specifies another country
@@ -1104,9 +1120,8 @@ export function resolveAllEntities(text: string): ResolvedEntity[] {
       }
     }
 
-    // 1. Exact word boundary regex
-    const regex = new RegExp(`\\b${cand.aliasClean}\\b`, "i");
-    if (regex.test(norm)) {
+    // 1. Exact word boundary regex (precompiled)
+    if (cand.regex.test(norm)) {
       if (!matchedCanonicalIds.has(cand.entity.canonicalId)) {
         matchedCanonicalIds.add(cand.entity.canonicalId);
         found.push({

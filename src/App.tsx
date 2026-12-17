@@ -281,7 +281,7 @@ export default function App() {
       return;
     }
 
-    const debounceMs = 950;
+    const debounceMs = 300;
 
     const timer = window.setTimeout(() => {
       if (isSubmittingRef.current) return;
