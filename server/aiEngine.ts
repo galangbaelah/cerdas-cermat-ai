@@ -128,6 +128,21 @@ export const FALLBACK_MODELS = [
 
 export const MAX_RETRIES_PER_MODEL = 0;
 export const MAX_TOTAL_MODEL_ATTEMPTS = 2;
+/** Maximum distinct live LLM providers (DEEPSEEK / GROQ / GEMINI) attempted per text query in AUTO mode. */
+export const MAX_LIVE_LLM_PROVIDERS_PER_QUERY = 2;
+
+interface InternalQueryResultMeta {
+  question: string;
+  universalIR: ReturnType<typeof parseUniversalQuestionIR> | null;
+  parsedQuestion: ParsedQuestion | null;
+  isRiddle: boolean;
+  smartValidationResult?: ReturnType<typeof validateSmartAnswer>;
+  smartValidatedAnswer?: string;
+  factVerifiedAnswer?: string;
+  trapChecked?: boolean;
+}
+
+const internalResultMeta = new WeakMap<EngineAnswerResult, InternalQueryResultMeta>();
 
 export enum GeminiErrorType {
   RATE_LIMIT = "RATE_LIMIT",
@@ -524,26 +539,40 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
     } as EngineAnswerResult;
   }
 
+  const resultMeta = internalResultMeta.get(result);
+  const rawQuestionTrimmed = (options.question || "").trim();
+  const metaMatchesQuestion = Boolean(resultMeta && resultMeta.question === rawQuestionTrimmed);
+
   // A misconception banner is only relevant when THIS question is itself a
   // trap. Cached/learned neighbours and resolved-context rewrites can carry
   // a banner from a different question (live evidence 2026-12-14: capital
   // of NTT showing the US-capital banner); strip it centrally here so every
   // path (cache, learned cache, local, AI) is covered.
-  if ((result as any).trapWarning && options.question && !detectTrapQuestion(options.question).isTrap) {
+  if (
+    (result as any).trapWarning &&
+    rawQuestionTrimmed &&
+    !(metaMatchesQuestion && resultMeta?.trapChecked && !result.cached) &&
+    !detectTrapQuestion(rawQuestionTrimmed).isTrap
+  ) {
     delete (result as any).trapWarning;
     delete (result as any).isTrapQuestion;
   }
 
   // SEMANTIC VERIFICATION LAYER (PATCH #28)
   // SPEED OPTIMIZATION: Skip redundant re-parsing and verification for already verified deterministic local answers
+  // and cached answers (already verified before/upon caching; rectifications sync back to cache below).
   const isDeterministicLocal =
     result.engine === "LOCAL" &&
     (result.confidence === 100 || (result.modelUsed && result.modelUsed.startsWith("local-")));
 
-  if (!options.image && options.question && result.answer && !isDeterministicLocal) {
-    const rawClean = options.question.trim();
-    const universalIR = parseUniversalQuestionIR(rawClean);
-    const parsedQ = parseHumanQuestion(rawClean);
+  let semanticRectified = false;
+  if (!options.image && rawQuestionTrimmed && result.answer && !isDeterministicLocal && !result.cached) {
+    const universalIR = metaMatchesQuestion && resultMeta
+      ? resultMeta.universalIR
+      : parseUniversalQuestionIR(rawQuestionTrimmed);
+    const parsedQ = metaMatchesQuestion && resultMeta
+      ? resultMeta.parsedQuestion
+      : parseHumanQuestion(rawQuestionTrimmed);
 
     const initialCandidate = createSemanticCandidate({
       answer: result.answer,
@@ -553,7 +582,7 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
     });
 
     const verification = verifySemanticAnswer([initialCandidate], {
-      question: rawClean,
+      question: rawQuestionTrimmed,
       universalIR,
       parsedQuestion: parsedQ,
       sessionId: options.sessionId,
@@ -574,6 +603,7 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
         result.explanation = `${result.explanation ? result.explanation + " | " : ""}${verification.explanation}`;
       }
       result.confidence = Math.max(result.confidence, verification.confidence);
+      semanticRectified = true;
     }
   }
 
@@ -584,24 +614,42 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       (options.mode || "").toUpperCase() === "TEBAK LIRIK" ||
       (options.mode || "").toUpperCase() === "TEBAK LOGO" ||
       ((options.mode || "").toUpperCase() === "SOAL GAMBAR" && Boolean(options.image));
-    const isRiddleQ = Boolean(rawQ && !isSpecialized && isRiddleQuestion(rawQ));
+    const isRiddleQ = Boolean(
+      rawQ &&
+        !isSpecialized &&
+        (metaMatchesQuestion && resultMeta ? resultMeta.isRiddle : isRiddleQuestion(rawQ))
+    );
 
     let smartVal = undefined;
     if (!options.image && rawQ && result.answer && !isDeterministicLocal) {
-      smartVal = validateSmartAnswer({
-        question: rawQ,
-        answer: result.answer,
-        category: result.category,
-        engine: result.engine,
-        confidence: result.confidence,
-        isSpecializedAiMode: isSpecialized,
-        isRiddle: isRiddleQ,
-      });
-      if (smartVal.modified && smartVal.sanitizedAnswer) {
-        result.answer = smartVal.sanitizedAnswer;
-        result.validationModified = true;
+      if (
+        metaMatchesQuestion &&
+        resultMeta?.smartValidationResult &&
+        resultMeta.smartValidatedAnswer === result.answer
+      ) {
+        smartVal = resultMeta.smartValidationResult;
+      } else {
+        smartVal = validateSmartAnswer({
+          question: rawQ,
+          answer: result.answer,
+          category: result.category,
+          engine: result.engine,
+          confidence: result.confidence,
+          isSpecializedAiMode: isSpecialized,
+          isRiddle: isRiddleQ,
+        });
+        if (smartVal.modified && smartVal.sanitizedAnswer) {
+          result.answer = smartVal.sanitizedAnswer;
+          result.validationModified = true;
+        }
       }
     }
+
+    const skipFactCheck = Boolean(
+      metaMatchesQuestion &&
+        resultMeta?.factVerifiedAnswer !== undefined &&
+        resultMeta.factVerifiedAnswer === result.answer
+    );
 
     const reliability = guardAnswerReliability({
       question: rawQ,
@@ -615,6 +663,7 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       isRiddle: isRiddleQ,
       validationResult: smartVal,
       explanation: result.explanation,
+      skipFactCheck,
     });
 
     result.reliabilityVerified = reliability.reliable;
@@ -638,7 +687,7 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
         if (resolvedQ && resolvedQ !== rawQ) {
           invalidateSemanticCache(resolvedQ, options.mode || "AUTO");
         }
-      } else if (result.validationModified || reliability.overridden) {
+      } else if (result.validationModified || reliability.overridden || semanticRectified) {
         updateSemanticCacheEntry(resolvedQ || rawQ, result, options.mode || "AUTO");
       }
     }
@@ -892,7 +941,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
   // Skip for specialized AI modes (e.g. TEBAK LIRIK snippets often contain "dia", "nya", "mereka")
   const isAnaphor =
     !isSpecializedAiMode &&
-    (detectUnanchoredAnaphor(rawCleanQuestion) || detectUnanchoredAnaphor(normalizedText));
+    (detectUnanchoredAnaphor(rawCleanQuestion) ||
+      (normalizedText !== rawCleanQuestion && detectUnanchoredAnaphor(normalizedText)));
   const sessionCtx = getSessionContext(sessionId);
   const hasPriorContext = Boolean(sessionCtx && (sessionCtx.activeEntity || sessionCtx.previousAnswer || sessionCtx.activeLocation));
 
@@ -998,12 +1048,13 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     return cachedResult;
   }
 
+  const isFreshnessCached = Boolean(!image && cleanQuestion && isFreshnessQuery(cleanQuestion));
   if (
     !image &&
     !simulateGroqError &&
     !simulateApiFailure &&
     !isSimulationActive() &&
-    !isFreshnessQuery(cleanQuestion) &&
+    !isFreshnessCached &&
     !hasContextDependency
   ) {
     const persistedHit = getLearnedSemanticCache(cacheKey);
@@ -1077,8 +1128,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     }
   }
 
-  // 2b. CHAT & FAST TYPING CHALLENGE CHECK (0ms Deterministic extraction for giveaway / typing contests)
-  if (!image && !isSpecializedAiMode && cleanQuestion) {
+  // 2b. CHAT & FAST TYPING CHALLENGE CHECK (0ms Deterministic extraction — skip when unchanged from step 0)
+  if (!image && !isSpecializedAiMode && cleanQuestion && cleanQuestion !== rawCleanQuestion) {
     const chatChallenge = detectChatChallenge(cleanQuestion);
     if (chatChallenge && chatChallenge.isChallenge) {
       const latencyMs = Date.now() - startTime;
@@ -1136,12 +1187,15 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     }
   }
 
+  // Precompute option structure once for cleanQuestion (reused across guards and external routers)
+  const cleanOptionStructure = cleanQuestion ? detectOptionStructure(cleanQuestion) : null;
+  const hasOptionsCached = Boolean(cleanOptionStructure?.hasOptions);
+
   // 2b.2 AMBIGUITY & PREMISE GUARD v2 (0ms deterministic semantic decision layer)
   if (!image && !isSpecializedAiMode && cleanQuestion) {
-    const optStruct = detectOptionStructure(cleanQuestion);
     // If options (A, B, C, D) are explicitly provided in the question, they constrain the domain;
     // Otherwise, run ambiguity & premise guard.
-    if (!optStruct.hasOptions) {
+    if (!hasOptionsCached) {
       const sessionCtx = getSessionContext(sessionId);
       const priorContextText = sessionCtx
         ? [sessionCtx.previousAnswer, ...(sessionCtx.history?.map((h) => `${h.question} ${h.answer}`) || [])].filter(Boolean).join(" ")
@@ -1239,8 +1293,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
 
   // 2b.2b UNIVERSAL ANSWERABILITY GUARD (Section 4: Factual Premise & Category Mistake Verification)
   if (!image && !isSpecializedAiMode && cleanQuestion) {
-    const optStruct = detectOptionStructure(cleanQuestion);
-    if (!optStruct.hasOptions) {
+    if (!hasOptionsCached) {
       const ansEval = evaluateAnswerability({
         question: cleanQuestion,
         universalIR,
@@ -2209,6 +2262,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     let searchEngineUsed: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "GOOGLE_SEARCH" | "NONE" = "NONE";
     let searchLatencyMs = 0;
     let riddleWebDirectFallback = "";
+    const attemptedLiveProviders = new Set<EngineType>();
+    let uncertaintyRecoveryAttempted = false;
+    let triedTavilyInRequest = false;
+    let triedFreshnessWebSearch = false;
+    let triedWikiInRequest = false;
 
     if (retrievedContext) {
       console.log(`[LOCAL RAG] Found verified factual context for: "${cleanQuestion.slice(0, 40)}"`);
@@ -2269,14 +2327,15 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       };
     };
 
+    const isRiddleCached = Boolean(cleanQuestion && isRiddleQuestion(cleanQuestion));
     const isUnseenRiddleQuery =
       !image &&
       !isSpecializedAiMode &&
-      (selectedMode === "TEBAK-TEBAKAN" || isRiddleQuestion(cleanQuestion));
+      (selectedMode === "TEBAK-TEBAKAN" || isRiddleCached);
     const MAX_TOTAL_EXTERNAL_BUDGET_MS = isUnseenRiddleQuery ? 9000 : 8500;
 
-    // Helper: On uncertain/low-confidence AI outputs, run mandatory live web search
-    // (for temporal/officeholder/freshness queries) or Wikipedia lookup before accepting TIDAK PASTI.
+    // Helper: On uncertain/low-confidence AI outputs, run at most one live web search
+    // (for temporal/officeholder/freshness queries) + parallel Wikipedia lookup before accepting TIDAK PASTI.
     const tryWikiUncertaintyRecovery = async (
       currentAnswer: string,
       currentConfidence: number,
@@ -2293,28 +2352,47 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       modelUsed: string;
       providerDisplay?: string;
     } | null> => {
-      if (image) return null;
+      if (image || uncertaintyRecoveryAttempted) return null;
       if (currentContractStatus === "IMPOSSIBLE_PREMISE" || currentContractStatus === "AMBIGUOUS") return null;
+      const trimmedCurrent = (currentAnswer || "").trim();
+      // Explicit factual negative ("Belum ada") is verified-negative, not uncertainty.
+      if (/^belum\s+ada\b/i.test(trimmedCurrent)) return null;
       const isUncertain =
-        !currentAnswer ||
-        /^tidak\s+pasti$/i.test(currentAnswer.trim()) ||
+        !trimmedCurrent ||
+        /^tidak\s+pasti$/i.test(trimmedCurrent) ||
         currentConfidence < 75;
       if (!isUncertain) return null;
 
+      uncertaintyRecoveryAttempted = true;
       let recoveredResults: TavilySearchResultItem[] | undefined = undefined;
       let recoveredSearchEngine: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | undefined = undefined;
       let recoveredLatencyMs: number | undefined = undefined;
       let combinedContext = retrievedContext || "";
 
       const needsTemporalWebLookup =
-        isFreshnessQuery(cleanQuestion) ||
+        isFreshnessCached ||
         /\b(?:sedang\s+menjabat|menjabat\s+(?:pada|saat)|ketua\s+(?:ma|mk|mpr|dpr|dpd|bpk|ky|kpk|mahkamah\s+agung|mahkamah\s+konstitusi)|kapolri|panglima\s+tni|jaksa\s+agung|gubernur\s+(?:bi|bank\s+indonesia)|menteri)\b/i.test(
           cleanQuestion
         );
 
+      let recoveryWikiPromise: Promise<Awaited<ReturnType<typeof executeWikiSearch>> | null> | null = null;
+      const startRecoveryWiki = () => {
+        if (searchEngineUsed === "NONE" && !triedWikiInRequest && !recoveryWikiPromise && shouldAttemptWikiLookup(cleanQuestion)) {
+          const wikiRem = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+          if (wikiRem >= 1800) {
+            triedWikiInRequest = true;
+            recoveryWikiPromise = executeWikiSearch(cleanQuestion, {
+              timeoutMs: Math.min(2000, wikiRem - 900),
+            }).catch(() => null);
+          }
+        }
+      };
+
       if (searchEngineUsed === "NONE" && needsTemporalWebLookup && !simulateApiFailure) {
         const remaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
-        if (remaining >= 1400 && isTavilyAvailable()) {
+        if (remaining >= 1400 && !triedTavilyInRequest && isTavilyAvailable()) {
+          triedTavilyInRequest = true;
+          startRecoveryWiki();
           const tavRes = await executeTavilySearch(cleanQuestion, {
             overrideTimeoutMs: Math.min(2000, remaining - 700),
           });
@@ -2327,10 +2405,14 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               : tavRes.formattedContext;
           }
         }
-        if (!recoveredResults && remaining >= 1400 && isBangunWebAvailable()) {
+        const remAfterTavily = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+        if (!recoveredResults && remAfterTavily >= 1400 && !triedFreshnessWebSearch && isBangunWebAvailable()) {
+          triedFreshnessWebSearch = true;
+          startRecoveryWiki();
           const freshWeb = await searchWebContextForQuery(cleanQuestion, {
             intent: "FRESHNESS",
-            timeoutMs: Math.min(2400, remaining - 700),
+            timeoutMs: Math.min(2400, remAfterTavily - 700),
+            skipTavily: triedTavilyInRequest,
             signal,
             requestId: queryRequestId,
           });
@@ -2346,20 +2428,16 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         }
       }
 
-      if (searchEngineUsed === "NONE" && !recoveredResults && shouldAttemptWikiLookup(cleanQuestion)) {
-        const remaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
-        if (remaining >= 1800) {
-          const wikiRes = await executeWikiSearch(cleanQuestion, {
-            timeoutMs: Math.min(2000, remaining - 900),
-          });
-          if (wikiRes.success && wikiRes.results.length > 0 && wikiRes.formattedContext) {
-            recoveredResults = wikiRes.results;
-            recoveredSearchEngine = "WIKIPEDIA";
-            recoveredLatencyMs = wikiRes.latencyMs;
-            combinedContext = combinedContext
-              ? `${combinedContext}\n\n${wikiRes.formattedContext}`
-              : wikiRes.formattedContext;
-          }
+      if (searchEngineUsed === "NONE" && !recoveredResults) {
+        startRecoveryWiki();
+        const wikiRes = recoveryWikiPromise ? await recoveryWikiPromise : null;
+        if (wikiRes && wikiRes.success && wikiRes.results.length > 0 && wikiRes.formattedContext) {
+          recoveredResults = wikiRes.results;
+          recoveredSearchEngine = "WIKIPEDIA";
+          recoveredLatencyMs = wikiRes.latencyMs;
+          combinedContext = combinedContext
+            ? `${combinedContext}\n\n${wikiRes.formattedContext}`
+            : wikiRes.formattedContext;
         }
       }
 
@@ -2377,7 +2455,12 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       // Skip re-querying DeepSeek if DeepSeek itself already failed and no new context was added
       if (currentEngine === "DEEPSEEK" && !recoveredResults) return null;
 
-      if (isBangunWebAvailable() && (currentEngine !== "DEEPSEEK" || recoveredResults)) {
+      if (
+        isBangunWebAvailable() &&
+        (currentEngine === "DEEPSEEK" || attemptedLiveProviders.size < MAX_LIVE_LLM_PROVIDERS_PER_QUERY) &&
+        (currentEngine !== "DEEPSEEK" || recoveredResults)
+      ) {
+        attemptedLiveProviders.add("DEEPSEEK");
         const dsRetry = await queryBangunWebDeepSeek({
           question: cleanQuestion,
           mode: selectedMode,
@@ -2388,6 +2471,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
           reasoningEffort: "none",
           signal,
           requestId: queryRequestId,
+          precomputed: { universalIR, isChatChallenge: false, isRiddle: isRiddleCached },
         });
         if (
           dsRetry.success &&
@@ -2413,7 +2497,12 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         }
       }
 
-      if (isGroqAvailable() && recoveredResults) {
+      if (
+        isGroqAvailable() &&
+        recoveredResults &&
+        (attemptedLiveProviders.has("GROQ") || attemptedLiveProviders.size < MAX_LIVE_LLM_PROVIDERS_PER_QUERY)
+      ) {
+        attemptedLiveProviders.add("GROQ");
         try {
           const groqRetry = await processGroqQuery({
             question: cleanQuestion,
@@ -2491,7 +2580,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       }
     } else if (
       !image &&
-      isFreshnessQuery(cleanQuestion) &&
+      isFreshnessCached &&
       !(
         !simulateApiFailure &&
         !simulateGroqError &&
@@ -2511,6 +2600,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         if (!canHandOffToGeminiSearch && !parallelWikiPromise && shouldAttemptWikiLookup(cleanQuestion)) {
           const wikiRem = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
           if (wikiRem >= 600) {
+            triedWikiInRequest = true;
             parallelWikiPromise = executeWikiSearch(cleanQuestion, {
               timeoutMs: Math.min(1200, wikiRem),
             }).catch(() => null);
@@ -2521,6 +2611,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       let triedTavily = false;
       if (shouldPerformWebSearch(cleanQuestion) && freshnessStartRemaining >= 600) {
         triedTavily = true;
+        triedTavilyInRequest = true;
         const searchTimeout = Math.min(1800, freshnessStartRemaining);
         const tavilyPromise = executeTavilySearch(cleanQuestion, { overrideTimeoutMs: searchTimeout });
         // Run Wikipedia in parallel as a zero-extra-wait fallback if live search is empty/times out.
@@ -2539,6 +2630,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       if (searchEngineUsed === "NONE" && !simulateApiFailure && isBangunWebAvailable() && !canHandOffToGeminiSearch) {
         const remainingForFreshWeb = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
         if (remainingForFreshWeb >= 800) {
+          triedFreshnessWebSearch = true;
           const freshWebPromise = searchWebContextForQuery(cleanQuestion, {
             intent: "FRESHNESS",
             timeoutMs: Math.min(triedTavily ? 1800 : 2200, remainingForFreshWeb),
@@ -2578,7 +2670,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     // All external AUTO questions go to DeepSeek V4 Flash first (50/50, 1.91s avg,
     // 940 tok in the 50-question A/B vs v4.1); Groq is fallback on failure/timeout.
     // Simple tier timeout is capped at 3.5s so the Groq fallback stays fast.
-    const hasOptionsInQuery = detectOptionStructure(cleanQuestion).hasOptions;
+    const hasOptionsInQuery = hasOptionsCached;
     const difficulty = classifyQuestionDifficulty(cleanQuestion, selectedMode, hasOptionsInQuery, Boolean(image));
 
     // Fast Web-Grounded Extraction (~220ms Groq) for unseen tebak-tebakan when web search already found a direct answer or explicit "Jawaban:" clue
@@ -2665,7 +2757,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       !image &&
       !simulateGroqError &&
       !simulateApiFailure &&
-      isFreshnessQuery(cleanQuestion) &&
+      isFreshnessCached &&
       (searchEngineUsed === "NONE" || searchEngineUsed === "WIKIPEDIA") &&
       Boolean(process.env.GEMINI_API_KEY) &&
       isModelHealthy("gemini-google-search");
@@ -2692,6 +2784,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         let dsCallStart = Date.now();
         try {
           dsCallStart = Date.now();
+          attemptedLiveProviders.add("DEEPSEEK");
           const dsResult = await queryBangunWebDeepSeek({
             question: cleanQuestion,
             mode: selectedMode,
@@ -2703,6 +2796,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             reasoningEffort: "none",
             signal,
             requestId: queryRequestId,
+            precomputed: { universalIR, isChatChallenge: false, isRiddle: isRiddleCached },
             onPartialAnswer: onPartialAnswer
               ? (partial, complete, modelUsed) => {
                   onPartialAnswer({
@@ -2753,7 +2847,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             }
 
             // Deterministic post-verification & canonicalization for DeepSeek outputs (non-riddle / non-specialized)
-            if (finalDsAnswer && !isSpecializedAiMode && !isRiddleQuestion(cleanQuestion)) {
+            let dsFactVerifiedAnswer: string | undefined = undefined;
+            if (finalDsAnswer && !isSpecializedAiMode && !isRiddleCached) {
               const dsVerifier = verifyAnswer({
                 question: cleanQuestion,
                 answer: finalDsAnswer,
@@ -2785,6 +2880,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
                   finalDsConfidence = dsContract.adjustedConfidence;
                 }
               }
+              dsFactVerifiedAnswer = finalDsAnswer;
             }
 
             if (!hasOptionsInQuery) {
@@ -2801,7 +2897,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               universalIR,
               confidence: finalDsConfidence,
               isSpecializedAiMode,
-              isRiddle: !isSpecializedAiMode && isRiddleQuestion(cleanQuestion),
+              isRiddle: !isSpecializedAiMode && isRiddleCached,
             });
             if (dsValidation.shouldEscalate && dsValidation.issues.length > 0) {
               console.warn(`[SMART VALIDATOR] DeepSeek answer "${finalDsAnswer}" failed constraint check (${dsValidation.issues.join("; ")}). Escalating...`);
@@ -2819,7 +2915,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             });
 
             const latencyMs = Date.now() - startTime;
-            const isRiddle = !isSpecializedAiMode && isRiddleQuestion(cleanQuestion);
+            const isRiddle = !isSpecializedAiMode && isRiddleCached;
             const finalResult: EngineAnswerResult = {
               answer: finalDsAnswer,
               category: isSpecializedAiMode
@@ -2888,6 +2984,16 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               });
             }
 
+            internalResultMeta.set(finalResult, {
+              question: cleanQuestion,
+              universalIR,
+              parsedQuestion,
+              isRiddle: isRiddleCached,
+              smartValidationResult: dsValidation,
+              smartValidatedAnswer: finalResult.answer,
+              factVerifiedAnswer: dsFactVerifiedAnswer,
+              trapChecked: true,
+            });
             console.log(`[SMART ROUTER -> DEEPSEEK] Answered (${latencyMs}ms) [${difficulty.reason}]: ${finalResult.answer}`);
             cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion, hasContextDependency);
             return finalResult;
@@ -2917,6 +3023,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     const canTryGroq =
       !image &&
       !preferGeminiGoogleSearchForFreshness &&
+      !attemptedLiveProviders.has("GROQ") &&
+      (simulateGroqError || simulateApiFailure || attemptedLiveProviders.size < MAX_LIVE_LLM_PROVIDERS_PER_QUERY) &&
       (decidedEngine === "GROQ" || isGroqAvailable()) &&
       (simulateGroqError || simulateApiFailure || isProviderHealthy("GROQ"));
     if (canTryGroq) {
@@ -2949,6 +3057,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             (isBangunWebAvailable() && isProviderHealthy("DEEPSEEK")) ||
             isProviderHealthy("GEMINI");
           groqCallStart = Date.now();
+          attemptedLiveProviders.add("GROQ");
           const groqResult = await processGroqQuery({
             question: cleanQuestion,
             mode: selectedMode,
@@ -3013,13 +3122,15 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
           groqResult.answer = groqResolved.selectedAnswer;
         }
 
+        const groqFactVerifiedAnswer = groqResult.answer;
+
         // Canonical compression (Patch #18)
         if (groqResult.answer) {
           groqResult.answer = canonicalizeAnswer(groqResult.answer, cleanQuestion);
         }
 
         // Normalize multiple-choice if question has options, otherwise enforce requested target unit
-        if (groqResult.answer && detectOptionStructure(cleanQuestion).hasOptions) {
+        if (groqResult.answer && hasOptionsCached) {
           groqResult.answer = normalizeMultipleChoiceAnswer(groqResult.answer, cleanQuestion);
         } else if (groqResult.answer) {
           groqResult.answer = enforceRequestedTargetUnit(groqResult.answer, cleanQuestion).answer;
@@ -3086,7 +3197,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             universalIR,
             confidence: groqResult.confidence,
             isSpecializedAiMode,
-            isRiddle: !isSpecializedAiMode && isRiddleQuestion(cleanQuestion),
+            isRiddle: !isSpecializedAiMode && isRiddleCached,
           });
           if (groqValidation.shouldEscalate && groqValidation.issues.length > 0) {
             console.warn(`[SMART VALIDATOR] Groq answer "${groqResult.answer}" failed constraint check (${groqValidation.issues.join("; ")}). Escalating to Gemini...`);
@@ -3104,7 +3215,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
           });
 
         const latencyMs = Date.now() - startTime;
-        const isRiddle = !isSpecializedAiMode && isRiddleQuestion(cleanQuestion);
+        const isRiddle = !isSpecializedAiMode && isRiddleCached;
         const finalResult: EngineAnswerResult = {
           answer: groqResult.answer,
           category: isSpecializedAiMode ? selectedMode : isRiddle ? "TEBAK-TEBAKAN" : groqResult.category,
@@ -3170,6 +3281,16 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
           finalResult.isTrapQuestion = true;
           finalResult.trapWarning = `${trapCheck.warningTitle}: ${trapCheck.warningDetail}`;
         }
+        internalResultMeta.set(finalResult, {
+          question: cleanQuestion,
+          universalIR,
+          parsedQuestion,
+          isRiddle: isRiddleCached,
+          smartValidationResult: groqValidation,
+          smartValidatedAnswer: finalResult.answer,
+          factVerifiedAnswer: groqFactVerifiedAnswer,
+          trapChecked: true,
+        });
         cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion, hasContextDependency);
         return finalResult;
       } catch (groqErr: any) {
@@ -3425,7 +3546,27 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
       }
     };
 
-    if (!simulateApiFailure) {
+    let geminiAttempted = false;
+    const providerCapReached =
+      !image &&
+      !simulateApiFailure &&
+      !simulateGroqError &&
+      !preferGeminiGoogleSearchForFreshness &&
+      attemptedLiveProviders.size >= MAX_LIVE_LLM_PROVIDERS_PER_QUERY;
+
+    if (providerCapReached) {
+      console.warn(
+        `[AI ENGINE] Provider cap (${MAX_LIVE_LLM_PROVIDERS_PER_QUERY}) reached after [${[...attemptedLiveProviders].join(", ")}]. Skipping Gemini to avoid chained timeout/token drain.`
+      );
+      lastError = {
+        type: GeminiErrorType.RATE_LIMIT,
+        message: `Batas maksimal ${MAX_LIVE_LLM_PROVIDERS_PER_QUERY} provider LLM per soal tercapai (${[...attemptedLiveProviders].join(" + ")} sudah dicoba).`,
+        statusCode: 503,
+        isFallbackEligible: false,
+      };
+    } else if (!simulateApiFailure) {
+      geminiAttempted = true;
+      attemptedLiveProviders.add("GEMINI");
       const baseSequence = [PRIMARY_MODEL, ...FALLBACK_MODELS];
       const healthyGeminiModels = baseSequence.filter((m) => isModelHealthy(m));
       const unhealthyGeminiModels = baseSequence.filter((m) => !isModelHealthy(m));
@@ -3434,7 +3575,7 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
       const wantsProactiveGoogleSearch =
         !image &&
         Boolean(cleanQuestion) &&
-        (isFreshnessQuery(cleanQuestion) ||
+        (isFreshnessCached ||
           isUnseenRiddleQuery ||
           isLyricsLookupQuery ||
           selectedMode === "TEBAK LIRIK" ||
@@ -3610,13 +3751,15 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
 
     // If no model succeeded or API failure simulated
     if (!rawResponseText || simulateApiFailure) {
-      recordProviderOutcome({
-        engine: "GEMINI",
-        latencyMs: Date.now() - startTime,
-        success: false,
-        errorType: lastError?.type || "EXTERNAL_FAILURE",
-        isSimulated: simulateApiFailure || simulateGroqError,
-      });
+      if (geminiAttempted || simulateApiFailure) {
+        recordProviderOutcome({
+          engine: "GEMINI",
+          latencyMs: Date.now() - startTime,
+          success: false,
+          errorType: lastError?.type || "EXTERNAL_FAILURE",
+          isSimulated: simulateApiFailure || simulateGroqError,
+        });
+      }
       console.warn(
         `[AI ENGINE: KNOWLEDGE GAP RECOVERY] External AI failure handled gracefully (${lastError?.message || "All models failed"}). Returning failure-safe recovery.`
       );
@@ -3739,7 +3882,7 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
     if (searchEngineUsed === "GOOGLE_SEARCH") {
       finalAnswer = finalAnswer.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, "").trim();
     }
-    const isRiddle = !isSpecializedAiMode && isRiddleQuestion(cleanQuestion);
+    const isRiddle = !isSpecializedAiMode && isRiddleCached;
     const detectedType = isSpecializedAiMode
       ? selectedMode
       : isRiddle
@@ -3772,6 +3915,7 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
     finalAnswer = sanitizeFinalAnswer(finalAnswer);
 
     let geminiContractStatus: "VALID" | "TYPE_MISMATCH" | "IMPOSSIBLE_PREMISE" | "UNCERTAIN" | "ACCEPTED" | undefined = undefined;
+    let geminiFactVerifiedAnswer: string | undefined = undefined;
 
     // SEMANTIC VERIFIER REASONING STAGE FOR GEMINI
     if (finalAnswer && cleanQuestion) {
@@ -3828,13 +3972,17 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
         }
       }
 
+      if (finalAnswer) {
+        geminiFactVerifiedAnswer = finalAnswer;
+      }
+
       // Canonical compression (Patch #18)
       if (finalAnswer) {
         finalAnswer = canonicalizeAnswer(finalAnswer, cleanQuestion);
       }
 
       // Normalize multiple-choice if question has options, otherwise enforce requested target unit
-      if (finalAnswer && detectOptionStructure(cleanQuestion).hasOptions) {
+      if (finalAnswer && hasOptionsCached) {
         finalAnswer = normalizeMultipleChoiceAnswer(finalAnswer, cleanQuestion);
       } else if (finalAnswer) {
         finalAnswer = enforceRequestedTargetUnit(finalAnswer, cleanQuestion).answer;
@@ -3929,6 +4077,15 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
       finalResult.isTrapQuestion = true;
       finalResult.trapWarning = `${trapCheck.warningTitle}: ${trapCheck.warningDetail}`;
     }
+
+    internalResultMeta.set(finalResult, {
+      question: cleanQuestion,
+      universalIR,
+      parsedQuestion,
+      isRiddle: isRiddleCached,
+      factVerifiedAnswer: geminiFactVerifiedAnswer,
+      trapChecked: true,
+    });
 
     // Save to Cache
     cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion, hasContextDependency);

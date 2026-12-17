@@ -17,7 +17,7 @@ export function retrieveLocalContext(question: string): string | null {
   const matchedFacts: string[] = [];
 
   // 1. UUD 1945 & Konstitusi RI
-  if (q.includes("pasal") || q.includes("uud") || q.includes("undang-undang dasar") || q.includes("konstitusi") || q.includes("hak asasi") || q.includes("berserikat")) {
+  if (/\b(?:pasal|uud|konstitusi|berserikat)\b/.test(q) || q.includes("undang-undang dasar") || q.includes("hak asasi")) {
     matchedFacts.push(
       "UUD 1945 (PASAL-PASAL PENTING):\n" +
       "- Pasal 1 ayat (1): Negara Indonesia adalah negara kesatuan berbentuk republik. Ayat (2): Kedaulatan di tangan rakyat. Ayat (3): Negara Indonesia adalah negara hukum.\n" +
@@ -35,11 +35,13 @@ export function retrieveLocalContext(question: string): string | null {
 
   // 2. Markas Besar Organisasi Internasional & Diplomasi
   if (
-    q.includes("pbb") || q.includes("perserikatan bangsa-bangsa") ||
-    q.includes("unesco") || q.includes("who") || q.includes("wto") ||
-    q.includes("fao") || q.includes("asean") || q.includes("kantor pusat") ||
-    q.includes("markas") || q.includes("imf") || q.includes("world bank") ||
-    q.includes("opec") || q.includes("icj") || q.includes("den haag")
+    /\b(?:pbb|unesco|wto|fao|asean|imf|opec|icj)\b/.test(q) ||
+    (/\bwho\b/.test(q) && /\b(?:markas|kantor|kesehatan|dunia|jenewa|pbb|organisasi|kepanjangan|singkatan)\b/.test(q)) ||
+    q.includes("perserikatan bangsa-bangsa") ||
+    q.includes("kantor pusat") ||
+    q.includes("markas") ||
+    q.includes("world bank") ||
+    q.includes("den haag")
   ) {
     matchedFacts.push(
       "MARKAS BESAR ORGANISASI INTERNASIONAL:\n" +
@@ -58,21 +60,21 @@ export function retrieveLocalContext(question: string): string | null {
     );
   }
 
-  // 3. Perjanjian Diplomasi Sejarah Kemerdekaan Indonesia
-  if (
+  // 3. Perjanjian Diplomasi Sejarah Kemerdekaan Indonesia (unified, no duplicate with section 12)
+  const matchedDiplomacy =
     q.includes("linggajati") || q.includes("linggarjati") ||
-    q.includes("renville") || q.includes("roem-royen") ||
-    q.includes("roem royen") || q.includes("kmb") ||
-    q.includes("konferensi meja bundar") || q.includes("agresi militer") ||
-    q.includes("den haag") || q.includes("kedaulatan ris") ||
-    (q.includes("perjanjian") && q.includes("belanda") && /(?:1946|1947|1948|1949)/.test(q))
-  ) {
+    q.includes("renville") || /\broem\b/.test(q) ||
+    /\bkmb\b/.test(q) || q.includes("meja bundar") ||
+    q.includes("agresi militer") || q.includes("den haag") ||
+    q.includes("kedaulatan ris") ||
+    (q.includes("perjanjian") && q.includes("belanda") && /(?:1946|1947|1948|1949)/.test(q));
+  if (matchedDiplomacy) {
     matchedFacts.push(
       "PERJANJIAN DIPLOMASI KEMERDEKAAN RI:\n" +
-      "- Perjanjian Linggajati (1946-1947): Belanda mengakui secara de facto wilayah RI meliputi Jawa, Madura, dan Sumatera. Delegasi RI: Sutan Sjahrir.\n" +
-      "- Perjanjian Renville (1948): Di atas kapal USS Renville. Mengakui Garis Van Mook. Wilayah RI semakin sempit. Delegasi RI: Amir Sjarifuddin.\n" +
-      "- Perjanjian Roem-Royen (1949): Menghentikan perang gerilya, pengembalian pemerintahan RI ke Yogyakarta, persiapan KMB. Delegasi: Mohammad Roem & Herman van Roijen.\n" +
-      "- Konferensi Meja Bundar / KMB (1949 di Den Haag): Belanda mengakui kedaulatan RIS (Republik Indonesia Serikat) tanpa syarat, masalah Irian Barat ditunda 1 tahun. Delegasi RI: Mohammad Hatta."
+      "- Perjanjian Linggajati (dirundingkan Nov 1946, disahkan 25 Maret 1947): Belanda mengakui de facto RI (Jawa, Madura, Sumatera). Delegasi RI: Sutan Sjahrir, Belanda: Wim Schermerhorn, penengah Inggris: Lord Killearn.\n" +
+      "- Perjanjian Renville (17 Jan 1948, USS Renville): Mengakui Garis Van Mook. Delegasi RI: Amir Sjarifuddin, Belanda: R. Abdulkadir Widjojoatmodjo (KTN).\n" +
+      "- Perjanjian Roem-Royen (7 Mei 1949, Jakarta): Mohammad Roem & Herman van Roijen; menghentikan perang gerilya dan mengembalikan pemerintahan RI ke Yogyakarta.\n" +
+      "- Konferensi Meja Bundar / KMB (23 Agu–2 Nov 1949, Den Haag): Membentuk RIS (Konstitusi RIS, bukan UUDS 1950); penyerahan kedaulatan tanpa syarat, Irian Barat ditunda 1 tahun. Delegasi RI: Mohammad Hatta."
     );
   }
 
@@ -80,8 +82,8 @@ export function retrieveLocalContext(question: string): string | null {
   if (
     q.includes("pencernaan") || q.includes("penyerapan") ||
     q.includes("usus") || q.includes("lambung") ||
-    q.includes("enzim") || q.includes("hati") ||
-    q.includes("pankreas") || q.includes("ginjal")
+    q.includes("enzim") || q.includes("pankreas") || q.includes("ginjal") ||
+    (/\bhati\b/.test(q) && /\b(?:organ|fungsi|ekskresi|empedu|racun|urea|glikogen|bilirubin|liver|hepat|tubuh|kelenjar|menawarkan|detoks)\b/.test(q))
   ) {
     matchedFacts.push(
       "SISTEM PENCERNAAN & EKSKRESI MANUSIA:\n" +
@@ -189,11 +191,10 @@ export function retrieveLocalContext(question: string): string | null {
     );
   }
 
-  // 10. Kaidah EYD V (Ejaan Bahasa Indonesia): Bentuk Terikat
+  // 10. Kaidah EYD V (Ejaan Bahasa Indonesia): Bentuk Terikat (word-boundary / context gated so Nusantara/sinonim/Antartika/subtropis never match)
   if (
-    q.includes("eyd") || q.includes("ejaan") || q.includes("bentuk terikat") ||
-    q.includes("pasca") || q.includes("antar") || q.includes("sub") ||
-    q.includes("non") || q.includes("penulisan gabungan kata")
+    /\b(?:eyd|ejaan|bentuk\s+terikat|penulisan\s+gabungan\s+kata|serangkai|kata\s+baku|penulisan\s+yang\s+benar)\b/.test(q) ||
+    /\b(?:pasca|antar|sub|non|pra|tuna|multi|swa|trans)(?:-|\s+(?:kota|provinsi|negara|daerah|bangsa|panen|sarjana|bab|bagian|bidang|formal|aktif|muslim|pemerintah|pns|sejarah|sekolah|wisma|karya|nasional|media|sembada|migrasi))\b/.test(q)
   ) {
     matchedFacts.push(
       "KAIDAH EYD V (BENTUK TERIKAT DITULIS SERANGKAI):\n" +
@@ -217,19 +218,10 @@ export function retrieveLocalContext(question: string): string | null {
     );
   }
 
-  // 12. Diplomasi Revolusi Kemerdekaan Indonesia & Pasal UUD 1945
-  if (
-    q.includes("linggarjati") || q.includes("renville") ||
-    q.includes("roem") || q.includes("kmb") || q.includes("meja bundar") ||
-    q.includes("pasal 18") || q.includes("pasal 33") || q.includes("pasal 27")
-  ) {
+  // 12. Pasal 18 UUD 1945 (diplomasi sudah disatukan di bagian 3 agar tidak duplikat)
+  if (q.includes("pasal 18")) {
     matchedFacts.push(
-      "PERJANJIAN DIPLOMASI KEMERDEKAAN RI & KONSTITUSI:\n" +
-      "- Perjanjian Linggarjati: Dirundingkan di Linggarjati Kuningan (Nov 1946), disahkan 25 Maret 1947 di Jakarta (Istana Rijswijk). Delegasi RI: Sutan Sjahrir, Belanda: Wim Schermerhorn, Penengah Inggris: Lord Killearn.\n" +
-      "- Perjanjian Renville: Ditandatangani 17 Januari 1948 di atas kapal perang AS USS Renville. Delegasi RI dipimpin Mr. Amir Sjarifuddin, pihak Belanda dipimpin R. Abdulkadir Widjojoatmodjo (KTN / Komisi Tiga Negara: AS, Belgia, Australia).\n" +
-      "- Perjanjian Roem-Royen: Ditandatangani 7 Mei 1949 di Hotel Des Indes Jakarta oleh Mohammad Roem dan Herman van Roijen. Menyetujui pengembalian pemerintah RI ke Yogyakarta dan pemulangan Soekarno-Hatta dari pengasingan di Bangka (Menumbing/Pangkalpinang).\n" +
-      "- Konferensi Meja Bundar (KMB): Berlangsung di Den Haag, Belanda (23 Agustus – 2 November 1949). Hasilnya membentuk RIS (Republik Indonesia Serikat) dan piagam penyerahan kedaulatan (Konstitusi RIS, BUKAN UUDS 1950).\n" +
-      "- Pasal 18 Ayat (1) UUD 1945 (Amandemen Kedua): 'Negara Kesatuan Republik Indonesia dibagi atas daerah-daerah provinsi dan daerah provinsi itu dibagi atas kabupaten dan kota, yang tiap-tiap provinsi, kabupaten, dan kota itu mempunyai pemerintahan daerah, yang diatur dengan undang-undang.'"
+      "PASAL 18 AYAT (1) UUD 1945 (Amandemen Kedua): 'Negara Kesatuan Republik Indonesia dibagi atas daerah-daerah provinsi dan daerah provinsi itu dibagi atas kabupaten dan kota, yang tiap-tiap provinsi, kabupaten, dan kota itu mempunyai pemerintahan daerah, yang diatur dengan undang-undang.'"
     );
   }
 

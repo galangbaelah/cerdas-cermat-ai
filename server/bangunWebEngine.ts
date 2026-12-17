@@ -63,6 +63,12 @@ export interface BangunWebQueryOptions {
   signal?: AbortSignal;
   /** Round17: opaque per-request id for token reconciliation (no question content). */
   requestId?: string;
+  /** Optional precomputed analysis hints from aiEngine to skip redundant parsing. */
+  precomputed?: {
+    universalIR?: ReturnType<typeof parseUniversalQuestionIR> | null;
+    isChatChallenge?: boolean;
+    isRiddle?: boolean;
+  };
 }
 
 export interface BangunWebBenchmarkResult {
@@ -722,15 +728,27 @@ export async function queryBangunWebDeepSeek(
   }
 
   // Apply the exact same input normalization pipeline as GROQ (preserving fast-typing challenges)
-  const isChatChallenge = Boolean(detectChatChallenge(cleanQuestion)?.isChallenge);
+  const isChatChallenge =
+    options.precomputed?.isChatChallenge !== undefined
+      ? options.precomputed.isChatChallenge
+      : Boolean(detectChatChallenge(cleanQuestion)?.isChallenge);
   const discordNorm = isChatChallenge ? null : normalizeDiscordInput(cleanQuestion);
   const normalizedQuestion = isChatChallenge
     ? cleanQuestion
     : normalizeInputForGroq(discordNorm?.normalizedQuery || cleanQuestion);
-  const universalIR = normalizedQuestion ? parseUniversalQuestionIR(normalizedQuestion) : null;
+  const universalIR =
+    options.precomputed && "universalIR" in options.precomputed && normalizedQuestion === cleanQuestion
+      ? options.precomputed.universalIR ?? null
+      : normalizedQuestion
+      ? parseUniversalQuestionIR(normalizedQuestion)
+      : null;
   const selectedMode = (options.mode || "AUTO").toUpperCase();
+  const isRiddleCached =
+    options.precomputed?.isRiddle !== undefined && normalizedQuestion === cleanQuestion
+      ? options.precomputed.isRiddle
+      : isRiddleQuestion(normalizedQuestion);
   const effectivePromptMode =
-    selectedMode === "AUTO" && isRiddleQuestion(normalizedQuestion)
+    selectedMode === "AUTO" && isRiddleCached
       ? "TEBAK-TEBAKAN"
       : selectedMode;
 
@@ -1066,7 +1084,7 @@ export async function queryBangunWebDeepSeek(
         };
       }
 
-      const isRiddle = isRiddleQuestion(normalizedQuestion);
+      const isRiddle = isRiddleCached;
       const parsedOpts = parseOptionsFromQuestion(normalizedQuestion);
       const isSpecializedMode =
         selectedMode === "TEBAK LIRIK" ||

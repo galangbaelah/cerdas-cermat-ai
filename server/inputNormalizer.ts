@@ -331,6 +331,20 @@ function applyFuzzyStemNormalization(
 /**
  * Normalizes Discord noisy input conservatively with semantic-preserving fuzzy understanding.
  */
+const MAX_NORM_MEMO = 512;
+const normalizeInputMemo = new Map<string, NormalizedInputResult>();
+
+function cacheNormalizedResult(key: string, value: NormalizedInputResult): NormalizedInputResult {
+  if (key.length <= 600) {
+    if (normalizeInputMemo.size >= MAX_NORM_MEMO) {
+      const oldest = normalizeInputMemo.keys().next().value;
+      if (oldest !== undefined) normalizeInputMemo.delete(oldest);
+    }
+    normalizeInputMemo.set(key, value);
+  }
+  return value;
+}
+
 export function normalizeDiscordInput(rawText: string): NormalizedInputResult {
   if (!rawText || typeof rawText !== "string") {
     return {
@@ -340,6 +354,9 @@ export function normalizeDiscordInput(rawText: string): NormalizedInputResult {
       noiseTypes: [],
     };
   }
+
+  const cached = normalizeInputMemo.get(rawText);
+  if (cached) return cached;
 
   const trimmedRaw = rawText.trim();
   // 00. Zero-overhead O(1) bypass for clean standard questions
@@ -535,11 +552,11 @@ export function normalizeDiscordInput(rawText: string): NormalizedInputResult {
   const normalizedQuery = optionsTail ? `${expandedStem} ${optionsTail}`.replace(/\s{2,}/g, " ").trim() : expandedStem;
   const hasDiscordNoise = noiseTypes.length > 0 || normalizedQuery !== trimmedRaw;
 
-  return {
+  return cacheNormalizedResult(rawText, {
     originalQuery: rawText,
     normalizedQuery,
     hasDiscordNoise,
     noiseTypes,
     ...(corrections.length > 0 ? { corrections } : {}),
-  };
+  });
 }

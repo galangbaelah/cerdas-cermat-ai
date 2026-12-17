@@ -44,33 +44,52 @@ export function collapseRepeatedLetters(word: string): string {
 /**
  * Optimal string alignment / Damerau-Levenshtein distance with early cutoff.
  */
+// Reusable flat row buffers for words up to 63 chars (avoids per-call 2D array allocations)
+const DL_BUF_SIZE = 64;
+const dlRow0 = new Int32Array(DL_BUF_SIZE);
+const dlRow1 = new Int32Array(DL_BUF_SIZE);
+const dlRow2 = new Int32Array(DL_BUF_SIZE);
+
 export function damerauLevenshtein(a: string, b: string, maxDist = 3): number {
   const lenA = a.length;
   const lenB = b.length;
   if (Math.abs(lenA - lenB) > maxDist) return maxDist + 1;
   if (a === b) return 0;
 
-  const dp: number[][] = Array.from({ length: lenA + 1 }, () => new Array(lenB + 1).fill(0));
-  for (let i = 0; i <= lenA; i++) dp[i][0] = i;
-  for (let j = 0; j <= lenB; j++) dp[0][j] = j;
+  let prev2 = lenB < DL_BUF_SIZE ? dlRow0 : new Int32Array(lenB + 1);
+  let prev1 = lenB < DL_BUF_SIZE ? dlRow1 : new Int32Array(lenB + 1);
+  let curr = lenB < DL_BUF_SIZE ? dlRow2 : new Int32Array(lenB + 1);
+
+  for (let j = 0; j <= lenB; j++) prev1[j] = j;
 
   for (let i = 1; i <= lenA; i++) {
+    curr[0] = i;
     let rowMin = maxDist + 1;
+    const ai = a.charCodeAt(i - 1);
+    const aiPrev = i > 1 ? a.charCodeAt(i - 2) : -1;
     for (let j = 1; j <= lenB; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        val = Math.min(val, dp[i - 2][j - 2] + 1);
+      const bj = b.charCodeAt(j - 1);
+      const cost = ai === bj ? 0 : 1;
+      const del = prev1[j] + 1;
+      const ins = curr[j - 1] + 1;
+      const sub = prev1[j - 1] + cost;
+      let val = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+      if (i > 1 && j > 1 && ai === b.charCodeAt(j - 2) && aiPrev === bj) {
+        const trans = prev2[j - 2] + 1;
+        if (trans < val) val = trans;
       }
-      dp[i][j] = val;
+      curr[j] = val;
       if (val < rowMin) rowMin = val;
     }
-    if (rowMin > maxDist && i < lenA - 1) {
-      // Allow transpositions up to 1 row ahead before early exit; safe upper bound skip when far over
-      if (rowMin > maxDist + 1) return maxDist + 1;
+    if (rowMin > maxDist + 1 && i < lenA - 1) {
+      return maxDist + 1;
     }
+    const tmp = prev2;
+    prev2 = prev1;
+    prev1 = curr;
+    curr = tmp;
   }
-  return dp[lenA][lenB];
+  return prev1[lenB];
 }
 
 function bigramDice(a: string, b: string): number {
@@ -402,6 +421,19 @@ const JOINABLE_RIGHT_PARTS = new Set([
   "uang", "surya", "segitiga", "persegi", "lingkaran", "kamar", "kimia", "inggrisnya", "indonesianya", "newton", "borobudur",
 ]);
 
+const MAX_LEXICON_MEMO = 1024;
+const splitTokenMemo = new Map<string, string | null>();
+const fuzzyTokenMemo = new Map<string, FuzzyMatchResult | null>();
+
+function setBoundedMemo<K, V>(map: Map<K, V>, key: K, value: V): V {
+  if (map.size >= MAX_LEXICON_MEMO) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, value);
+  return value;
+}
+
 export function trySplitJoinedQuizToken(token: string): string | null {
   const lower = token.toLowerCase();
   if (lower.length < 7 || lower.length > 28) return null;
@@ -412,25 +444,35 @@ export function trySplitJoinedQuizToken(token: string): string | null {
   if (lower === "tatasurya") return "tata surya";
   if (lower === "matauang") return "mata uang";
 
+  if (splitTokenMemo.has(lower)) {
+    return splitTokenMemo.get(lower) ?? null;
+  }
+
   for (let splitAt = 3; splitAt <= lower.length - 3; splitAt++) {
     const leftRaw = lower.slice(0, splitAt);
+    const isIbuKotaPrefix = leftRaw === "ibukota" || leftRaw === "ibukta";
+    const leftMatch = JOINABLE_LEFT_PARTS.has(leftRaw)
+      ? leftRaw
+      : fuzzyMatchSingleToken(leftRaw, { allowShortSkeleton: true })?.canonical;
+    const hasValidLeft = Boolean(leftMatch && JOINABLE_LEFT_PARTS.has(leftMatch));
+    // Short-circuit: skip scanning right half when left half cannot form any valid compound
+    if (!hasValidLeft && !isIbuKotaPrefix) continue;
+
     const rightRaw = lower.slice(splitAt);
+    const rightMatch = JOINABLE_RIGHT_PARTS.has(rightRaw)
+      ? rightRaw
+      : fuzzyMatchSingleToken(rightRaw, { allowShortSkeleton: true })?.canonical;
 
-    const leftMatch = JOINABLE_LEFT_PARTS.has(leftRaw) ? leftRaw : fuzzyMatchSingleToken(leftRaw, { allowShortSkeleton: true })?.canonical;
-    const rightMatch = JOINABLE_RIGHT_PARTS.has(rightRaw) ? rightRaw : fuzzyMatchSingleToken(rightRaw, { allowShortSkeleton: true })?.canonical;
-
-    if (leftMatch && rightMatch && JOINABLE_LEFT_PARTS.has(leftMatch) && JOINABLE_RIGHT_PARTS.has(rightMatch)) {
-      if (leftMatch === "ibu" && rightMatch === "kota") return "ibu kota";
-      return `${leftMatch} ${rightMatch}`;
+    if (hasValidLeft && leftMatch && rightMatch && JOINABLE_RIGHT_PARTS.has(rightMatch)) {
+      const joined = leftMatch === "ibu" && rightMatch === "kota" ? "ibu kota" : `${leftMatch} ${rightMatch}`;
+      return setBoundedMemo(splitTokenMemo, lower, joined);
     }
     // Also support 3-part "ibukota<country>" -> "ibu kota <country>"
-    if (leftRaw === "ibukota" || leftRaw === "ibukta") {
-      if (rightMatch && JOINABLE_RIGHT_PARTS.has(rightMatch)) {
-        return `ibu kota ${rightMatch}`;
-      }
+    if (isIbuKotaPrefix && rightMatch && JOINABLE_RIGHT_PARTS.has(rightMatch)) {
+      return setBoundedMemo(splitTokenMemo, lower, `ibu kota ${rightMatch}`);
     }
   }
-  return null;
+  return setBoundedMemo(splitTokenMemo, lower, null);
 }
 
 export interface FuzzyMatchResult {
@@ -466,6 +508,28 @@ export function fuzzyMatchSingleToken(
   if (!rawToken || !/^[a-zA-Z]+$/.test(rawToken)) return null;
 
   const lower = rawToken.toLowerCase();
+  const isTitleCaseMidKey =
+    !opts.isSentenceStart &&
+    rawToken.length >= 2 &&
+    rawToken[0] >= "A" &&
+    rawToken[0] <= "Z" &&
+    rawToken.slice(1) === rawToken.slice(1).toLowerCase()
+      ? "1"
+      : "0";
+  const memoKey = `${lower}|${rawToken === lower ? "l" : "m"}|${isTitleCaseMidKey}|${opts.allowShortSkeleton ? "1" : "0"}`;
+  if (fuzzyTokenMemo.has(memoKey)) {
+    return fuzzyTokenMemo.get(memoKey) ?? null;
+  }
+
+  const computed = fuzzyMatchSingleTokenUncached(rawToken, lower, opts);
+  return setBoundedMemo(fuzzyTokenMemo, memoKey, computed);
+}
+
+function fuzzyMatchSingleTokenUncached(
+  rawToken: string,
+  lower: string,
+  opts: { isSentenceStart?: boolean; allowShortSkeleton?: boolean }
+): FuzzyMatchResult | null {
   if (lower.length <= 2) return null;
   if (CLEAN_PASS_THROUGH_SET.has(lower)) return null;
   // Never mutate short ALL-CAPS acronyms/tags (e.g. APP, BOT, PBB, ASEAN) or chemical symbols

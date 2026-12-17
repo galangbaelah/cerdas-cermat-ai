@@ -438,6 +438,7 @@ export function guardAnswerReliability(params: {
   isRiddle?: boolean;
   validationResult?: SmartValidationResult;
   explanation?: string;
+  skipFactCheck?: boolean;
 }): ReliabilityGuardResult {
   const question = (params.question || "").trim();
   let answer = (params.answer || "").trim();
@@ -595,8 +596,8 @@ export function guardAnswerReliability(params: {
     };
   }
 
-  // 4. Known-fact contradiction check (for non-LOCAL answers)
-  if (!hasOptions && !params.isRiddle && params.engine && params.engine !== "LOCAL") {
+  // 4. Known-fact contradiction check (for non-LOCAL answers, skipped if caller already verified identical pair)
+  if (!params.skipFactCheck && !hasOptions && !params.isRiddle && params.engine && params.engine !== "LOCAL") {
     const factCheck = verifyAnswer({
       question,
       answer,
