@@ -60,7 +60,10 @@ export interface RequestTimingState {
   httpStatus?: number;
   promptTokens?: number;
   completionTokens?: number;
+  reasoningTokens?: number;
   totalTokens?: number;
+  billedTokens?: number;
+  requestId?: string;
   question?: string;
   errorMessage?: string;
 }
@@ -86,7 +89,16 @@ export interface QuizResult {
   /** Token usage reported by provider when available */
   promptTokens?: number;
   completionTokens?: number;
+  reasoningTokens?: number;
   totalTokens?: number;
+  billedTokens?: number;
+  requestId?: string;
+  tokenBreakdown?: {
+    calls: number;
+    models: string[];
+    bangunWebTokens?: number;
+    groqTokens?: number;
+  };
   timestamp: string;
   modelUsed?: string;
   providerDisplay?: string;
@@ -214,4 +226,49 @@ export interface BangunWebAccountBalance {
   httpStatus?: number;
   isTimeout?: boolean;
   error?: string;
+}
+
+export interface BangunWebTokenLedgerModelSummary {
+  calls: number;
+  successCalls: number;
+  failedCalls: number;
+  abortedCalls: number;
+  promptTokens: number;
+  completionTokens: number;
+  reasoningTokens: number;
+  totalTokens: number;
+  billedTokens: number;
+}
+
+export interface BangunWebTokenLedgerEntry {
+  requestId: string;
+  model: string;
+  attempt: number;
+  success: boolean;
+  promptTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+  totalTokens?: number;
+  billedTokens?: number;
+  latencyMs: number;
+  httpStatus?: number;
+  aborted?: boolean;
+  caller?: string;
+  errorCode?: string;
+  at: string;
+}
+
+export interface BangunWebTokenLedgerSummary {
+  totalEntries: number;
+  totalRequests: number;
+  successCount: number;
+  failureCount: number;
+  abortedCount: number;
+  totalPromptTokens: number;
+  totalCompletionTokens: number;
+  totalReasoningTokens: number;
+  totalTokens: number;
+  totalBilledTokens: number;
+  byModel: Record<string, BangunWebTokenLedgerModelSummary>;
+  recentEntries: BangunWebTokenLedgerEntry[];
 }

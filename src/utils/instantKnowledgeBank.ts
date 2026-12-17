@@ -653,10 +653,15 @@ export function solveInstantKnowledgeBank(question: string): InstantFactHit | nu
     }
   }
 
-  // 2. Ibu kota provinsi / negara
-  const ibuKotaMatch = norm.match(
-    /^(?:(?:apakah|apa)\s+)?ibu\s*kota\s+(?:(?:dari|provinsi|negara)\s+)*([a-z\s]+?)(?:\s+(?:adalah|itu|apa))?$/i
-  );
+  // 2. Ibu kota provinsi / negara (never trigger on reverse target queries like "provinsi yang beribu kota...")
+  const asksReverseOrNonCapitalTarget =
+    /\b(?:provinsi|negara)\s+(?:apa|mana|manakah|yang)\b/i.test(norm) ||
+    /\b(?:berbahasa|bahasa|mata\s+uang|benua|presiden|perdana\s+menteri)\b/i.test(norm);
+  const ibuKotaMatch = !asksReverseOrNonCapitalTarget
+    ? norm.match(
+        /^(?:(?:apakah|apa)\s+)?ibu\s*kota\s+(?:(?:dari|provinsi|negara)\s+)*([a-z\s]+?)(?:\s+(?:adalah|itu|apa))?$/i
+      )
+    : null;
   if (ibuKotaMatch) {
     const target = ibuKotaMatch[1].replace(/^(?:provinsi|negara|dari)\s+/i, '').trim();
     if (PROVINSI_IBUKOTA[target]) {

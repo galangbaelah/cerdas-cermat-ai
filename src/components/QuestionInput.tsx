@@ -507,7 +507,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               </button>
 
               {settingsOpen && (
-                <div className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] shadow-[0_16px_40px_rgba(0,0,0,0.55)] p-3.5 z-50 space-y-3 text-xs">
+                <div className="absolute left-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] shadow-[0_16px_40px_rgba(0,0,0,0.45)] p-3.5 z-50 space-y-3 text-xs">
                   <div className="font-semibold text-[var(--text-strong)] pb-1.5 border-b border-white/[0.08]">
                     Otomatisasi &amp; Format Discord
                   </div>
@@ -518,13 +518,13 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         id="btn-toggle-autocopy"
                         type="button"
                         onClick={onToggleAutoCopy}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 text-[var(--text)]">
                           <ClipboardCheck className="w-3.5 h-3.5 text-[var(--muted-2)]" />
                           <span>Auto-Copy Jawaban</span>
                         </span>
-                        <span className={`font-mono text-xs font-semibold ${autoCopy ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
+                        <span className={`font-mono text-xs font-semibold ${autoCopy ? 'text-[var(--accent-text)]' : 'text-[var(--muted)]'}`}>
                           {autoCopy ? 'ON' : 'OFF'}
                         </span>
                       </button>
@@ -540,7 +540,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                           <Zap className="w-3.5 h-3.5 text-[var(--muted-2)]" />
                           <span>Auto-Paste (Ctrl+V Kirim)</span>
                         </span>
-                        <span className={`font-mono text-xs font-semibold ${autoSubmitOnPaste ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
+                        <span className={`font-mono text-xs font-semibold ${autoSubmitOnPaste ? 'text-[var(--accent-text)]' : 'text-[var(--muted)]'}`}>
                           {autoSubmitOnPaste ? 'ON' : 'OFF'}
                         </span>
                       </button>
@@ -550,13 +550,13 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                       <button
                         type="button"
                         onClick={onToggleAutoFocusClipboard}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 text-[var(--text)]">
                           <ScanSearch className="w-3.5 h-3.5 text-[var(--muted-2)]" />
                           <span>Auto-Baca Fokus</span>
                         </span>
-                        <span className={`font-mono text-xs font-semibold ${autoFocusClipboard ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
+                        <span className={`font-mono text-xs font-semibold ${autoFocusClipboard ? 'text-[var(--accent-text)]' : 'text-[var(--muted)]'}`}>
                           {autoFocusClipboard ? 'ON' : 'OFF'}
                         </span>
                       </button>
@@ -567,7 +567,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         type="button"
                         disabled={isLoading}
                         onClick={onToggleDuelMode}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 text-[var(--text)]">
                           <Scale className="w-3.5 h-3.5 text-[var(--muted-2)]" />
@@ -583,13 +583,13 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                       <button
                         type="button"
                         onClick={onToggleAutoVerifyDeepSeek}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/[0.06] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 text-[var(--text)]">
                           <ShieldCheck className="w-3.5 h-3.5 text-[var(--muted-2)]" />
                           <span>Verify DeepSeek Latar</span>
                         </span>
-                        <span className={`font-mono text-xs font-semibold ${autoVerifyDeepSeek ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
+                        <span className={`font-mono text-xs font-semibold ${autoVerifyDeepSeek ? 'text-[var(--accent-text)]' : 'text-[var(--muted)]'}`}>
                           {autoVerifyDeepSeek ? 'ON' : 'OFF'}
                         </span>
                       </button>
@@ -664,7 +664,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 id="btn-cancel-input"
                 type="button"
                 onClick={onCancel}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 title="Batalkan permintaan (Esc)"
                 aria-label="Batalkan permintaan"
               >
@@ -677,7 +677,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 type="button"
                 onClick={() => onSubmit()}
                 disabled={!canSubmit}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-colors select-none cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors select-none cursor-pointer whitespace-nowrap ${
                   !canSubmit
                     ? 'bg-[var(--surface-3)] text-[var(--muted)] cursor-not-allowed'
                     : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white shadow-sm'
@@ -750,7 +750,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               type="button"
               onClick={onToggleAutoSubmitOnPaste}
               className={`hover:text-[var(--text)] transition-colors cursor-pointer ${
-                autoSubmitOnPaste ? 'text-[var(--accent)] font-medium' : ''
+                autoSubmitOnPaste ? 'text-[var(--accent-text)] font-medium' : ''
               }`}
             >
               Auto-Paste: {autoSubmitOnPaste ? 'ON' : 'OFF'}
@@ -765,7 +765,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 type="button"
                 onClick={onToggleAutoFocusClipboard}
                 className={`hover:text-[var(--text)] transition-colors cursor-pointer ${
-                  autoFocusClipboard ? 'text-[var(--accent)] font-medium' : ''
+                  autoFocusClipboard ? 'text-[var(--accent-text)] font-medium' : ''
                 }`}
               >
                 Auto-Baca: {autoFocusClipboard ? 'ON' : 'OFF'}
@@ -798,7 +798,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 type="button"
                 onClick={onToggleAutoVerifyDeepSeek}
                 className={`hover:text-[var(--text)] transition-colors cursor-pointer ${
-                  autoVerifyDeepSeek ? 'text-[var(--accent)] font-medium' : ''
+                  autoVerifyDeepSeek ? 'text-[var(--accent-text)] font-medium' : ''
                 }`}
               >
                 Verify: {autoVerifyDeepSeek ? 'ON' : 'OFF'}

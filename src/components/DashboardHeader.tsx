@@ -80,9 +80,9 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
   return (
     <header className="w-full h-14 border-b border-[var(--border)]/70 bg-[var(--surface)]/90 backdrop-blur-md sticky top-0 z-30 shrink-0">
-      <div className="h-full px-3 sm:px-5 flex items-center justify-between gap-2">
+      <div className="h-full px-2 sm:px-5 flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
         {/* Left: Navigation Rail Toggle + New Session + Quiz Mode Selector */}
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1">
           {!isSidebarOpen && (
             <button
               id="btn-open-sidebar"
@@ -123,7 +123,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           )}
 
           {/* Arena Mode Selector */}
-          <div ref={modeRef} className="relative min-w-0">
+          <div ref={modeRef} className="relative min-w-0 max-w-full">
             <button
               id="btn-mode-selector"
               type="button"
@@ -131,19 +131,19 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               onClick={() => setModeOpen((prev) => !prev)}
               aria-haspopup="menu"
               aria-expanded={modeOpen}
-              className="inline-flex items-center gap-2 px-3 min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 hover:bg-[var(--surface-2)] text-sm font-semibold text-[var(--text-strong)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 min-h-[44px] max-w-full rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 hover:bg-[var(--surface-2)] text-xs sm:text-sm font-semibold text-[var(--text-strong)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
               title="Pilih mode cerdas cermat"
             >
               <Trophy className="w-4 h-4 text-[var(--gold)] shrink-0 hidden sm:block" />
-              <span className="truncate">Cerdas Cermat AI</span>
-              <span className="text-xs font-medium text-[var(--accent)]">
+              <span className="truncate min-w-0">Cerdas Cermat AI</span>
+              <span className="text-xs font-medium text-[var(--accent-text)] shrink-0">
                 · {activeTab === 'rumus' ? 'Rumus' : activeTab === 'bank' ? 'Bank Soal' : activeMeta.shortLabel}
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
             </button>
 
             {modeOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-72 py-1.5 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.55)] z-50">
+              <div className="absolute left-0 top-full mt-1.5 w-72 max-w-[calc(100vw-1.5rem)] py-1.5 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.45)] z-50">
                 <div className="px-3.5 py-1.5 text-xs font-semibold text-[var(--muted-2)] border-b border-white/[0.06] mb-1">
                   Mode Kompetisi Soal
                 </div>
@@ -185,7 +185,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         </div>
 
         {/* Right: Single-Line Quick Arena Utilities */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
           <span
             id="header-avg-latency"
             className="hidden md:inline-block text-xs font-mono tabular-nums text-[var(--muted-2)] pr-2 whitespace-nowrap shrink-0"
@@ -202,12 +202,13 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               type="button"
               onClick={onToggleMiniMode}
               aria-pressed={!!miniMode}
-              className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 min-h-[44px] min-w-[40px] sm:min-w-[44px] rounded-xl border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 miniMode
-                  ? 'bg-[var(--accent)]/15 border-[var(--accent)]/45 text-[var(--accent)]'
+                  ? 'bg-[var(--accent)]/15 border-[var(--accent)]/45 text-[var(--accent-text)]'
                   : 'bg-[var(--surface-2)] border-white/[0.08] text-[var(--text)] hover:bg-[var(--border)]'
               }`}
               title="Buka Pop-up Mode Mini / Always-on-Top Discord (Alt+M)"
+              aria-label="Mode Mini"
             >
               <Columns2 className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">Mode Mini</span>

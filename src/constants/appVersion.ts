@@ -5,11 +5,22 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.2';
+export const APP_VERSION_NUMBER = '1.4.3';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '15 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.3',
+    date: '15 Desember 2026',
+    title: 'Akurasi Target Multi-Hop, Pejabat Bertanggal, Ledger Token & Poles Tema My Sugarbloom',
+    highlights: [
+      'Gerbang tipe jawaban (answer-type gate) diperketat di jalur lokal maupun AI eksternal agar entitas perantara tidak tertukar target (mis. Bandar Lampung -> Lampung, Bratislava -> Bahasa Slovakia, Zagreb -> Bahasa Kroasia).',
+      'Bank pejabat negara bertanggal dan pencarian web langsung wajib sebelum mengembalikan TIDAK PASTI pada soal "sedang menjabat", serta pembaruan bank pendiri kerajaan Nusantara.',
+      'Audit dan rekonsiliasi token BangunWeb mencatat seluruh panggilan (termasuk retry, abort, streaming, dan gpt-6-luna-search) di bawah requestId yang sama, tersedia lewat endpoint /api/bangunweb/ledger (tanpa menyimpan teks soal/jawaban) dan tampil di panel Saldo Token serta kartu jawaban.',
+      'Tema kustom My Sugarbloom dipertahankan; glow radial di belakang logo dibersihkan, lantai tipografi 12px ditegakkan, kontras teks pink/muted dinaikkan (>=4,5:1), target sentuh utama >=44px, dan tata letak mobile 390px dirapikan tanpa overflow horizontal.',
+    ],
+  },
   {
     version: 'v1.4.2',
     date: '15 Desember 2026',

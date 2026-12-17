@@ -18,27 +18,27 @@ const pin = read('src/components/PinLockScreen.tsx');
 const app = read('src/App.tsx');
 
 console.log('Versi & cache sinkron:');
-check('cache server .25', ENGINE_CACHE_VERSION, '20261215.26');
-check('cache client .25', CLIENT_ENGINE_CACHE_VERSION, '20261215.26');
-check('package 1.4.2', JSON.parse(read('package.json')).version, '1.4.2');
-check('appVersion 1.4.2', APP_VERSION_NUMBER, '1.4.2');
-check('changelog v1.4.2 teratas', read('src/constants/appVersion.ts').includes("version: 'v1.4.2'"), true);
+check('cache server .27', ENGINE_CACHE_VERSION, '20261215.27');
+check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.27');
+check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.3');
+check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.3');
+check('changelog v1.4.3 ada', read('src/constants/appVersion.ts').includes("version: 'v1.4.3'"), true);
 
-console.log('P1-1 token warna semantik:');
-for (const t of ['--bg: #09090B','--surface: #18181B','--text: #ECECEC','--muted: #8E8E8E','--accent: #10A37F','--warn:','--danger:'])
+console.log('P1-1 token warna semantik (My Sugarbloom):');
+for (const t of ['--bg: #110B14','--surface: #18101C','--text: #F4EAEF','--muted: #AB93A4','--accent: #EC4899','--accent-text: #F472B6','--gold: #F5B841','--warn:','--danger:'])
   check(`token ${t.split(':')[0]}`, index.includes(t), true);
 check('accent dipakai komponen', thread.includes('var(--accent)'), true);
 check('muted dipakai metadata', thread.includes('text-[12px] font-mono tabular-nums text-[var(--muted)]'), true);
-check('hex accent mentah hilang dari komponen', [thread,header,pin,app].some(s=>s.includes('#10A37F')), false);
+check('hex accent mentah hilang dari komponen', [thread,header,pin,app].some(s=>s.includes('#10A37F') || s.includes('#EC4899')), false);
 check('abu drift #E8E8E8/#9A9A9A hilang', [thread,header,pin,app].some(s=>s.includes('#E8E8E8')||s.includes('#9A9A9A')), false);
 check('bayangan cyan PIN hilang', pin.includes('0,213,242'), false);
-check('glow PIN dibuang (round23 elegan)', pin.includes('rgba(16,163,127,0.22)'), false);
+check('glow emerald PIN dibuang', pin.includes('rgba(16,163,127,0.22)'), false);
 
 console.log('P1-2 reduced motion:');
 check('media prefers-reduced-motion', index.includes('@media (prefers-reduced-motion: reduce)'), true);
 
 console.log('P1-3 streaming stabil + safe-area:');
-check('streaming ukuran final 34px/5xl', thread.includes('id="streaming-live-answer"') && thread.includes('text-[34px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-[var(--text)]'), true);
+check('streaming ukuran final 32px/5xl', thread.includes('id="streaming-live-answer"') && thread.includes('text-[32px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-[var(--text-strong)]'), true);
 check('streaming lama 2xl/4xl hilang', thread.includes('text-2xl sm:text-4xl'), false);
 check('safe-area composer', app.includes('pb-[env(safe-area-inset-bottom)]'), true);
 

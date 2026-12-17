@@ -26,31 +26,31 @@ function lum(hex: string) {
 const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 console.log('Versi & cache sinkron:');
-check('cache server .25', ENGINE_CACHE_VERSION, '20261215.26');
-check('cache client .25', CLIENT_ENGINE_CACHE_VERSION, '20261215.26');
-check('package 1.4.2', JSON.parse(read('package.json')).version, '1.4.2');
-check('appVersion 1.4.2', APP_VERSION_NUMBER, '1.4.2');
-check('changelog v1.4.2', read('src/constants/appVersion.ts').includes("version: 'v1.4.2'"), true);
+check('cache server .27', ENGINE_CACHE_VERSION, '20261215.27');
+check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.27');
+check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.3');
+check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.3');
+check('changelog v1.4.3', read('src/constants/appVersion.ts').includes("version: 'v1.4.3'"), true);
 
-console.log('Tema zinc-950 + amber/emerald:');
-check('--bg zinc-950', index.includes('--bg: #09090B'), true);
-check('theme-color zinc-950', index.includes('theme-color" content="#09090B"'), true);
-check('--surface zinc-900', index.includes('--surface: #18181B'), true);
-check('--surface-2 zinc-800', index.includes('--surface-2: #27272A'), true);
-check('--border zinc-700', index.includes('--border: #3F3F46'), true);
+console.log('Tema My Sugarbloom (cocoa-plum + pink/gold):');
+check('--bg cocoa-plum', index.includes('--bg: #110B14'), true);
+check('theme-color cocoa-plum', index.includes('theme-color" content="#110B14"'), true);
+check('--surface', index.includes('--surface: #18101C'), true);
+check('--surface-2', index.includes('--surface-2: #221727'), true);
+check('--border', index.includes('--border: #3A2942'), true);
 check('latar lama #0C100F hilang', ui.includes('#0C100F'), false);
 check('permukaan lama #212121/#2A2A2A/#343434 hilang', ['#212121', '#2A2A2A', '#343434'].some(h => ui.includes(h)), false);
-check('emerald accent tetap', index.includes('--accent: #10A37F'), true);
-check('amber warn tetap', index.includes('--warn: #F59E0B'), true);
+check('pink accent tetap', index.includes('--accent: #EC4899'), true);
+check('gold warn tetap', index.includes('--gold: #F5B841') && index.includes('--warn: #F5B841'), true);
 check('amber dipakai peringatan lama', thread.includes('amber-500'), true);
 check('tanpa gradient/glow baru di index', /linear-gradient|radial-gradient/.test(index), false);
 
-console.log('Kontras di zinc-950 >= 4.5:');
-check('teks #ECECEC', contrast('#ECECEC', '#09090B') >= 4.5, true);
-check('muted #8E8E8E', contrast('#8E8E8E', '#09090B') >= 4.5, true);
-check('muted di surface zinc-900', contrast('#8E8E8E', '#18181B') >= 4.5, true);
-check('emerald #10A37F', contrast('#10A37F', '#09090B') >= 4.5, true);
-check('amber #F59E0B', contrast('#F59E0B', '#09090B') >= 4.5, true);
+console.log('Kontras di #110B14 >= 4.5:');
+check('teks #F4EAEF', contrast('#F4EAEF', '#110B14') >= 4.5, true);
+check('muted #AB93A4', contrast('#AB93A4', '#110B14') >= 4.5, true);
+check('muted di surface #18101C', contrast('#AB93A4', '#18101C') >= 4.5, true);
+check('accent-text #F472B6', contrast('#F472B6', '#110B14') >= 4.5, true);
+check('gold #F5B841', contrast('#F5B841', '#110B14') >= 4.5, true);
 
 console.log('P1 teks kecil + target sentuh sekunder:');
 check('text-[10px] hilang dari UI diaudit', ui.includes('text-[10px]'), false);
@@ -64,7 +64,7 @@ console.log('Preserve-list:');
 check('main-answer-text tetap', thread.includes('main-answer-text'), true);
 check('engine-badge tetap', thread.includes('engine-badge'), true);
 check('aria-live tetap', thread.includes("aria-live={isLatest ? 'polite' : undefined}"), true);
-check('kartu jawaban besar tetap', thread.includes('text-[34px] sm:text-5xl'), true);
+check('kartu jawaban besar tetap', thread.includes('text-[32px] sm:text-5xl'), true);
 
 console.log(`\nRound22: ${pass} lulus, ${fail} gagal`);
 if (fail) process.exit(1);

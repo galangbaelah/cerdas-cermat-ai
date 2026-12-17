@@ -124,15 +124,79 @@ function formatPerformanceSeconds(ms: number): string {
 function formatTokenUsage(result: {
   promptTokens?: number;
   completionTokens?: number;
+  reasoningTokens?: number;
   totalTokens?: number;
-}): string | null {
-  if (typeof result.promptTokens === 'number' && typeof result.completionTokens === 'number') {
-    return `${result.promptTokens}/${result.completionTokens} tok`;
+  billedTokens?: number;
+  tokenBreakdown?: {
+    calls: number;
+    models: string[];
+    bangunWebTokens?: number;
+    groqTokens?: number;
+  };
+}): { label: string; title?: string } | null {
+  const hasIO =
+    typeof result.promptTokens === 'number' && typeof result.completionTokens === 'number';
+  const calls = result.tokenBreakdown?.calls ?? 1;
+  const reasoning = typeof result.reasoningTokens === 'number' ? result.reasoningTokens : 0;
+  const total =
+    typeof result.totalTokens === 'number'
+      ? result.totalTokens
+      : hasIO
+      ? result.promptTokens! + result.completionTokens! + reasoning
+      : undefined;
+  const billed =
+    typeof result.billedTokens === 'number' && result.billedTokens > 0
+      ? result.billedTokens
+      : undefined;
+
+  if (!hasIO && total === undefined) return null;
+
+  const isMultiOrComplex =
+    calls > 1 ||
+    reasoning > 0 ||
+    (billed !== undefined && total !== undefined && billed !== total);
+
+  const parts: string[] = [];
+  if (hasIO) {
+    parts.push(`${result.promptTokens}/${result.completionTokens} tok`);
   }
-  if (typeof result.totalTokens === 'number') {
-    return `${result.totalTokens} tok`;
+  if (total !== undefined && (!hasIO || isMultiOrComplex)) {
+    const shownTotal = billed !== undefined && billed > total ? billed : total;
+    parts.push(
+      hasIO
+        ? `tot ${shownTotal} tok${calls > 1 ? ` (${calls} call)` : ''}`
+        : `${shownTotal} tok${calls > 1 ? ` (${calls} call)` : ''}`
+    );
   }
-  return null;
+
+  const titleParts: string[] = [];
+  if (hasIO) {
+    titleParts.push(`Prompt: ${result.promptTokens}, Completion: ${result.completionTokens}`);
+  }
+  if (reasoning > 0) titleParts.push(`Reasoning: ${reasoning}`);
+  if (total !== undefined) titleParts.push(`Total: ${total}`);
+  if (billed !== undefined && billed !== total) titleParts.push(`Billed: ${billed}`);
+  if (calls > 1) titleParts.push(`Total panggilan: ${calls}`);
+  if (result.tokenBreakdown?.models?.length) {
+    titleParts.push(`Model: ${result.tokenBreakdown.models.join(', ')}`);
+  }
+  if (
+    typeof result.tokenBreakdown?.bangunWebTokens === 'number' &&
+    result.tokenBreakdown.bangunWebTokens > 0
+  ) {
+    titleParts.push(`BangunWeb: ${result.tokenBreakdown.bangunWebTokens} tok`);
+  }
+  if (
+    typeof result.tokenBreakdown?.groqTokens === 'number' &&
+    result.tokenBreakdown.groqTokens > 0
+  ) {
+    titleParts.push(`Groq: ${result.tokenBreakdown.groqTokens} tok`);
+  }
+
+  return {
+    label: parts.join(' · '),
+    title: titleParts.length > 0 ? titleParts.join(' | ') : undefined,
+  };
 }
 
 interface RoundCardProps {
@@ -344,7 +408,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0 flex-1">
             <span
-              className={`font-mono text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md shrink-0 mt-0.5 ${
+              className={`font-mono text-xs font-bold tabular-nums px-2 py-0.5 rounded-lg shrink-0 mt-0.5 ${
                 isLatest
                   ? 'bg-[var(--gold)]/15 text-[var(--gold)] border border-[var(--gold)]/30'
                   : 'bg-[var(--surface-3)] text-[var(--muted-2)] border border-[var(--border)]'
@@ -361,7 +425,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
             </p>
           </div>
 
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--muted)] pt-0.5">
+          <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--muted)] pt-0.5">
             {formatPerformanceSeconds(totalMs)}
           </span>
         </div>
@@ -419,7 +483,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
         >
           <div className="min-w-0 flex-1 space-y-1.5">
             {isLatest && (
-              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
                 <Trophy className="w-3.5 h-3.5 text-[var(--gold)] shrink-0" />
                 <span>Jawaban Spotlight</span>
                 <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
@@ -492,7 +556,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
               <span
                 className={`inline-flex items-center gap-1.5 font-medium ${
                   result.consensusStatus === 'AGREED'
-                    ? 'text-[var(--accent)]'
+                    ? 'text-[var(--accent-text)]'
                     : result.consensusStatus === 'TIE_BROKEN'
                     ? 'text-[var(--text)]'
                     : 'text-amber-300'
@@ -546,7 +610,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
                       <span
                         className={`inline-flex items-center gap-1 font-medium whitespace-nowrap ${
                           isSelected && isLatest && clipboardStatus === 'COPIED'
-                            ? 'text-[var(--accent)]'
+                            ? 'text-[var(--accent-text)]'
                             : 'text-[var(--text)]'
                         }`}
                       >
@@ -608,7 +672,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
             {result.verificationStatus === 'CORRECTED' &&
               result.previousFastAnswer &&
               !result.alternativeAnswer && (
-                <p className="text-xs text-[var(--accent)]">
+                <p className="text-xs text-[var(--accent-text)]">
                   Dikoreksi otomatis oleh DeepSeek V4 Flash (jawaban awal: &ldquo;{result.previousFastAnswer}&rdquo;)
                 </p>
               )}
@@ -630,7 +694,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
                 href={src.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline truncate max-w-[260px]"
+                className="inline-flex items-center gap-1 text-[var(--accent-text)] hover:underline truncate max-w-[260px]"
                 title={src.content}
               >
                 <span className="truncate">{src.title}</span>
@@ -653,8 +717,8 @@ const RoundCard: React.FC<RoundCardProps> = ({
               >
                 {copied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[var(--accent)]" />
-                    <span className="text-[var(--accent)]">Disalin</span>
+                    <Check className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+                    <span className="text-[var(--accent-text)]">Disalin</span>
                   </>
                 ) : (
                   <>
@@ -699,7 +763,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
               onClick={() => onToggleTag(result.id, 'passed')}
               className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
                 result.tag === 'passed'
-                  ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                  ? 'bg-[var(--accent)]/15 text-[var(--accent-text)]'
                   : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
               }`}
               title="Tandai Lolos"
@@ -743,7 +807,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
               onClick={() => void handleCopyChatReport()}
               className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
                 chatReportCopied
-                  ? 'text-[var(--accent)]'
+                  ? 'text-[var(--accent-text)]'
                   : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
               }`}
               title="Salin detail soal & jawaban ini ke clipboard"
@@ -801,7 +865,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
         {/* Quiet Zero-Pill Inline Metadata Line */}
         <div
           id={isLatest ? 'answer-response-timer' : undefined}
-          className="text-[11px] font-mono tabular-nums text-[var(--muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5"
+          className="text-[12px] font-mono tabular-nums text-[var(--muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5"
         >
           <span id={isLatest ? 'engine-badge' : undefined} title={result.modelUsed || engineLabel}>
             {engineLabel}
@@ -818,7 +882,12 @@ const RoundCard: React.FC<RoundCardProps> = ({
           {tokenSummary && (
             <>
               <span aria-hidden="true">·</span>
-              <span id={isLatest ? 'answer-token-usage' : undefined}>{tokenSummary}</span>
+              <span
+                id={isLatest ? 'answer-token-usage' : undefined}
+                title={tokenSummary.title}
+              >
+                {tokenSummary.label}
+              </span>
             </>
           )}
           <span aria-hidden="true">·</span>
@@ -834,7 +903,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
           {consensusNote && (
             <>
               <span aria-hidden="true">·</span>
-              <span className={result.verificationStatus === 'VERIFYING' ? 'text-[var(--text)]' : 'text-[var(--accent)]'}>
+              <span className={result.verificationStatus === 'VERIFYING' ? 'text-[var(--text)]' : 'text-[var(--accent-text)]'}>
                 {consensusNote}
               </span>
             </>
@@ -906,11 +975,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
       >
         <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 space-y-4">
           <div className="flex flex-col items-center text-center border-b border-[var(--border)] pb-3.5">
-            <div className="relative flex justify-center mb-2">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -mx-6 -my-1 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(236,72,153,0.16)_0%,rgba(24,16,28,0)_72%)]"
-              />
+            <div className="flex justify-center mb-2">
               <img
                 id="brand-logo-mysugarbloom"
                 src="/images/my-sugarbloom.png"
@@ -926,12 +991,12 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                     img.src = '/assets/aistudio/image_8c1a78d7.png';
                   }
                 }}
-                className="relative w-[155px] sm:w-[180px] md:w-[200px] max-w-[220px] h-auto object-contain select-none"
+                className="w-[155px] sm:w-[180px] md:w-[200px] max-w-[220px] h-auto object-contain select-none"
               />
             </div>
 
             <div className="space-y-1 max-w-lg mx-auto">
-              <div className="inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--gold)]">
+              <div className="inline-flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--gold)]">
                 <Trophy className="w-3.5 h-3.5 shrink-0" />
                 <span>{deepSeekOnlyMode ? 'Mode Pengujian Langsung' : 'Meja Arena Cerdas Cermat'}</span>
               </div>
@@ -948,7 +1013,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
 
           {/* 3 Specialized Preset Cards */}
           <div className="space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
               Preset Kategori Khusus
             </div>
             <div id="ai-preset-buttons-strip" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -968,7 +1033,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                     onClick={() => onSelectMode(isActive ? 'AUTO' : preset.id)}
                     aria-pressed={isActive}
                     title={preset.description}
-                    className={`flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                    className={`flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer min-w-0 ${
                       isActive
                         ? 'bg-[var(--accent)]/15 text-[var(--text-strong)] border-[var(--accent)]'
                         : 'bg-[var(--surface-2)]/70 hover:bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-2)] hover:text-[var(--text)]'
@@ -985,7 +1050,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-semibold truncate">{preset.label}</div>
-                      <div className="text-[11px] text-[var(--muted)] truncate">{preset.description}</div>
+                      <div className="text-xs text-[var(--muted)] truncate">{preset.description}</div>
                     </div>
                   </button>
                 );
@@ -995,7 +1060,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
 
           {/* Clickable Sample Questions (Numbered Grid) */}
           <div className="space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
               Uji Cepat Contoh Soal ({mode})
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
@@ -1005,12 +1070,12 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                   id={`sample-question-${idx}`}
                   type="button"
                   onClick={() => onUseSampleQuestion(sample)}
-                  className="flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--accent)]/50 text-xs sm:text-[13px] text-[var(--text-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer leading-snug"
+                  className="flex items-start gap-2.5 min-h-[44px] p-2.5 sm:p-3 rounded-xl bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--accent)]/50 text-xs sm:text-[13px] text-[var(--text-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer leading-snug text-left min-w-0"
                 >
-                  <span className="font-mono text-[11px] font-bold text-[var(--gold)] tabular-nums shrink-0 mt-0.5">
+                  <span className="font-mono text-xs font-bold text-[var(--gold)] tabular-nums shrink-0 mt-0.5">
                     0{idx + 1}
                   </span>
-                  <span className="line-clamp-2">{sample}</span>
+                  <span className="line-clamp-2 min-w-0">{sample}</span>
                 </button>
               ))}
             </div>
@@ -1040,10 +1105,10 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
         >
           {requestTiming?.question && (
             <div className="px-4 sm:px-5 py-3 bg-[var(--surface-2)]/70 border-b border-[var(--border)] flex items-start gap-2.5">
-              <span className="font-mono text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30 shrink-0 mt-0.5">
+              <span className="font-mono text-xs font-bold tabular-nums px-2 py-0.5 rounded-lg bg-[var(--accent)]/15 text-[var(--accent-text)] border border-[var(--accent)]/30 shrink-0 mt-0.5">
                 LIVE
               </span>
-              <p className="text-sm text-[var(--text)] font-medium whitespace-pre-wrap break-words leading-relaxed">
+              <p className="text-sm text-[var(--text)] font-medium whitespace-pre-wrap break-words leading-relaxed min-w-0">
                 {requestTiming.question}
               </p>
             </div>
@@ -1052,7 +1117,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
           <div className="p-4 sm:p-6 space-y-4">
             <div className="flex items-start gap-3.5">
               <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/15 border border-[var(--accent)]/30 flex items-center justify-center shrink-0 mt-0.5">
-                <Loader2 className="w-4 h-4 text-[var(--accent)] animate-spin" />
+                <Loader2 className="w-4 h-4 text-[var(--accent-text)] animate-spin" />
               </div>
 
               <div className="flex-1 min-w-0 space-y-3">
@@ -1063,7 +1128,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                   >
                     {streamingPreview.answer}
                     {!streamingPreview.complete && (
-                      <span className="inline-block w-1.5 h-7 ml-1.5 align-middle bg-[var(--accent)] rounded-sm" />
+                      <span className="inline-block w-1.5 h-7 ml-1.5 align-middle bg-[var(--accent)] rounded-full" />
                     )}
                   </div>
                 ) : (
@@ -1238,11 +1303,11 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
       {previousResults.length > 0 && (
         <section className="space-y-3 pt-1">
           <div className="flex items-center justify-between gap-2 px-1">
-            <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
               <History className="w-3.5 h-3.5 text-[var(--muted-2)]" />
               <span>Riwayat Babak Sebelumnya</span>
             </div>
-            <span className="text-[11px] font-mono tabular-nums text-[var(--muted)]">
+            <span className="text-xs font-mono tabular-nums text-[var(--muted)]">
               {previousResults.length} babak
             </span>
           </div>

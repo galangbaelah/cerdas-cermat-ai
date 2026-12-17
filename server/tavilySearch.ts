@@ -72,6 +72,15 @@ export function isTavilyAvailable(): boolean {
 export function isFreshnessQuery(query: string): boolean {
   if (!query) return false;
   const q = query.toLowerCase();
+  const isClearlyHistorical = /\b(pertama|ke-?1|kedua|ketiga|terdahulu|zaman\s+dulu|orde\s+baru|soekarno|soeharto|19\d{2})\b/i.test(q);
+  if (
+    !isClearlyHistorical &&
+    (/\b(sedang\s+menjabat|menjabat\s+(?:pada|saat|sekarang|sebagai)|pejabat\s+(?:saat\s+ini|sekarang)|masa\s+jabatan)\b/i.test(q) ||
+      /\b(ketua\s+(?:ma|mahkamah\s+agung|mk|mahkamah\s+konstitusi|mpr|dpr|dpd|bpk|ky|kpk)|kapolri|panglima\s+tni|jaksa\s+agung|gubernur\s+(?:bank\s+indonesia|bi))\b/i.test(q) ||
+      /\b(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s+202[4-9]\b/i.test(q))
+  ) {
+    return true;
+  }
   return /\b(sekarang|saat\s+ini|terbaru|terkini|hari\s+ini|kemarin|minggu\s+ini|bulan\s+ini|tahun\s+ini|2024|2025|2026|terakhir|skor|pertandingan|juara\s+terbaru|presiden\s+saat\s+ini|menteri\s+saat\s+ini|cuaca|kurs|gempa|berita)\b/i.test(q);
 }
 

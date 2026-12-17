@@ -382,6 +382,21 @@ export function validateSmartAnswer(params: {
     }
   }
 
+  // 4b. General Entity-Type Gate (rejects/transforms intermediate entities like capital instead of province, country instead of language/currency)
+  const isNumericCandidate =
+    params.category === "MATEMATIKA" ||
+    /^-?\d+(?:[.,]\d+)?(?:\s*[a-zA-Z%°²³\/]+)?$/.test(sanitized);
+  if (!params.isRiddle && !params.isSpecializedAiMode && !isNumericCandidate && !UNCERTAIN_START_REGEX.test(sanitized)) {
+    const entityGate = validateAndTransformAnswer(question, sanitized, params.category);
+    if (!entityGate.isValid) {
+      issues.push(`ENTITY_TYPE_GATE_REJECTED: ${entityGate.reason || "Intermediate or mismatched entity type"}`);
+      shouldEscalate = true;
+    } else if (entityGate.transformedAnswer && entityGate.transformedAnswer !== sanitized) {
+      sanitized = entityGate.transformedAnswer;
+      modified = true;
+    }
+  }
+
   // 5. Redundant trailing '.0' integer cleanup for external LLM numeric outputs (e.g., pH "7.0" -> "7")
   if (
     params.engine &&
@@ -608,7 +623,10 @@ export function guardAnswerReliability(params: {
   // 6. Smart Validator unresolved violation check
   if (params.validationResult && !params.validationResult.valid && params.engine !== "LOCAL") {
     const hasFatalTypeMismatch = params.validationResult.issues.some((i) =>
-      i.startsWith("CONTRACT_TYPE_MISMATCH") || i.startsWith("PERSON_CONSTRAINT_VIOLATION") || i.startsWith("YEAR_CONSTRAINT_VIOLATION")
+      i.startsWith("CONTRACT_TYPE_MISMATCH") ||
+      i.startsWith("ENTITY_TYPE_GATE_REJECTED") ||
+      i.startsWith("PERSON_CONSTRAINT_VIOLATION") ||
+      i.startsWith("YEAR_CONSTRAINT_VIOLATION")
     );
     if (hasFatalTypeMismatch) {
       return {

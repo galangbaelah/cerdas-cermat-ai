@@ -84,30 +84,30 @@ export class AppErrorBoundary extends BaseErrorBoundary<
     }
 
     return (
-      <div className="min-h-screen bg-[#080B10] text-[#F5F7FA] flex items-center justify-center p-4 font-sans antialiased">
-        <div className="w-full max-w-[520px] rounded-[24px] bg-[#111720] border border-rose-500/35 shadow-[0_24px_64px_rgba(0,0,0,0.65)] p-6 sm:p-8 space-y-5">
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex items-center justify-center p-4 font-sans antialiased">
+        <div className="w-full max-w-[520px] rounded-2xl bg-[var(--surface)] border border-rose-500/35 shadow-[0_20px_48px_rgba(0,0,0,0.45)] p-6 sm:p-8 space-y-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[#00D5F2] uppercase">
-              <Zap className="w-4 h-4 fill-[#00D5F2]" />
+            <div className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[var(--accent-text)] uppercase">
+              <Zap className="w-4 h-4 fill-current" />
               <span>CERDAS CERMAT AI · {APP_VERSION}</span>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/35 text-[11px] font-semibold text-rose-300">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/35 text-xs font-semibold text-rose-300">
               <AlertTriangle className="w-3.5 h-3.5" />
               <span>CRASH UI</span>
             </span>
           </div>
 
           <div className="space-y-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#F5F7FA] tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-strong)] tracking-tight">
               Terjadi Gangguan Tampilan
             </h1>
-            <p className="text-xs sm:text-sm text-[#929CAA] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--muted-2)] leading-relaxed">
               Klik tombol di bawah untuk menyalin detail error otomatis lalu tempel (Ctrl+V) ke
               chat agar langsung bisa diperbaiki.
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#0B0F16] border border-white/[0.08] p-3.5 text-xs font-mono text-rose-200 break-words max-h-36 overflow-y-auto">
+          <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3.5 text-xs font-mono text-rose-200 break-words max-h-36 overflow-y-auto">
             {this.state.errorMessage || 'Unknown rendering error'}
           </div>
 
@@ -116,7 +116,7 @@ export class AppErrorBoundary extends BaseErrorBoundary<
               id="btn-crash-copy-report"
               type="button"
               onClick={this.handleCopyErrorToChat}
-              className="flex-1 h-11 px-4 rounded-xl bg-[#00D5F2] hover:bg-[#22E0FB] text-[#080B10] font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="flex-1 min-h-[44px] px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               {this.state.copied ? (
                 <>
@@ -135,9 +135,9 @@ export class AppErrorBoundary extends BaseErrorBoundary<
               id="btn-crash-reset"
               type="button"
               onClick={this.handleReload}
-              className="h-11 px-4 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/[0.1] text-[#F5F7FA] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="min-h-[44px] px-4 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-[var(--text)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4 text-[#929CAA]" />
+              <RotateCcw className="w-4 h-4 text-[var(--muted-2)]" />
               <span>Muat Ulang</span>
             </button>
           </div>

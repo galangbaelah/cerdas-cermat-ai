@@ -1,4 +1,5 @@
 import express from "express";
+import crypto from "crypto";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -24,7 +25,15 @@ import { executeWikiSearch, shouldAttemptWikiLookup } from "./server/wikiSearch"
 import { searchWebForUnseenRiddle, searchWebContextForQuery } from "./server/riddleWebSearch";
 import { retrieveLocalContext } from "./server/localRAG";
 import { isRiddleQuestion } from "./server/autoRouter";
-import { queryBangunWebDeepSeek, queryBangunWebAccountBalance, isBangunWebAvailable, getBangunWebConfig, computeDeepSeekMaxTokens } from "./server/bangunWebEngine";
+import {
+  queryBangunWebDeepSeek,
+  queryBangunWebAccountBalance,
+  isBangunWebAvailable,
+  getBangunWebConfig,
+  computeDeepSeekMaxTokens,
+  getBangunWebTokenLedgerSummary,
+  getBangunWebTokensForRequest,
+} from "./server/bangunWebEngine";
 import { areQuizAnswersEquivalent } from "./server/smartDifficultyRouter";
 import { resolveVerifyOutcome, verifyProviderFor } from "./server/selectiveVerify";
 import { normalizeDiscordInput } from "./server/inputNormalizer";
@@ -905,13 +914,16 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
     ? executeWikiSearch(cleanQuestion, { timeoutMs: 1100 }).catch(() => null)
     : Promise.resolve(null);
 
+  const duelRequestId = `duel_${startTime.toString(36)}_${crypto.randomBytes(3).toString("hex")}`;
+  const duelSignal = clientDisconnectSignal(req, res);
+
   // Start live web search when query is a riddle, lyrics lookup, or live/freshness fact
   const liveWebPromise = isRiddleDuel
-    ? searchWebForUnseenRiddle(cleanQuestion, { timeoutMs: 3200 }).catch(() => null)
+    ? searchWebForUnseenRiddle(cleanQuestion, { timeoutMs: 3200, signal: duelSignal, requestId: duelRequestId }).catch(() => null)
     : isLyricsDuel
-    ? searchWebContextForQuery(cleanQuestion, { intent: "LYRICS", timeoutMs: 2600 }).catch(() => null)
+    ? searchWebContextForQuery(cleanQuestion, { intent: "LYRICS", timeoutMs: 2600, signal: duelSignal, requestId: duelRequestId }).catch(() => null)
     : isFreshDuel
-    ? searchWebContextForQuery(cleanQuestion, { intent: "FRESHNESS", timeoutMs: 2600 }).catch(() => null)
+    ? searchWebContextForQuery(cleanQuestion, { intent: "FRESHNESS", timeoutMs: 2600, signal: duelSignal, requestId: duelRequestId }).catch(() => null)
     : Promise.resolve(null);
 
   type RawDuelSlot = {
@@ -947,6 +959,7 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
             retrievedContext: sharedDuelContext,
             questionIR,
             maxTimeoutMs: 2800,
+            signal: duelSignal,
           });
           const cleaned = normalizeCandidateAnswer(gRes.answer);
           if (!cleaned) return null;
@@ -981,6 +994,8 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
           maxTokens: computeDeepSeekMaxTokens(cleanQuestion, selectedMode, parsedOpts.size >= 2),
           promptVariant: "optimized",
           reasoningEffort: "none",
+          signal: duelSignal,
+          requestId: duelRequestId,
         });
         let rawAns = dsRes.success ? dsRes.answer : "";
         if ((!rawAns || isGenuineUncertainty(rawAns)) && liveWebRes?.directAnswer) {
@@ -1129,9 +1144,9 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
     if (typeof b === "number") return b;
     return undefined;
   };
-  const combinedPromptTokens = sumDefined(candA.promptTokens, candB.promptTokens);
-  const combinedCompletionTokens = sumDefined(candA.completionTokens, candB.completionTokens);
-  const combinedTotalTokens = sumDefined(candA.totalTokens, candB.totalTokens);
+  const combinedPromptTokens = sumDefined(sumDefined(candA.promptTokens, candB.promptTokens), liveWebRes?.promptTokens);
+  const combinedCompletionTokens = sumDefined(sumDefined(candA.completionTokens, candB.completionTokens), liveWebRes?.completionTokens);
+  const combinedTotalTokens = sumDefined(sumDefined(candA.totalTokens, candB.totalTokens), liveWebRes?.totalTokens);
 
   if (agreed) {
     // Pick the richer formatted answer if equivalent (e.g., "B. Merkurius" over "B" or "6 hari" over "6")
@@ -1659,9 +1674,14 @@ app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
   const isRiddleTarget =
     requestedMode.toUpperCase() === "TEBAK-TEBAKAN" || isRiddleQuestion(cleanQuestion);
 
+  const dsOnlyRequestId = `dsonly_${Date.now().toString(36)}_${crypto.randomBytes(3).toString("hex")}`;
+  const dsOnlySignal = clientDisconnectSignal(req, res);
+
   const riddleWeb = isRiddleTarget
     ? await searchWebForUnseenRiddle(cleanQuestion, {
         timeoutMs: Math.min(3600, Math.max(2000, parsedTimeout - 2500)),
+        signal: dsOnlySignal,
+        requestId: dsOnlyRequestId,
       }).catch(() => null)
     : null;
 
@@ -1674,6 +1694,8 @@ app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
     timeoutMs: parsedTimeout,
     maxRetries: 0,
     maxTokens: requestedMode === "TEBAK LIRIK" ? 280 : isRiddleTarget ? 96 : 160,
+    signal: dsOnlySignal,
+    requestId: dsOnlyRequestId,
   });
 
   const resolvedWebFallback =
@@ -1713,12 +1735,17 @@ app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
         fallbackUsed: false,
         cached: false,
         liveApi: true,
+        requestId: dsOnlyRequestId,
       },
     });
   }
 
   const finalAnswerText = resolvedWebFallback || result.answer;
   const totalLatencyMs = result.latencyMs + (riddleWeb?.latencyMs || 0);
+  const bwTokens = getBangunWebTokensForRequest(dsOnlyRequestId);
+  const aggPromptTokens = bwTokens.promptTokens ?? result.promptTokens;
+  const aggCompletionTokens = bwTokens.completionTokens ?? result.completionTokens;
+  const aggTotalTokens = bwTokens.totalTokens ?? result.totalTokens;
 
   return res.json({
     success: true,
@@ -1749,6 +1776,7 @@ app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
       fallbackUsed: false,
       cached: false,
       liveApi: true,
+      requestId: dsOnlyRequestId,
       ...(riddleWeb?.success
         ? {
             searchEngineUsed: riddleWeb.searchEngineUsed,
@@ -1756,9 +1784,20 @@ app.post("/api/cerdas-cermat/deepseek-only", async (req, res) => {
             searchLatencyMs: riddleWeb.latencyMs,
           }
         : {}),
-      ...(result.promptTokens !== undefined ? { promptTokens: result.promptTokens } : {}),
-      ...(result.completionTokens !== undefined ? { completionTokens: result.completionTokens } : {}),
-      ...(result.totalTokens !== undefined ? { totalTokens: result.totalTokens } : {}),
+      ...(aggPromptTokens !== undefined ? { promptTokens: aggPromptTokens } : {}),
+      ...(aggCompletionTokens !== undefined ? { completionTokens: aggCompletionTokens } : {}),
+      ...(bwTokens.reasoningTokens !== undefined ? { reasoningTokens: bwTokens.reasoningTokens } : {}),
+      ...(aggTotalTokens !== undefined ? { totalTokens: aggTotalTokens } : {}),
+      ...(bwTokens.billedTokens !== undefined ? { billedTokens: bwTokens.billedTokens } : {}),
+      ...(bwTokens.callCount > 0
+        ? {
+            tokenBreakdown: {
+              calls: bwTokens.callCount,
+              models: bwTokens.models,
+              ...(bwTokens.totalTokens !== undefined ? { bangunWebTokens: bwTokens.totalTokens } : {}),
+            },
+          }
+        : {}),
     },
   });
 });
@@ -1787,6 +1826,19 @@ app.get("/api/bangunweb/balance", async (_req, res) => {
     data: balanceResult,
     ...(balanceResult.error ? { error: balanceResult.error } : {}),
     errorType: balanceResult.connectionStatus,
+  });
+});
+
+// PIN-protected numeric BangunWeb token ledger summary for reconciling billed
+// vs displayed tokens across all models, retries, web-search, and aborts.
+// Strictly numeric/categorical metadata only — never stores or exposes Q/A text.
+app.get("/api/bangunweb/ledger", (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  const rawLimit = typeof req.query.limit === "string" ? parseInt(req.query.limit, 10) : 50;
+  const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(200, rawLimit)) : 50;
+  return res.json({
+    success: true,
+    data: getBangunWebTokenLedgerSummary(limit),
   });
 });
 

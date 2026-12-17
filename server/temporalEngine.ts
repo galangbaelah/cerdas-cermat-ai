@@ -734,10 +734,10 @@ export function classifyTemporal(rawQuestion: string, refDate: Date = getReferen
   // PATHWAY D: CURRENT / LIVE FACT (Present state / holders / live prices)
   // --------------------------------------------------------------------------
   const isCurrentLivePhrase =
-    /\b(saat ini|sekarang|kini|hari ini|current|currently|today|right now|harga sekarang|kurs saat ini|nomor 1 dunia saat ini|pemain nomor 1 saat ini)\b/i.test(q);
+    /\b(saat ini|sekarang|kini|hari ini|current|currently|today|right now|sedang menjabat|menjabat pada|menjabat saat|harga sekarang|kurs saat ini|nomor 1 dunia saat ini|pemain nomor 1 saat ini)\b/i.test(q);
 
   const isCurrentOfficeHolderQuery =
-    /\b(presiden indonesia (?:saat ini|sekarang|kini)|pemimpin saat ini|gubernur saat ini|juara saat ini|kurs saat ini|harga saat ini|harga sekarang)\b/i.test(q);
+    /\b(presiden indonesia (?:saat ini|sekarang|kini)|pemimpin saat ini|gubernur saat ini|juara saat ini|kurs saat ini|harga saat ini|harga sekarang|(?:sedang\s+)?menjabat\s+(?:pada|saat))\b/i.test(q);
 
   if (isCurrentLivePhrase || isCurrentOfficeHolderQuery) {
     return {
@@ -953,11 +953,13 @@ export function resolveTemporalFact(
     }
   }
 
-  // 3. VERIFIED FACTUAL RESOLUTION FOR GENERAL DYNAMIC QUERIES
-  // Vice President FIRST: "wakil presiden indonesia" contains the substring
-  // "presiden indonesia", so checking president first answers the president
-  // for a vice-president target (live v1.3.3). Pair questions ("presiden
-  // dan wakil presiden siapa") are left to other solvers.
+  // 3. DATED STATE OFFICIALS BANK (Validity-window checked)
+  const datedOfficialHit = resolveDatedOfficialFact(rawQuestion, refDate, optionsMap);
+  if (datedOfficialHit) {
+    return datedOfficialHit;
+  }
+
+  // Legacy fallback: Vice President & President of Indonesia (Current)
   if (
     /\b(wakil presiden|wapres)\b/i.test(q) &&
     !/\bpresiden\s+dan\s+wakil\b/i.test(q) &&
@@ -975,7 +977,6 @@ export function resolveTemporalFact(
     };
   }
 
-  // President of Indonesia (Current)
   if (
     /\b(siapa presiden (?:indonesia|ri)|presiden (?:indonesia|ri))\b/i.test(q) &&
     !/\b(wakil presiden|wapres)\b/i.test(q) &&
@@ -988,23 +989,6 @@ export function resolveTemporalFact(
     return {
       answer: formattedAnswer,
       explanation: "Presiden Republik Indonesia saat ini adalah Prabowo Subianto yang dilantik pada 20 Oktober 2024 untuk masa jabatan 2024-2029.",
-      category: "PEMERINTAHAN INDONESIA",
-      confidence: 1.0,
-    };
-  }
-
-  // Vice President of Indonesia (Current)
-  if (
-    /\b(wakil presiden (?:indonesia|ri))\b/i.test(q) &&
-    /\b(saat ini|sekarang|kini|terbaru)\b/i.test(q) &&
-    !q.includes("pertama") && !q.includes("bukan")
-  ) {
-    const baseAnswer = "Gibran Rakabuming Raka";
-    const aliases = ["Gibran Rakabuming Raka", "Gibran"];
-    const formattedAnswer = matchOptionIfAvailable(baseAnswer, aliases, optionsMap);
-    return {
-      answer: formattedAnswer,
-      explanation: "Wakil Presiden Republik Indonesia saat ini adalah Gibran Rakabuming Raka.",
       category: "PEMERINTAHAN INDONESIA",
       confidence: 1.0,
     };
@@ -1060,6 +1044,264 @@ export function resolveTemporalFact(
       answer: formattedAnswer,
       explanation: "Juara NBA musim 2024 adalah Boston Celtics.",
       category: "OLAHRAGA",
+      confidence: 1.0,
+    };
+  }
+
+  return null;
+}
+
+// ============================================================================
+// 6b. DATED STATE OFFICIALS BANK (Validity-Range Enforced)
+// ============================================================================
+
+export interface DatedOfficeholderRecord {
+  id: string;
+  officeName: string;
+  roleMatchers: RegExp[];
+  excludeMatchers?: RegExp[];
+  holder: string;
+  aliases: string[];
+  startedAt: string; // YYYY-MM-DD
+  endedAt?: string;  // YYYY-MM-DD
+  termEndYear?: number;
+  category: string;
+  source: string;
+}
+
+export const DATED_STATE_OFFICIALS: DatedOfficeholderRecord[] = [
+  {
+    id: "wapres-ri-2024",
+    officeName: "Wakil Presiden Republik Indonesia",
+    roleMatchers: [
+      /\b(?:wakil\s+presiden|wapres)\s+(?:republik\s+)?(?:indonesia|ri)\b/i,
+      /^(?:siapa|siapakah)\s+(?:yang\s+(?:sedang\s+)?menjabat\s+(?:sebagai\s+)?)?(?:wakil\s+presiden|wapres)\b/i,
+    ],
+    excludeMatchers: [/\bpresiden\s+dan\s+wakil\b/i],
+    holder: "Gibran Rakabuming Raka",
+    aliases: ["Gibran Rakabuming Raka", "Gibran"],
+    startedAt: "2024-10-20",
+    termEndYear: 2029,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Pelantikan Presiden & Wakil Presiden RI 2024–2029 (20 Oktober 2024)",
+  },
+  {
+    id: "presiden-ri-2024",
+    officeName: "Presiden Republik Indonesia",
+    roleMatchers: [
+      /\bpresiden\s+(?:republik\s+)?(?:indonesia|ri)\b/i,
+      /^(?:siapa|siapakah)\s+(?:yang\s+(?:sedang\s+)?menjabat\s+(?:sebagai\s+)?)?presiden\s+(?:ri|indonesia)\b/i,
+    ],
+    excludeMatchers: [/\b(?:wakil\s+presiden|wapres|presiden\s+dan\s+wakil|amerika|as|usa|prancis|rusia|korea)\b/i],
+    holder: "Prabowo Subianto",
+    aliases: ["Prabowo Subianto", "Prabowo"],
+    startedAt: "2024-10-20",
+    termEndYear: 2029,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Pelantikan Presiden & Wakil Presiden RI 2024–2029 (20 Oktober 2024)",
+  },
+  {
+    id: "ketua-ma-2024",
+    officeName: "Ketua Mahkamah Agung RI",
+    roleMatchers: [
+      /\bketua\s+(?:mahkamah\s+agung|ma)(?:\s+ri|\s+republik\s+indonesia|\s+indonesia)?\b/i,
+    ],
+    holder: "Prof. Dr. Sunarto",
+    aliases: ["Prof. Dr. Sunarto", "Sunarto", "Prof. Sunarto", "Dr. Sunarto"],
+    startedAt: "2024-10-22",
+    termEndYear: 2029,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Pengucapan Sumpah Jabatan Ketua Mahkamah Agung RI (22 Oktober 2024)",
+  },
+  {
+    id: "ketua-mk-2023",
+    officeName: "Ketua Mahkamah Konstitusi RI",
+    roleMatchers: [
+      /\bketua\s+(?:mahkamah\s+konstitusi|mk)(?:\s+ri|\s+republik\s+indonesia|\s+indonesia)?\b/i,
+    ],
+    holder: "Suhartoyo",
+    aliases: ["Suhartoyo", "Dr. Suhartoyo"],
+    startedAt: "2023-11-13",
+    termEndYear: 2028,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Pleno Hakim Konstitusi & Pengucapan Sumpah Ketua MK RI (13 November 2023)",
+  },
+  {
+    id: "ketua-mpr-2024",
+    officeName: "Ketua MPR RI",
+    roleMatchers: [
+      /\bketua\s+(?:majelis\s+permusyawaratan\s+rakyat|mpr)(?:\s+ri|\s+republik\s+indonesia|\s+indonesia)?\b/i,
+    ],
+    holder: "Ahmad Muzani",
+    aliases: ["Ahmad Muzani", "H. Ahmad Muzani", "Muzani"],
+    startedAt: "2024-10-03",
+    termEndYear: 2029,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Sidang Paripurna Penetapan Pimpinan MPR RI 2024–2029 (3 Oktober 2024)",
+  },
+  {
+    id: "ketua-dpr-2024",
+    officeName: "Ketua DPR RI",
+    roleMatchers: [
+      /\bketua\s+(?:dewan\s+perwakilan\s+rakyat|dpr)(?:\s+ri|\s+republik\s+indonesia|\s+indonesia)?\b/i,
+    ],
+    excludeMatchers: [/\bdprd\b/i],
+    holder: "Puan Maharani",
+    aliases: ["Puan Maharani"],
+    startedAt: "2019-10-01",
+    termEndYear: 2029,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Rapat Paripurna DPR RI Periode 2024–2029 (1 Oktober 2024)",
+  },
+  {
+    id: "ketua-dpd-2024",
+    officeName: "Ketua DPD RI",
+    roleMatchers: [
+      /\bketua\s+(?:dewan\s+perwakilan\s+daerah|dpd)(?:\s+ri|\s+republik\s+indonesia|\s+indonesia)?\b/i,
+    ],
+    holder: "Sultan Bachtiar Najamudin",
+    aliases: ["Sultan Bachtiar Najamudin", "Sultan Najamudin"],
+    startedAt: "2024-10-02",
+    termEndYear: 2029,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Sidang Paripurna Pemilihan Pimpinan DPD RI 2024–2029 (2 Oktober 2024)",
+  },
+  {
+    id: "ketua-bpk-2022",
+    officeName: "Ketua BPK RI",
+    roleMatchers: [
+      /\bketua\s+(?:badan\s+pemeriksa\s+keuangan|bpk)(?:\s+ri|\s+republik\s+indonesia|\s+indonesia)?\b/i,
+    ],
+    holder: "Isma Yatun",
+    aliases: ["Isma Yatun", "Dr. Isma Yatun"],
+    startedAt: "2022-04-21",
+    termEndYear: 2027,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Pemilihan Ketua BPK RI (21 April 2022)",
+  },
+  {
+    id: "ketua-ky-2023",
+    officeName: "Ketua Komisi Yudisial RI",
+    roleMatchers: [
+      /\bketua\s+(?:komisi\s+yudisial|ky)(?:\s+ri|\s+republik\s+indonesia|\s+indonesia)?\b/i,
+    ],
+    holder: "Amzulian Rifai",
+    aliases: ["Amzulian Rifai", "Prof. Amzulian Rifai"],
+    startedAt: "2023-07-03",
+    termEndYear: 2028,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Pemilihan Pimpinan Komisi Yudisial RI (Juli 2023)",
+  },
+  {
+    id: "pm-uk-2024",
+    officeName: "Perdana Menteri Inggris (Britania Raya)",
+    roleMatchers: [
+      /\b(?:perdana\s+menteri\s+(?:inggris|britania\s+raya)|pm\s+inggris|prime\s+minister\s+uk)\b/i,
+    ],
+    holder: "Keir Starmer",
+    aliases: ["Keir Starmer", "Sir Keir Starmer"],
+    startedAt: "2024-07-05",
+    termEndYear: 2029,
+    category: "TOKOH DUNIA & POLITIK",
+    source: "Pemilihan Umum Britania Raya (5 Juli 2024)",
+  },
+];
+
+const ID_MONTH_INDEX: Record<string, number> = {
+  januari: 0, january: 0,
+  februari: 1, february: 1,
+  maret: 2, march: 2,
+  april: 3,
+  mei: 4, may: 4,
+  juni: 5, june: 5,
+  juli: 6, july: 6,
+  agustus: 7, august: 7,
+  september: 8,
+  oktober: 9, october: 9,
+  november: 10, nopember: 10,
+  desember: 11, december: 11,
+};
+
+function parseExplicitTargetDateFromQuery(q: string): { date: Date; year: number; hasExplicitDate: boolean } | null {
+  const monthYear = q.match(
+    /\b(januari|january|februari|february|maret|march|april|mei|may|juni|june|juli|july|agustus|august|september|oktober|october|november|nopember|desember|december)\s+(19\d{2}|20\d{2})\b/i
+  );
+  if (monthYear) {
+    const mIdx = ID_MONTH_INDEX[monthYear[1].toLowerCase()];
+    const year = parseInt(monthYear[2], 10);
+    if (mIdx !== undefined && !isNaN(year)) {
+      return { date: new Date(Date.UTC(year, mIdx, 15)), year, hasExplicitDate: true };
+    }
+  }
+  const yearOnly = q.match(/\b(19\d{2}|20\d{2})\b/);
+  if (yearOnly) {
+    const year = parseInt(yearOnly[1], 10);
+    // Mid-year anchor when only a calendar year is given
+    return { date: new Date(Date.UTC(year, 6, 1)), year, hasExplicitDate: true };
+  }
+  return null;
+}
+
+export function resolveDatedOfficialFact(
+  rawQuestion: string,
+  refDate: Date = getReferenceDate(),
+  options?: Record<string, string> | Map<string, string>
+): TemporalFactualResult | null {
+  if (!rawQuestion || typeof rawQuestion !== "string") return null;
+  const q = cleanQuery(rawQuestion);
+  const optionsMap = options instanceof Map ? options : (options ? new Map(Object.entries(options)) : parseOptionsFromQuestion(rawQuestion));
+
+  if (
+    /\b(pertama|ke-?1|ke-?2|ke-?3|kedua|ketiga|keempat|kelima|terdahulu|mantan|sebelumnya|pernah\s+menjabat|bukan|kecuali|selain|bukanlah)\b/i.test(q)
+  ) {
+    return null;
+  }
+
+  // Must express incumbent / temporal officeholder intent
+  const asksIncumbentOrDated =
+    /\b(saat\s+ini|sekarang|kini|hari\s+ini|terbaru|terkini|sedang\s+menjabat|menjabat\s+(?:pada|saat|sebagai)|dijabat|dipegang|periode\s+202\d)\b/i.test(q) ||
+    /\b(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s+202\d\b/i.test(q) ||
+    /^(?:siapa|siapakah)\b/i.test(q);
+  if (!asksIncumbentOrDated) return null;
+
+  const parsedTarget = parseExplicitTargetDateFromQuery(q);
+  const refYear = refDate.getUTCFullYear();
+  if (parsedTarget && parsedTarget.year > refYear) {
+    // Future year beyond reference runtime year: never guess future officeholders
+    return null;
+  }
+
+  const checkDate = parsedTarget ? parsedTarget.date : refDate;
+  const checkYear = checkDate.getUTCFullYear();
+
+  for (const record of DATED_STATE_OFFICIALS) {
+    if (record.excludeMatchers?.some((rx) => rx.test(q))) continue;
+    if (!record.roleMatchers.some((rx) => rx.test(q))) continue;
+
+    // For foreign officials (e.g. UK PM), require current/recent temporal anchor
+    if (record.id === "pm-uk-2024" && !/\b(saat\s+ini|sekarang|kini|terbaru|sedang\s+menjabat|menjabat\s+pada|2024|2025|2026)\b/i.test(q)) {
+      continue;
+    }
+
+    const startDate = new Date(`${record.startedAt}T00:00:00Z`);
+    if (checkDate < startDate) {
+      return null;
+    }
+    if (record.endedAt) {
+      const endDate = new Date(`${record.endedAt}T23:59:59Z`);
+      if (checkDate > endDate) {
+        return null;
+      }
+    }
+    if (record.termEndYear && checkYear > record.termEndYear) {
+      return null;
+    }
+
+    const formattedAnswer = matchOptionIfAvailable(record.holder, record.aliases, optionsMap);
+    return {
+      answer: formattedAnswer,
+      explanation: `${record.officeName} (menjabat sejak ${record.startedAt}${record.termEndYear ? `, masa jabatan s.d. ${record.termEndYear}` : ""}) adalah ${record.holder}. Sumber: ${record.source}.`,
+      category: record.category,
       confidence: 1.0,
     };
   }

@@ -13,7 +13,7 @@
 import "./envLoader";
 import { executeTavilySearch, isTavilyAvailable, TavilySearchResultItem } from "./tavilySearch";
 import { isGenuineUncertainty, sanitizeFinalAnswer } from "./quizUtils";
-import { recordBangunWebTokenUsage } from "./bangunWebEngine";
+import { recordBangunWebTokenUsage, extractBangunWebUsageNumbers } from "./bangunWebEngine";
 
 export type WebSearchIntent = "RIDDLE" | "LYRICS" | "FRESHNESS";
 
@@ -26,6 +26,11 @@ export interface RiddleWebSearchResult {
   searchEngineUsed: "TAVILY" | "WEB_SEARCH" | "NONE";
   latencyMs: number;
   cached: boolean;
+  promptTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+  totalTokens?: number;
+  billedTokens?: number;
   error?: string;
 }
 
@@ -111,15 +116,22 @@ async function queryBangunWebSearchModel(
   question: string,
   timeoutMs: number,
   intent: WebSearchIntent = "RIDDLE",
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  requestId?: string
 ): Promise<{
   rawText: string;
   directAnswer: string;
   results: TavilySearchResultItem[];
   latencyMs: number;
+  promptTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+  totalTokens?: number;
+  billedTokens?: number;
   error?: string;
 }> {
   const t0 = Date.now();
+  const effectiveRequestId = requestId || `bwsearch_${t0.toString(36)}`;
   const apiKey = process.env.BANGUNWEB_API_KEY?.trim();
   if (!apiKey) {
     return {
@@ -142,6 +154,27 @@ async function queryBangunWebSearchModel(
       ? "Cari fakta terbaru/terkini yang akurat di web/berita untuk pertanyaan ini. Jawab SUPER SINGKAT 1-2 kalimat padat berisi fakta inti yang dicari, tanpa link dan tanpa kata pengantar."
       : "Cari jawaban tebak-tebakan / plesetan / teka-teki Indonesia ini di Google/web. " +
         "Jawab SUPER SINGKAT 1 baris (hanya inti jawabannya, boleh 1 keterangan pendek bila perlu), tanpa link, tanpa kata pengantar.";
+
+  if (signal?.aborted) {
+    recordBangunWebTokenUsage({
+      requestId: effectiveRequestId,
+      model: "gpt-6-luna-search",
+      attempt: 0,
+      success: false,
+      latencyMs: Date.now() - t0,
+      aborted: true,
+      caller: "web-search",
+      errorCode: "CALLER_ABORTED",
+      at: new Date().toISOString(),
+    });
+    return {
+      rawText: "",
+      directAnswer: "",
+      results: [],
+      latencyMs: Date.now() - t0,
+      error: "Pencarian web dibatalkan.",
+    };
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -170,7 +203,19 @@ async function queryBangunWebSearchModel(
     });
 
     clearTimeout(timer);
+    signal?.removeEventListener("abort", onExternalAbort);
     if (!response.ok) {
+      recordBangunWebTokenUsage({
+        requestId: effectiveRequestId,
+        model: "gpt-6-luna-search",
+        attempt: 0,
+        success: false,
+        latencyMs: Date.now() - t0,
+        httpStatus: response.status,
+        caller: "web-search",
+        errorCode: `HTTP_${response.status}`,
+        at: new Date().toISOString(),
+      });
       return {
         rawText: "",
         directAnswer: "",
@@ -180,9 +225,43 @@ async function queryBangunWebSearchModel(
       };
     }
 
-    const data: any = await response.json();
-    signal?.removeEventListener("abort", onExternalAbort);
-    recordBangunWebTokenUsage({ requestId: `bwsearch_${t0.toString(36)}`, model: typeof data?.model === "string" ? data.model : "gpt-6-luna-search", attempt: 0, success: true, promptTokens: data?.usage?.prompt_tokens, completionTokens: data?.usage?.completion_tokens, totalTokens: data?.usage?.total_tokens, latencyMs: Date.now() - t0, httpStatus: response.status, at: new Date().toISOString() });
+    let data: any;
+    try {
+      data = await response.json();
+    } catch {
+      recordBangunWebTokenUsage({
+        requestId: effectiveRequestId,
+        model: "gpt-6-luna-search",
+        attempt: 0,
+        success: false,
+        latencyMs: Date.now() - t0,
+        httpStatus: response.status,
+        caller: "web-search",
+        errorCode: "INVALID_JSON",
+        at: new Date().toISOString(),
+      });
+      return {
+        rawText: "",
+        directAnswer: "",
+        results: [],
+        latencyMs: Date.now() - t0,
+        error: "Respons JSON pencarian web tidak valid.",
+      };
+    }
+
+    const searchModel = typeof data?.model === "string" && data.model.trim() ? data.model.trim() : "gpt-6-luna-search";
+    const usageNums = extractBangunWebUsageNumbers(data?.usage);
+    recordBangunWebTokenUsage({
+      requestId: effectiveRequestId,
+      model: searchModel,
+      attempt: 0,
+      success: true,
+      ...usageNums,
+      latencyMs: Date.now() - t0,
+      httpStatus: response.status,
+      caller: "web-search",
+      at: new Date().toISOString(),
+    });
     const msg = data?.choices?.[0]?.message;
     const rawContent = typeof msg?.content === "string" ? msg.content.trim() : "";
     const cleanText = stripMarkdownCitations(rawContent);
@@ -216,15 +295,29 @@ async function queryBangunWebSearchModel(
       directAnswer,
       results,
       latencyMs: Date.now() - t0,
+      ...usageNums,
     };
   } catch (err: any) {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", onExternalAbort);
+    const isAbort = err?.name === "AbortError" || String(err?.message || "").toLowerCase().includes("abort");
+    recordBangunWebTokenUsage({
+      requestId: effectiveRequestId,
+      model: "gpt-6-luna-search",
+      attempt: 0,
+      success: false,
+      latencyMs: Date.now() - t0,
+      aborted: Boolean(signal?.aborted || isAbort),
+      caller: "web-search",
+      errorCode: signal?.aborted ? "CALLER_ABORTED" : isAbort ? "TIMEOUT" : "NETWORK_ERROR",
+      at: new Date().toISOString(),
+    });
     return {
       rawText: "",
       directAnswer: "",
       results: [],
       latencyMs: Date.now() - t0,
-      error: err?.name === "AbortError" ? `Timeout pencarian web (${timeoutMs}ms)` : err?.message,
+      error: isAbort ? `Timeout pencarian web (${timeoutMs}ms)` : err?.message,
     };
   }
 }
@@ -274,7 +367,7 @@ function buildRiddleFocusedContext(
  */
 export async function searchWebContextForQuery(
   question: string,
-  options?: { timeoutMs?: number; intent?: WebSearchIntent; signal?: AbortSignal }
+  options?: { timeoutMs?: number; intent?: WebSearchIntent; signal?: AbortSignal; requestId?: string }
 ): Promise<RiddleWebSearchResult> {
   const startTime = Date.now();
   const cleanQuestion = String(question || "").trim();
@@ -295,7 +388,8 @@ export async function searchWebContextForQuery(
   const cacheKey = `${intent}:${normalizeCacheKey(cleanQuestion)}`;
   const cached = getCached(cacheKey);
   if (cached) {
-    return cached;
+    const { promptTokens: _p, completionTokens: _c, reasoningTokens: _r, totalTokens: _t, billedTokens: _b, ...cachedNoTokens } = cached;
+    return cachedNoTokens;
   }
 
   const existingInflight = inflightQueries.get(cacheKey);
@@ -342,7 +436,7 @@ export async function searchWebContextForQuery(
 
     // 2. Built-in Live Web Search via BangunWeb (`gpt-6-luna-search`)
     const remainingBudget = Math.max(1200, Math.min(3500, totalTimeout - (Date.now() - startTime)));
-    const webRes = await queryBangunWebSearchModel(cleanQuestion, remainingBudget, intent, options?.signal);
+    const webRes = await queryBangunWebSearchModel(cleanQuestion, remainingBudget, intent, options?.signal, options?.requestId);
     if (webRes.rawText) {
       const searchSuffix =
         intent === "RIDDLE"
@@ -377,6 +471,11 @@ export async function searchWebContextForQuery(
         searchEngineUsed: "WEB_SEARCH",
         latencyMs: Date.now() - startTime,
         cached: false,
+        ...(webRes.promptTokens !== undefined ? { promptTokens: webRes.promptTokens } : {}),
+        ...(webRes.completionTokens !== undefined ? { completionTokens: webRes.completionTokens } : {}),
+        ...(webRes.reasoningTokens !== undefined ? { reasoningTokens: webRes.reasoningTokens } : {}),
+        ...(webRes.totalTokens !== undefined ? { totalTokens: webRes.totalTokens } : {}),
+        ...(webRes.billedTokens !== undefined ? { billedTokens: webRes.billedTokens } : {}),
       };
       if (riddleWebCache.size >= MAX_CACHE_SIZE) {
         const oldestKey = riddleWebCache.keys().next().value;
@@ -416,11 +515,12 @@ export async function searchWebContextForQuery(
  */
 export async function searchWebForUnseenRiddle(
   question: string,
-  options?: { timeoutMs?: number; signal?: AbortSignal }
+  options?: { timeoutMs?: number; signal?: AbortSignal; requestId?: string }
 ): Promise<RiddleWebSearchResult> {
   return searchWebContextForQuery(question, {
     timeoutMs: options?.timeoutMs,
     signal: options?.signal,
+    requestId: options?.requestId,
     intent: "RIDDLE",
   });
 }

@@ -17,8 +17,12 @@ import { isWhApakahQuery } from "./quizUtils";
 export type RequestedEntityType =
   | "PERSON"
   | "COUNTRY"
+  | "PROVINCE"
   | "CITY"
   | "CAPITAL"
+  | "LANGUAGE"
+  | "CURRENCY"
+  | "CONTINENT"
   | "YEAR"
   | "DATE"
   | "DAY"
@@ -119,6 +123,28 @@ export const COUNTRY_NORMALIZATIONS: Record<string, string> = {
   "north korea": "Korea Utara",
   "saudi arabia": "Arab Saudi",
   "morocco": "Maroko",
+  "slovakia": "Slovakia",
+  "slowakia": "Slovakia",
+  "croatia": "Kroasia",
+  "slovenia": "Slovenia",
+  "serbia": "Serbia",
+  "bulgaria": "Bulgaria",
+  "romania": "Rumania",
+  "belarus": "Belarus",
+  "lithuania": "Lituania",
+  "latvia": "Latvia",
+  "estonia": "Estonia",
+  "albania": "Albania",
+  "north macedonia": "Makedonia Utara",
+  "montenegro": "Montenegro",
+  "moldova": "Moldova",
+  "luxembourg": "Luksemburg",
+  "malta": "Malta",
+  "cyprus": "Siprus",
+  "czechia": "Ceko",
+  "czech republic": "Ceko",
+  "hungary": "Hungaria",
+  "ukraine": "Ukraina",
 };
 
 // Structured Chemical Element Normalization (English IUPAC -> Indonesian KBBI)
@@ -227,7 +253,122 @@ export const COUNTRY_OFFICIAL_LANGUAGE: Record<string, string> = {
   "rwanda": "Bahasa Kinyarwanda, Inggris, dan Prancis",
   "senegal": "Bahasa Prancis", "kamerun": "Bahasa Prancis dan Inggris",
   "taiwan": "Bahasa Mandarin",
+  "slovakia": "Bahasa Slovakia",
+  "slowakia": "Bahasa Slovakia",
+  "kroasia": "Bahasa Kroasia",
+  "croatia": "Bahasa Kroasia",
+  "slovenia": "Bahasa Slovenia",
+  "serbia": "Bahasa Serbia",
+  "bosnia": "Bahasa Bosnia, Kroasia, dan Serbia",
+  "bosnia dan herzegovina": "Bahasa Bosnia, Kroasia, dan Serbia",
+  "bulgaria": "Bahasa Bulgaria",
+  "rumania": "Bahasa Rumania",
+  "romania": "Bahasa Rumania",
+  "belarus": "Bahasa Belarus dan Rusia",
+  "lituania": "Bahasa Lituania",
+  "latvia": "Bahasa Latvia",
+  "estonia": "Bahasa Estonia",
+  "albania": "Bahasa Albania",
+  "makedonia utara": "Bahasa Makedonia",
+  "montenegro": "Bahasa Montenegro",
+  "moldova": "Bahasa Rumania",
+  "luksemburg": "Bahasa Luksemburg, Prancis, dan Jerman",
+  "malta": "Bahasa Malta dan Inggris",
+  "siprus": "Bahasa Yunani dan Turki",
+  "andorra": "Bahasa Katalan",
+  "monako": "Bahasa Prancis",
+  "vatikan": "Bahasa Latin dan Italia",
+  "san marino": "Bahasa Italia",
+  "liechtenstein": "Bahasa Jerman",
+  "kirgizstan": "Bahasa Kirgiz dan Rusia",
+  "tajikistan": "Bahasa Tajik",
+  "turkmenistan": "Bahasa Turkmen",
+  "israel": "Bahasa Ibrani dan Arab",
+  "palestina": "Bahasa Arab",
+  "pantai gading": "Bahasa Prancis",
+  "mali": "Bahasa Prancis",
+  "niger": "Bahasa Prancis",
+  "burkina faso": "Bahasa Prancis",
+  "republik dominika": "Bahasa Spanyol",
 };
+
+// Indonesian non-same-name provincial capitals -> Province mapping so
+// province-target queries never accept the capital city as the province name.
+export const CAPITAL_TO_PROVINCE: Record<string, string> = {
+  "banda aceh": "Aceh",
+  "medan": "Sumatera Utara",
+  "padang": "Sumatera Barat",
+  "pekanbaru": "Riau",
+  "tanjungpinang": "Kepulauan Riau",
+  "palembang": "Sumatera Selatan",
+  "pangkalpinang": "Kepulauan Bangka Belitung",
+  "bandar lampung": "Lampung",
+  "serang": "Banten",
+  "bandung": "Jawa Barat",
+  "semarang": "Jawa Tengah",
+  "surabaya": "Jawa Timur",
+  "denpasar": "Bali",
+  "mataram": "Nusa Tenggara Barat",
+  "kupang": "Nusa Tenggara Timur",
+  "pontianak": "Kalimantan Barat",
+  "palangka raya": "Kalimantan Tengah",
+  "banjarbaru": "Kalimantan Selatan",
+  "samarinda": "Kalimantan Timur",
+  "tanjung selor": "Kalimantan Utara",
+  "manado": "Sulawesi Utara",
+  "palu": "Sulawesi Tengah",
+  "mamuju": "Sulawesi Barat",
+  "makassar": "Sulawesi Selatan",
+  "kendari": "Sulawesi Tenggara",
+  "ambon": "Maluku",
+  "sofifi": "Maluku Utara",
+  "jayapura": "Papua",
+  "manokwari": "Papua Barat",
+  "merauke": "Papua Selatan",
+  "nabire": "Papua Tengah",
+  "jayawijaya": "Papua Pegunungan",
+  "wamena": "Papua Pegunungan",
+  "sorong": "Papua Barat Daya",
+};
+
+const SAME_NAME_PROVINCE_CAPITALS = new Set([
+  "jakarta",
+  "yogyakarta",
+  "jambi",
+  "bengkulu",
+  "gorontalo",
+]);
+
+const KNOWN_WORLD_CAPITALS = new Set([
+  "tokyo", "jakarta", "paris", "london", "berlin", "roma", "madrid",
+  "amsterdam", "ottawa", "canberra", "moskow", "kairo", "beijing",
+  "seoul", "bangkok", "hanoi", "manila", "kuala lumpur", "singapura",
+  "new delhi", "brasilia", "washington d.c.", "washington", "lima",
+  "bogota", "santiago", "buenos aires", "mexico city", "ankara",
+  "athena", "bern", "wina", "stockholm", "oslo", "kopenhagen",
+  "warsawa", "praha", "budapest", "bratislava", "zagreb", "ljubljana",
+  "beograd", "belgrade", "sofia", "bukares", "bucharest", "minsk",
+  "vilnius", "riga", "tallinn", "dublin", "brussel", "lisbon", "lisboa",
+  "reykjavik", "kyiv", "sarajevo", "skopje", "tirana", "podgorica",
+  "chisinau", "valletta", "nicosia", "dodoma", "nairobi", "rabat",
+  "tunis", "aljir", "tripoli", "khartoum", "addis ababa", "pretoria",
+  "abuja", "accra", "luanda", "lusaka", "harare", "antananarivo",
+  "teheran", "baghdad", "riyadh", "doha", "abu dhabi", "muskat",
+  "sanaa", "amman", "beirut", "damaskus", "islamabad", "dhaka",
+  "kathmandu", "kabul", "tashkent", "astana", "baku", "tbilisi",
+  "yerevan", "ulaanbaatar", "pyongyang", "taipei", "phnom penh",
+  "vientiane", "naypyidaw", "dili", "bandar seri begawan", "wellington",
+  "suva", "port moresby", "havana", "panama city", "quito", "la paz",
+  "sucre", "montevideo", "asuncion", "caracas",
+]);
+
+const KNOWN_CONTINENTS = new Set([
+  "asia", "afrika", "eropa", "amerika utara", "amerika selatan",
+  "amerika tengah", "amerika", "australia", "oseania", "antartika",
+  "antarktika", "eurasia",
+  "benua asia", "benua afrika", "benua eropa", "benua amerika utara",
+  "benua amerika selatan", "benua australia", "benua oseania", "benua antartika",
+]);
 
 // Known Spacecraft Missions vs Lander/Rover
 const SPACECRAFT_DISAMBIGUATION: Record<string, { mission: string; lander?: string; rover?: string; target: string }> = {
@@ -287,11 +428,51 @@ export function detectRequestedEntityType(question: string): RequestedEntityType
     return "ISLAND";
   }
 
+  // 2d. Target-class Priority: Language / Currency / Continent / Province MUST win over CAPITAL/COUNTRY
+  if (
+    (/\bberbahasa\s+(?:resmi|nasional)\b/i.test(clean) ||
+      /\bbahasa\s+(?:resmi|nasional)(?:nya)?\b/i.test(clean) ||
+      /\bbahasa\s+(?:apa|mana)\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\b/i.test(clean) ||
+      /\bbahasa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\s+di\s+negara\b/i.test(clean)) &&
+    !/\bbahasa\s+(?:daerah|isyarat|pemrograman)\b/i.test(clean)
+  ) {
+    return "LANGUAGE";
+  }
+
+  if (/\b(?:ber)?mata\s+uang(?:nya)?\b/i.test(clean) || /\buang\s+resmi(?:nya)?\b/i.test(clean)) {
+    return "CURRENCY";
+  }
+
+  if (
+    (/\b(?:di\s+)?benua\s+(?:apa|mana|manakah)\b/i.test(clean) ||
+      /\bterletak\s+di\s+benua\b/i.test(clean) ||
+      /\bbenua\s+tempat\b/i.test(clean) ||
+      /\bbenua\s+(?:yang\s+)?(?:paling|terbesar|terkecil|terluas)\b/i.test(clean)) &&
+    !/\bdi\s+(?:benua\s+)?(?:asia|afrika|eropa|amerika|oseania|australia|antartika)\b/i.test(clean)
+  ) {
+    return "CONTINENT";
+  }
+
+  const asksForwardProvinceCapital =
+    /^\s*(?:apakah|apa|sebutkan)?\s*(?:nama\s+)?(?:ibu\s*kota|ibukota)\s+(?:dari\s+)?provinsi\s+(?!apa\b|mana\b|manakah\b)[a-z]/i.test(clean);
+  if (
+    !asksForwardProvinceCapital &&
+    (/\bprovinsi\s+(?:apa|mana|manakah|(?:yang\s+)?(?:beribu\s*kota|beribukota|memiliki\s+ibu\s*kota|ibu\s*kotanya))\b/i.test(clean) ||
+      /\b(?:di|ke)\s+provinsi\s+(?:apa|mana|manakah)\b/i.test(clean) ||
+      /\b(?:ibu\s*kota|ibukota)\s+(?:dari\s+)?provinsi\s+(?:apa|mana|manakah)\b/i.test(clean) ||
+      /\badalah\s+(?:ibu\s*kota|ibukota)\s+(?:dari\s+)?provinsi\b/i.test(clean) ||
+      /\bprovinsi\s+dengan\s+(?:ibu\s*kota|ibukota)\b/i.test(clean))
+  ) {
+    return "PROVINCE";
+  }
+
   // 3. Capital City / Pusat Pemerintahan (Ibu Kota) — only when the capital
   // itself is the target, not an identifier ("beribu kota X" + other target).
   if (
     /\b(?:ibu\s*kota|ibukota|beribu\s*kota|beribukota|capital(?:\s+city)?|pusat\s+pemerintahan)\b/i.test(clean) &&
     !/\b(?:di\s+negara\s+mana|terletak\s+di\s+negara|berada\s+di\s+negara)\b/i.test(clean) &&
+    !/\bnegara\s+(?:apa|mana|manakah|(?:yang\s+)?(?:beribu\s*kota|beribukota|ibu\s*kotanya)|dengan\s+(?:ibu\s*kota|ibukota))\b/i.test(clean) &&
+    !/\b(?:adalah\s+(?:ibu\s*kota|ibukota)\s+(?:dari\s+)?negara\s+(?:apa|mana|manakah))\b/i.test(clean) &&
     !/\b(?:berbahasa|bahasa|bermata\s+uang|mata\s+uang|presiden|perdana\s+menteri|benua|bendera)\b/i.test(clean)
   ) {
     return "CAPITAL";
@@ -313,10 +494,13 @@ export function detectRequestedEntityType(question: string): RequestedEntityType
   if (
     (/\b(?:terletak|berada|lokasi)\s+di\s+negara\b/i.test(clean) ||
       /\bdi\s+negara\s+(?:mana|apa|bagian|kawasan|amerika|eropa|asia|afrika)\b/i.test(clean) ||
-      /\bnegara\s+(?:manakah|apakah|mana|apa)\s+(?:yang|menjadi|tuan\s+rumah|terletak|memiliki|terdapat|asal)\b/i.test(clean) ||
+      /\bnegara\s+(?:manakah|apakah|mana|apa)\s+(?:yang|menjadi|tuan\s+rumah|terletak|memiliki|terdapat|asal|beribu\s*kota|beribukota)\b/i.test(clean) ||
+      /\bnegara\s+(?:(?:yang\s+)?(?:beribu\s*kota|beribukota|ibu\s*kotanya)|dengan\s+(?:ibu\s*kota|ibukota))\b/i.test(clean) ||
+      /\badalah\s+(?:ibu\s*kota|ibukota)\s+(?:dari\s+)?negara\b/i.test(clean) ||
       /\b(?:dari|asal)\s+negara\s+(?:mana|apa)\b/i.test(clean) ||
       /\bdi\s+negara\s+mana\b/i.test(clean)) &&
-    !/\b(?:di\s+)?kota\s+(?:mana|manakah|apa)\b/i.test(clean)
+    !/\b(?:di\s+)?kota\s+(?:mana|manakah|apa)\b/i.test(clean) &&
+    !/\b(?:berbahasa\s+(?:resmi|nasional)\s+(?:apa|mana|manakah)|bahasa\s+(?:(?:resmi|nasional|daerah|isyarat|pemrograman)\s+)?(?:apa|mana|manakah)|(?:^|\s)apa\s+bahasa\b|bermata\s+uang\s+(?:apa|mana)|mata\s+uang\s+(?:apa|mana)|presiden|perdana\s+menteri|benua\s+(?:apa|mana|manakah)|bendera)\b/i.test(clean)
   ) {
     return "COUNTRY";
   }
@@ -631,31 +815,85 @@ export function validateAndTransformAnswer(
   }
 
   // --------------------------------------------------------------------------
-  // RULE 1e: TARGET-CLASS CONTRACTS — language / region / currency.
-  // The answer must be an instance of the class asked about, never the
-  // containing country (live v1.3.2: language of Warsawa's country ->
-  // "Polandia"; region of Dodoma -> "Tanzania"). A bare country name for
-  // a language target is transformed via the official-language bank when
-  // known, otherwise rejected; for region/currency targets it is
-  // rejected so routing falls through instead of serving the container.
+  // RULE 1e: TARGET-CLASS CONTRACTS — province / language / region / currency / continent.
+  // The answer must be an instance of the class asked about, never an intermediate
+  // city/country/landmark entity from the question.
   // --------------------------------------------------------------------------
   {
     const bareAns = ansClean.replace(/^[a-h]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
-    const isBareCountry = Object.prototype.hasOwnProperty.call(COUNTRY_OFFICIAL_LANGUAGE, bareAns);
+    const isKnownCountryName =
+      Object.prototype.hasOwnProperty.call(COUNTRY_OFFICIAL_LANGUAGE, bareAns) ||
+      Object.prototype.hasOwnProperty.call(COUNTRY_NORMALIZATIONS, bareAns);
+    const isKnownCapitalCity =
+      KNOWN_WORLD_CAPITALS.has(bareAns) ||
+      Object.prototype.hasOwnProperty.call(CAPITAL_TO_PROVINCE, bareAns);
 
+    // 1e-PROVINCE: never return a non-same-name capital city or a country name as a province
+    if (requestedType === "PROVINCE") {
+      if (isKnownCountryName || KNOWN_CONTINENTS.has(bareAns)) {
+        return {
+          isValid: false,
+          detectedEntityType: requestedType,
+          originalAnswer: candidateAnswer,
+          reason: `Province target: candidate "${candidateAnswer}" is a country/continent, not a province.`,
+        };
+      }
+      if (
+        Object.prototype.hasOwnProperty.call(CAPITAL_TO_PROVINCE, bareAns) &&
+        !SAME_NAME_PROVINCE_CAPITALS.has(bareAns)
+      ) {
+        return {
+          isValid: false,
+          detectedEntityType: requestedType,
+          originalAnswer: candidateAnswer,
+          reason: `Province target: candidate "${candidateAnswer}" is a capital city (intermediate entity), not the province name.`,
+        };
+      }
+      if (KNOWN_WORLD_CAPITALS.has(bareAns) && !SAME_NAME_PROVINCE_CAPITALS.has(bareAns)) {
+        return {
+          isValid: false,
+          detectedEntityType: requestedType,
+          originalAnswer: candidateAnswer,
+          reason: `Province target: candidate "${candidateAnswer}" is a city, not a province.`,
+        };
+      }
+    }
+
+    // 1e-LANGUAGE
     const asksLanguage =
-      /\bberbahasa\s+(?:resmi|nasional)\b/i.test(qClean) ||
-      /\bbahasa\s+(?:resmi|nasional)(?:nya)?\b/i.test(qClean) ||
-      /\bbahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\b/i.test(qClean) ||
-      /\bbahasa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\s+di\s+negara\b/i.test(qClean);
-    if (asksLanguage && !/\bbahasa\s+(?:daerah|isyarat|pemrograman)\b/i.test(qClean)) {
-      if (isBareCountry) {
+      requestedType === "LANGUAGE" ||
+      ((/\bberbahasa\s+(?:resmi|nasional)\b/i.test(qClean) ||
+        /\bbahasa\s+(?:resmi|nasional)(?:nya)?\b/i.test(qClean) ||
+        /\bbahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\b/i.test(qClean) ||
+        /\bbahasa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\s+di\s+negara\b/i.test(qClean)) &&
+        !/\bbahasa\s+(?:daerah|isyarat|pemrograman)\b/i.test(qClean));
+    if (asksLanguage) {
+      if (Object.prototype.hasOwnProperty.call(COUNTRY_OFFICIAL_LANGUAGE, bareAns)) {
         return {
           isValid: true,
           transformedAnswer: COUNTRY_OFFICIAL_LANGUAGE[bareAns],
-          detectedEntityType: requestedType,
+          detectedEntityType: "LANGUAGE",
           originalAnswer: candidateAnswer,
           reason: `Language target: bare country "${candidateAnswer}" resolved to its official language.`,
+        };
+      }
+      const normCountry = COUNTRY_NORMALIZATIONS[bareAns]?.toLowerCase();
+      if (normCountry && Object.prototype.hasOwnProperty.call(COUNTRY_OFFICIAL_LANGUAGE, normCountry)) {
+        return {
+          isValid: true,
+          transformedAnswer: COUNTRY_OFFICIAL_LANGUAGE[normCountry],
+          detectedEntityType: "LANGUAGE",
+          originalAnswer: candidateAnswer,
+          reason: `Language target: country "${candidateAnswer}" resolved to its official language.`,
+        };
+      }
+      // Reject bare city/capital/continent/country names that could not be mapped to a language
+      if (isKnownCountryName || isKnownCapitalCity || KNOWN_CONTINENTS.has(bareAns)) {
+        return {
+          isValid: false,
+          detectedEntityType: "LANGUAGE",
+          originalAnswer: candidateAnswer,
+          reason: `Language target: candidate "${candidateAnswer}" is a place/country, not a language.`,
         };
       }
       // "Bahasa <country>" where the country's language has another name
@@ -669,17 +907,29 @@ export function validateAndTransformAnswer(
         return {
           isValid: true,
           transformedAnswer: COUNTRY_OFFICIAL_LANGUAGE[bahasaCountry],
-          detectedEntityType: requestedType,
+          detectedEntityType: "LANGUAGE",
           originalAnswer: candidateAnswer,
           reason: `Language target: "${candidateAnswer}" is not a language name; resolved via official-language bank.`,
         };
       }
     }
 
+    const asksSpecializedLanguage =
+      /\bbahasa\s+(?:daerah|isyarat|pemrograman)\s+(?:apa|mana|manakah)\b/i.test(qClean) ||
+      /\b(?:apa|apakah|sebutkan)\s+bahasa\s+(?:daerah|isyarat|pemrograman)\b/i.test(qClean);
+    if (asksSpecializedLanguage && (isKnownCountryName || isKnownCapitalCity || KNOWN_CONTINENTS.has(bareAns))) {
+      return {
+        isValid: false,
+        detectedEntityType: "LANGUAGE",
+        originalAnswer: candidateAnswer,
+        reason: `Specialized language target: candidate "${candidateAnswer}" is a place/country, not a language.`,
+      };
+    }
+
     const asksRegion =
       /\b(?:wilayah|provinsi|departemen|region|negara\s+bagian|prefektur|distrik|county|oblast|kegubernuran|kanton|paroki|divisi|komunitas)\s+(?:apa|mana|manakah|apakah)\b/i.test(qClean) &&
       !/\bapa\s+saja\b/i.test(qClean);
-    if (asksRegion && isBareCountry) {
+    if (asksRegion && isKnownCountryName) {
       // A region may share the country's name when the city does too
       // ("Panama City berada di provinsi apa?" -> "Panama").
       const citySharesCountryName =
@@ -694,13 +944,38 @@ export function validateAndTransformAnswer(
       }
     }
 
-    const asksCurrency = /\b(?:ber)?mata\s+uang(?:nya)?\b/i.test(qClean) || /\buang\s+resmi(?:nya)?\b/i.test(qClean);
-    if (asksCurrency && isBareCountry) {
+    const asksCurrency =
+      requestedType === "CURRENCY" ||
+      /\b(?:ber)?mata\s+uang(?:nya)?\b/i.test(qClean) ||
+      /\buang\s+resmi(?:nya)?\b/i.test(qClean);
+    if (asksCurrency && (isKnownCountryName || isKnownCapitalCity || KNOWN_CONTINENTS.has(bareAns))) {
+      return {
+        isValid: false,
+        detectedEntityType: "CURRENCY",
+        originalAnswer: candidateAnswer,
+        reason: `Currency target: candidate "${candidateAnswer}" is a place/country, not a currency.`,
+      };
+    }
+
+    if (requestedType === "CONTINENT" && !KNOWN_CONTINENTS.has(bareAns) && (isKnownCountryName || isKnownCapitalCity)) {
+      return {
+        isValid: false,
+        detectedEntityType: "CONTINENT",
+        originalAnswer: candidateAnswer,
+        reason: `Continent target: candidate "${candidateAnswer}" is a city/country, not a continent.`,
+      };
+    }
+
+    if (
+      (requestedType === "CAPITAL" || requestedType === "CITY") &&
+      (KNOWN_CONTINENTS.has(bareAns) ||
+        (isKnownCountryName && !["singapura", "monako", "vatikan", "luksemburg", "san marino", "djibouti", "kuwait"].includes(bareAns)))
+    ) {
       return {
         isValid: false,
         detectedEntityType: requestedType,
         originalAnswer: candidateAnswer,
-        reason: `Currency target: candidate "${candidateAnswer}" is a country, not a currency.`,
+        reason: `Capital/City target: candidate "${candidateAnswer}" is a country/continent, not a city.`,
       };
     }
   }
@@ -795,8 +1070,12 @@ export function validateAndTransformAnswer(
       };
     }
 
-    // Check if candidate is a city/capital
-    if (ansClean === "kairo" || ansClean === "paris" || ansClean === "london" || ansClean === "tokyo" || ansClean === "jakarta") {
+    // Check if candidate is a known city/capital (excluding city-states like Singapura)
+    const bareCountryAns = ansClean.replace(/^[a-h]\.\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
+    if (
+      (KNOWN_WORLD_CAPITALS.has(bareCountryAns) && bareCountryAns !== "singapura" && bareCountryAns !== "monako" && bareCountryAns !== "vatikan" && bareCountryAns !== "luksemburg") ||
+      Object.prototype.hasOwnProperty.call(CAPITAL_TO_PROVINCE, bareCountryAns)
+    ) {
       return {
         isValid: false,
         detectedEntityType: requestedType,

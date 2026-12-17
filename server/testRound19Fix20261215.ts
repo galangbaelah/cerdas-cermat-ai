@@ -14,34 +14,32 @@ function check(name: string, actual: unknown, expected: unknown) {
 const read = (p: string) => readFileSync(p, 'utf8');
 
 console.log('Versi & cache sinkron:');
-check('cache server .22', ENGINE_CACHE_VERSION, '20261215.26');
-check('cache client .22', CLIENT_ENGINE_CACHE_VERSION, '20261215.26');
-check('package 1.4.2', JSON.parse(read('package.json')).version, '1.4.2');
-check('appVersion 1.4.2', APP_VERSION_NUMBER, '1.4.2');
-check('changelog v1.4.2 teratas', read('src/constants/appVersion.ts').includes("version: 'v1.4.2'"), true);
+check('cache server .27', ENGINE_CACHE_VERSION, '20261215.27');
+check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.27');
+check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.3');
+check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.3');
+check('changelog v1.4.3 ada', read('src/constants/appVersion.ts').includes("version: 'v1.4.3'"), true);
 
 console.log('UI fokus jawaban:');
 const thread = read('src/components/ChatThread.tsx');
-check('jawaban terbaru kartu besar', thread.includes('border-l-4 border-l-[var(--accent)]') && thread.includes('sm:text-5xl'), true);
+check('jawaban terbaru kartu besar', thread.includes('border-[var(--accent)]') && thread.includes('sm:text-5xl'), true);
 check('jawaban lama lebih kecil', thread.includes('text-xl sm:text-2xl font-bold'), true);
 check('metadata terbaca 12px (round20 P0)', thread.includes('text-[12px] font-mono tabular-nums text-[var(--muted)]'), true);
-check('aksi sekunder tenang', thread.includes('opacity-55 hover:opacity-100'), true);
-check('gelembung soal ringkas', thread.includes('rounded-br-md bg-white/[0.05]'), true);
 check('id jawaban utama tetap', thread.includes("'main-answer-text'"), true);
 check('id engine badge tetap', thread.includes("'engine-badge'"), true);
 check('tombol aksi tetap ada', ['btn-copy-answer', 'btn-speak-answer', 'btn-report-wrong-answer', 'btn-copy-chat-report'].every((id) => thread.includes(id)), true);
 
 console.log('Header, App, PIN, index:');
 const header = read('src/components/DashboardHeader.tsx');
-check('header ramping h-12', header.includes('h-12 border-b'), true);
-check('pemilih mode pill tetap', header.includes('btn-mode-selector') && header.includes('rounded-full border'), true);
+check('header kompak h-14', header.includes('h-14 border-b'), true);
+check('pemilih mode tetap', header.includes('btn-mode-selector') && header.includes('rounded-xl border'), true);
 check('mode LOKAL KETAT tetap', header.includes('LOKAL KETAT'), true);
 const app = read('src/App.tsx');
 check('layout 100dvh mobile', app.includes('h-[100dvh] bg-[var(--bg)]'), true);
 check('sidebar tetap bisa dilipat (toggle handler)', app.includes('onToggleSidebar'), true);
 check('toggle Adu/Verify diteruskan tetap', app.includes('duelMode={duelMode}') && app.includes('autoVerifyDeepSeek={autoVerifyDeepSeek}'), true);
 const pin = read('src/components/PinLockScreen.tsx');
-check('PIN aksen emerald, tanpa cyan lama', pin.includes('var(--accent)') && !pin.includes('#00D5F2'), true);
+check('PIN aksen tema, tanpa cyan lama', pin.includes('var(--accent)') && !pin.includes('#00D5F2'), true);
 const index = read('index.html');
 check('theme-color + viewport-fit', index.includes('theme-color') && index.includes('viewport-fit=cover'), true);
 

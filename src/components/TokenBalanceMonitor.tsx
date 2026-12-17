@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { RefreshCw, Layers, Calendar, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
-import { BangunWebAccountBalance } from '../types';
+import {
+  BangunWebAccountBalance,
+  BangunWebTokenLedgerModelSummary,
+  BangunWebTokenLedgerSummary,
+} from '../types';
 import { authFetch } from '../utils/authSession';
 
 const BALANCE_COLLAPSED_STORAGE_KEY = 'cerdas_cermat_balance_collapsed_v1';
@@ -28,6 +32,7 @@ function formatLastUpdated(isoString?: string): string {
 
 export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ variant = 'default' }) => {
   const [balance, setBalance] = useState<BangunWebAccountBalance | null>(null);
+  const [ledger, setLedger] = useState<BangunWebTokenLedgerSummary | null>(null);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [clientError, setClientError] = useState<string | null>(null);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
@@ -52,6 +57,23 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
     });
   };
 
+  const fetchLedgerOnly = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const res = await authFetch('/api/bangunweb/ledger?limit=30', {
+        method: 'GET',
+        cache: 'no-store',
+        signal,
+      });
+      if (!res.ok) return;
+      const json = await res.json().catch(() => null);
+      if (json?.success && json?.data) {
+        setLedger(json.data as BangunWebTokenLedgerSummary);
+      }
+    } catch {
+      // Ignore transient ledger refresh errors
+    }
+  }, []);
+
   const fetchBalance = useCallback(async () => {
     const fetchId = ++activeFetchIdRef.current;
     setIsRefreshing(true);
@@ -61,12 +83,31 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
     const timeoutId = window.setTimeout(() => controller.abort(), 10000);
 
     try {
-      const response = await authFetch('/api/bangunweb/balance', {
-        method: 'GET',
-        cache: 'no-store',
-        signal: controller.signal,
-      });
+      const [balanceOutcome, ledgerOutcome] = await Promise.allSettled([
+        authFetch('/api/bangunweb/balance', {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal,
+        }),
+        authFetch('/api/bangunweb/ledger?limit=30', {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal,
+        }),
+      ]);
 
+      if (ledgerOutcome.status === 'fulfilled' && ledgerOutcome.value.ok) {
+        const ledgerJson = await ledgerOutcome.value.json().catch(() => null);
+        if (fetchId === activeFetchIdRef.current && ledgerJson?.success && ledgerJson?.data) {
+          setLedger(ledgerJson.data as BangunWebTokenLedgerSummary);
+        }
+      }
+
+      if (balanceOutcome.status === 'rejected') {
+        throw balanceOutcome.reason;
+      }
+
+      const response = balanceOutcome.value;
       const json = await response.json().catch(() => null);
       if (fetchId !== activeFetchIdRef.current) return;
 
@@ -133,6 +174,16 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
     fetchBalance();
   }, [fetchBalance]);
 
+  useEffect(() => {
+    const onLedgerUpdated = () => {
+      void fetchLedgerOnly();
+    };
+    window.addEventListener('cerdas-cermat:ledger-updated', onLedgerUpdated);
+    return () => {
+      window.removeEventListener('cerdas-cermat:ledger-updated', onLedgerUpdated);
+    };
+  }, [fetchLedgerOnly]);
+
   const isConnected = Boolean(balance?.available && balance?.connectionStatus === 'CONNECTED');
   const isAuthOrForbidden =
     balance?.connectionStatus === 'AUTH_ERROR' || balance?.connectionStatus === 'FORBIDDEN';
@@ -148,7 +199,7 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
     : 'bg-[var(--muted)]';
 
   const statusLabelColor = isConnected
-    ? 'text-[var(--accent)]'
+    ? 'text-[var(--accent-text)]'
     : isWarning
     ? 'text-amber-300'
     : isAuthOrForbidden
@@ -166,6 +217,13 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
       ? formatTokenNumber(balance.keyLimit)
       : null;
 
+  const ledgerTokens = ledger
+    ? Math.max(ledger.totalBilledTokens || 0, ledger.totalTokens || 0)
+    : 0;
+  const ledgerModelEntries: Array<[string, BangunWebTokenLedgerModelSummary]> = ledger?.byModel
+    ? Object.entries(ledger.byModel)
+    : [];
+
   if (variant === 'sidebar') {
     return (
       <section
@@ -174,7 +232,7 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
         className="rounded-xl bg-[var(--surface-2)] border border-[var(--border)] px-3 py-2.5 space-y-2"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0 text-[11px]">
+          <div className="flex items-center gap-1.5 min-w-0 text-xs">
             <Layers className="w-3.5 h-3.5 text-[var(--muted-2)] shrink-0" />
             <span className="font-medium text-[var(--text)] truncate">Saldo Token</span>
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDotColor}`} />
@@ -186,19 +244,22 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               type="button"
               disabled={isRefreshing}
               onClick={fetchBalance}
-              className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer disabled:opacity-50"
+              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer disabled:opacity-50"
               title="Perbarui saldo token"
+              aria-label="Perbarui saldo token"
             >
-              <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
             </button>
             <button
               id="btn-toggle-balance-details"
               type="button"
               onClick={toggleCollapsed}
-              className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer"
+              aria-expanded={!isCollapsed}
+              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer"
               title={isCollapsed ? 'Lihat detail token' : 'Ringkas'}
+              aria-label={isCollapsed ? 'Lihat detail token' : 'Ringkas detail token'}
             >
-              {isCollapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+              {isCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
             </button>
           </div>
         </div>
@@ -206,20 +267,20 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
         <div className="flex items-baseline justify-between gap-2 text-xs">
           {hasRemaining ? (
             <span id="balance-tokens-remaining" className="font-mono font-semibold text-[var(--text-strong)] tabular-nums truncate">
-              {remainingValue} <span className="text-[11px] font-sans font-normal text-[var(--muted)]">tersisa</span>
+              {remainingValue} <span className="text-xs font-sans font-normal text-[var(--muted)]">tersisa</span>
             </span>
           ) : (
-            <span id="balance-tokens-remaining" className="text-[11px] text-[var(--muted)] truncate">
+            <span id="balance-tokens-remaining" className="text-xs text-[var(--muted)] truncate">
               {isRefreshing && !balance ? 'Memeriksa...' : 'Tidak tersedia'}
             </span>
           )}
-          <span id="balance-connection-status" className={`text-[10px] font-medium shrink-0 ${statusLabelColor}`}>
-            {isRefreshing && !balance ? '...' : balance?.statusLabel || 'Offline'}
+          <span id="balance-connection-status" className={`text-xs font-medium shrink-0 truncate max-w-[100px] ${statusLabelColor}`} title={balance?.statusLabel || 'Offline'}>
+            {isRefreshing && !balance ? '...' : isConnected ? 'Terhubung' : balance?.statusLabel || 'Offline'}
           </span>
         </div>
 
         {!isCollapsed && (
-          <div className="pt-2 border-t border-[var(--border)] space-y-1 text-[11px] text-[var(--muted)] tabular-nums">
+          <div className="pt-2 border-t border-[var(--border)] space-y-1 text-xs text-[var(--muted)] tabular-nums">
             <div id="balance-tokens-used" className="flex items-center justify-between gap-2">
               <span>Terpakai</span>
               <span className="text-[var(--text)] font-mono">{usedValue ?? '—'}</span>
@@ -234,12 +295,42 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
                   : '—'}
               </span>
             </div>
+            {ledger && (
+              <div id="balance-ledger-summary" className="pt-1 mt-1 border-t border-[var(--border)]/60 space-y-0.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span>Sesi tercatat</span>
+                  <span className="text-[var(--text)] font-mono">
+                    {formatTokenNumber(ledgerTokens)} tok
+                  </span>
+                </div>
+                <div className="text-xs text-[var(--muted)] flex items-center justify-between gap-2">
+                  <span>
+                    {ledger.totalRequests} req · {ledger.totalEntries} call
+                    {ledger.failureCount > 0 || ledger.abortedCount > 0
+                      ? ` (${ledger.failureCount} gagal${ledger.abortedCount > 0 ? `, ${ledger.abortedCount} batal` : ''})`
+                      : ''}
+                  </span>
+                </div>
+                {ledgerModelEntries.length > 0 && (
+                  <div className="space-y-0.5 pt-0.5">
+                    {ledgerModelEntries.slice(0, 3).map(([modelName, stats]) => (
+                      <div key={modelName} className="flex items-center justify-between gap-2 text-xs text-[var(--muted-2)]">
+                        <span className="truncate font-mono">{modelName}</span>
+                        <span className="shrink-0 font-mono">
+                          {formatTokenNumber(Math.max(stats.billedTokens || 0, stats.totalTokens || 0))}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             <div id="balance-last-updated" className="flex items-center justify-between gap-2">
               <span>Update</span>
               <span className="text-[var(--muted-2)] truncate">{formatLastUpdated(balance?.fetchedAt)}</span>
             </div>
             {clientError && (
-              <div id="balance-error-notice" className="pt-1 text-[10px] text-rose-300 leading-snug">
+              <div id="balance-error-notice" className="pt-1 text-xs text-rose-300 leading-snug">
                 {clientError}
               </div>
             )}
@@ -398,6 +489,30 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               </button>
             </div>
           </div>
+
+          {ledger && (
+            <div
+              id="balance-ledger-summary"
+              className="pt-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-[var(--muted)] tabular-nums"
+            >
+              <span>
+                Sesi tercatat:{' '}
+                <strong className="text-[var(--text)] font-mono">{formatTokenNumber(ledgerTokens)} tok</strong>
+                {' · '}
+                {ledger.totalRequests} req · {ledger.totalEntries} call
+                {ledger.failureCount > 0 || ledger.abortedCount > 0
+                  ? ` (${ledger.failureCount} gagal${ledger.abortedCount > 0 ? `, ${ledger.abortedCount} batal` : ''})`
+                  : ''}
+              </span>
+              {ledgerModelEntries.length > 0 && (
+                <span className="font-mono text-[var(--muted-2)] truncate">
+                  {ledgerModelEntries
+                    .map(([m, s]) => `${m}: ${formatTokenNumber(Math.max(s.billedTokens || 0, s.totalTokens || 0))}`)
+                    .join(' · ')}
+                </span>
+              )}
+            </div>
+          )}
 
           {clientError && (
             <div

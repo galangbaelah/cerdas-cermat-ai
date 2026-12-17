@@ -74,7 +74,13 @@ import {
   isFreshnessQuery,
   TavilySearchResultItem,
 } from "./tavilySearch";
-import { queryBangunWebDeepSeek, isBangunWebAvailable, computeDeepSeekMaxTokens, BangunWebBenchmarkResult } from "./bangunWebEngine";
+import {
+  queryBangunWebDeepSeek,
+  isBangunWebAvailable,
+  computeDeepSeekMaxTokens,
+  BangunWebBenchmarkResult,
+  getBangunWebTokensForRequest,
+} from "./bangunWebEngine";
 import { classifyQuestionDifficulty } from "./smartDifficultyRouter";
 import { solveInstantKnowledgeBank } from "../src/utils/instantKnowledgeBank";
 import { solveSmartLocalSolvers } from "../src/utils/smartLocalSolvers";
@@ -302,7 +308,16 @@ export interface EngineAnswerResult {
   providerDisplay?: string;
   promptTokens?: number;
   completionTokens?: number;
+  reasoningTokens?: number;
   totalTokens?: number;
+  billedTokens?: number;
+  requestId?: string;
+  tokenBreakdown?: {
+    calls: number;
+    models: string[];
+    bangunWebTokens?: number;
+    groqTokens?: number;
+  };
   /** True when an escalated external answer is eligible for one selective verify call */
   verifyEligible?: boolean;
   /** Provider that would verify this answer (the other external engine) */
@@ -430,6 +445,8 @@ export interface ProcessQueryOptions {
   localOnly?: boolean;
   /** Aborted when the HTTP client disconnects; cancels upstream AI calls. */
   signal?: AbortSignal;
+  /** Shared opaque request ID for per-request BangunWeb token reconciliation. */
+  requestId?: string;
 }
 
 export async function tryLocalCerdasCermatFast(
@@ -1624,7 +1641,16 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       let formattedAnswer = relResult.answer;
       let shouldReturnRel = true;
 
-      if (optStructure.hasOptions && optStructure.options.size > 0) {
+      if (!optStructure.hasOptions) {
+        const relVal = validateAndTransformAnswer(cleanQuestion, formattedAnswer, relResult.category);
+        if (!relVal.isValid) {
+          shouldReturnRel = false;
+        } else if (relVal.transformedAnswer && relVal.transformedAnswer !== formattedAnswer) {
+          formattedAnswer = relVal.transformedAnswer;
+        }
+      }
+
+      if (shouldReturnRel && optStructure.hasOptions && optStructure.options.size > 0) {
         let matchedKey: string | null = null;
         let matchedVal: string | null = null;
         const lowerAns = relResult.answer.toLowerCase().trim();
@@ -1951,10 +1977,14 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       // 2j. Curated Instant Knowledge Bank & Smart Local Solvers (#1-#17, 0-1ms deterministic)
       if (selectedMode !== "TEBAK-TEBAKAN") {
         const bankHit = solveInstantKnowledgeBank(cleanQuestion);
-        if (bankHit && bankHit.answer) {
+        const bankValidation = bankHit && bankHit.answer
+          ? validateAndTransformAnswer(cleanQuestion, bankHit.answer, bankHit.category)
+          : null;
+        if (bankHit && bankHit.answer && bankValidation?.isValid) {
+          const finalBankAns = bankValidation.transformedAnswer || bankHit.answer;
           const latencyMs = Date.now() - startTime;
           const finalResult: EngineAnswerResult = {
-            answer: bankHit.answer,
+            answer: finalBankAns,
             category: bankHit.category,
             confidence: 99,
             explanation: bankHit.explanation,
@@ -1978,10 +2008,14 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         }
 
         const smartSolverHit = solveSmartLocalSolvers(cleanQuestion);
-        if (smartSolverHit && smartSolverHit.answer) {
+        const smartValidation = smartSolverHit && smartSolverHit.answer
+          ? validateAndTransformAnswer(cleanQuestion, smartSolverHit.answer, smartSolverHit.category)
+          : null;
+        if (smartSolverHit && smartSolverHit.answer && smartValidation?.isValid) {
+          const finalSmartAns = smartValidation.transformedAnswer || smartSolverHit.answer;
           const latencyMs = Date.now() - startTime;
           const finalResult: EngineAnswerResult = {
-            answer: smartSolverHit.answer,
+            answer: finalSmartAns,
             category: smartSolverHit.category,
             confidence: 100,
             explanation: smartSolverHit.explanation,
@@ -2087,7 +2121,14 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     if (localKnowledgeResult && isIntentCompatible(cleanQuestion, localKnowledgeResult.answer, localKnowledgeResult.category)) {
       const optStructure = detectOptionStructure(cleanQuestion);
       let isValidOptionMatch = true;
-      if (optStructure.hasOptions && optStructure.options.size > 0) {
+      if (!optStructure.hasOptions) {
+        const localVal = validateAndTransformAnswer(cleanQuestion, localKnowledgeResult.answer, localKnowledgeResult.category);
+        if (!localVal.isValid) {
+          isValidOptionMatch = false;
+        } else if (localVal.transformedAnswer) {
+          localKnowledgeResult.answer = localVal.transformedAnswer;
+        }
+      } else if (optStructure.options.size > 0) {
         let matchedKey: string | null = null;
         let matchedVal: string | null = null;
         const lowerAns = localKnowledgeResult.answer.toLowerCase().trim();
@@ -2153,13 +2194,69 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       console.log(`[LOCAL RAG] Found verified factual context for: "${cleanQuestion.slice(0, 40)}"`);
     }
 
+    const queryRequestId =
+      options.requestId || `req_${startTime.toString(36)}_${crypto.randomBytes(3).toString("hex")}`;
+
+    // Reconcile all BangunWeb calls (main + retries + gpt-6-luna-search + recovery) plus optional Groq tokens
+    const buildReconciledTokenFields = (groqUsage?: {
+      promptTokens?: number;
+      completionTokens?: number;
+      totalTokens?: number;
+      modelUsed?: string;
+    }) => {
+      const bw = getBangunWebTokensForRequest(queryRequestId);
+      const gp = groqUsage?.promptTokens;
+      const gc = groqUsage?.completionTokens;
+      const gt = groqUsage?.totalTokens ?? (gp !== undefined && gc !== undefined ? gp + gc : undefined);
+
+      const promptTokens =
+        bw.promptTokens !== undefined || gp !== undefined
+          ? (bw.promptTokens ?? 0) + (gp ?? 0)
+          : undefined;
+      const completionTokens =
+        bw.completionTokens !== undefined || gc !== undefined
+          ? (bw.completionTokens ?? 0) + (gc ?? 0)
+          : undefined;
+      const totalTokens =
+        bw.totalTokens !== undefined || gt !== undefined
+          ? (bw.totalTokens ?? 0) + (gt ?? 0)
+          : undefined;
+      const billedTokens = bw.billedTokens;
+
+      const models = [...bw.models];
+      if (groqUsage?.modelUsed && !models.includes(groqUsage.modelUsed)) {
+        models.push(groqUsage.modelUsed);
+      }
+      const calls = bw.callCount + (groqUsage && gt !== undefined ? 1 : 0);
+
+      return {
+        requestId: queryRequestId,
+        ...(promptTokens !== undefined ? { promptTokens } : {}),
+        ...(completionTokens !== undefined ? { completionTokens } : {}),
+        ...(bw.reasoningTokens !== undefined ? { reasoningTokens: bw.reasoningTokens } : {}),
+        ...(totalTokens !== undefined ? { totalTokens } : {}),
+        ...(billedTokens !== undefined ? { billedTokens } : {}),
+        ...(calls > 0
+          ? {
+              tokenBreakdown: {
+                calls,
+                models,
+                ...(bw.totalTokens !== undefined ? { bangunWebTokens: bw.totalTokens } : {}),
+                ...(gt !== undefined ? { groqTokens: gt } : {}),
+              },
+            }
+          : {}),
+      };
+    };
+
     const isUnseenRiddleQuery =
       !image &&
       !isSpecializedAiMode &&
       (selectedMode === "TEBAK-TEBAKAN" || isRiddleQuestion(cleanQuestion));
     const MAX_TOTAL_EXTERNAL_BUDGET_MS = isUnseenRiddleQuery ? 9000 : 8500;
 
-    // Helper: On uncertain/low-confidence AI outputs, enrich via Wikipedia (if not fetched yet) and escalate to strongest AI
+    // Helper: On uncertain/low-confidence AI outputs, run mandatory live web search
+    // (for temporal/officeholder/freshness queries) or Wikipedia lookup before accepting TIDAK PASTI.
     const tryWikiUncertaintyRecovery = async (
       currentAnswer: string,
       currentConfidence: number,
@@ -2170,6 +2267,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       explanation?: string;
       confidence: number;
       results?: TavilySearchResultItem[];
+      searchEngineUsed?: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH";
       wikiLatencyMs?: number;
       engine: EngineType;
       modelUsed: string;
@@ -2183,19 +2281,61 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         currentConfidence < 75;
       if (!isUncertain) return null;
 
-      let wikiResResults: TavilySearchResultItem[] | undefined = undefined;
-      let wikiLatencyMs: number | undefined = undefined;
+      let recoveredResults: TavilySearchResultItem[] | undefined = undefined;
+      let recoveredSearchEngine: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | undefined = undefined;
+      let recoveredLatencyMs: number | undefined = undefined;
       let combinedContext = retrievedContext || "";
 
-      if (searchEngineUsed === "NONE" && shouldAttemptWikiLookup(cleanQuestion)) {
+      const needsTemporalWebLookup =
+        isFreshnessQuery(cleanQuestion) ||
+        /\b(?:sedang\s+menjabat|menjabat\s+(?:pada|saat)|ketua\s+(?:ma|mk|mpr|dpr|dpd|bpk|ky|kpk|mahkamah\s+agung|mahkamah\s+konstitusi)|kapolri|panglima\s+tni|jaksa\s+agung|gubernur\s+(?:bi|bank\s+indonesia)|menteri)\b/i.test(
+          cleanQuestion
+        );
+
+      if (searchEngineUsed === "NONE" && needsTemporalWebLookup && !simulateApiFailure) {
+        const remaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+        if (remaining >= 1400 && isTavilyAvailable()) {
+          const tavRes = await executeTavilySearch(cleanQuestion, {
+            overrideTimeoutMs: Math.min(2000, remaining - 700),
+          });
+          if (tavRes.success && tavRes.results.length > 0 && tavRes.formattedContext) {
+            recoveredResults = tavRes.results;
+            recoveredSearchEngine = "TAVILY";
+            recoveredLatencyMs = tavRes.latencyMs;
+            combinedContext = combinedContext
+              ? `${combinedContext}\n\n${tavRes.formattedContext}`
+              : tavRes.formattedContext;
+          }
+        }
+        if (!recoveredResults && remaining >= 1400 && isBangunWebAvailable()) {
+          const freshWeb = await searchWebContextForQuery(cleanQuestion, {
+            intent: "FRESHNESS",
+            timeoutMs: Math.min(2400, remaining - 700),
+            signal,
+            requestId: queryRequestId,
+          });
+          if (freshWeb.success && freshWeb.formattedContext) {
+            recoveredResults = freshWeb.results;
+            recoveredSearchEngine =
+              freshWeb.searchEngineUsed === "TAVILY" ? "TAVILY" : "WEB_SEARCH";
+            recoveredLatencyMs = freshWeb.latencyMs;
+            combinedContext = combinedContext
+              ? `${combinedContext}\n\n${freshWeb.formattedContext}`
+              : freshWeb.formattedContext;
+          }
+        }
+      }
+
+      if (searchEngineUsed === "NONE" && !recoveredResults && shouldAttemptWikiLookup(cleanQuestion)) {
         const remaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
         if (remaining >= 1800) {
           const wikiRes = await executeWikiSearch(cleanQuestion, {
             timeoutMs: Math.min(2000, remaining - 900),
           });
           if (wikiRes.success && wikiRes.results.length > 0 && wikiRes.formattedContext) {
-            wikiResResults = wikiRes.results;
-            wikiLatencyMs = wikiRes.latencyMs;
+            recoveredResults = wikiRes.results;
+            recoveredSearchEngine = "WIKIPEDIA";
+            recoveredLatencyMs = wikiRes.latencyMs;
             combinedContext = combinedContext
               ? `${combinedContext}\n\n${wikiRes.formattedContext}`
               : wikiRes.formattedContext;
@@ -2203,22 +2343,31 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         }
       }
 
-      const afterWikiRemaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
-      if (afterWikiRemaining < 900) return null;
+      // Propagate any newly retrieved live context so downstream fallback engines also benefit
+      if (recoveredResults && recoveredSearchEngine) {
+        retrievedContext = combinedContext;
+        searchEngineUsed = recoveredSearchEngine;
+        searchLatencyMs = recoveredLatencyMs ?? searchLatencyMs;
+        webSearchResults = recoveredResults;
+      }
 
-      // Skip re-querying DeepSeek if DeepSeek itself already failed and no new Wikipedia context was added
-      if (currentEngine === "DEEPSEEK" && !wikiResResults) return null;
+      const afterLookupRemaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+      if (afterLookupRemaining < 900) return null;
 
-      if (isBangunWebAvailable() && (currentEngine !== "DEEPSEEK" || wikiResResults)) {
+      // Skip re-querying DeepSeek if DeepSeek itself already failed and no new context was added
+      if (currentEngine === "DEEPSEEK" && !recoveredResults) return null;
+
+      if (isBangunWebAvailable() && (currentEngine !== "DEEPSEEK" || recoveredResults)) {
         const dsRetry = await queryBangunWebDeepSeek({
           question: cleanQuestion,
           mode: selectedMode,
           retrievedContext: combinedContext || undefined,
-          timeoutMs: Math.min(3500, afterWikiRemaining),
+          timeoutMs: Math.min(3500, afterLookupRemaining),
           maxRetries: 0,
           promptVariant: "optimized",
           reasoningEffort: "none",
           signal,
+          requestId: queryRequestId,
         });
         if (
           dsRetry.success &&
@@ -2230,7 +2379,13 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             answer: dsRetry.answer.trim(),
             explanation: dsRetry.explanation,
             confidence: Math.max(88, typeof dsRetry.confidence === "number" ? dsRetry.confidence : 92),
-            ...(wikiResResults ? { results: wikiResResults, wikiLatencyMs } : {}),
+            ...(recoveredResults
+              ? {
+                  results: recoveredResults,
+                  searchEngineUsed: recoveredSearchEngine,
+                  wikiLatencyMs: recoveredLatencyMs,
+                }
+              : {}),
             engine: "DEEPSEEK",
             modelUsed: dsRetry.model,
             providerDisplay: "DEEPSEEK V4 FLASH",
@@ -2238,7 +2393,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         }
       }
 
-      if (isGroqAvailable() && wikiResResults) {
+      if (isGroqAvailable() && recoveredResults) {
         try {
           const groqRetry = await processGroqQuery({
             question: cleanQuestion,
@@ -2254,15 +2409,16 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               answer: canonicalizeAnswer(cand, cleanQuestion),
               explanation: groqRetry.explanation,
               confidence: Math.max(85, groqRetry.confidence || 88),
-              results: wikiResResults,
-              wikiLatencyMs,
+              results: recoveredResults,
+              searchEngineUsed: recoveredSearchEngine,
+              wikiLatencyMs: recoveredLatencyMs,
               engine: "GROQ",
               modelUsed: groqRetry.modelUsed,
               providerDisplay: "GROQ",
             };
           }
         } catch {
-          // Ignore wiki recovery Groq failure
+          // Ignore recovery Groq failure
         }
       }
 
@@ -2279,6 +2435,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     if (isUnseenRiddleQuery && !simulateApiFailure) {
       const riddleSearch = await searchWebForUnseenRiddle(cleanQuestion, {
         timeoutMs: 3600,
+        signal,
+        requestId: queryRequestId,
       });
       if (riddleSearch.success) {
         searchEngineUsed = riddleSearch.searchEngineUsed;
@@ -2298,6 +2456,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       const lyricsSearch = await searchWebContextForQuery(cleanQuestion, {
         intent: "LYRICS",
         timeoutMs: 2800,
+        signal,
+        requestId: queryRequestId,
       });
       if (lyricsSearch.success) {
         searchEngineUsed = lyricsSearch.searchEngineUsed;
@@ -2329,6 +2489,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         const freshWeb = await searchWebContextForQuery(cleanQuestion, {
           intent: "FRESHNESS",
           timeoutMs: Math.min(2600, remainingForFreshWeb),
+          signal,
+          requestId: queryRequestId,
         });
         if (freshWeb.success && freshWeb.formattedContext) {
           searchEngineUsed = freshWeb.searchEngineUsed;
@@ -2419,9 +2581,12 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               searchEngineUsed,
               searchLatencyMs: searchLatencyMs > 0 ? searchLatencyMs : undefined,
               verifyEligible: false,
-              ...(groqRiddleRes.promptTokens !== undefined ? { promptTokens: groqRiddleRes.promptTokens } : {}),
-              ...(groqRiddleRes.completionTokens !== undefined ? { completionTokens: groqRiddleRes.completionTokens } : {}),
-              ...(groqRiddleRes.totalTokens !== undefined ? { totalTokens: groqRiddleRes.totalTokens } : {}),
+              ...buildReconciledTokenFields({
+                promptTokens: groqRiddleRes.promptTokens,
+                completionTokens: groqRiddleRes.completionTokens,
+                totalTokens: groqRiddleRes.totalTokens,
+                modelUsed: groqRiddleRes.modelUsed,
+              }),
             };
             console.log(
               `[RIDDLE WEB FAST EXTRACT -> GROQ] Answered (${totalLatencyMs}ms): ${fastRiddleResult.answer}`
@@ -2461,6 +2626,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             promptVariant: "optimized",
             reasoningEffort: "none",
             signal,
+            requestId: queryRequestId,
             onPartialAnswer: onPartialAnswer
               ? (partial, complete, modelUsed) => {
                   onPartialAnswer({
@@ -2494,7 +2660,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               if (wikiRecovery.explanation) finalDsExplanation = wikiRecovery.explanation;
               finalDsModel = wikiRecovery.modelUsed;
               if (wikiRecovery.results) {
-                searchEngineUsed = "WIKIPEDIA";
+                searchEngineUsed = wikiRecovery.searchEngineUsed || "WIKIPEDIA";
                 searchLatencyMs = wikiRecovery.wikiLatencyMs ?? searchLatencyMs;
                 webSearchResults = wikiRecovery.results;
               }
@@ -2523,9 +2689,15 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
                 finalDsAnswer = dsVerifier.normalizedExpected;
               }
               finalDsAnswer = canonicalizeAnswer(finalDsAnswer, cleanQuestion);
-              const dsVal = validateAndTransformAnswer(cleanQuestion, finalDsAnswer, dsResult.category);
-              if (dsVal.isValid && dsVal.transformedAnswer) {
-                finalDsAnswer = dsVal.transformedAnswer;
+              if (!hasOptionsInQuery) {
+                const dsVal = validateAndTransformAnswer(cleanQuestion, finalDsAnswer, dsResult.category);
+                if (!dsVal.isValid) {
+                  console.warn(`[ENTITY GATE] DeepSeek answer "${finalDsAnswer}" rejected (${dsVal.reason}). Escalating...`);
+                  throw new Error(`DeepSeek entity-type gate rejected: ${dsVal.reason}`);
+                }
+                if (dsVal.transformedAnswer) {
+                  finalDsAnswer = dsVal.transformedAnswer;
+                }
               }
               if (universalIR && finalDsAnswer) {
                 const dsContract = verifyAnswerContract(finalDsAnswer, universalIR, finalDsConfidence);
@@ -2555,6 +2727,10 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               isSpecializedAiMode,
               isRiddle: !isSpecializedAiMode && isRiddleQuestion(cleanQuestion),
             });
+            if (dsValidation.shouldEscalate && dsValidation.issues.length > 0) {
+              console.warn(`[SMART VALIDATOR] DeepSeek answer "${finalDsAnswer}" failed constraint check (${dsValidation.issues.join("; ")}). Escalating...`);
+              throw new Error(`DeepSeek smart validation failed: ${dsValidation.issues[0]}`);
+            }
             if (dsValidation.modified && dsValidation.sanitizedAnswer) {
               finalDsAnswer = dsValidation.sanitizedAnswer;
             }
@@ -2594,7 +2770,12 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               ...(isGroqCooldownFailoverToDeepSeek ? { fallbackFrom: "GROQ" as EngineType } : {}),
               cached: false,
               knowledgeGapStatus: "NEEDS_AI_FALLBACK",
-              gapReason: searchEngineUsed === "WIKIPEDIA" ? "Diselesaikan via DeepSeek dengan referensi Wikipedia." : difficulty.reason,
+              gapReason:
+                searchEngineUsed === "WIKIPEDIA"
+                  ? "Diselesaikan via DeepSeek dengan referensi Wikipedia."
+                  : searchEngineUsed === "WEB_SEARCH" || searchEngineUsed === "TAVILY"
+                  ? `Diselesaikan via DeepSeek dengan referensi web (${searchEngineUsed}).`
+                  : difficulty.reason,
               routingReason: isGroqCooldownFailoverToDeepSeek
                 ? "Model utama Groq dalam cooldown 429 — dialihkan langsung ke DeepSeek."
                 : difficulty.reason,
@@ -2603,9 +2784,18 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
               searchLatencyMs: searchLatencyMs > 0 ? searchLatencyMs : undefined,
               verifyEligible: isGroqAvailable() && !simulateGroqError && !simulateApiFailure,
               verifyProvider: "GROQ",
-              ...(dsResult.promptTokens !== undefined ? { promptTokens: dsResult.promptTokens } : {}),
-              ...(dsResult.completionTokens !== undefined ? { completionTokens: dsResult.completionTokens } : {}),
-              ...(dsResult.totalTokens !== undefined ? { totalTokens: dsResult.totalTokens } : {}),
+              ...(() => {
+                const bwAgg = buildReconciledTokenFields();
+                return {
+                  requestId: bwAgg.requestId,
+                  promptTokens: bwAgg.promptTokens ?? dsResult.promptTokens,
+                  completionTokens: bwAgg.completionTokens ?? dsResult.completionTokens,
+                  ...(bwAgg.reasoningTokens !== undefined ? { reasoningTokens: bwAgg.reasoningTokens } : {}),
+                  totalTokens: bwAgg.totalTokens ?? dsResult.totalTokens,
+                  ...(bwAgg.billedTokens !== undefined ? { billedTokens: bwAgg.billedTokens } : {}),
+                  ...(bwAgg.tokenBreakdown ? { tokenBreakdown: bwAgg.tokenBreakdown } : {}),
+                };
+              })(),
             };
 
             const trapCheck = detectTrapQuestion(cleanQuestion);
@@ -2805,7 +2995,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
           groqFinalModel = groqWikiRecovery.modelUsed;
           groqProviderDisplay = groqWikiRecovery.providerDisplay;
           if (groqWikiRecovery.results) {
-            searchEngineUsed = "WIKIPEDIA";
+            searchEngineUsed = groqWikiRecovery.searchEngineUsed || "WIKIPEDIA";
             searchLatencyMs = groqWikiRecovery.wikiLatencyMs ?? searchLatencyMs;
             webSearchResults = groqWikiRecovery.results;
           }
@@ -2863,6 +3053,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
           gapReason:
             searchEngineUsed === "TAVILY"
               ? "Diselesaikan via LLM dengan referensi web Tavily."
+              : searchEngineUsed === "WEB_SEARCH"
+              ? "Diselesaikan via LLM dengan referensi web live."
               : searchEngineUsed === "WIKIPEDIA"
               ? "Diselesaikan via LLM dengan referensi Wikipedia."
               : "Diselesaikan via Groq LLM.",
@@ -2870,9 +3062,12 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
           webSearchResults,
           searchEngineUsed,
           searchLatencyMs: searchLatencyMs > 0 ? searchLatencyMs : undefined,
-          ...(groqResult.promptTokens !== undefined ? { promptTokens: groqResult.promptTokens } : {}),
-          ...(groqResult.completionTokens !== undefined ? { completionTokens: groqResult.completionTokens } : {}),
-          ...(groqResult.totalTokens !== undefined ? { totalTokens: groqResult.totalTokens } : {}),
+          ...buildReconciledTokenFields({
+            promptTokens: groqResult.promptTokens,
+            completionTokens: groqResult.completionTokens,
+            totalTokens: groqResult.totalTokens,
+            modelUsed: groqResult.modelUsed,
+          }),
           verifyEligible:
             groqFinalEngine === "GROQ" &&
             isBangunWebAvailable() &&
@@ -2938,7 +3133,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
 ${specializedModeInstruction}
 ATURAN UTAMA:
 1. 'answer' HANYA berisi jawaban inti paling singkat dan pasti tanpa basa-basi (misal: "200", "Tokyo", "B. Paus", "Naruto Uzumaki", "Nike", "Hati-Hati di Jalan — Tulus").
-2. FOKUS PADA APA YANG DITANYA & SATUANNYA: Cermati klausa pertanyaan terakhir sebelum menjawab. Jika ditanya "berapa hari" -> wajib jawab dalam "hari", JANGAN ubah ke "jam". Jika ditanya "berapa meter" -> jawab dalam "m", JANGAN ubah ke "km"/"cm". Jika soal menanyakan selisih/sisa/persentase tertentu, jawab tepat yang ditanyakan.
+2. FOKUS PADA KELAS TARGET & SATUANNYA: Cermati klausa pertanyaan terakhir sebelum menjawab. Jika ditanya provinsi -> jawab nama provinsi, BUKAN ibu kotanya. Jika ditanya bahasa resmi -> jawab "Bahasa <Nama>", BUKAN nama negaranya. Jika ditanya mata uang/benua/kota/tokoh -> jawab kelas target persis, JANGAN menjawab entitas perantara dari soal. Jika ditanya "berapa hari" -> wajib jawab dalam "hari", JANGAN ubah ke "jam". Jika ditanya "berapa meter" -> jawab dalam "m", JANGAN ubah ke "km"/"cm". Jika soal menanyakan selisih/sisa/persentase tertentu, jawab tepat yang ditanyakan.
 3. Jangan halusinasi/mengarang: jika gambar buram/tidak terbaca, jawab "IMAGE TIDAK JELAS" atau "TIDAK PASTI".
 4. Jika ada gambar + teks: gabungkan keduanya. Jika hanya gambar: baca seluruh area gambar (soal/pilihan ganda/matematika/hewan/karakter/logo/lirik) dan jawab langsung.
 5. PILIHAN GANDA: Bandingkan SEMUA opsi (A/B/C/D/E). Format wajib "HURUF. ISI JAWABAN" (atau dipisah koma jika diminta "TEPAT DUA/TIGA"). Perhatikan kata negasi (BUKAN, KECUALI, TIDAK BENAR, TIDAK TERMASUK).
@@ -3324,12 +3519,15 @@ ATURAN UTAMA:
           isSpecializedAiMode,
           isRiddle,
         });
-        if (geminiValidation.modified && geminiValidation.sanitizedAnswer) {
+        if (geminiValidation.shouldEscalate && geminiValidation.issues.length > 0) {
+          console.warn(`[SMART VALIDATOR] Gemini answer "${finalAnswer}" rejected (${geminiValidation.issues.join("; ")}). Returning TIDAK PASTI.`);
+          finalAnswer = "TIDAK PASTI";
+        } else if (geminiValidation.modified && geminiValidation.sanitizedAnswer) {
           finalAnswer = geminiValidation.sanitizedAnswer;
         }
       }
 
-      if (universalIR && finalAnswer) {
+      if (universalIR && finalAnswer && !/^tidak\s+pasti/i.test(finalAnswer)) {
         const contractCheck = verifyAnswerContract(finalAnswer, universalIR, parsedData.confidence || 95);
         geminiContractStatus = contractCheck.contractStatus;
         if (contractCheck.contractStatus === "IMPOSSIBLE_PREMISE" || contractCheck.contractStatus === "UNCERTAIN") {
@@ -3378,6 +3576,7 @@ ATURAN UTAMA:
       webSearchResults,
       searchEngineUsed,
       searchLatencyMs: searchLatencyMs > 0 ? searchLatencyMs : undefined,
+      ...buildReconciledTokenFields(),
     };
 
     if (universalIR?.entities && universalIR.entities.length > 0) {

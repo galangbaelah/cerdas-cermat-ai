@@ -76,11 +76,14 @@ export interface BangunWebBenchmarkResult {
   detectedType?: string;
   promptTokens?: number;
   completionTokens?: number;
+  reasoningTokens?: number;
   totalTokens?: number;
+  billedTokens?: number;
   success: boolean;
   error?: string;
   httpStatus?: number;
   isTimeout?: boolean;
+  requestId?: string;
 }
 
 export function getBangunWebConfig(): BangunWebConfig {
@@ -94,22 +97,238 @@ export function getBangunWebConfig(): BangunWebConfig {
   };
 }
 
-// Round17 token instrumentation: every BangunWeb call (DeepSeek + web-search
-// model) records usage numbers only — never question/answer content — so
-// billed tokens can be reconciled against displayed usage per request.
+// Token instrumentation: every BangunWeb call (DeepSeek + web-search + retries + aborts)
+// records usage numbers only — never question/answer content — so billed tokens
+// can be reconciled against displayed usage per request and session.
 export interface BangunWebTokenLedgerEntry {
-  requestId: string; model: string; attempt: number; success: boolean;
-  promptTokens?: number; completionTokens?: number; totalTokens?: number;
-  latencyMs: number; httpStatus?: number; aborted?: boolean; at: string;
+  requestId: string;
+  model: string;
+  attempt: number;
+  success: boolean;
+  promptTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+  totalTokens?: number;
+  billedTokens?: number;
+  latencyMs: number;
+  httpStatus?: number;
+  aborted?: boolean;
+  caller?: string;
+  errorCode?: string;
+  at: string;
 }
+
+export interface BangunWebTokenLedgerModelSummary {
+  calls: number;
+  successCalls: number;
+  failedCalls: number;
+  abortedCalls: number;
+  promptTokens: number;
+  completionTokens: number;
+  reasoningTokens: number;
+  totalTokens: number;
+  billedTokens: number;
+}
+
+export interface BangunWebTokenLedgerSummary {
+  totalEntries: number;
+  totalRequests: number;
+  successCount: number;
+  failureCount: number;
+  abortedCount: number;
+  totalPromptTokens: number;
+  totalCompletionTokens: number;
+  totalReasoningTokens: number;
+  totalTokens: number;
+  totalBilledTokens: number;
+  byModel: Record<string, BangunWebTokenLedgerModelSummary>;
+  recentEntries: BangunWebTokenLedgerEntry[];
+}
+
+export function extractBangunWebUsageNumbers(usage: any): {
+  promptTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+  totalTokens?: number;
+  billedTokens?: number;
+} {
+  if (!usage || typeof usage !== "object") return {};
+  const promptTokens =
+    typeof usage.prompt_tokens === "number" && Number.isFinite(usage.prompt_tokens)
+      ? usage.prompt_tokens
+      : undefined;
+  const completionTokens =
+    typeof usage.completion_tokens === "number" && Number.isFinite(usage.completion_tokens)
+      ? usage.completion_tokens
+      : undefined;
+  const rawReasoning =
+    usage?.completion_tokens_details?.reasoning_tokens ?? usage?.reasoning_tokens;
+  const reasoningTokens =
+    typeof rawReasoning === "number" && Number.isFinite(rawReasoning)
+      ? rawReasoning
+      : undefined;
+  const totalTokens =
+    typeof usage.total_tokens === "number" && Number.isFinite(usage.total_tokens)
+      ? usage.total_tokens
+      : promptTokens !== undefined && completionTokens !== undefined
+      ? promptTokens + completionTokens
+      : undefined;
+  const billedTokens =
+    typeof usage.billed_tokens === "number" && Number.isFinite(usage.billed_tokens)
+      ? usage.billed_tokens
+      : totalTokens;
+  return {
+    ...(promptTokens !== undefined ? { promptTokens } : {}),
+    ...(completionTokens !== undefined ? { completionTokens } : {}),
+    ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
+    ...(totalTokens !== undefined ? { totalTokens } : {}),
+    ...(billedTokens !== undefined ? { billedTokens } : {}),
+  };
+}
+
 const tokenLedger: BangunWebTokenLedgerEntry[] = [];
 export function recordBangunWebTokenUsage(entry: BangunWebTokenLedgerEntry): void {
-  tokenLedger.push(entry);
+  const safeEntry: BangunWebTokenLedgerEntry = {
+    requestId: String(entry.requestId || "unknown").slice(0, 64),
+    model: String(entry.model || "unknown").slice(0, 64),
+    attempt: typeof entry.attempt === "number" ? entry.attempt : 0,
+    success: Boolean(entry.success),
+    ...(typeof entry.promptTokens === "number" ? { promptTokens: entry.promptTokens } : {}),
+    ...(typeof entry.completionTokens === "number" ? { completionTokens: entry.completionTokens } : {}),
+    ...(typeof entry.reasoningTokens === "number" ? { reasoningTokens: entry.reasoningTokens } : {}),
+    ...(typeof entry.totalTokens === "number" ? { totalTokens: entry.totalTokens } : {}),
+    ...(typeof entry.billedTokens === "number" ? { billedTokens: entry.billedTokens } : {}),
+    latencyMs: typeof entry.latencyMs === "number" ? entry.latencyMs : 0,
+    ...(typeof entry.httpStatus === "number" ? { httpStatus: entry.httpStatus } : {}),
+    ...(entry.aborted ? { aborted: true } : {}),
+    ...(entry.caller ? { caller: String(entry.caller).slice(0, 32) } : {}),
+    ...(entry.errorCode ? { errorCode: String(entry.errorCode).slice(0, 48) } : {}),
+    at: entry.at || new Date().toISOString(),
+  };
+  tokenLedger.push(safeEntry);
   if (tokenLedger.length > 500) tokenLedger.splice(0, tokenLedger.length - 500);
-  console.log(`[BANGUNWEB TOKEN] ${JSON.stringify(entry)}`);
+  console.log(`[BANGUNWEB TOKEN] ${JSON.stringify(safeEntry)}`);
 }
 export function getBangunWebTokenLedger(): BangunWebTokenLedgerEntry[] { return [...tokenLedger]; }
 export function clearBangunWebTokenLedger(): void { tokenLedger.length = 0; }
+
+export function getBangunWebTokensForRequest(requestId?: string): {
+  promptTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+  totalTokens?: number;
+  billedTokens?: number;
+  callCount: number;
+  models: string[];
+} {
+  if (!requestId) return { callCount: 0, models: [] };
+  const matching = tokenLedger.filter((e) => e.requestId === requestId);
+  if (matching.length === 0) return { callCount: 0, models: [] };
+
+  let promptSum = 0;
+  let hasPrompt = false;
+  let completionSum = 0;
+  let hasCompletion = false;
+  let reasoningSum = 0;
+  let hasReasoning = false;
+  let totalSum = 0;
+  let hasTotal = false;
+  let billedSum = 0;
+  let hasBilled = false;
+  const modelsSet = new Set<string>();
+
+  for (const e of matching) {
+    modelsSet.add(e.model);
+    if (typeof e.promptTokens === "number") { promptSum += e.promptTokens; hasPrompt = true; }
+    if (typeof e.completionTokens === "number") { completionSum += e.completionTokens; hasCompletion = true; }
+    if (typeof e.reasoningTokens === "number") { reasoningSum += e.reasoningTokens; hasReasoning = true; }
+    if (typeof e.totalTokens === "number") { totalSum += e.totalTokens; hasTotal = true; }
+    if (typeof e.billedTokens === "number") { billedSum += e.billedTokens; hasBilled = true; }
+    else if (typeof e.totalTokens === "number") { billedSum += e.totalTokens; hasBilled = true; }
+  }
+
+  return {
+    ...(hasPrompt ? { promptTokens: promptSum } : {}),
+    ...(hasCompletion ? { completionTokens: completionSum } : {}),
+    ...(hasReasoning ? { reasoningTokens: reasoningSum } : {}),
+    ...(hasTotal ? { totalTokens: totalSum } : {}),
+    ...(hasBilled ? { billedTokens: billedSum } : {}),
+    callCount: matching.length,
+    models: Array.from(modelsSet),
+  };
+}
+
+export function getBangunWebTokenLedgerSummary(limit = 50): BangunWebTokenLedgerSummary {
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+  const requestIds = new Set<string>();
+  const byModel: Record<string, BangunWebTokenLedgerModelSummary> = {};
+  let successCount = 0;
+  let failureCount = 0;
+  let abortedCount = 0;
+  let totalPromptTokens = 0;
+  let totalCompletionTokens = 0;
+  let totalReasoningTokens = 0;
+  let totalTokens = 0;
+  let totalBilledTokens = 0;
+
+  for (const e of tokenLedger) {
+    requestIds.add(e.requestId);
+    if (e.success) successCount++;
+    else failureCount++;
+    if (e.aborted) abortedCount++;
+
+    const p = e.promptTokens ?? 0;
+    const c = e.completionTokens ?? 0;
+    const r = e.reasoningTokens ?? 0;
+    const t = e.totalTokens ?? (e.promptTokens !== undefined && e.completionTokens !== undefined ? p + c : 0);
+    const b = e.billedTokens ?? t;
+
+    totalPromptTokens += p;
+    totalCompletionTokens += c;
+    totalReasoningTokens += r;
+    totalTokens += t;
+    totalBilledTokens += b;
+
+    if (!byModel[e.model]) {
+      byModel[e.model] = {
+        calls: 0,
+        successCalls: 0,
+        failedCalls: 0,
+        abortedCalls: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        reasoningTokens: 0,
+        totalTokens: 0,
+        billedTokens: 0,
+      };
+    }
+    const m = byModel[e.model];
+    m.calls += 1;
+    if (e.success) m.successCalls += 1;
+    else m.failedCalls += 1;
+    if (e.aborted) m.abortedCalls += 1;
+    m.promptTokens += p;
+    m.completionTokens += c;
+    m.reasoningTokens += r;
+    m.totalTokens += t;
+    m.billedTokens += b;
+  }
+
+  return {
+    totalEntries: tokenLedger.length,
+    totalRequests: requestIds.size,
+    successCount,
+    failureCount,
+    abortedCount,
+    totalPromptTokens,
+    totalCompletionTokens,
+    totalReasoningTokens,
+    totalTokens,
+    totalBilledTokens,
+    byModel,
+    recentEntries: tokenLedger.slice(-safeLimit).reverse(),
+  };
+}
 
 export function isBangunWebAvailable(): boolean {
   return getBangunWebConfig().hasApiKey;
@@ -211,7 +430,7 @@ export function buildOptimizedDeepSeekSystemPrompt(mode = "AUTO"): string {
 Kembalikan HANYA 1 JSON valid tanpa markdown:
 {"answer":"<inti jawaban>","category":"FAKTUAL|MATEMATIKA|PILIHAN GANDA|TEBAK-TEBAKAN|TEBAK LIRIK|TEBAK LOGO|SOAL GAMBAR","confidence":95}
 Aturan:
-1. "answer": isi HANYA jawaban final paling singkat & tepat (entitas/angka+satuan/opsi), TANPA "Jawaban:", TANPA penjelasan, TANPA sumber/URL, TANPA titik (.) akhir (kecuali singkatan resmi). FOKUS TEPAT pada kata tanya terakhir (jumlah/banyaknya vs hasil penjumlahan, nama vs tahun) dan satuan yang diminta ("berapa hari" -> hari, JANGAN ubah ke jam; "berapa meter" -> m). WAJIB sertakan satuan bila menanyakan besaran/jarak/ukuran/waktu/suhu/uang ("150 km", "30 cm²", "100°C", "2 jam", "15 liter", "Rp 25.000").
+1. "answer": isi HANYA jawaban final paling singkat & tepat (entitas/angka+satuan/opsi), TANPA "Jawaban:", TANPA penjelasan, TANPA sumber/URL, TANPA titik (.) akhir (kecuali singkatan resmi). FOKUS TEPAT pada kelas target & kata tanya terakhir (jika ditanya provinsi -> nama provinsi BUKAN ibu kotanya; bahasa resmi -> "Bahasa <Nama>" BUKAN nama negaranya; mata uang/benua/kota/tokoh -> jawab kelas target persis, JANGAN pernah menjawab entitas perantara dari soal). Perhatikan satuan ("berapa hari" -> hari; "berapa meter" -> m) dan wajib sertakan satuan besaran ("150 km", "30 cm²", "100°C", "2 jam", "15 liter", "Rp 25.000").
 2. PG tunggal: evaluasi SEMUA opsi A–H satu per satu lalu pilih tepat 1 opsi "HURUF. JAWABAN" ("B. Tokyo"). PG majemuk/kardinalitas (mis. "TEPAT DUA"): keluarkan semua opsi benar dipisah koma ("A. 2, C. 8"). Jika diminta "sebutkan N ...", berikan tepat N butir singkat dipisah koma.
 3. Negasi, Matematika & Jebakan: bila ada BUKAN/TIDAK/KECUALI/SELAIN/YANG SALAH, pilih opsi/entitas yang menyimpang. Untuk matematika cerita/aljabar/logaritma/berantai, hitung teliti langkah demi langkah sebelum menulis "answer" (jangan menebak), dan bedakan "jumlah <objek>" (banyaknya) vs "jumlah semua/penjumlahan" (total).
 4. Akurasi Fakta & Anti-Halusinasi: jangan mencampuradukkan istilah mirip yang berbeda makna (nitrit vs nitrat, mitosis vs meiosis, katoda vs anoda) dan jangan mengarang fakta/nama/angka/tahun. VERIFIKASI hubungan subjek-tindakan-objek-tahun/lokasi: JANGAN menyalin tahun/angka dari klausa soal ("Pada tahun berapa X menemukan Y tahun 1876?") bila subjek/lokasi/peristiwa keliru. Jika koreksi pasti ada, koreksi singkat ("Bukan X — <fakta benar>"); jika premis mustahil, konflik tak berdasar, ambigu, atau event belum terjadi: wajib isi "TIDAK PASTI" (KECUALI pada mode TEBAK-TEBAKAN/plesetan).
@@ -534,9 +753,29 @@ export async function queryBangunWebDeepSeek(
 
   const requestId = options.requestId || `bw_${startTime.toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const attemptStart = Date.now();
     if (options.signal?.aborted) {
-      recordBangunWebTokenUsage({ requestId, model: config.model, attempt, success: false, latencyMs: Date.now() - startTime, aborted: true, at: new Date().toISOString() });
-      return { answer: "", model: config.model, provider: providerName, latencyMs: Date.now() - startTime, success: false, error: "Request dibatalkan oleh pemanggil (AbortSignal).", isTimeout: false };
+      recordBangunWebTokenUsage({
+        requestId,
+        model: config.model,
+        attempt,
+        success: false,
+        latencyMs: Date.now() - attemptStart,
+        aborted: true,
+        caller: "deepseek",
+        errorCode: "CALLER_ABORTED",
+        at: new Date().toISOString(),
+      });
+      return {
+        answer: "",
+        model: config.model,
+        provider: providerName,
+        latencyMs: Date.now() - startTime,
+        success: false,
+        error: "Request dibatalkan oleh pemanggil (AbortSignal).",
+        isTimeout: false,
+        requestId,
+      };
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -573,10 +812,23 @@ export async function queryBangunWebDeepSeek(
 
       if (!response.ok) {
         clearTimeout(timer);
+        options.signal?.removeEventListener("abort", onExternalAbort);
         const rawBody = await response.text().catch(() => "");
         const safeSnippet = redactSecrets(rawBody, apiKey);
         const classified = classifyBangunWebHttpError(response.status, safeSnippet);
         lastError = classified.message;
+
+        recordBangunWebTokenUsage({
+          requestId,
+          model: config.model,
+          attempt,
+          success: false,
+          latencyMs: Date.now() - attemptStart,
+          httpStatus: response.status,
+          caller: "deepseek",
+          errorCode: `HTTP_${response.status}`,
+          at: new Date().toISOString(),
+        });
 
         if (!classified.retryable || attempt >= maxRetries) {
           return {
@@ -587,6 +839,7 @@ export async function queryBangunWebDeepSeek(
             success: false,
             error: lastError,
             httpStatus: response.status,
+            requestId,
           };
         }
         continue;
@@ -645,6 +898,7 @@ export async function queryBangunWebDeepSeek(
           }
         } finally {
           clearTimeout(timer);
+          options.signal?.removeEventListener("abort", onExternalAbort);
         }
 
         data = {
@@ -654,10 +908,22 @@ export async function queryBangunWebDeepSeek(
         };
       } else {
         clearTimeout(timer);
+        options.signal?.removeEventListener("abort", onExternalAbort);
         const rawTextBody = await response.text().catch(() => "");
         try {
           data = JSON.parse(rawTextBody);
         } catch {
+          recordBangunWebTokenUsage({
+            requestId,
+            model: config.model,
+            attempt,
+            success: false,
+            latencyMs: Date.now() - attemptStart,
+            httpStatus: response.status,
+            caller: "deepseek",
+            errorCode: "INVALID_JSON",
+            at: new Date().toISOString(),
+          });
           return {
             answer: "",
             model: config.model,
@@ -666,6 +932,7 @@ export async function queryBangunWebDeepSeek(
             success: false,
             error: "Format respons JSON tidak valid dari BangunWeb.",
             httpStatus: response.status,
+            requestId,
           };
         }
 
@@ -673,22 +940,50 @@ export async function queryBangunWebDeepSeek(
         rawContent = data?.choices?.[0]?.message?.content;
       }
 
+      const usageNums = extractBangunWebUsageNumbers(data?.usage);
+      const actualModel = typeof data?.model === "string" && data.model.trim() ? data.model.trim() : config.model;
+
       if (typeof rawContent !== "string" || rawContent.trim().length === 0) {
+        recordBangunWebTokenUsage({
+          requestId,
+          model: actualModel,
+          attempt,
+          success: false,
+          ...usageNums,
+          latencyMs: Date.now() - attemptStart,
+          httpStatus: response.status,
+          caller: "deepseek",
+          errorCode: "EMPTY_CONTENT",
+          at: new Date().toISOString(),
+        });
         return {
           answer: "",
-          model: typeof data?.model === "string" ? data.model : config.model,
+          model: actualModel,
           provider: providerName,
           latencyMs: Date.now() - startTime,
           success: false,
           error: "Provider mengembalikan respons kosong.",
           httpStatus: response.status,
+          ...usageNums,
+          requestId,
         };
       }
 
-      const actualModel = typeof data?.model === "string" && data.model.trim() ? data.model.trim() : config.model;
       const { parsed, rawAnswer, isMalformed, isPlaceholder } = parseDeepSeekJsonResponse(rawContent);
 
       if (isMalformed) {
+        recordBangunWebTokenUsage({
+          requestId,
+          model: actualModel,
+          attempt,
+          success: false,
+          ...usageNums,
+          latencyMs: Date.now() - attemptStart,
+          httpStatus: response.status,
+          caller: "deepseek",
+          errorCode: "MALFORMED_JSON_ANSWER",
+          at: new Date().toISOString(),
+        });
         return {
           answer: "",
           model: actualModel,
@@ -697,10 +992,24 @@ export async function queryBangunWebDeepSeek(
           success: false,
           error: "Provider mengembalikan format JSON terpotong atau tidak valid.",
           httpStatus: response.status,
+          ...usageNums,
+          requestId,
         };
       }
 
       if (isPlaceholder) {
+        recordBangunWebTokenUsage({
+          requestId,
+          model: actualModel,
+          attempt,
+          success: false,
+          ...usageNums,
+          latencyMs: Date.now() - attemptStart,
+          httpStatus: response.status,
+          caller: "deepseek",
+          errorCode: "PLACEHOLDER_ANSWER",
+          at: new Date().toISOString(),
+        });
         return {
           answer: "",
           model: actualModel,
@@ -709,6 +1018,8 @@ export async function queryBangunWebDeepSeek(
           success: false,
           error: "Provider mengembalikan placeholder skema JSON.",
           httpStatus: response.status,
+          ...usageNums,
+          requestId,
         };
       }
 
@@ -726,6 +1037,18 @@ export async function queryBangunWebDeepSeek(
       );
 
       if (!cleanAnswer) {
+        recordBangunWebTokenUsage({
+          requestId,
+          model: actualModel,
+          attempt,
+          success: false,
+          ...usageNums,
+          latencyMs: Date.now() - attemptStart,
+          httpStatus: response.status,
+          caller: "deepseek",
+          errorCode: "EMPTY_NORMALIZED",
+          at: new Date().toISOString(),
+        });
         return {
           answer: "",
           model: actualModel,
@@ -734,6 +1057,8 @@ export async function queryBangunWebDeepSeek(
           success: false,
           error: "Provider mengembalikan respons kosong setelah normalisasi.",
           httpStatus: response.status,
+          ...usageNums,
+          requestId,
         };
       }
 
@@ -762,7 +1087,6 @@ export async function queryBangunWebDeepSeek(
       const explanation =
         typeof parsed?.explanation === "string" ? parsed.explanation.trim() : "";
 
-      // Strictly only populate token usage fields if the provider actually returned them
       const result: BangunWebBenchmarkResult = {
         answer: cleanAnswer,
         model: actualModel,
@@ -773,21 +1097,21 @@ export async function queryBangunWebDeepSeek(
         explanation,
         detectedType,
         success: true,
+        ...usageNums,
+        requestId,
       };
 
-      if (data?.usage && typeof data.usage === "object") {
-        if (typeof data.usage.prompt_tokens === "number") {
-          result.promptTokens = data.usage.prompt_tokens;
-        }
-        if (typeof data.usage.completion_tokens === "number") {
-          result.completionTokens = data.usage.completion_tokens;
-        }
-        if (typeof data.usage.total_tokens === "number") {
-          result.totalTokens = data.usage.total_tokens;
-        }
-      }
-
-      recordBangunWebTokenUsage({ requestId, model: actualModel, attempt, success: true, promptTokens: result.promptTokens, completionTokens: result.completionTokens, totalTokens: result.totalTokens, latencyMs: result.latencyMs, httpStatus: response.status, at: new Date().toISOString() });
+      recordBangunWebTokenUsage({
+        requestId,
+        model: actualModel,
+        attempt,
+        success: true,
+        ...usageNums,
+        latencyMs: Date.now() - attemptStart,
+        httpStatus: response.status,
+        caller: "deepseek",
+        at: new Date().toISOString(),
+      });
       return result;
     } catch (err: any) {
       clearTimeout(timer);
@@ -797,8 +1121,20 @@ export async function queryBangunWebDeepSeek(
         ? `Request timeout setelah ${timeoutMs}ms.`
         : redactSecrets(err?.message || "Network error saat menghubungi BangunWeb.", apiKey);
 
+      recordBangunWebTokenUsage({
+        requestId,
+        model: config.model,
+        attempt,
+        success: false,
+        latencyMs: Date.now() - attemptStart,
+        httpStatus: lastHttpStatus,
+        aborted: Boolean(options.signal?.aborted || isAbort),
+        caller: "deepseek",
+        errorCode: options.signal?.aborted ? "CALLER_ABORTED" : isAbort ? "TIMEOUT" : "NETWORK_ERROR",
+        at: new Date().toISOString(),
+      });
+
       if (attempt >= maxRetries) {
-        recordBangunWebTokenUsage({ requestId, model: config.model, attempt, success: false, latencyMs: Date.now() - startTime, httpStatus: lastHttpStatus, aborted: Boolean(options.signal?.aborted), at: new Date().toISOString() });
         return {
           answer: "",
           model: config.model,
@@ -808,6 +1144,7 @@ export async function queryBangunWebDeepSeek(
           error: options.signal?.aborted ? "Request dibatalkan oleh pemanggil (AbortSignal)." : lastError,
           ...(isAbort ? { isTimeout: true } : {}),
           ...(lastHttpStatus !== undefined ? { httpStatus: lastHttpStatus } : {}),
+          requestId,
         };
       }
     }
@@ -821,6 +1158,7 @@ export async function queryBangunWebDeepSeek(
     success: false,
     error: lastError,
     ...(lastHttpStatus !== undefined ? { httpStatus: lastHttpStatus } : {}),
+    requestId,
   };
 }
 

@@ -14,7 +14,7 @@
 import { MathResult } from "./localMath";
 import { resolveTemporalFact, getReferenceDate } from "./temporalEngine";
 import { solveRelationalTarget } from "./relationalTargetClassifier";
-import { validateAndTransformAnswer, COUNTRY_OFFICIAL_LANGUAGE } from "./entityValidator";
+import { validateAndTransformAnswer, COUNTRY_OFFICIAL_LANGUAGE, detectRequestedEntityType } from "./entityValidator";
 import { detectOptionStructure, isWhApakahQuery, binaryGateRejects } from "./quizUtils";
 
 // ============================================================================
@@ -164,6 +164,25 @@ const NEGARA_INFO: Record<string, { ibukota: string; mataUang: string; benua: st
   "hongaria": { ibukota: "Budapest", mataUang: "Forint (HUF)", benua: ["eropa"] },
   "hungaria": { ibukota: "Budapest", mataUang: "Forint (HUF)", benua: ["eropa"] },
   "ceko": { ibukota: "Praha", mataUang: "Koruna Ceko (CZK)", benua: ["eropa"] },
+  "slovakia": { ibukota: "Bratislava", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "slowakia": { ibukota: "Bratislava", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "kroasia": { ibukota: "Zagreb", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "slovenia": { ibukota: "Ljubljana", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "serbia": { ibukota: "Beograd", mataUang: "Dinar Serbia (RSD)", benua: ["eropa"] },
+  "bosnia dan herzegovina": { ibukota: "Sarajevo", mataUang: "Mark Konvertibel (BAM)", benua: ["eropa"] },
+  "bulgaria": { ibukota: "Sofia", mataUang: "Lev Bulgaria (BGN)", benua: ["eropa"] },
+  "rumania": { ibukota: "Bukares", mataUang: "Leu Rumania (RON)", benua: ["eropa"] },
+  "belarus": { ibukota: "Minsk", mataUang: "Rubel Belarus (BYN)", benua: ["eropa"] },
+  "lituania": { ibukota: "Vilnius", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "latvia": { ibukota: "Riga", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "estonia": { ibukota: "Tallinn", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "albania": { ibukota: "Tirana", mataUang: "Lek (ALL)", benua: ["eropa"] },
+  "makedonia utara": { ibukota: "Skopje", mataUang: "Denar Makedonia (MKD)", benua: ["eropa"] },
+  "montenegro": { ibukota: "Podgorica", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "moldova": { ibukota: "Chisinau", mataUang: "Leu Moldova (MDL)", benua: ["eropa"] },
+  "luksemburg": { ibukota: "Luksemburg", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "malta": { ibukota: "Valletta", mataUang: "Euro (EUR)", benua: ["eropa"] },
+  "siprus": { ibukota: "Nicosia", mataUang: "Euro (EUR)", benua: ["eropa", "asia"] },
   "ukraina": { ibukota: "Kyiv", mataUang: "Hryvnia (UAH)", benua: ["eropa"] },
 
   // Amerika, Afrika, Oseania tambahan
@@ -175,6 +194,7 @@ const NEGARA_INFO: Record<string, { ibukota: string; mataUang: string; benua: st
   "kolombia": { ibukota: "Bogota", mataUang: "Peso Kolombia (COP)", benua: ["amerika selatan"] },
   "venezuela": { ibukota: "Caracas", mataUang: "Bolivar (VES)", benua: ["amerika selatan"] },
   "meksiko": { ibukota: "Mexico City", mataUang: "Peso Meksiko (MXN)", benua: ["amerika utara"] },
+  "kuba": { ibukota: "Havana", mataUang: "Peso Kuba (CUP)", benua: ["amerika utara"] },
   "afrika selatan": { ibukota: "Pretoria", mataUang: "Rand (ZAR)", benua: ["afrika"] },
   "nigeria": { ibukota: "Abuja", mataUang: "Naira (NGN)", benua: ["afrika"] },
   "kenya": { ibukota: "Nairobi", mataUang: "Shilling Kenya (KES)", benua: ["afrika"] },
@@ -1169,24 +1189,42 @@ const CAPITAL_ALIASES: Record<string, string> = {
   lisboa: "portugal", warsaw: "polandia", washington: "amerika serikat",
   "washington dc": "amerika serikat", kiev: "ukraina", peking: "tiongkok",
   saigon: "vietnam", rangoon: "myanmar", bombay: "india",
+  belgrade: "serbia", bucharest: "rumania", prague: "ceko",
+  vienna: "austria", rome: "italia", athens: "yunani",
+  moscow: "rusia", cairo: "mesir", brussels: "belgia",
+  copenhagen: "denmark", seoul: "korea selatan",
 };
 
-/** Capital -> country -> language/currency multi-hop (general bank). */
+/** Capital -> country -> language/currency/country/continent multi-hop (general bank). */
 function solveCapitalMultiHop(clean: string, options?: Record<string, string>): MathResult | null {
+  const reqType = detectRequestedEntityType(clean);
   const asksLanguage =
-    (/\bberbahasa\s+(?:resmi|nasional)\b/.test(clean) ||
+    reqType === "LANGUAGE" ||
+    ((/\bberbahasa\s+(?:resmi|nasional)\b/.test(clean) ||
       /\bbahasa\s+(?:resmi|nasional)(?:nya)?\b/.test(clean) ||
       /\bbahasa\s+apa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\b/.test(clean) ||
       /\bbahasa\s+yang\s+(?:resmi\s+)?(?:digunakan|dipakai)\s+di\s+negara\b/.test(clean)) &&
-    !/\bbahasa\s+(?:daerah|isyarat|pemrograman)\b/.test(clean) &&
-    !clean.includes("pbb");
-  const asksCurrency = /\b(?:ber)?mata\s+uang(?:nya)?\b/.test(clean) || /\buang\s+resmi(?:nya)?\b/.test(clean);
-  if (!asksLanguage && !asksCurrency) return null;
+      !/\bbahasa\s+(?:daerah|isyarat|pemrograman)\b/.test(clean) &&
+      !clean.includes("pbb"));
+  const asksCurrency =
+    reqType === "CURRENCY" ||
+    /\b(?:ber)?mata\s+uang(?:nya)?\b/.test(clean) ||
+    /\buang\s+resmi(?:nya)?\b/.test(clean);
+  const asksCountryFromCapital =
+    reqType === "COUNTRY" &&
+    /\b(?:ibu\s*kota|ibukota|beribu\s*kota|beribukota)\b/.test(clean) &&
+    !/\bprovinsi\b/.test(clean);
+  const asksContinent =
+    reqType === "CONTINENT" &&
+    /\b(?:ibu\s*kota|ibukota|beribu\s*kota|beribukota|negara)\b/.test(clean);
+
+  if (!asksLanguage && !asksCurrency && !asksCountryFromCapital && !asksContinent) return null;
 
   // Resolve the country: capital identifier first ("beribu kota Warsawa"),
   // then a directly named country ("bahasa resmi Polandia").
   let countryKey: string | null = null;
   const capitals = Object.entries(NEGARA_INFO)
+    .filter(([key]) => key !== "slowakia") // prefer "slovakia" canonical display
     .map(([key, info]) => ({ key, capital: info.ibukota.toLowerCase().replace(/\s*\([^)]*\)/g, "").trim() }))
     .sort((a, b) => b.capital.length - a.capital.length);
   for (const { key, capital } of capitals) {
@@ -1200,7 +1238,7 @@ function solveCapitalMultiHop(clean: string, options?: Record<string, string>): 
       if (new RegExp(`\\b${alias}\\b`).test(clean)) { countryKey = key; break; }
     }
   }
-  if (!countryKey) {
+  if (!countryKey && !asksCountryFromCapital) {
     const countries = Object.keys(NEGARA_INFO).sort((a, b) => b.length - a.length);
     for (const key of countries) {
       if (new RegExp(`\\b${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(clean)) {
@@ -1216,9 +1254,18 @@ function solveCapitalMultiHop(clean: string, options?: Record<string, string>): 
     if (!language) return null;
     return formatOptionAnswer(language, `Bahasa resmi ${display} adalah ${language}.`, "GEOGRAFI", options);
   }
-  const currency = NEGARA_INFO[countryKey]?.mataUang;
-  if (!currency) return null;
-  return formatOptionAnswer(currency, `Mata uang ${display} adalah ${currency}.`, "GEOGRAFI", options);
+  if (asksCurrency) {
+    const currency = NEGARA_INFO[countryKey]?.mataUang;
+    if (!currency) return null;
+    return formatOptionAnswer(currency, `Mata uang ${display} adalah ${currency}.`, "GEOGRAFI", options);
+  }
+  if (asksContinent) {
+    const benua = NEGARA_INFO[countryKey]?.benua?.[0];
+    if (!benua) return null;
+    const benuaDisplay = benua.replace(/\b\w/g, (c) => c.toUpperCase());
+    return formatOptionAnswer(benuaDisplay, `${display} terletak di Benua ${benuaDisplay}.`, "GEOGRAFI", options);
+  }
+  return formatOptionAnswer(display, `Ibu kota ${display} adalah ${NEGARA_INFO[countryKey].ibukota}.`, "GEOGRAFI", options);
 }
 
 /**
@@ -1449,18 +1496,32 @@ const NOVEL_AUTHORS: Record<string, string> = {
 };
 
 const KINGDOM_RULERS: Record<string, { pendiri?: string; terkenal?: string; pertama?: string }> = {
-  "tarumanegara": { pendiri: "Jayasingawarman", terkenal: "Purnawarman", pertama: "Jayasingawarman" },
-  "kutai": { pendiri: "Kudungga", terkenal: "Mulawarman", pertama: "Kudungga" },
-  "majapahit": { pendiri: "Raden Wijaya", terkenal: "Hayam Wuruk", pertama: "Raden Wijaya" },
-  "sriwijaya": { pendiri: "Dapunta Hyang Sri Jayanasa", terkenal: "Balaputradewa", pertama: "Dapunta Hyang Sri Jayanasa" },
-  "singasari": { pendiri: "Ken Arok", terkenal: "Kertanegara", pertama: "Ken Arok" },
-  "singosari": { pendiri: "Ken Arok", terkenal: "Kertanegara", pertama: "Ken Arok" },
-  "kediri": { pendiri: "Jayabaya", terkenal: "Jayabaya" },
-  "mataram islam": { pendiri: "Panembahan Senopati", terkenal: "Sultan Agung", pertama: "Panembahan Senopati" },
-  "demak": { pendiri: "Raden Patah", terkenal: "Raden Patah", pertama: "Raden Patah" },
-  "pajajaran": { pendiri: "Sri Baduga Maharaja (Prabu Siliwangi)", terkenal: "Sri Baduga Maharaja (Prabu Siliwangi)" },
-  "mataram kuno": { pendiri: "Sanjaya", pertama: "Sanjaya" },
-  "banten": { pendiri: "Sultan Hasanuddin", terkenal: "Sultan Ageng Tirtayasa", pertama: "Sultan Hasanuddin" },
+  "tarumanegara": { pendiri: "Jayasingawarman", pertama: "Jayasingawarman", terkenal: "Purnawarman" },
+  "kutai": { pendiri: "Kudungga", pertama: "Kudungga", terkenal: "Mulawarman" },
+  "kutai martadipura": { pendiri: "Kudungga", pertama: "Kudungga", terkenal: "Mulawarman" },
+  "majapahit": { pendiri: "Raden Wijaya", pertama: "Raden Wijaya", terkenal: "Hayam Wuruk" },
+  "sriwijaya": { pendiri: "Dapunta Hyang Sri Jayanasa", pertama: "Dapunta Hyang Sri Jayanasa", terkenal: "Balaputradewa" },
+  "singasari": { pendiri: "Ken Arok", pertama: "Ken Arok", terkenal: "Kertanegara" },
+  "singosari": { pendiri: "Ken Arok", pertama: "Ken Arok", terkenal: "Kertanegara" },
+  "kediri": { pendiri: "Sri Samarawijaya", pertama: "Sri Samarawijaya", terkenal: "Jayabaya" },
+  "panjalu": { pendiri: "Sri Samarawijaya", pertama: "Sri Samarawijaya", terkenal: "Jayabaya" },
+  "kalingga": { terkenal: "Ratu Shima" },
+  "medang": { pendiri: "Mpu Sindok", pertama: "Mpu Sindok", terkenal: "Dharmawangsa Teguh" },
+  "mataram islam": { pendiri: "Panembahan Senopati", pertama: "Panembahan Senopati", terkenal: "Sultan Agung" },
+  "demak": { pendiri: "Raden Patah", pertama: "Raden Patah", terkenal: "Raden Patah" },
+  "pajajaran": { pendiri: "Sri Baduga Maharaja (Prabu Siliwangi)", pertama: "Sri Baduga Maharaja (Prabu Siliwangi)", terkenal: "Sri Baduga Maharaja (Prabu Siliwangi)" },
+  "pakuan pajajaran": { pendiri: "Sri Baduga Maharaja (Prabu Siliwangi)", pertama: "Sri Baduga Maharaja (Prabu Siliwangi)", terkenal: "Sri Baduga Maharaja (Prabu Siliwangi)" },
+  "sunda": { pendiri: "Sri Baduga Maharaja (Prabu Siliwangi)", pertama: "Sri Baduga Maharaja (Prabu Siliwangi)", terkenal: "Sri Baduga Maharaja (Prabu Siliwangi)" },
+  "mataram kuno": { pendiri: "Rakai Mataram Sang Ratu Sanjaya", pertama: "Sanjaya", terkenal: "Rakai Pikatan" },
+  "banten": { pendiri: "Sultan Hasanuddin", pertama: "Sultan Hasanuddin", terkenal: "Sultan Ageng Tirtayasa" },
+  "samudera pasai": { pendiri: "Sultan Malik al-Saleh", pertama: "Sultan Malik al-Saleh", terkenal: "Sultan Malik al-Saleh" },
+  "aceh darussalam": { pendiri: "Sultan Ali Mughayat Syah", pertama: "Sultan Ali Mughayat Syah", terkenal: "Sultan Iskandar Muda" },
+  "aceh": { pendiri: "Sultan Ali Mughayat Syah", pertama: "Sultan Ali Mughayat Syah", terkenal: "Sultan Iskandar Muda" },
+  "gowa-tallo": { terkenal: "Sultan Hasanuddin" },
+  "gowa": { terkenal: "Sultan Hasanuddin" },
+  "ternate": { pendiri: "Baab Mashur Malamo", pertama: "Baab Mashur Malamo", terkenal: "Sultan Baabullah" },
+  "tidore": { terkenal: "Sultan Nuku" },
+  "cirebon": { pendiri: "Pangeran Cakrabuana", pertama: "Pangeran Cakrabuana", terkenal: "Sunan Gunung Jati" },
 };
 
 function solveLiteratureAndKingdom(clean: string, options?: Record<string, string>): MathResult | null {
@@ -1477,17 +1538,20 @@ function solveLiteratureAndKingdom(clean: string, options?: Record<string, strin
       }
     }
   }
-  const kind = /\bpendiri\b|\bdidirikan\s+oleh\b/.test(clean)
+  const hasUnsupportedOrdinal = /\b(?:kedua|ketiga|keempat|kelima|terakhir|ke-?[2-9])\b/.test(clean);
+  if (hasUnsupportedOrdinal) return null;
+
+  const kind = /\b(?:pendiri|mendirikan|didirikan\s+oleh|peletak\s+dasar)\b/.test(clean)
     ? "pendiri"
-    : /\braja\s+pertama\b/.test(clean)
+    : /\b(?:raja|sultan|penguasa|pemimpin|tokoh)\s+pertama\b/.test(clean)
       ? "pertama"
-      : /\braja\s+(?:terkenal|terbesar|termasyhur)\b/.test(clean)
+      : /\b(?:raja|sultan|penguasa|pemimpin)\s+(?:yang\s+)?(?:paling\s+)?(?:terkenal|terbesar|termasyhur|terkemuka|mencapai\s+puncak\s+kejayaan)\b/.test(clean)
         ? "terkenal"
         : null;
-  if (kind && /\bkerajaan\b/.test(clean)) {
+  if (kind && /\b(?:kerajaan|kesultanan|kemaharajaan)\b/.test(clean)) {
     const names = Object.keys(KINGDOM_RULERS).sort((a, b) => b.length - a.length);
     for (const name of names) {
-      if (new RegExp(`\\b${name}\\b`).test(clean)) {
+      if (new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(clean)) {
         const ruler = KINGDOM_RULERS[name][kind];
         if (!ruler) return null;
         const label = kind === "pendiri" ? "Pendiri" : kind === "pertama" ? "Raja pertama" : "Raja terkenal";
@@ -1879,21 +1943,46 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     return formatOptionAnswer("Presiden", "Kekuasaan eksekutif pemerintahan negara Republik Indonesia dipegang oleh Presiden Republik Indonesia.", "PENGETAHUAN UMUM", options);
   }
 
-  // 2. IBUKOTA PROVINSI INDONESIA
-  // Contoh: "Ibukota provinsi Papua Selatan adalah...", "Ibukota dari Jawa Barat", "Ibu kota Jawa Barat apa?", "Jawa Barat memiliki ibu kota apa?"
-  if (/\b(?:ibu\s*kota|ibukota|beribu\s*kota|beribukota)\b/i.test(clean)) {
-    const sortedProvinces = Object.entries(PROVINSI_IBUKOTA).sort((a, b) => b[0].length - a[0].length);
-    for (const [prov, ibukota] of sortedProvinces) {
-      // Similar-name guard: "Papua Nugini" is a country (Port Moresby), not
-      // the Indonesian province Papua (Jayapura). The word-boundary match for
-      // "papua" fires inside "papua nugini", so skip province matching there
-      // and let the country table below answer.
-      if (prov.startsWith("papua") && /\bpapua\s+nugini\b/i.test(clean)) continue;
-      const provRe = new RegExp(`(?:^|[^a-z0-9])${prov.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
-      if (provRe.test(clean)) {
+  // 2. IBUKOTA PROVINSI INDONESIA (Reverse target-class check MUST run BEFORE forward lookup
+  // so "Provinsi yang beribu kota di Bandar Lampung bernama apa?" resolves to "Lampung", not "Bandar Lampung")
+  const reqEntityType = detectRequestedEntityType(clean);
+  const isAsksForwardProvCapital =
+    /^(?:apakah|apa|sebutkan)?\s*(?:nama\s+)?(?:ibu\s*kota|ibukota)\s+(?:dari\s+)?provinsi\s+(?!apa\b|mana\b|manakah\b)[a-z]/i.test(clean);
+  const isReverseProvQuery =
+    !isAsksForwardProvCapital &&
+    (reqEntityType === "PROVINCE" ||
+      /\b(?:ibu\s*kota|ibukota)\s+(?:dari\s+)?provinsi\s+(?:apa|mana|manakah)\b/i.test(clean) ||
+      /\bprovinsi\s+(?:apa|mana|manakah)\s+(?:yang\s+)?(?:beribu\s*kota|beribukota|ibu\s*kota)/i.test(clean) ||
+      /\bprovinsi\s+yang\s+(?:beribu\s*kota|beribukota|memiliki\s+ibu\s*kota)\b/i.test(clean) ||
+      /\badalah\s+(?:ibu\s*kota|ibukota)\s+(?:dari\s+)?provinsi\b/i.test(clean) ||
+      /\bprovinsi\s+dengan\s+(?:ibu\s*kota|ibukota)\b/i.test(clean));
+
+  if (isReverseProvQuery) {
+    const IGNORED_SHORT_PROV_KEYS = new Set(["jakarta", "yogyakarta", "ntb", "ntt", "bangka belitung"]);
+    const formatProvDisplay = (provKey: string): string => {
+      if (provKey === "dki jakarta") return "DKI Jakarta";
+      if (provKey === "di yogyakarta") return "DI Yogyakarta";
+      return provKey.replace(/\b\w/g, (c) => c.toUpperCase());
+    };
+    const reverseCandidates: Array<{ prov: string; capitalToken: string; canonicalCapital: string }> = [];
+    for (const [prov, ibukota] of Object.entries(PROVINSI_IBUKOTA)) {
+      if (IGNORED_SHORT_PROV_KEYS.has(prov)) continue;
+      const baseCap = ibukota.toLowerCase().split("(")[0].trim();
+      reverseCandidates.push({ prov, capitalToken: baseCap, canonicalCapital: ibukota });
+      const parenCap = ibukota.toLowerCase().match(/\(([^)]+)\)/)?.[1]?.trim();
+      if (parenCap) {
+        reverseCandidates.push({ prov, capitalToken: parenCap, canonicalCapital: ibukota });
+      }
+    }
+    // Sort longest capital token first so "bandar lampung" ALWAYS wins over "lampung"
+    reverseCandidates.sort((a, b) => b.capitalToken.length - a.capitalToken.length);
+    for (const { prov, capitalToken, canonicalCapital } of reverseCandidates) {
+      const capRe = new RegExp(`(?:^|[^a-z0-9])${capitalToken.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
+      if (capRe.test(clean)) {
+        const provDisplay = formatProvDisplay(prov);
         return formatOptionAnswer(
-          ibukota,
-          `Ibu kota Provinsi ${prov.toUpperCase()} adalah ${ibukota}.`,
+          provDisplay,
+          `${canonicalCapital} adalah ibu kota dari Provinsi ${provDisplay}.`,
           "PENGETAHUAN UMUM",
           options
         );
@@ -1901,19 +1990,32 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     }
   }
 
-  // Pencarian kebalikan: "Merauke adalah ibukota provinsi apa?" / "Ibukota provinsi apa kota Padang?"
-  const isReverseProvQuery =
-    /\b(ibukota|ibu kota)\s+(?:dari\s+)?provinsi\s+(?:apa|mana)\b/i.test(clean) ||
-    /\bprovinsi\s+(?:apa|mana)\s+(?:yang\s+)?(?:beribukota|ibu\s*kota)/i.test(clean) ||
-    /\badalah\s+(?:ibu\s*kota|ibukota)\s+(?:dari\s+)?provinsi\b/i.test(clean);
-
-  if (isReverseProvQuery) {
-    for (const [prov, ibukota] of Object.entries(PROVINSI_IBUKOTA)) {
-      const cleanIbukota = ibukota.toLowerCase().split("(")[0].trim();
-      if (clean.includes(cleanIbukota)) {
+  // Forward province capital lookup (skip when question is asking for PROVINCE/COUNTRY/LANGUAGE/CURRENCY/CONTINENT/PERSON)
+  if (
+    !isReverseProvQuery &&
+    reqEntityType !== "PROVINCE" &&
+    reqEntityType !== "COUNTRY" &&
+    reqEntityType !== "LANGUAGE" &&
+    reqEntityType !== "CURRENCY" &&
+    reqEntityType !== "CONTINENT" &&
+    reqEntityType !== "PERSON" &&
+    /\b(?:ibu\s*kota|ibukota|beribu\s*kota|beribukota)\b/i.test(clean)
+  ) {
+    const sortedProvinces = Object.entries(PROVINSI_IBUKOTA).sort((a, b) => b[0].length - a[0].length);
+    for (const [prov, ibukota] of sortedProvinces) {
+      // Similar-name guard: "Papua Nugini" is a country (Port Moresby), not
+      // the Indonesian province Papua (Jayapura). The word-boundary match for
+      // "papua" fires inside "papua nugini", so skip province matching there
+      // and let the country table below answer.
+      if (prov.startsWith("papua") && /\bpapua\s+nugini\b/i.test(clean)) continue;
+      // Do not match bare "lampung" inside "bandar lampung" as a forward province lookup
+      if (prov === "lampung" && /\bbandar\s+lampung\b/i.test(clean)) continue;
+      if (prov === "aceh" && /\bbanda\s+aceh\b/i.test(clean)) continue;
+      const provRe = new RegExp(`(?:^|[^a-z0-9])${prov.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
+      if (provRe.test(clean)) {
         return formatOptionAnswer(
-          prov.toUpperCase(),
-          `${ibukota} adalah ibu kota dari Provinsi ${prov.toUpperCase()}.`,
+          ibukota,
+          `Ibu kota Provinsi ${prov.toUpperCase()} adalah ${ibukota}.`,
           "PENGETAHUAN UMUM",
           options
         );
@@ -1929,44 +2031,54 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
   ) {
     const isMataUang = clean.includes("mata uang");
 
-    // New / administrative capital queries (e.g. "ibukota administratif baru Mesir", "ibukota baru Indonesia")
-    if (!isMataUang && /\b(?:baru|administratif|pemindahan)\b/i.test(clean)) {
-      if (clean.includes("mesir")) {
-        return formatOptionAnswer(
-          "New Administrative Capital",
-          "Ibu kota administratif baru Mesir yang dibangun di sebelah timur Kairo adalah New Administrative Capital (NAC).",
-          "GEOGRAFI",
-          options
-        );
-      }
-      if (clean.includes("indonesia")) {
-        return formatOptionAnswer(
-          "IKN Nusantara",
-          "Ibu kota baru Republik Indonesia yang dibangun di Kalimantan Timur adalah IKN Nusantara (Ibu Kota Nusantara).",
-          "GEOGRAFI",
-          options
-        );
-      }
-    }
-
-    for (const [negara, info] of Object.entries(NEGARA_INFO)) {
-      const negaraRe = new RegExp(`(?:^|[^a-z0-9])${negara.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
-      if (negaraRe.test(clean)) {
-        // Premise anchor check: If the city is already mentioned in the question as a reference point
-        // e.g. "dibangun di sebelah timur Kairo", answer CANNOT be Kairo!
-        if (!isMataUang && new RegExp(`\\bdi\\s+(?:sebelah\\s+)?(?:timur|barat|utara|selatan)\\s+${info.ibukota.toLowerCase()}\\b`, "i").test(clean)) {
-          continue;
+    // Never return a capital city when question asks for COUNTRY, PROVINCE, LANGUAGE, CONTINENT, or PERSON
+    if (
+      isMataUang ||
+      (reqEntityType !== "COUNTRY" &&
+        reqEntityType !== "PROVINCE" &&
+        reqEntityType !== "LANGUAGE" &&
+        reqEntityType !== "CONTINENT" &&
+        reqEntityType !== "PERSON")
+    ) {
+      // New / administrative capital queries (e.g. "ibukota administratif baru Mesir", "ibukota baru Indonesia")
+      if (!isMataUang && /\b(?:baru|administratif|pemindahan)\b/i.test(clean)) {
+        if (clean.includes("mesir")) {
+          return formatOptionAnswer(
+            "New Administrative Capital",
+            "Ibu kota administratif baru Mesir yang dibangun di sebelah timur Kairo adalah New Administrative Capital (NAC).",
+            "GEOGRAFI",
+            options
+          );
         }
+        if (clean.includes("indonesia")) {
+          return formatOptionAnswer(
+            "IKN Nusantara",
+            "Ibu kota baru Republik Indonesia yang dibangun di Kalimantan Timur adalah IKN Nusantara (Ibu Kota Nusantara).",
+            "GEOGRAFI",
+            options
+          );
+        }
+      }
 
-        const ans = isMataUang ? info.mataUang : info.ibukota;
-        return formatOptionAnswer(
-          ans,
-          isMataUang
-            ? `Mata uang negara ${negara.toUpperCase()} adalah ${info.mataUang}.`
-            : `Ibu kota negara ${negara.toUpperCase()} adalah ${info.ibukota}.`,
-          "PENGETAHUAN UMUM",
-          options
-        );
+      for (const [negara, info] of Object.entries(NEGARA_INFO)) {
+        const negaraRe = new RegExp(`(?:^|[^a-z0-9])${negara.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
+        if (negaraRe.test(clean)) {
+          // Premise anchor check: If the city is already mentioned in the question as a reference point
+          // e.g. "dibangun di sebelah timur Kairo", answer CANNOT be Kairo!
+          if (!isMataUang && new RegExp(`\\bdi\\s+(?:sebelah\\s+)?(?:timur|barat|utara|selatan)\\s+${info.ibukota.toLowerCase()}\\b`, "i").test(clean)) {
+            continue;
+          }
+
+          const ans = isMataUang ? info.mataUang : info.ibukota;
+          return formatOptionAnswer(
+            ans,
+            isMataUang
+              ? `Mata uang negara ${negara.toUpperCase()} adalah ${info.mataUang}.`
+              : `Ibu kota negara ${negara.toUpperCase()} adalah ${info.ibukota}.`,
+            "PENGETAHUAN UMUM",
+            options
+          );
+        }
       }
     }
   }

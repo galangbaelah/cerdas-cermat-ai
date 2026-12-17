@@ -281,7 +281,7 @@ export default function App() {
       return;
     }
 
-    const debounceMs = 700;
+    const debounceMs = 950;
 
     const timer = window.setTimeout(() => {
       if (isSubmittingRef.current) return;
@@ -907,7 +907,14 @@ export default function App() {
       requestStartPerfRef.current = null;
       setLiveElapsedMs(measuredTotalMs);
 
+      const notifyLedgerUpdated = () => {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('cerdas-cermat:ledger-updated'));
+        }
+      };
+
       if (deepSeekOnlyMode) {
+        notifyLedgerUpdated();
         if (!responseOk || !json.success) {
           const isTimeout =
             responseStatus === 504 || Boolean(json.isTimeout) || json.errorType === 'TIMEOUT';
@@ -917,6 +924,12 @@ export default function App() {
             status: isTimeout ? 'TIMEOUT' : 'ERROR',
             totalLatencyMs: measuredTotalMs,
             providerLatencyMs: json?.data?.providerLatencyMs,
+            promptTokens: typeof json?.data?.promptTokens === 'number' ? json.data.promptTokens : undefined,
+            completionTokens: typeof json?.data?.completionTokens === 'number' ? json.data.completionTokens : undefined,
+            reasoningTokens: typeof json?.data?.reasoningTokens === 'number' ? json.data.reasoningTokens : undefined,
+            totalTokens: typeof json?.data?.totalTokens === 'number' ? json.data.totalTokens : undefined,
+            billedTokens: typeof json?.data?.billedTokens === 'number' ? json.data.billedTokens : undefined,
+            requestId: typeof json?.data?.requestId === 'string' ? json.data.requestId : undefined,
             engine: 'DEEPSEEK',
             modelUsed: json?.data?.modelUsed || 'deepseek-v4-flash',
             providerDisplay: 'DEEPSEEK V4 FLASH',
@@ -948,7 +961,11 @@ export default function App() {
           providerLatencyMs: json.data.providerLatencyMs,
           promptTokens: typeof json.data.promptTokens === 'number' ? json.data.promptTokens : undefined,
           completionTokens: typeof json.data.completionTokens === 'number' ? json.data.completionTokens : undefined,
+          reasoningTokens: typeof json.data.reasoningTokens === 'number' ? json.data.reasoningTokens : undefined,
           totalTokens: typeof json.data.totalTokens === 'number' ? json.data.totalTokens : undefined,
+          billedTokens: typeof json.data.billedTokens === 'number' ? json.data.billedTokens : undefined,
+          requestId: typeof json.data.requestId === 'string' ? json.data.requestId : undefined,
+          tokenBreakdown: json.data.tokenBreakdown && typeof json.data.tokenBreakdown === 'object' ? json.data.tokenBreakdown : undefined,
           timestamp: json.data.timestamp || new Date().toISOString(),
           modelUsed: json.data.modelUsed || 'deepseek-v4-flash',
           providerDisplay: 'DEEPSEEK V4 FLASH',
@@ -967,7 +984,10 @@ export default function App() {
           providerLatencyMs: json.data.providerLatencyMs,
           promptTokens: dsResult.promptTokens,
           completionTokens: dsResult.completionTokens,
+          reasoningTokens: dsResult.reasoningTokens,
           totalTokens: dsResult.totalTokens,
+          billedTokens: dsResult.billedTokens,
+          requestId: dsResult.requestId,
           engine: 'DEEPSEEK',
           modelUsed: dsResult.modelUsed,
           providerDisplay: 'DEEPSEEK V4 FLASH',
@@ -1012,6 +1032,7 @@ export default function App() {
       }
 
       if (responseStatus === 429 || json.errorType === 'QUOTA_EXCEEDED' || json.errorType === 'RATE_LIMIT') {
+        notifyLedgerUpdated();
         const quotaMsg = json.error || 'Quota AI sedang habis. Coba lagi nanti.';
         setQuotaError({
           message: quotaMsg,
@@ -1041,6 +1062,7 @@ export default function App() {
       const isExternalFailure = json.data.knowledgeGapStatus === 'EXTERNAL_FAILURE' || json.data.detectedType === 'EXTERNAL_FAILURE';
 
       if (isExternalFailure) {
+        notifyLedgerUpdated();
         setRequestTiming({
           status: 'ERROR',
           totalLatencyMs: measuredTotalMs,
@@ -1081,6 +1103,10 @@ export default function App() {
           ? duelCandidates.find((c) => c.isJudgeWinner) || null
           : null;
 
+      if (!json.data.cached && json.data.engine !== 'LOCAL') {
+        notifyLedgerUpdated();
+      }
+
       const result: QuizResult = {
         id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         question: json.data.question,
@@ -1098,7 +1124,11 @@ export default function App() {
         searchLatencyMs: json.data.searchLatencyMs,
         promptTokens: typeof json.data.promptTokens === 'number' ? json.data.promptTokens : undefined,
         completionTokens: typeof json.data.completionTokens === 'number' ? json.data.completionTokens : undefined,
+        reasoningTokens: typeof json.data.reasoningTokens === 'number' ? json.data.reasoningTokens : undefined,
         totalTokens: typeof json.data.totalTokens === 'number' ? json.data.totalTokens : undefined,
+        billedTokens: typeof json.data.billedTokens === 'number' ? json.data.billedTokens : undefined,
+        requestId: typeof json.data.requestId === 'string' ? json.data.requestId : undefined,
+        tokenBreakdown: json.data.tokenBreakdown && typeof json.data.tokenBreakdown === 'object' ? json.data.tokenBreakdown : undefined,
         timestamp: json.data.timestamp,
         modelUsed: json.data.modelUsed,
         providerDisplay: json.data.providerDisplay,
@@ -1135,7 +1165,10 @@ export default function App() {
         searchLatencyMs: json.data.searchLatencyMs,
         promptTokens: result.promptTokens,
         completionTokens: result.completionTokens,
+        reasoningTokens: result.reasoningTokens,
         totalTokens: result.totalTokens,
+        billedTokens: result.billedTokens,
+        requestId: result.requestId,
         engine: json.data.engine,
         modelUsed: json.data.modelUsed,
         providerDisplay: json.data.providerDisplay,
@@ -1185,6 +1218,7 @@ export default function App() {
         })
           .then((r) => (r.ok ? r.json() : null))
           .then(async (verifyJson) => {
+            notifyLedgerUpdated();
             if (thisRequestId !== activeRequestIdRef.current) return;
             if (!verifyJson?.success || !verifyJson?.data?.verifiedAnswer) {
               setCurrentResult((prev) =>
@@ -1197,9 +1231,33 @@ export default function App() {
             }
 
             const vData = verifyJson.data;
+            const mergeVerifyTokens = (base: QuizResult) => {
+              const vPrompt = typeof vData.promptTokens === 'number' ? vData.promptTokens : 0;
+              const vComp = typeof vData.completionTokens === 'number' ? vData.completionTokens : 0;
+              const vReas = typeof vData.reasoningTokens === 'number' ? vData.reasoningTokens : 0;
+              const vTot = typeof vData.totalTokens === 'number' ? vData.totalTokens : (vPrompt + vComp + vReas);
+              const vBilled = typeof vData.billedTokens === 'number' ? vData.billedTokens : vTot;
+              if (vTot <= 0 && vBilled <= 0) return {};
+              const nextModels = Array.from(new Set([...(base.tokenBreakdown?.models || []), vData.modelUsed || 'deepseek-v4-flash']));
+              return {
+                promptTokens: (base.promptTokens || 0) + vPrompt,
+                completionTokens: (base.completionTokens || 0) + vComp,
+                reasoningTokens: (base.reasoningTokens || 0) + vReas,
+                totalTokens: (base.totalTokens || 0) + vTot,
+                billedTokens: (base.billedTokens || base.totalTokens || 0) + vBilled,
+                tokenBreakdown: {
+                  calls: (base.tokenBreakdown?.calls || 1) + 1,
+                  models: nextModels,
+                  bangunWebTokens: (base.tokenBreakdown?.bangunWebTokens || 0) + (vData.engine === 'DEEPSEEK' ? vBilled : 0),
+                  groqTokens: (base.tokenBreakdown?.groqTokens || 0) + (vData.engine === 'GROQ' ? vTot : 0),
+                },
+              };
+            };
+
             if (vData.agreed) {
               const patchAgreed = (m: QuizResult): QuizResult => ({
                 ...m,
+                ...mergeVerifyTokens(m),
                 verificationStatus: 'VERIFIED',
                 consensusStatus: vData.consensusStatus || 'AGREED',
                 consensusProviders: Array.isArray(vData.consensusProviders)
@@ -1219,6 +1277,7 @@ export default function App() {
             if (vData.winnerEngine === result.engine && vData.consensusStatus === 'TIE_BROKEN') {
               const keptResult: QuizResult = {
                 ...result,
+                ...mergeVerifyTokens(result),
                 verificationStatus: 'VERIFIED',
                 consensusStatus: 'TIE_BROKEN',
                 consensusProviders: Array.isArray(vData.consensusProviders)
@@ -1250,10 +1309,10 @@ export default function App() {
             const verifiedValidation = validateFinalOutput(vData.verifiedAnswer, vData.category || result.category);
             if (!verifiedValidation.isValid || !verifiedValidation.sanitizedAnswer) {
               setCurrentResult((prev) =>
-                prev && prev.id === resultIdSnapshot ? { ...prev, verificationStatus: 'VERIFIED' } : prev
+                prev && prev.id === resultIdSnapshot ? { ...prev, ...mergeVerifyTokens(prev), verificationStatus: 'VERIFIED' } : prev
               );
               setThreadMessages((prev) =>
-                prev.map((m) => (m.id === resultIdSnapshot ? { ...m, verificationStatus: 'VERIFIED' } : m))
+                prev.map((m) => (m.id === resultIdSnapshot ? { ...m, ...mergeVerifyTokens(m), verificationStatus: 'VERIFIED' } : m))
               );
               return;
             }
@@ -1261,15 +1320,13 @@ export default function App() {
             const correctedAnswer = verifiedValidation.sanitizedAnswer;
             const upgradedResult: QuizResult = {
               ...result,
+              ...mergeVerifyTokens(result),
               answer: correctedAnswer,
               explanation: vData.explanation || result.explanation,
               engine: (vData.engine === 'GROQ' || vData.engine === 'DEEPSEEK' ? vData.engine : 'DEEPSEEK') as QuizResult['engine'],
               modelUsed: vData.modelUsed || 'deepseek-v4-flash',
               providerDisplay: vData.providerDisplay || 'DEEPSEEK V4 FLASH',
               providerLatencyMs: vData.providerLatencyMs ?? result.providerLatencyMs,
-              promptTokens: typeof vData.promptTokens === 'number' ? vData.promptTokens : result.promptTokens,
-              completionTokens: typeof vData.completionTokens === 'number' ? vData.completionTokens : result.completionTokens,
-              totalTokens: typeof vData.totalTokens === 'number' ? vData.totalTokens : result.totalTokens,
               verificationStatus: 'CORRECTED',
               previousFastAnswer: fastAnswerSnapshot,
               consensusStatus: vData.consensusStatus || 'SPLIT',
@@ -1313,6 +1370,7 @@ export default function App() {
             }
           })
           .catch(() => {
+            notifyLedgerUpdated();
             if (thisRequestId === activeRequestIdRef.current) {
               setCurrentResult((prev) =>
                 prev && prev.id === resultIdSnapshot ? { ...prev, verificationStatus: null } : prev
@@ -2050,7 +2108,7 @@ export default function App() {
             className="bg-[var(--surface)] border-b border-white/[0.08] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
           >
             <div className="flex flex-wrap items-center gap-2 text-[var(--text)]">
-              <span className="font-semibold text-[var(--accent)]">DeepSeek Only Live Test Mode</span>
+              <span className="font-semibold text-[var(--accent-text)]">DeepSeek Only Live Test Mode</span>
               <span aria-hidden="true" className="text-white/20">·</span>
               <span className="text-[var(--muted)]">
                 Provider: <strong className="text-[var(--text)]">DEEPSEEK V4 FLASH</strong> (tanpa LOCAL, GROQ, GEMINI, atau cache)
@@ -2121,7 +2179,7 @@ export default function App() {
               ref={resultRef}
               id="section-answer-result"
               aria-label="Papan Jawaban Cerdas Cermat AI"
-              className="flex-1 overflow-y-auto flex flex-col pb-[env(safe-area-inset-bottom)]"
+              className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col pb-[env(safe-area-inset-bottom)]"
             >
               <ChatThread
                 messages={threadMessages}
