@@ -5,11 +5,22 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.3';
+export const APP_VERSION_NUMBER = '1.4.4';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '15 Desember 2026';
+export const APP_RELEASE_DATE = '17 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.4',
+    date: '17 Desember 2026',
+    title: 'Gate Kelengkapan Soal Matematika, Satuan Target & Kuantor Silogisme',
+    highlights: [
+      'Solver lokal tidak lagi menjawab langkah pertama pada soal dua langkah: peluang gabungan dadu+koin, rata-rata sisa/gabungan, dan luas sama menuju lebar/panjang dihitung penuh atau ditolak untuk eskalasi.',
+      'Bunga majemuk dihitung majemuk dan target jumlah akhir dibedakan dari besar bunga; satuan jawaban mengikuti besaran yang ditanyakan (cm, bukan cm²).',
+      'Silogisme membedakan kuantor kesimpulan: pasti sebagian (Darii) valid YA, pasti semua dari premis sebagian tetap jebakan TIDAK.',
+      'Tema My Sugarbloom pengguna tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.3',
     date: '15 Desember 2026',

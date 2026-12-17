@@ -273,9 +273,27 @@ export function evaluateSyllogism(question: string): ReasoningSyllogism | null {
     };
   }
 
+  // Pattern 2a: Valid Darii — kesimpulan partikular dari rantai semua-sebagian:
+  // "Semua kucing adalah mamalia dan sebagian hewan peliharaan adalah kucing.
+  //  Apakah pasti sebagian hewan peliharaan adalah mamalia?" -> YA.
+  // Kuantor kesimpulan menentukan: "pasti sebagian/ada" valid, "pasti semua"
+  // adalah jebakan Pattern 2b di bawah.
+  const darii = norm.match(/semua\s+([a-z]+)\s+(?:adalah\s+)?([a-z]+)[\s.,;]+(?:dan\s+)?sebagian\s+([a-z]+(?:\s+[a-z]+)?)\s+(?:adalah\s+)?\1[\s.,;]+apakah\s+pasti\s+(?:sebagian|ada)\s+\3\s+(?:adalah\s+)?\2\??/i);
+  if (darii) {
+    return {
+      isSyllogism: true,
+      premises: [`Semua ${darii[1]} adalah ${darii[2]}`, `Sebagian ${darii[3]} adalah ${darii[1]}`],
+      queryPremise: `Apakah pasti sebagian ${darii[3]} adalah ${darii[2]}?`,
+      validDeduction: true,
+      conclusionAnswer: "YA",
+      explanation: `Sebagian ${darii[3]} adalah ${darii[1]}, dan semua ${darii[1]} adalah ${darii[2]}, jadi sebagian ${darii[3]} pasti ${darii[2]} (Darii).`,
+    };
+  }
+
   // Pattern 2b: Fallacy of the Undistributed Middle (LOG-03):
   // "Semua mawar adalah bunga. Sebagian bunga berbau harum. Apakah pasti semua mawar berbau harum?"
-  if (norm.includes("semua") && norm.includes("sebagian") && (norm.includes("apakah pasti semua") || norm.includes("apakah pasti") || norm.includes("apakah semua"))) {
+  // Hanya kesimpulan UNIVERSAL yang jebakan; "apakah pasti sebagian" ditangani 2a.
+  if (norm.includes("semua") && norm.includes("sebagian") && (norm.includes("apakah pasti semua") || norm.includes("apakah semua"))) {
     return {
       isSyllogism: true,
       premises: ["Semua A adalah B", "Sebagian B adalah C"],

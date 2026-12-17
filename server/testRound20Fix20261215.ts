@@ -20,10 +20,10 @@ function lum(hex: string) {
 const contrast = (a: string, b: string) => (Math.max(lum(a),lum(b))+0.05)/(Math.min(lum(a),lum(b))+0.05);
 
 console.log('Versi & cache sinkron:');
-check('cache server .27', ENGINE_CACHE_VERSION, '20261215.27');
-check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.27');
-check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.3');
-check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.3');
+check('cache server .27', ENGINE_CACHE_VERSION, '20261215.28');
+check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.28');
+check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.4');
+check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.4');
 
 const thread = read('src/components/ChatThread.tsx');
 const header = read('src/components/DashboardHeader.tsx');

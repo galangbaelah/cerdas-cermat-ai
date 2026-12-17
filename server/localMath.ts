@@ -31,7 +31,7 @@ import {
 export interface MathResult {
   answer: string;
   category: "MATEMATIKA" | "FISIKA" | "LOGIKA" | "PENGETAHUAN UMUM" | string;
-  confidence: 1;
+  confidence: number;
   explanation: string;
   engine: "LOCAL";
   latencyMs: number;
@@ -1164,6 +1164,37 @@ function solveScaleAndRatio(text: string): MathResult | null {
 function solveProbabilityAndSets(text: string): MathResult | null {
   const clean = text.toLowerCase().trim();
 
+  // Round25 gate kelengkapan: peluang gabungan dadu+koin adalah DUA kejadian.
+  // Solver satu objek tidak boleh return langkah pertama; gabungan yang tidak
+  // termodel penuh ditolak (null) agar eskalasi, bukan dijawab separuh.
+  const hasDie = /\bdadu\b/.test(clean);
+  const hasCoin = /\b(?:koin|uang\s+logam)\b/.test(clean);
+  if (hasDie && hasCoin && /\b(?:peluang|probabilitas)\b/.test(clean)) {
+    const thirdObject = /\b(?:kartu|kelereng|bola|permen|pulpen|spidol)\b/.test(clean);
+    const coinSide = /\bsisi\s+(?:angka|gambar)\b/.test(clean) || /\b(?:angka|gambar)\b[^?]*\b(?:koin|uang\s+logam)\b/.test(clean);
+    let dieFavorable: number | null = null;
+    let dieLabel = "";
+    const gt = clean.match(/(?:lebih\s+(?:dari|besar\s+dari)|>)\s*(\d+)/);
+    const lt = clean.match(/(?:kurang\s+dari|lebih\s+kecil\s+dari|<)\s*(\d+)/);
+    const face = clean.match(/mata\s+dadu\s+(\d)/);
+    if (/\bprima\b/.test(clean)) { dieFavorable = 3; dieLabel = "prima {2,3,5}"; }
+    else if (/\bgenap\b/.test(clean)) { dieFavorable = 3; dieLabel = "genap {2,4,6}"; }
+    else if (/\bganjil\b/.test(clean)) { dieFavorable = 3; dieLabel = "ganjil {1,3,5}"; }
+    else if (gt) { const n = parseInt(gt[1], 10); dieFavorable = [1,2,3,4,5,6].filter((x) => x > n).length; dieLabel = `lebih dari ${n}`; }
+    else if (lt) { const n = parseInt(lt[1], 10); dieFavorable = [1,2,3,4,5,6].filter((x) => x < n).length; dieLabel = `kurang dari ${n}`; }
+    else if (face) { dieFavorable = 1; dieLabel = `mata ${face[1]}`; }
+    if (thirdObject || !coinSide || dieFavorable === null || dieFavorable === 0) return null;
+    const frac = new Fraction(BigInt(dieFavorable), 12n);
+    return {
+      answer: frac.toString(),
+      category: "MATEMATIKA",
+      confidence: 0.98,
+      explanation: `Peluang gabungan = P(dadu ${dieLabel}) × P(sisi koin) = ${dieFavorable}/6 × 1/2 = ${frac.toString()}.`,
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
+  }
+
   // Peluang pelemparan sebuah dadu
   if (/\bdadu\b/i.test(clean) && (/\bpeluang\b/i.test(clean) || /\bprobabilitas\b/i.test(clean) || /\bkombinasi\b/i.test(clean) || /\bruang\s+sampel\b/i.test(clean) || /\bpasangan\s+angka\b/i.test(clean))) {
     // Dua buah dadu
@@ -2032,7 +2063,7 @@ function solveGeometry(text: string): MathResult | null {
   }
 
   // Segitiga
-  const luasSegitiga = clean.match(/luas\s+segitiga.*alas\s+(\d+(?:\.\d+)?).*tinggi\s+(\d+(?:\.\d+)?)/i);
+  const luasSegitiga = /sama\s+dengan\s+luas/.test(clean) ? null : clean.match(/luas\s+segitiga.*alas\s+(\d+(?:\.\d+)?).*tinggi\s+(\d+(?:\.\d+)?)/i);
   if (luasSegitiga) {
     const a = parseFloat(luasSegitiga[1]);
     const t = parseFloat(luasSegitiga[2]);
@@ -2451,13 +2482,38 @@ function solveGeometry(text: string): MathResult | null {
 
 function solveStatistics(text: string): MathResult | null {
   const clean = text.trim();
+
+  // Round25: rata-rata sisa/gabungan dimodelkan tertimbang (total nilai),
+  // bukan rata-rata daftar angka mentah. Pola tak lengkap -> tolak.
+  const fmtAvg = (v: number) => Number.isInteger(v) ? String(v) : (Math.round(v * 100) / 100).toString().replace(".", ",");
+  const sisa = clean.match(/(\d+)\s+(?:siswa|orang|anak)[^?]*?rata-rata[^\d]*(\d+(?:[.,]\d+)?)[^?]*?(\d+)\s+(?:siswa|orang|anak)[^?]*?rata-rata\s*(\d+(?:[.,]\d+)?)[^?]*?\b(?:dikeluarkan|keluar|pergi|pindah)\b/i)
+    || clean.match(/rata-rata[^\d]*(\d+)\s+(?:siswa|orang|anak)[^?]*?(?:adalah|=)\s*(\d+(?:[.,]\d+)?)[^?]*?(\d+)\s+(?:siswa|orang|anak)[^?]*?rata-rata\s*(\d+(?:[.,]\d+)?)[^?]*?\b(?:dikeluarkan|keluar|pergi|pindah)\b/i);
+  if (/\b(?:dikeluarkan|tersisa|sisanya)\b/i.test(clean) && /rata-rata/i.test(clean)) {
+    if (!sisa) return null;
+    const n = parseFloat(sisa[1]), avg = parseFloat(sisa[2].replace(",", "."));
+    const m = parseFloat(sisa[3]), avgOut = parseFloat(sisa[4].replace(",", "."));
+    if (!(n > m && m > 0)) return null;
+    const rest = (n * avg - m * avgOut) / (n - m);
+    return { answer: fmtAvg(rest), category: "MATEMATIKA", confidence: 0.98,
+      explanation: `Total awal ${n} × ${avg} dikurangi ${m} × ${avgOut}, dibagi sisa ${n - m} = ${fmtAvg(rest)}.`,
+      engine: "LOCAL", latencyMs: 0 };
+  }
+  const gabungan = clean.match(/(\d+)\s+(?:siswa|orang|anak)[^?]*?rata-rata\s*(\d+(?:[.,]\d+)?)[^?]*?(\d+)\s+(?:siswa|orang|anak)[^?]*?rata-rata\s*(\d+(?:[.,]\d+)?)[^?]*?rata-rata\s+gabungan/i);
+  if (gabungan) {
+    const n1 = parseFloat(gabungan[1]), a1 = parseFloat(gabungan[2].replace(",", "."));
+    const n2 = parseFloat(gabungan[3]), a2 = parseFloat(gabungan[4].replace(",", "."));
+    const comb = (n1 * a1 + n2 * a2) / (n1 + n2);
+    return { answer: fmtAvg(comb), category: "MATEMATIKA", confidence: 0.98,
+      explanation: `Rata-rata gabungan = (${n1} × ${a1} + ${n2} × ${a2}) / ${n1 + n2} = ${fmtAvg(comb)}.`,
+      engine: "LOCAL", latencyMs: 0 };
+  }
   // Decimal-comma list ambiguity: "median dari 1,5, 2,5, 3,5" cannot be
   // parsed safely as comma-separated items; escalate instead of guessing.
   if (/\b(?:median|nilai\s+tengah)(?:nya)?\b/i.test(clean) && /\d,\d/.test(clean) && !clean.includes(";")) return null;
 
   // Guard: Speed, combined/weighted averages, given target mean ("adalah 80"), unknowns (x, y), frequency tables, or story units
   if (
-    /\b(?:kecepatan(?:\s+rata-rata)?|km\/jam|total\s+jarak|jarak\s+yang\s+ditempuh|rata-ratanya\s+(?:menjadi|adalah|=|sebesar|naik|turun)|gabungan|ditambah\s+\d+\s+(?:siswa|orang|anak|nilai)|menjadi\s+\d+|nilai\s+(?:siswa|orang|anak)\s+(?:baru|tersebut|ke-\d+)|(?:siswa|orang|anak|kotak|karung|paket|benda)\s+(?:adalah(?!\s+\d+(?:[.,]\d+)?\s*,)|seberat|berbobot)|frekuensi|tabel|diganti|tertulis|hilang|disisipkan|diambil)\b/i.test(
+    /\b(?:kecepatan(?:\s+rata-rata)?|km\/jam|total\s+jarak|jarak\s+yang\s+ditempuh|rata-ratanya\s+(?:menjadi|adalah|=|sebesar|naik|turun)|gabungan|ditambah\s+\d+\s+(?:siswa|orang|anak|nilai)|menjadi\s+\d+|nilai\s+(?:siswa|orang|anak)\s+(?:baru|tersebut|ke-\d+)|(?:siswa|orang|anak|kotak|karung|paket|benda)\s+(?:adalah(?!\s+\d+(?:[.,]\d+)?\s*,)|seberat|berbobot)|frekuensi|tabel|diganti|tertulis|hilang|disisipkan|diambil|dikeluarkan|tersisa|sisanya)\b/i.test(
       clean
     ) ||
     /\b(?:rata-rata|mean|median|modus|jangkauan)\b[^.?]{0,60}\b(?:adalah|sama\s+dengan|=|sebesar)\s*\d+/i.test(clean) ||
@@ -3862,16 +3918,24 @@ function solveSocialArithmetic(text: string): MathResult | null {
   const isBunga = clean.includes("bunga") || clean.includes("tabungan") || clean.includes("pinjaman");
   if (isBunga && discountPercentages.length >= 1 && (bulanMatch || tahunMatch)) {
     const bungaPct = discountPercentages[0];
-    const durasiTahun = bulanMatch ? parseInt(bulanMatch[1]) / 12 : parseInt(tahunMatch![1]);
-    const nilaiBunga = Math.round(hargaAwal * (bungaPct / 100) * durasiTahun);
-    const totalAkhir = Math.round(hargaAwal + nilaiBunga);
+    const isMajemuk = /\bmajemuk\b/.test(clean);
+    // Majemuk per bulan tanpa frekuensi kapitalisasi eksplisit: tolak, jangan
+    // pakai rumus tunggal diam-diam.
+    if (isMajemuk && bulanMatch && !tahunMatch) return null;
+    const durasiTahun = bulanMatch && !tahunMatch ? parseInt(bulanMatch[1]) / 12 : parseInt(tahunMatch![1]);
+    const totalAkhir = isMajemuk
+      ? Math.round(hargaAwal * Math.pow(1 + bungaPct / 100, durasiTahun))
+      : Math.round(hargaAwal + hargaAwal * (bungaPct / 100) * durasiTahun);
+    const nilaiBunga = totalAkhir - Math.round(hargaAwal);
+    const asksInterestOnly = /\b(?:besar|jumlah)\s+bunga(?:nya)?\b/.test(clean) || /\bbunganya\s+(?:adalah\s+)?berapa\b/.test(clean);
+    const asksFinalTotal = !asksInterestOnly && /\b(?:total|jumlah(?:nya|\s+uang|\s+akhir)?|seluruhnya|akhir(?:nya)?|tabungan(?:nya)?|modal(?:nya)?\s+setelah|setelah\s+\d+\s+(?:tahun|bulan))\b/.test(clean);
 
-    if (clean.includes("total") || clean.includes("jumlah uang") || clean.includes("seluruhnya")) {
+    if (asksFinalTotal) {
       return {
         answer: formatRp(totalAkhir),
         category: "MATEMATIKA",
         confidence: 1,
-        explanation: `Bunga = Rp ${hargaAwal.toLocaleString("id-ID")} × ${bungaPct}% × ${durasiTahun * 12} bulan / 12 = Rp ${nilaiBunga.toLocaleString("id-ID")}. Total tabungan akhir = Rp ${totalAkhir.toLocaleString("id-ID")}.`,
+        explanation: isMajemuk ? `Jumlah akhir bunga majemuk = Rp ${hargaAwal.toLocaleString("id-ID")} × (1 + ${bungaPct}%)^${durasiTahun} = Rp ${totalAkhir.toLocaleString("id-ID")}.` : `Bunga = Rp ${hargaAwal.toLocaleString("id-ID")} × ${bungaPct}% × ${durasiTahun * 12} bulan / 12 = Rp ${nilaiBunga.toLocaleString("id-ID")}. Total tabungan akhir = Rp ${totalAkhir.toLocaleString("id-ID")}.`,
         engine: "LOCAL",
         latencyMs: 0,
       };
@@ -3880,7 +3944,7 @@ function solveSocialArithmetic(text: string): MathResult | null {
         answer: formatRp(nilaiBunga),
         category: "MATEMATIKA",
         confidence: 1,
-        explanation: `Besar bunga = Rp ${hargaAwal.toLocaleString("id-ID")} × ${bungaPct}% × ${durasiTahun * 12} bulan / 12 = Rp ${nilaiBunga.toLocaleString("id-ID")}.`,
+        explanation: isMajemuk ? `Besar bunga majemuk = jumlah akhir Rp ${totalAkhir.toLocaleString("id-ID")} − modal Rp ${hargaAwal.toLocaleString("id-ID")} = Rp ${nilaiBunga.toLocaleString("id-ID")}.` : `Besar bunga = Rp ${hargaAwal.toLocaleString("id-ID")} × ${bungaPct}% × ${durasiTahun * 12} bulan / 12 = Rp ${nilaiBunga.toLocaleString("id-ID")}.`,
         engine: "LOCAL",
         latencyMs: 0,
       };
@@ -5104,6 +5168,30 @@ function solveMedianNilaiTengah(text: string): MathResult | null {
  *  luas AND keliling, or missing a dimension, escalates. */
 function solvePlaneFigureGeneral(text: string): MathResult | null {
   const clean = text.toLowerCase().trim();
+  // Round25 answer-type gate besaran: "luas X sama dengan luas persegi
+  // panjang, berapakah lebar/panjangnya?" targetnya cm, bukan luas cm².
+  if (/sama\s+dengan\s+luas\s+persegi\s+panjang/.test(clean) && /\b(?:lebar|panjang)(?:nya)?\b[^?]*\bpersegi\s+panjang\b|\bberapakah\s+(?:lebar|panjang)\b/.test(clean)) {
+    const numEq = "(\\d+(?:[.,]\\d+)?)";
+    const alasEq = clean.match(new RegExp(`alas(?:nya)?\\s*(?:sepanjang\\s+)?${numEq}\\s*(mm|cm|dm|meter|m|km)?`));
+    const tinggiEq = clean.match(new RegExp(`tinggi(?:nya)?\\s*(?:sepanjang\\s+)?${numEq}\\s*(mm|cm|dm|meter|m|km)?`));
+    const isTriEq = /\bsegitiga\b/.test(clean);
+    const isParaEq = /\bjajar\s*genjang\b/.test(clean);
+    if ((!isTriEq && !isParaEq) || !alasEq || !tinggiEq) return null;
+    const area = (isTriEq ? 0.5 : 1) * parseFloat(alasEq[1].replace(",", ".")) * parseFloat(tinggiEq[1].replace(",", "."));
+    const unitEq = (alasEq[2] || tinggiEq[2] || "cm").replace("meter", "m");
+    const asksWidth = /\blebar(?:nya)?\s+persegi\s+panjang|berapakah\s+lebar\b/.test(clean);
+    const known = asksWidth
+      ? clean.match(new RegExp(`(?:berpanjang|panjangnya|panjang)\\s*${numEq}\\s*(?:mm|cm|dm|meter|m|km)?`))
+      : clean.match(new RegExp(`(?:berlebar|lebarnya|lebar)\\s*${numEq}\\s*(?:mm|cm|dm|meter|m|km)?`));
+    if (!known) return null;
+    const knownVal = parseFloat(known[1].replace(",", "."));
+    if (!(knownVal > 0)) return null;
+    const unknown = area / knownVal;
+    const fmtEq = (v: number) => (Math.round(v * 100) / 100).toString().replace(".", ",");
+    return { answer: `${fmtEq(unknown)} ${unitEq}`, category: "MATEMATIKA", confidence: 0.98,
+      explanation: `Luas bangun pertama = ${fmtEq(area)} ${unitEq}². ${asksWidth ? "Lebar" : "Panjang"} persegi panjang = ${fmtEq(area)} / ${fmtEq(knownVal)} = ${fmtEq(unknown)} ${unitEq}.`,
+      engine: "LOCAL", latencyMs: 0 };
+  }
   const askLuas = /\bluas(?:nya)?\b/.test(clean);
   const askKeliling = /\bkeliling(?:nya)?\b/.test(clean);
   if (askLuas === askKeliling) return null; // both or neither -> escalate
@@ -5228,6 +5316,20 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   // 0. Extract multiple choice options if present (A, B, C, D)
   const { cleanQuestion, options } = extractMultipleChoice(rawQuestion);
   const targetQuestion = cleanQuestion || rawQuestion;
+
+  // Round25 gate kelengkapan (entry): klausa kedua yang tidak termodel solver
+  // mana pun -> eskalasi utuh, jangan biarkan solver satu langkah menjawab.
+  {
+    const q = targetQuestion.toLowerCase();
+    const dieCoin = /\bdadu\b/.test(q) && /\b(?:koin|uang\s+logam)\b/.test(q) && /\b(?:peluang|probabilitas)\b/.test(q);
+    const dieCoinUnmodeled = dieCoin && (/\b(?:kartu|kelereng|bola|permen)\b/.test(q)
+      || !/\bsisi\s+(?:angka|gambar)\b/.test(q)
+      || !/\b(?:prima|genap|ganjil)\b|mata\s+dadu\s+\d|(?:lebih|kurang)\s+(?:dari|besar\s+dari|kecil\s+dari)\s+\d+/.test(q));
+    const equalAreaUnmodeled = /sama\s+dengan\s+luas\s+persegi\s+panjang/.test(q)
+      && /\b(?:lebar|panjang)\b/.test(q)
+      && !/(?:berpanjang|panjangnya|berlebar|lebarnya)\s*\d/.test(q);
+    if (dieCoinUnmodeled || equalAreaUnmodeled) return null;
+  }
 
   // 0a. Boolean equality first, else the plain-arithmetic answer conflicts
   // with the correct Ya/Tidak in semanticVerifier Step 10b.
