@@ -982,6 +982,72 @@ function solveSequencesAndSeries(text: string): MathResult | null {
 function solveFunctionAndSubstitution(text: string): MathResult | null {
   const clean = normalizeIndonesianNumbers(text).trim();
 
+  // Composite/nested function calls: "f(x)=2x+3, berapa f(f(2))?" must be
+  // evaluated to completion (f(2)=7, then f(7)=17), never stopped at the
+  // innermost call. Supports f(g(2)), f(f(f(2))) etc. when every called
+  // function is defined; otherwise abstains (null) so it escalates.
+  const nestedCall = clean.match(/\b([fghP])\s*\(\s*[fghP]\s*\(/i);
+  if (nestedCall) {
+    const defs = new Map<string, string>();
+    for (const m of clean.matchAll(/\b([fghP])\s*\(\s*[xX]\s*\)\s*=\s*([^,;?]+)/gi)) {
+      const expr = m[2].trim().replace(/\s+(?:berapa|berapakah|tentukan|hitung|nilai|maka|jika).*$/i, "").trim();
+      if (expr) defs.set(m[1].toLowerCase(), expr);
+    }
+    // Target = the outermost nested call after the definitions.
+    const afterDefs = clean.slice(clean.lastIndexOf("=") + 1);
+    const targetMatch = afterDefs.match(/\b([fghP])\s*\(/i) || clean.match(/\b([fghP])\s*\(\s*[fghP]\s*\(/i);
+    if (targetMatch && targetMatch.index !== undefined) {
+      const src = afterDefs.includes("(") && targetMatch[0] ? afterDefs : clean;
+      let depth = 0;
+      let end = -1;
+      const start = src.indexOf("(", targetMatch.index);
+      for (let i = start; i < src.length; i++) {
+        if (src[i] === "(") depth++;
+        else if (src[i] === ")") { depth--; if (depth === 0) { end = i; break; } }
+      }
+      const callText = end > start ? src.slice(targetMatch.index, end + 1).replace(/\s+/g, "") : "";
+      const evalCall = (call: string, guard: number): string | null => {
+        if (guard > 8) return null;
+        const cm = call.match(/^([fghP])\((.+)\)$/i);
+        if (!cm) return null;
+        const expr = defs.get(cm[1].toLowerCase());
+        if (!expr) return null;
+        let innerVal: string | null = null;
+        if (/^-?\d+(?:\.\d+)?$/.test(cm[2])) innerVal = cm[2];
+        else if (/^[fghP]\(/i.test(cm[2])) innerVal = evalCall(cm[2], guard + 1);
+        else {
+          try {
+            const fr = evaluateArithmeticToFraction(normalizeLatexAndSymbols(cm[2]));
+            innerVal = fr !== null ? fr.toString() : null;
+          } catch { innerVal = null; }
+        }
+        if (innerVal === null) return null;
+        const substituted = expr
+          .replace(/(\d*)\s*[xX]\^2/g, (_m, coef) => `${coef === "" ? "1" : coef === "-" ? "-1" : coef} * (${innerVal})^2`)
+          .replace(/(\d*)\s*[xX]/g, (_m, coef) => `${coef === "" ? "1" : coef === "-" ? "-1" : coef} * (${innerVal})`);
+        try {
+          const frac = evaluateArithmeticToFraction(normalizeLatexAndSymbols(substituted));
+          return frac !== null ? frac.toString() : null;
+        } catch { return null; }
+      };
+      const ans = callText ? evalCall(callText, 0) : null;
+      if (ans !== null) {
+        return {
+          answer: ans,
+          category: "MATEMATIKA",
+          confidence: 1,
+          explanation: `Fungsi komposit ${callText} dievaluasi tuntas dari dalam ke luar = ${ans}`,
+          engine: "LOCAL",
+          latencyMs: 0,
+        };
+      }
+      // Nested call we cannot fully evaluate: abstain rather than letting a
+      // later loose solver answer only the innermost call.
+      return null;
+    }
+    return null;
+  }
+
   // Function evaluation: "Diketahui f(x) = 3x - 5, berapakah nilai f(4)?"
   const funcMatch = clean.match(/(?:diketahui\s+)?([fghP])\([xX]\)\s*=\s*([^,;]+)[,;]?.*?\1\((-?\d+(?:\.\d+)?)\)/i);
   if (funcMatch) {
