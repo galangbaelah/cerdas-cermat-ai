@@ -1038,7 +1038,7 @@ export function validateAndTransformAnswer(
   // If the question asks for a new / administrative capital (e.g. "ibukota administratif baru", "ibukota baru")
   // and the candidate answer is the historic / traditional capital, reject or transform!
   // --------------------------------------------------------------------------
-  if (/\b(?:administratif\s+baru|ibukota(?:\s+negara)?\s+baru|ibu\s*kota(?:\s+negara)?\s+baru|pindah\s+ke|ibu\s*kota\s+baru|penajam\s+paser\s+utara|nusantara)\b/i.test(qClean)) {
+  if (/\b(?:administratif\s+baru|ibukota(?:\s+negara)?\s+baru|ibu\s*kota(?:\s+negara)?\s+baru|pindah\s+ke|ibu\s*kota\s+baru|penajam\s+paser\s+utara|nusantara)\b/i.test(qClean) && !/\b(?:sudah\s+adakah|apakah\s+sudah|resmi\s+menggantikan|sudah\s+resmi)\b/i.test(qClean)) {
     if (qClean.includes("mesir") && (ansClean === "kairo" || ansClean.includes("kairo"))) {
       return {
         isValid: true,

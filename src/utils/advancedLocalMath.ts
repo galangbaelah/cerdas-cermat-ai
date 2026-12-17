@@ -138,7 +138,7 @@ function solvePercentAndFinance(raw: string, lower: string): AdvancedMathHit | n
     const principalMatch = lower.match(/(?:rp\.?\s*)(\d{1,3}(?:\.\d{3})+|\d{4,}(?:[.,]\d+)?)/i);
     const rateMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:per\s*tahun|\/tahun|setahun|pertahun)/i);
     const monthsMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*bulan\b/i);
-    const yearsMatch = lower.match(/(?:selama|waktu)\s+(\d+(?:[.,]\d+)?)\s*tahun\b/i);
+    const yearsMatch = lower.match(/(?:selama|waktu|setelah)\s+(\d+(?:[.,]\d+)?)\s*tahun\b/i);
 
     if (principalMatch && rateMatch && (monthsMatch || yearsMatch)) {
       const p = parseIndoNum(principalMatch[1]);
