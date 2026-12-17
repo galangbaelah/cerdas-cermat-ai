@@ -302,7 +302,7 @@ export interface EngineAnswerResult {
   originalQuery?: string;
   normalizedQuery?: string;
   webSearchResults?: TavilySearchResultItem[];
-  searchEngineUsed?: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "NONE";
+  searchEngineUsed?: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "GOOGLE_SEARCH" | "NONE";
   searchLatencyMs?: number;
   providerDisplay?: string;
   promptTokens?: number;
@@ -2185,7 +2185,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     let fallbackFrom: EngineType | undefined = undefined;
     let retrievedContext = retrieveLocalContext(cleanQuestion) || "";
     let webSearchResults: TavilySearchResultItem[] | undefined = undefined;
-    let searchEngineUsed: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "NONE" = "NONE";
+    let searchEngineUsed: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "GOOGLE_SEARCH" | "NONE" = "NONE";
     let searchLatencyMs = 0;
     let riddleWebDirectFallback = "";
 
@@ -2468,7 +2468,18 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
             : lyricsSearch.formattedContext;
         }
       }
-    } else if (!image && isFreshnessQuery(cleanQuestion)) {
+    } else if (
+      !image &&
+      isFreshnessQuery(cleanQuestion) &&
+      !(
+        !simulateApiFailure &&
+        !isTavilyAvailable() &&
+        !isBangunWebAvailable() &&
+        !isGroqAvailable() &&
+        Boolean(process.env.GEMINI_API_KEY) &&
+        isModelHealthy("gemini-google-search")
+      )
+    ) {
       const freshnessStartRemaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
       let parallelWikiPromise: Promise<Awaited<ReturnType<typeof executeWikiSearch>> | null> | null = null;
       const startParallelWiki = () => {
@@ -3166,7 +3177,7 @@ ATURAN UTAMA:
 5. PILIHAN GANDA: Bandingkan SEMUA opsi (A/B/C/D/E). Format wajib "HURUF. ISI JAWABAN" (atau dipisah koma jika diminta "TEPAT DUA/TIGA"). Perhatikan kata negasi (BUKAN, KECUALI, TIDAK BENAR, TIDAK TERMASUK).
 6. MATEMATIKA: Hitung cermat dari teks/gambar, output 'answer' hanya hasil akhir beserta satuan yang diminta.
 7. SOAL JEBAKAN, PREMIS KELIRU & FAKTA: Waspadai jebakan (Musa bukan pembawa bahtera -> Nuh; semua 12 bulan punya 28 hari; menyalip posisi 2 -> posisi 2; ibu kota Australia -> Canberra, Brazil -> Brasilia, Turki -> Ankara; jumlah provinsi RI -> 38; 1 gross = 144, 1 kodi = 20, 1 rim = 500). VERIFIKASI hubungan subjek-tindakan-objek-tahun/lokasi: JANGAN langsung mengambil angka/tahun dari soal ("Pada tahun berapa Edison menemukan telepon tahun 1876?") bila premis salah. Jika miskonsepsi/premis keliru punya koreksi faktual pasti, koreksi singkat & akurat ("Bukan Edison — telepon oleh Alexander Graham Bell (1876)"); jika dasar tidak cukup atau premis tidak berdasar, wajib jawab "TIDAK PASTI".
-8. TEMPORAL (${new Date().getFullYear()}): Presiden RI: Prabowo Subianto, Wapres: Gibran Rakabuming Raka. Event masa depan yang belum terjadi (misal juara Piala Dunia 2026) -> "TIDAK PASTI (Peristiwa masa depan belum ditentukan)".`;
+8. TEMPORAL (tanggal acuan ${getReferenceDate().toISOString().slice(0, 10)}): Presiden RI: Prabowo Subianto, Wapres: Gibran Rakabuming Raka. Event masa depan yang belum terjadi setelah ${getReferenceDate().toISOString().slice(0, 10)} -> "TIDAK PASTI (Peristiwa masa depan belum ditentukan)".`;
 
     const baseGenerateConfig = {
       systemInstruction,
@@ -3237,16 +3248,164 @@ ATURAN UTAMA:
     }
 
     let rawResponseText: string | null = null;
+    let triedGeminiGoogleSearch = false;
+    const GEMINI_TOTAL_BUDGET_MS = image ? 13000 : 11500;
+    const GOOGLE_SEARCH_COOLDOWN_KEY = "gemini-google-search";
+    const textPromptForSearch = contents.find((c) => typeof c === "string") || cleanQuestion;
+
+    interface GroundedSearchResult {
+      text: string;
+      citations: TavilySearchResultItem[];
+      model: string;
+      elapsed: number;
+    }
+
+    const tryGeminiGoogleSearch = async (
+      promptInput: string,
+      timeoutMs: number,
+      preferredModel: string
+    ): Promise<GroundedSearchResult | null> => {
+      if (
+        image ||
+        simulateApiFailure ||
+        !promptInput ||
+        timeoutMs < 2000 ||
+        signal?.aborted ||
+        !isModelHealthy(GOOGLE_SEARCH_COOLDOWN_KEY) ||
+        typeof (ai as any)?.interactions?.create !== "function"
+      ) {
+        return null;
+      }
+      triedGeminiGoogleSearch = true;
+      const attemptStart = Date.now();
+      const attemptController = new AbortController();
+      const onClientAbort = () => attemptController.abort();
+      signal?.addEventListener("abort", onClientAbort, { once: true });
+      let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+      try {
+        console.log(`[AI ENGINE] Google Search Grounding via '${preferredModel}' (timeout ${timeoutMs}ms)...`);
+        const isGemini4 = preferredModel.startsWith("gemini-4-");
+        const groundedSystemInstruction = `${systemInstruction}\n\nFORMAT WAJIB: Jawab HANYA dengan satu objek JSON valid tanpa markdown fence:\n{"answer":"...","category":"...","confidence":95,"detected_type":"NORMAL","explanation":"..."}`;
+        const interactionPromise = ai.interactions.create(
+          {
+            model: preferredModel,
+            input: promptInput,
+            system_instruction: groundedSystemInstruction,
+            tools: [{ type: "google_search" }],
+            ...(isGemini4 ? { generation_config: { thinking_level: "low" as const } } : {}),
+            store: false,
+          },
+          { signal: attemptController.signal, maxRetries: 0 }
+        );
+        void interactionPromise.catch(() => {});
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          timeoutTimer = setTimeout(() => {
+            attemptController.abort();
+            reject(new Error(`Google Search grounding timeout (${timeoutMs}ms)`));
+          }, timeoutMs);
+        });
+        const interaction: any = await Promise.race([interactionPromise, timeoutPromise]);
+        const outputText = typeof interaction?.output_text === "string" ? interaction.output_text.trim() : "";
+        if (!outputText) return null;
+
+        const citations: TavilySearchResultItem[] = [];
+        const seenUrls = new Set<string>();
+        for (const step of interaction?.steps ?? []) {
+          if (step?.type === "model_output") {
+            for (const block of step.content ?? []) {
+              if (block?.type === "text") {
+                for (const ann of block.annotations ?? []) {
+                  if (
+                    ann?.type === "url_citation" &&
+                    typeof ann.url === "string" &&
+                    ann.url &&
+                    !seenUrls.has(ann.url)
+                  ) {
+                    seenUrls.add(ann.url);
+                    const cleanTitle =
+                      typeof ann.title === "string" && ann.title.trim()
+                        ? ann.title.trim()
+                        : "Google Search";
+                    citations.push({
+                      title: cleanTitle,
+                      url: ann.url,
+                      content:
+                        typeof ann.cited_text === "string" && ann.cited_text.trim()
+                          ? ann.cited_text.trim()
+                          : cleanTitle,
+                      score: 1,
+                    });
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        const elapsed = Date.now() - attemptStart;
+        console.log(
+          `[AI ENGINE] Google Search Grounding SUCCESS | Model: ${preferredModel} | Citations: ${citations.length} | Latency: ${elapsed}ms`
+        );
+        return { text: outputText, citations, model: preferredModel, elapsed };
+      } catch (err: any) {
+        if (signal?.aborted) throw err;
+        const status = err?.status ?? err?.statusCode;
+        const msg = String(err?.message || err || "");
+        if (
+          status === 429 ||
+          status === 403 ||
+          status === 400 ||
+          /\b(429|403|400)\b|RESOURCE_EXHAUSTED|quota|PERMISSION_DENIED|INVALID_ARGUMENT/i.test(msg)
+        ) {
+          setModelCooldown(GOOGLE_SEARCH_COOLDOWN_KEY, 60_000);
+        }
+        console.warn(
+          `[AI ENGINE] Google Search Grounding skipped/failed (${Date.now() - attemptStart}ms): ${msg.slice(0, 140)}`
+        );
+        return null;
+      } finally {
+        if (timeoutTimer) clearTimeout(timeoutTimer);
+        signal?.removeEventListener("abort", onClientAbort);
+      }
+    };
 
     if (!simulateApiFailure) {
-      const GEMINI_TOTAL_BUDGET_MS = image ? 13000 : 11500;
       const baseSequence = [PRIMARY_MODEL, ...FALLBACK_MODELS];
       const healthyGeminiModels = baseSequence.filter((m) => isModelHealthy(m));
       const unhealthyGeminiModels = baseSequence.filter((m) => !isModelHealthy(m));
       const activeGeminiSequence = [...healthyGeminiModels, ...unhealthyGeminiModels];
 
+      const wantsProactiveGoogleSearch =
+        !image &&
+        Boolean(cleanQuestion) &&
+        (isFreshnessQuery(cleanQuestion) ||
+          isUnseenRiddleQuery ||
+          isLyricsLookupQuery ||
+          selectedMode === "TEBAK LIRIK" ||
+          selectedMode === "TEBAK-TEBAKAN") &&
+        (searchEngineUsed === "NONE" || searchEngineUsed === "WIKIPEDIA");
+
+      if (wantsProactiveGoogleSearch) {
+        const remainingForSearch = GEMINI_TOTAL_BUDGET_MS - (Date.now() - startTime);
+        const grounded = await tryGeminiGoogleSearch(
+          textPromptForSearch,
+          Math.min(5500, remainingForSearch),
+          activeGeminiSequence[0] || PRIMARY_MODEL
+        );
+        if (grounded) {
+          rawResponseText = grounded.text;
+          successfulModel = grounded.model;
+          geminiProviderLatencyMs = grounded.elapsed;
+          searchEngineUsed = "GOOGLE_SEARCH";
+          searchLatencyMs = grounded.elapsed;
+          if (grounded.citations.length > 0) {
+            webSearchResults = grounded.citations;
+          }
+        }
+      }
+
       // Fallback loop over candidate models
-      for (let i = 0; i < activeGeminiSequence.length; i++) {
+      for (let i = 0; i < activeGeminiSequence.length && !rawResponseText; i++) {
         const elapsedSoFar = Date.now() - startTime;
         if (elapsedSoFar >= GEMINI_TOTAL_BUDGET_MS) {
           console.warn(`[AI ENGINE] Total time elapsed (${elapsedSoFar}ms) reached GEMINI_TOTAL_BUDGET_MS (${GEMINI_TOTAL_BUDGET_MS}ms). Breaking immediately to fast fallback.`);
@@ -3433,26 +3592,93 @@ ATURAN UTAMA:
       explanation?: string;
     } = {};
 
-    try {
-      parsedData = JSON.parse(rawResponseText);
-    } catch {
-      // Local regex recovery
-      const answerMatch = rawResponseText.match(/"answer"\s*:\s*"([^"]+)"/i);
-      const catMatch = rawResponseText.match(/"category"\s*:\s*"([^"]+)"/i);
-      const expMatch = rawResponseText.match(/"explanation"\s*:\s*"([^"]+)"/i);
-      const typeMatch = rawResponseText.match(/"detected_type"\s*:\s*"([^"]+)"/i);
-      const confMatch = rawResponseText.match(/"confidence"\s*:\s*([0-9]+)/i);
-
-      parsedData = {
-        answer: answerMatch ? answerMatch[1] : rawResponseText.replace(/[\{\}"]/g, "").trim(),
+    const parseGeminiJsonResponse = (raw: string) => {
+      const cleaned = raw
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+      const tryParse = (candidate: string) => {
+        const parsed = JSON.parse(candidate);
+        return parsed && typeof parsed === "object" ? parsed : null;
+      };
+      try {
+        const direct = tryParse(cleaned);
+        if (direct) return direct;
+      } catch {
+        // Try extracting the first JSON object embedded in prose
+        const objMatch = cleaned.match(/\{[\s\S]*\}/);
+        if (objMatch) {
+          try {
+            const embedded = tryParse(objMatch[0]);
+            if (embedded) return embedded;
+          } catch {
+            // Fall through to regex extraction
+          }
+        }
+      }
+      const answerMatch = cleaned.match(/"answer"\s*:\s*"([^"]+)"/i);
+      const catMatch = cleaned.match(/"category"\s*:\s*"([^"]+)"/i);
+      const expMatch = cleaned.match(/"explanation"\s*:\s*"([^"]+)"/i);
+      const typeMatch = cleaned.match(/"detected_type"\s*:\s*"([^"]+)"/i);
+      const confMatch = cleaned.match(/"confidence"\s*:\s*([0-9]+)/i);
+      return {
+        answer: answerMatch ? answerMatch[1] : cleaned.replace(/[\{\}"]/g, "").trim(),
         category: catMatch ? catMatch[1] : "Umum",
         detected_type: typeMatch ? typeMatch[1] : selectedMode,
         confidence: confMatch ? parseInt(confMatch[1], 10) : 90,
         explanation: expMatch ? expMatch[1] : "Jawaban kilat terverifikasi.",
       };
+    };
+
+    parsedData = parseGeminiJsonResponse(rawResponseText);
+
+    // Reactive 1-shot Google Search recovery when ungrounded Gemini answers TIDAK PASTI
+    const initialRawAnswer = (parsedData.answer || "").trim();
+    const isInitialUncertain =
+      /^(?:tidak\s+pasti|tidak\s+dapat\s+dipastikan|belum\s+dapat\s+dipastikan|kurang\s+informasi)\b/i.test(
+        initialRawAnswer
+      ) && !/peristiwa\s+masa\s+depan|belum\s+ditentukan|belum\s+terjadi/i.test(initialRawAnswer);
+
+    if (
+      isInitialUncertain &&
+      !image &&
+      !simulateApiFailure &&
+      !triedGeminiGoogleSearch &&
+      searchEngineUsed !== "GOOGLE_SEARCH" &&
+      cleanQuestion.length >= 4
+    ) {
+      const remainingForRecovery = GEMINI_TOTAL_BUDGET_MS - (Date.now() - startTime);
+      if (remainingForRecovery >= 3000) {
+        const recovered = await tryGeminiGoogleSearch(
+          textPromptForSearch,
+          Math.min(5500, remainingForRecovery),
+          FALLBACK_MODELS[0] || PRIMARY_MODEL
+        );
+        if (recovered) {
+          const recoveredParsed = parseGeminiJsonResponse(recovered.text);
+          const recoveredAns = (recoveredParsed.answer || "").trim();
+          if (
+            recoveredAns &&
+            !/^(?:tidak\s+pasti|tidak\s+dapat\s+dipastikan)\b/i.test(recoveredAns)
+          ) {
+            parsedData = recoveredParsed;
+            successfulModel = recovered.model;
+            geminiProviderLatencyMs = recovered.elapsed;
+            searchEngineUsed = "GOOGLE_SEARCH";
+            searchLatencyMs = recovered.elapsed;
+            if (recovered.citations.length > 0) {
+              webSearchResults = recovered.citations;
+            }
+          }
+        }
+      }
     }
 
     let finalAnswer = (parsedData.answer || "").trim();
+    if (searchEngineUsed === "GOOGLE_SEARCH") {
+      finalAnswer = finalAnswer.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, "").trim();
+    }
     const isRiddle = !isSpecializedAiMode && isRiddleQuestion(cleanQuestion);
     const detectedType = isSpecializedAiMode
       ? selectedMode

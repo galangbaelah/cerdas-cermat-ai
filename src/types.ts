@@ -124,7 +124,7 @@ export interface QuizResult {
   alternativeAnswer?: string;
   alternativeProvider?: string;
   judgeProvider?: string;
-  searchEngineUsed?: 'TAVILY' | 'WIKIPEDIA' | 'WEB_SEARCH' | 'NONE';
+  searchEngineUsed?: 'TAVILY' | 'WIKIPEDIA' | 'WEB_SEARCH' | 'GOOGLE_SEARCH' | 'NONE';
   webSearchResults?: Array<{
     title: string;
     url: string;

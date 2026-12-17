@@ -99,14 +99,17 @@ let legacySimulatedDate: Date | null = null;
 
 /**
  * Baseline production runtime date.
- * Represents production timeline prior to World Cup 2026 conclusion.
+ * Uses the live server clock by default; override via PRODUCTION_RUNTIME_DATE
+ * when deterministic temporal pinning is required (e.g. regression tests).
  */
 export function getProductionRuntimeDate(): Date {
   if (process.env.PRODUCTION_RUNTIME_DATE) {
-    return new Date(process.env.PRODUCTION_RUNTIME_DATE);
+    const parsed = new Date(process.env.PRODUCTION_RUNTIME_DATE);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
   }
-  // Production runtime anchor: May 15, 2026 (before World Cup 2026 commences)
-  return new Date("2026-05-15T12:00:00Z");
+  return new Date();
 }
 
 /**

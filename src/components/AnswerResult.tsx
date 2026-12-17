@@ -939,7 +939,11 @@ export const AnswerResult: React.FC<AnswerResultProps> = ({
               className="mt-3 pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#929CAA]"
             >
               <span className="font-semibold text-[#16D99A]">
-                {result.searchEngineUsed === 'WIKIPEDIA' ? 'Referensi Wikipedia:' : 'Referensi Web:'}
+                {result.searchEngineUsed === 'WIKIPEDIA'
+                  ? 'Referensi Wikipedia:'
+                  : result.searchEngineUsed === 'GOOGLE_SEARCH'
+                  ? 'Referensi Google Search:'
+                  : 'Referensi Web:'}
               </span>
               {result.webSearchResults.slice(0, 2).map((src, idx) => (
                 <a

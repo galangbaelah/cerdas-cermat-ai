@@ -140,11 +140,21 @@ async function run() {
   check("gate tolak nama negara untuk target benua", gateContinent.isValid, false);
 
   console.log("\n3. Masalah 2 — Pejabat bertanggal, kerajaan Nusantara & recovery web search:");
+  const origRuntimeDateEnv = process.env.PRODUCTION_RUNTIME_DATE;
+  delete process.env.PRODUCTION_RUNTIME_DATE;
+  checkTruthy(
+    "PRODUCTION_RUNTIME_DATE default mengikuti jam berjalan",
+    Math.abs(getProductionRuntimeDate().getTime() - Date.now()) < 5000,
+    getProductionRuntimeDate().toISOString()
+  );
+  process.env.PRODUCTION_RUNTIME_DATE = "2026-05-15T12:00:00Z";
   check(
-    "PRODUCTION_RUNTIME_DATE tetap 2026-05-15T12:00:00Z",
+    "PRODUCTION_RUNTIME_DATE override tetap dihormati",
     getProductionRuntimeDate().toISOString(),
     "2026-05-15T12:00:00.000Z"
   );
+  if (origRuntimeDateEnv !== undefined) process.env.PRODUCTION_RUNTIME_DATE = origRuntimeDateEnv;
+  else delete process.env.PRODUCTION_RUNTIME_DATE;
 
   const ketuaMa2026 = resolveDatedOfficialFact(
     "Siapa Ketua Mahkamah Agung RI yang sedang menjabat pada Desember 2026?",

@@ -716,12 +716,35 @@ export function validateAndTransformAnswer(
       "mutis": ["timor"],
       "inerie": ["flores"],
     };
+    const PEAK_RANGES: Record<string, string[]> = {
+      "everest": ["himalaya"],
+      "k2": ["karakoram"],
+      "kangchenjunga": ["himalaya"],
+      "aconcagua": ["andes"],
+      "sajama": ["andes"],
+      "chimborazo": ["andes"],
+      "elbrus": ["kaukasus", "caucasus"],
+      "mont blanc": ["alpen", "alps"],
+      "kosciuszko": ["snowy", "alpen australia", "great dividing"],
+      "puncak jaya": ["jayawijaya", "sudirman", "maoke"],
+      "denali": ["alaska"],
+      "logan": ["saint elias", "st elias"],
+      "vinson": ["ellsworth", "sentinel"],
+      "kerinci": ["bukit barisan", "barisan"],
+      "kinabalu": ["crocker"],
+    };
     const continentScope =
       /\bbenua\s+(amerika\s+utara|amerika\s+selatan|asia|afrika|eropa|oseania|antark?tika|australia)\b/.exec(qClean)?.[1] ||
       /\bdi\s+(amerika\s+utara|amerika\s+selatan|asia|afrika|eropa|oseania|antark?tika)\b/.exec(qClean)?.[1] ||
       null;
+    const rangeScope =
+      /\b(himalaya|karakoram|andes|kaukasus|caucasus|alpen\s+australia|alpen|alps|great\s+dividing|jayawijaya|sudirman|maoke|saint\s+elias|st\s+elias|ellsworth|sentinel|bukit\s+barisan|crocker|rocky|appalachia|pyrenees|ural|atlas|drakensberg|tien\s+shan|pamir|hindu\s+kush|kunlun|karpasia|carpathia|apennine|sierra\s+nevada|cascade)\b/i.exec(qClean)?.[1]?.toLowerCase() ||
+      null;
     const provinceOrIslandScope =
       /\b(?:provinsi|pulau|kabupaten|aceh|sumatera|sumatra|riau|jambi|bengkulu|lampung|banten|jakarta|jawa|yogyakarta|kalimantan|sulawesi|gorontalo|bali|lombok|nusa\s+tenggara|ntb|ntt|maluku|papua|flores|timor|seram|halmahera|bangka|belitung)\b/i.test(qClean);
+    const nonCountryScope =
+      Boolean(rangeScope) ||
+      /\b(?:pegunungan|deretan\s+gunung|rangkaian\s+gunung|gugusan|kepulauan|semenanjung|jazirah|kawasan|wilayah(?:\s+otonom)?|region|negara\s+bagian|distrik|dataran\s+tinggi|lembah|belahan\s+bumi|luar\s+(?:asia|eropa|afrika|amerika|indonesia)|timur\s+tengah|asia\s+(?:tenggara|timur|selatan|tengah|barat)|eropa\s+(?:barat|timur|utara|selatan|tengah)|afrika\s+(?:utara|selatan|barat|timur|tengah)|amerika\s+(?:latin|tengah)|skandinavia|eurasia|alaska|siberia|patagonia|tibet|balkan|iberia|karibia|nusantara|tata\s+surya|mars|honshu|hokkaido|hawaii|luzon|mindanao|corsica|sisilia|kreta|tenerife|sardinia|greenland|inggris|skotlandia|wales)\b/i.test(qClean);
     // An uncertain headline never overrides a banked continent peak.
     if (
       continentScope &&
@@ -738,6 +761,18 @@ export function validateAndTransformAnswer(
       if (ansClean.includes(peak)) {
         const islands = PEAK_ISLANDS[peak] || [];
         if (islands.some((i) => qClean.includes(i))) continue;
+        if (rangeScope) {
+          const ranges = PEAK_RANGES[peak] || [];
+          if (ranges.length > 0 && !ranges.includes(rangeScope)) {
+            return {
+              isValid: false,
+              detectedEntityType: requestedType,
+              originalAnswer: candidateAnswer,
+              reason: `Peak-range mismatch: "${candidateAnswer}" is not in the ${rangeScope} mountain range.`,
+            };
+          }
+          continue;
+        }
         if (continentScope) {
           const scopeKey = continentScope === "antarktika" ? "antartika" : continentScope;
           const continents = PEAK_CONTINENTS[peak] || [];
@@ -751,9 +786,9 @@ export function validateAndTransformAnswer(
           }
           continue;
         }
-        if (provinceOrIslandScope) continue;
+        if (provinceOrIslandScope || nonCountryScope) continue;
         const mentioned = countries.some((c) => qClean.includes(c));
-        const asksWorld = /\b(?:dunia|bumi|planet)\b/i.test(qClean);
+        const asksWorld = /\b(?:dunia|bumi|planet|sejagat|seluruh\s+dunia|permukaan\s+bumi|muka\s+bumi|atas\s+permukaan\s+laut)\b/i.test(qClean);
         const asksCountry = /\bdi\s+(?:negara\s+)?[a-z]/.test(qClean) && !asksWorld;
         if (asksCountry && !mentioned) {
           return {

@@ -686,7 +686,11 @@ const RoundCard: React.FC<RoundCardProps> = ({
             className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted)]"
           >
             <span className="font-medium text-[var(--muted-2)]">
-              {result.searchEngineUsed === 'WIKIPEDIA' ? 'Referensi Wikipedia:' : 'Referensi Web:'}
+              {result.searchEngineUsed === 'WIKIPEDIA'
+                ? 'Referensi Wikipedia:'
+                : result.searchEngineUsed === 'GOOGLE_SEARCH'
+                ? 'Referensi Google Search:'
+                : 'Referensi Web:'}
             </span>
             {result.webSearchResults.slice(0, 2).map((src, idx) => (
               <a
