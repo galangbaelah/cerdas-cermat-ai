@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.7';
+export const APP_VERSION_NUMBER = '1.4.8';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '17 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.8',
+    date: '17 Desember 2026',
+    title: 'Perbaikan Akar Fresh21: Kuadrat, Energi, Vitamin & Headline Tahun',
+    highlights: [
+      'Persamaan kuadrat diselesaikan deterministik (akar terbesar/terkecil, jumlah dan hasil kali akar); solver linear tidak lagi membaca ekor kuadrat atau parameter g = 10 sebagai persamaan.',
+      'Energi potensial dan kinetik dihitung lokal dari massa, ketinggian, dan kecepatan; soal kekurangan vitamin menjawab target yang ditanyakan (nama vitamin vs penyakit).',
+      'Headline tidak pasti yang penjelasannya menyebut satu tahun konkret untuk soal tahun berapa kini mempromosikan tahun itu; tema My Sugarbloom pengguna tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.7',
     date: '17 Desember 2026',
