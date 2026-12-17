@@ -33,6 +33,8 @@ export interface AnswerCandidate {
   source: "LOCAL" | "GROQ" | "GEMINI" | "KNOWLEDGE" | "REASONING";
   confidence: number;
   reasoning?: string;
+  groundedBySearch?: boolean;
+  citationCount?: number;
 }
 
 export interface AnswerConflict {
@@ -253,6 +255,8 @@ export function resolveAnswerConflict(
 
     const conf: "HIGH" | "MEDIUM" | "LOW" =
       single.source === "LOCAL" || single.source === "KNOWLEDGE" || single.source === "REASONING"
+        ? "HIGH"
+        : single.groundedBySearch && (single.citationCount || 0) > 0
         ? "HIGH"
         : single.confidence >= 80
         ? "MEDIUM"

@@ -94,7 +94,7 @@ export function isFreshnessQuery(query: string): boolean {
   return (
     hasRecentLast ||
     isIknLiveStatus ||
-    /\b(sekarang|saat\s+ini|terbaru|terkini|hari\s+ini|kemarin|minggu\s+ini|bulan\s+ini|tahun\s+ini|2025|2026|skor|pertandingan|juara\s+terbaru|presiden\s+saat\s+ini|menteri\s+saat\s+ini|cuaca|kurs|gempa|berita)\b/i.test(q)
+    /\b(sekarang|saat\s+ini|terbaru|terkini|hari\s+ini|kemarin|minggu\s+ini|bulan\s+ini|tahun\s+ini|2025|2026|skor|pertandingan|juara\s+terbaru|presiden\s+saat\s+ini|menteri\s+saat\s+ini|cuaca|kurs|harga\s+(?:emas|perak|saham|bitcoin|dolar)|gempa|berita)\b/i.test(q)
   );
 }
 
