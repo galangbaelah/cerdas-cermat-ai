@@ -5,13 +5,24 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.4';
+export const APP_VERSION_NUMBER = '1.4.5';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '17 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.4.4',
+    version: 'v1.4.5',
+    date: '17 Desember 2026',
+    title: 'Target Entitas Anatomi, Tetangga per Pulau & Rata-rata Tambah Data',
+    highlights: [
+      'Pembuluh darah dibedakan dari ruang jantung: arteri/vena/kapiler mengikuti arah aliran yang ditanyakan, bilik kiri hanya untuk soal ruang/pompa jantung.',
+      'Negara berbatasan darat Indonesia mengikuti kualifikasi pulau (Kalimantan, Timor, Papua), tidak jatuh ke tetangga generik.',
+      'Rata-rata tambah satu data dihitung lokal tertimbang eksak desimal, bukan pembulatan kasar eksternal.',
+      'Tema My Sugarbloom pengguna tidak diubah.',
+    ],
+  },
+  {
+    version: 'v1.4.5',
     date: '17 Desember 2026',
     title: 'Gate Kelengkapan Soal Matematika, Satuan Target & Kuantor Silogisme',
     highlights: [

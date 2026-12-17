@@ -400,7 +400,7 @@ export const ENTITY_GRAPH: Record<string, DeepEntity> = {
     aliases: ["indonesia", "republik indonesia", "ri"],
     type: "COUNTRY",
     attributes: { area_sqkm: 1904569, population_m: 278 },
-    relations: { CAPITAL: "Jakarta", CONTINENT: "Asia", CURRENCY: "Rupiah", LANGUAGE: "Bahasa Indonesia", NEIGHBOR_BORNEO: "malaysia", BORDERS_BORNEO: "malaysia", NEIGHBOR_LAND: "malaysia", NEIGHBOR: "malaysia", FIRST_PRESIDENT: "soekarno", LEADER: "soekarno" },
+    relations: { CAPITAL: "Jakarta", CONTINENT: "Asia", CURRENCY: "Rupiah", LANGUAGE: "Bahasa Indonesia", NEIGHBOR_BORNEO: "malaysia", BORDERS_BORNEO: "malaysia", NEIGHBOR_TIMOR: "timor_leste", NEIGHBOR_PAPUA: "papua_nugini", NEIGHBOR_LAND: "malaysia", NEIGHBOR: "malaysia", FIRST_PRESIDENT: "soekarno", LEADER: "soekarno" },
   },
   "india": {
     id: "india",
@@ -785,6 +785,11 @@ export const ENTITY_GRAPH: Record<string, DeepEntity> = {
     id: "timor_leste", name: "Timor Leste", aliases: ["timor leste", "east timor"], type: "COUNTRY",
     attributes: { area_sqkm: 14950, population_m: 1 },
     relations: { CAPITAL: "Dili", CONTINENT: "Asia", CURRENCY: "Dolar Amerika Serikat", LANGUAGE: "Bahasa Tetum dan Portugis" },
+  },
+  "papua_nugini": {
+    id: "papua_nugini", name: "Papua Nugini", aliases: ["papua nugini", "papua new guinea"], type: "COUNTRY",
+    attributes: { area_sqkm: 462840, population_m: 10 },
+    relations: { CAPITAL: "Port Moresby", CONTINENT: "Oseania", CURRENCY: "Kina", LANGUAGE: "Bahasa Tok Pisin, Hiri Motu, dan Inggris" },
   },
   "taiwan": {
     id: "taiwan", name: "Taiwan", aliases: ["taiwan"], type: "COUNTRY",
@@ -2432,6 +2437,12 @@ export function resolveUntilTargetType(
         if (/\b(?:kalimantan|borneo)\b/.test(norm) && current.relations?.NEIGHBOR_BORNEO) {
           nextRel = "NEIGHBOR_BORNEO";
           traversedRelations.add("BORDER");
+        } else if (/\btimor\b/.test(norm) && current.relations?.NEIGHBOR_TIMOR) {
+          nextRel = "NEIGHBOR_TIMOR";
+          traversedRelations.add("BORDER");
+        } else if (/\bpapua\b/.test(norm) && current.relations?.NEIGHBOR_PAPUA) {
+          nextRel = "NEIGHBOR_PAPUA";
+          traversedRelations.add("BORDER");
         } else if (/\b(?:terkecil|enklave|enclave)\b/.test(norm) && current.relations?.BORDERS_ENCLAVE) {
           nextRel = "BORDERS_ENCLAVE";
           traversedRelations.add("BORDER");
@@ -2441,7 +2452,9 @@ export function resolveUntilTargetType(
         } else if (/\b(?:selatan)\b/.test(norm) && current.relations?.NEIGHBOR_SOUTH) {
           nextRel = "NEIGHBOR_SOUTH";
           traversedRelations.add("BORDER");
-        } else if (current.relations?.NEIGHBOR) {
+        } else if (current.relations?.NEIGHBOR && !/\b(?:pulau|kalimantan|borneo|timor|papua|sumatera|jawa|sulawesi)\b/.test(norm)) {
+          // Round26: kualifikasi pulau tak boleh jatuh ke tetangga generik
+          // (Timor -> Malaysia). Tak ada relasi pulau itu = menolak/eskalasi.
           nextRel = "NEIGHBOR";
           traversedRelations.add("BORDER");
         } else if (current.relations?.LOCATED_IN) {
@@ -4656,6 +4669,32 @@ export function solveCrossDomainQuery(question: string): DeepQueryResult | null 
     };
   }
 
+  // Round26: negara berbatasan darat Indonesia per pulau — kualifikasi pulau
+  // menentukan tetangga (Kalimantan->Malaysia, Timor->Timor Leste,
+  // Papua->Papua Nugini); jangan jatuh ke tetangga generik Malaysia.
+  if (q.includes("berbatasan") && q.includes("indonesia")) {
+    const islandNeighbor: Record<string, [string, string]> = {
+      kalimantan: ["Malaysia", "Kuala Lumpur"], borneo: ["Malaysia", "Kuala Lumpur"],
+      timor: ["Timor Leste", "Dili"], papua: ["Papua Nugini", "Port Moresby"],
+    };
+    const island = Object.keys(islandNeighbor).find((k) => new RegExp(`\\b${k}\\b`).test(q));
+    if (island) {
+      const [negara, ibuKota] = islandNeighbor[island];
+      const asksCapital = q.includes("ibu kota") || q.includes("ibukota");
+      return {
+        answer: asksCapital ? ibuKota : negara,
+        confidence: 0.98,
+        explanation: asksCapital
+          ? `Negara yang berbatasan darat dengan Indonesia di Pulau ${island} adalah ${negara}, ibu kotanya ${ibuKota}.`
+          : `Negara yang berbatasan darat dengan Indonesia di Pulau ${island} adalah ${negara}.`,
+        category: "GEOGRAFI_POLITIK",
+        reasoningChain: [`Berbatasan darat Indonesia di ${island} -> ${negara}`],
+        hopCount: asksCapital ? 2 : 1,
+        engine: "CROSS_DOMAIN",
+      };
+    }
+  }
+
   // e.g. "Ibu kota dari negara tetangga yang berbatasan darat langsung dengan Indonesia di Pulau Kalimantan adalah?"
   if (q.includes("berbatasan darat") && q.includes("kalimantan") && (q.includes("ibu kota") || q.includes("ibukota"))) {
     return {
@@ -5092,6 +5131,12 @@ export function processDeepReasoningGraph(question: string, universalIR?: Univer
   }
 
   // 3. Dynamic Leaf Multi-Hop Graph Traversal (Active Target Type Control - Patch #27)
+  // Round26: kualifikasi pulau pada soal berbatasan harus menang atas
+  // traversal generik Indonesia->Malaysia / ibu kota Indonesia.
+  if (/berbatasan/i.test(question) && /indonesia/i.test(question) && /\b(?:kalimantan|borneo|timor|papua)\b/i.test(question)) {
+    const borderResult = solveCrossDomainQuery(question);
+    if (borderResult) return borderResult;
+  }
   const graphResult = resolveMultiHopGraph(question, universalIR);
   if (graphResult) {
     return graphResult;

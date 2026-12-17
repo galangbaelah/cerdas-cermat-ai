@@ -2507,6 +2507,19 @@ function solveStatistics(text: string): MathResult | null {
       explanation: `Rata-rata gabungan = (${n1} × ${a1} + ${n2} × ${a2}) / ${n1 + n2} = ${fmtAvg(comb)}.`,
       engine: "LOCAL", latencyMs: 0 };
   }
+  // Round26: rata-rata tambah data dimodelkan tertimbang eksak desimal,
+  // bukan diserahkan ke eksternal yang membulatkan kasar (16 vs 16,43).
+  const tambah = clean.match(/rata-rata\s+(\d+)\s+(?:bilangan|angka|data|nilai|siswa|orang)[^?]*?(?:adalah|=)\s*(\d+(?:[.,]\d+)?)[^?]*?(?:satu|1|sebuah|seorang)\s+(?:bilangan|angka|data|nilai|siswa)?\s*(\d+(?:[.,]\d+)?)\s+(?:ditambahkan|ditambah|masuk|bergabung)/i)
+    || clean.match(/(\d+)\s+(?:bilangan|angka|data|nilai|siswa|orang)[^?]*?rata-rata(?:nya)?\s*(?:adalah|=)?\s*(\d+(?:[.,]\d+)?)[^?]*?(?:ditambahkan|ditambah)\s+(?:satu|1|sebuah)?\s*(?:bilangan|angka|data|nilai)?\s*(\d+(?:[.,]\d+)?)/i);
+  if (/rata-rata/i.test(clean) && /\b(?:ditambahkan|ditambah)\b/i.test(clean) && !/gabungan/i.test(clean)) {
+    if (!tambah) return null;
+    const n = parseFloat(tambah[1]), avg = parseFloat(tambah[2].replace(",", ".")), x = parseFloat(tambah[3].replace(",", "."));
+    if (!(n > 0)) return null;
+    const baru = (n * avg + x) / (n + 1);
+    return { answer: fmtAvg(baru), category: "MATEMATIKA", confidence: 0.98,
+      explanation: `Total awal ${n} × ${avg} = ${n * avg}, ditambah ${x} menjadi ${n * avg + x}, dibagi ${n + 1} = ${fmtAvg(baru)}.`,
+      engine: "LOCAL", latencyMs: 0 };
+  }
   // Decimal-comma list ambiguity: "median dari 1,5, 2,5, 3,5" cannot be
   // parsed safely as comma-separated items; escalate instead of guessing.
   if (/\b(?:median|nilai\s+tengah)(?:nya)?\b/i.test(clean) && /\d,\d/.test(clean) && !clean.includes(";")) return null;
