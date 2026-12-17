@@ -33,6 +33,7 @@ import {
   AnswerCandidate,
 } from "./answerIntelligence";
 import { canonicalizeAnswer } from "./constraintReasoning";
+import { applyGroundedGuards } from "./groundedAnswer";
 import {
   normalizeMultipleChoiceAnswer,
   sanitizeFinalAnswer,
@@ -3050,6 +3051,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
               finalDsAnswer = dsValidation.sanitizedAnswer;
             }
 
+            finalDsAnswer = applyGroundedGuards(cleanQuestion, finalDsAnswer, webSearchResults).answer;
             recordProviderOutcome({
               engine: "DEEPSEEK",
               latencyMs: dsProviderLatencyMs,
@@ -3350,6 +3352,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             groqResult.answer = groqValidation.sanitizedAnswer;
           }
 
+          groqResult.answer = applyGroundedGuards(cleanQuestion, groqResult.answer, webSearchResults).answer;
           recordProviderOutcome({
             engine: groqFinalEngine,
             latencyMs: groqProviderLatencyMs,
@@ -4103,6 +4106,8 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
           source: "GEMINI",
           confidence: parsedData.confidence || 90,
           reasoning: parsedData.explanation,
+          groundedBySearch: searchEngineUsed === "GOOGLE_SEARCH",
+          citationCount: webSearchResults?.length || 0,
         };
         const geminiResolved = resolveAnswerConflict(cleanQuestion, [geminiCandidate], reasoningAnalysis);
         if (geminiResolved.conflict) {
@@ -4169,6 +4174,7 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
       }
     }
 
+    finalAnswer = applyGroundedGuards(cleanQuestion, finalAnswer, webSearchResults).answer;
     recordProviderOutcome({
       engine: "GEMINI",
       latencyMs: geminiProviderLatencyMs ?? (Date.now() - startTime),

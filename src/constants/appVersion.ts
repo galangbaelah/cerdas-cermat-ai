@@ -5,13 +5,13 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.9';
+export const APP_VERSION_NUMBER = '1.4.10';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '18 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.4.9',
+    version: 'v1.4.10',
     date: '18 Desember 2026',
     title: 'Perbaikan Akar Uji Live P0: Tangki Kosong, Kalor Delta, Status IKN & Target Bunga',
     highlights: [
