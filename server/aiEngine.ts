@@ -34,6 +34,7 @@ import {
 } from "./answerIntelligence";
 import { canonicalizeAnswer } from "./constraintReasoning";
 import { applyGroundedGuards } from "./groundedAnswer";
+import { validateAnagramAnswer } from "./anagramValidator";
 import {
   normalizeMultipleChoiceAnswer,
   sanitizeFinalAnswer,
@@ -720,6 +721,23 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       }
       result.confidence = Math.max(result.confidence, verification.confidence);
       semanticRectified = true;
+    }
+  }
+
+  // ANAGRAM VALIDATOR (round34): jawaban anagram eksternal/cache wajib memakai
+  // multiset huruf persis kata asal dan beda kata; selain itu abstain, jangan
+  // tampilkan kata yang hurufnya meleset (mis. "melati" -> "timah").
+  if (!options.image && rawQuestionTrimmed && result.answer) {
+    const anagramCheck = validateAnagramAnswer(rawQuestionTrimmed, result.answer);
+    if (anagramCheck.applicable && !anagramCheck.valid) {
+      console.warn(`[ANAGRAM VALIDATOR] Answer rejected (${anagramCheck.reason})`);
+      result.answer = "TIDAK PASTI";
+      result.confidence = 0;
+      result.knowledgeGapStatus = "INSUFFICIENT_EVIDENCE";
+      result.reliabilityVerified = false;
+      result.reliabilityReason = anagramCheck.reason;
+      result.explanation = "Jawaban anagram yang dihasilkan tidak memakai huruf yang persis sama dengan kata asal, jadi tidak ditampilkan.";
+      invalidateSemanticCache(rawQuestionTrimmed, options.mode || "AUTO");
     }
   }
 
