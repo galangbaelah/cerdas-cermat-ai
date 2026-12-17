@@ -1391,6 +1391,24 @@ export const DATED_OFFICIAL_STATUS_MILESTONES: DatedOfficialStatusMilestone[] = 
     source: "UU No. 3/2022 jo. UU No. 21/2023 tentang Ibu Kota Negara (Keppres pemindahan ibu kota belum berlaku efektif per 2026-12-18)",
     explanation: "Belum ada presiden atau wakil presiden RI yang secara resmi menjabat/berkantor permanen di Ibu Kota Nusantara (IKN) karena Keppres pemindahan ibu kota belum berlaku efektif per 2026-12-18.",
   },
+  {
+    id: "ikn-official-capital-status",
+    matchers: [
+      /\b(?:sudah\s+adakah|apakah\s+sudah\s+ada|apakah)\b[^?]*\bibu\s*kota\s+baru\b[^?]*\b(?:resmi|menggantikan\s+jakarta)\b/i,
+      /\bapakah\b[^?]*\b(?:ikn|ibu\s*kota\s+nusantara)\b[^?]*\b(?:sudah\s+)?(?:resmi\s+)?(?:menjadi|berstatus)\s+ibu\s*kota\s+(?:negara|indonesia)\b/i,
+      /\b(?:sudah\s+adakah|apakah\s+sudah\s+ada)\b[^?]*\bibu\s*kota\s+negara\s+baru\b/i,
+    ],
+    excludeMatchers: [
+      /\b(?:provinsi|kabupaten|kapan|tahun\s+berapa|nama\s+istana|arsitek|luas|kepala\s+otorita|meresmikan|upacara|groundbreaking)\b/i,
+    ],
+    answer: "Belum ada",
+    aliases: ["Belum ada", "Tidak ada", "Belum"],
+    verifiedAsOf: "2026-12-18",
+    effectiveUntil: "2027-06-30",
+    category: "PEMERINTAHAN INDONESIA",
+    source: "UU No. 3/2022 jo. UU No. 21/2023 tentang Ibu Kota Negara (Keppres pemindahan ibu kota belum berlaku efektif per 2026-12-18)",
+    explanation: "Belum ada ibu kota baru yang resmi menggantikan Jakarta karena Keppres pemindahan ibu kota ke Ibu Kota Nusantara (IKN) belum berlaku efektif per 2026-12-18.",
+  },
 ];
 
 export function resolveDatedOfficialStatusMilestone(

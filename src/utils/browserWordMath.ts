@@ -457,10 +457,10 @@ function solveCalorimetry(lower: string): BrowserWordMathHit | null {
     return null;
   }
 
-  // Confidence gate: all 4 numbers (m, T1, T2, c) must be accounted for, no stray numbers
+  // Confidence gate: numbers must be exactly m + c + (T1,T2) or m + c + deltaT
   const strippedExp = lower.replace(/(?:m|dm|cm)3\b/g, 'vol').replace(/[°]/g, ' ');
   const allNums = strippedExp.match(/-?\d+(?:[.,]\d+)?/g);
-  if (!allNums || allNums.length !== 4) return null;
+  if (!allNums || (allNums.length !== 4 && allNums.length !== 3)) return null;
 
   const massMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(kg|kilogram|g|gram)\b/);
   if (!massMatch) return null;
@@ -489,8 +489,19 @@ function solveCalorimetry(lower: string): BrowserWordMathHit | null {
       t2 = parseIndoNumber(tAkhir[1]);
     }
   }
-  if (t1 === null || t2 === null || !Number.isFinite(t1) || !Number.isFinite(t2) || t1 === t2) return null;
-  const deltaT = Math.abs(t2 - t1);
+  let deltaT: number | null = null;
+  if (t1 !== null && t2 !== null && Number.isFinite(t1) && Number.isFinite(t2) && t1 !== t2) {
+    if (!allNums || allNums.length !== 4) return null;
+    deltaT = Math.abs(t2 - t1);
+  } else {
+    // Delta form: "suhunya naik/turun 15°C", "perubahan suhu sebesar 15°C"
+    const deltaMatch = lower.match(
+      /(?:suhu(?:nya)?\s+(?:naik|turun|berubah)|(?:kenaikan|penurunan|perubahan|selisih)\s+suhu(?:nya)?)\s*(?:sebesar\s*)?(-?\d+(?:[.,]\d+)?)\s*(?:°|derajat\s*)?(?:cel[sc]ius|c|kelvin|k)\b/
+    );
+    if (!deltaMatch || !allNums || allNums.length !== 3) return null;
+    deltaT = Math.abs(parseIndoNumber(deltaMatch[1]));
+  }
+  if (!Number.isFinite(deltaT) || deltaT <= 0) return null;
 
   const cMatch = lower.match(
     /(?:\bc\s*=\s*|kalor\s+jenis(?:\s+[a-z]+)?(?:\s*(?:adalah|=|:|sebesar))?\s*)(\d+(?:[.,]\d+)?)\s*(kkal|kcal|kal|cal|kj|joule|j)\s*\/\s*\(?\s*(kg|kilogram|g|gram)\s*[·*•×.\s]*(?:°|derajat\s*)?(?:cel[sc]ius|c|kelvin|k)\s*\)?/
@@ -549,7 +560,7 @@ function solveCalorimetry(lower: string): BrowserWordMathHit | null {
   const formatted = formatGroupedNum(outVal);
   return {
     answer: `${formatted} ${outUnit}`,
-    explanation: `Q = m · c · ΔT = ${formatNum(effMass)} × ${formatNum(cVal)} × |${formatNum(t2)} − ${formatNum(t1)}| = ${formatted} ${outUnit}.`,
+    explanation: `Q = m · c · ΔT = ${formatNum(effMass)} × ${formatNum(cVal)} × ${formatNum(deltaT)} = ${formatted} ${outUnit}.`,
     category: 'FISIKA',
   };
 }
@@ -559,7 +570,7 @@ const NET_RATE_OUTFLOW_CUE =
 const NET_RATE_INFLOW_CUE =
   /\b(?:diisi|mengisi|isi|masuk|aliran\s+masuk|pengisian|debit\s+masuk|ditambah)\b/i;
 const NET_RATE_COMPLEX_CUE =
-  /\b(?:setelah\s+\d|kemudian|lalu|dibuka\s+selama|ditutup|awalnya\s+berisi|sudah\s+terisi|setengah|seperempat|1\/\d|3\/4|2\/3|berhenti|bergantian|biaya|rupiah|\brp\b|berapa\s+(?:liter|ml|m3|volume)|kosong)\b/i;
+  /\b(?:setelah\s+\d|kemudian|lalu|dibuka\s+selama|ditutup|awalnya\s+berisi|sudah\s+terisi|setengah|seperempat|1\/\d|3\/4|2\/3|berhenti|bergantian|biaya|rupiah|\brp\b|berapa\s+(?:liter|ml|m3|volume))\b/i;
 
 function solveNetRate(lower: string): BrowserWordMathHit | null {
   if (

@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.8';
+export const APP_VERSION_NUMBER = '1.4.9';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '17 Desember 2026';
+export const APP_RELEASE_DATE = '18 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.9',
+    date: '18 Desember 2026',
+    title: 'Perbaikan Akar Uji Live P0: Tangki Kosong, Kalor Delta, Status IKN & Target Bunga',
+    highlights: [
+      'Soal tangki kosong dengan debit bocor kini dijawab lokal deterministik termasuk bocor sama/lebih besar dari isi (tidak pernah penuh); kalor bentuk perubahan suhu (naik/turun sekian derajat) dihitung Q=m·c·ΔT lokal.',
+      'Pertanyaan status ibu kota baru yang resmi menggantikan Jakarta dijawab Belum ada dari milestone bertanggal, tidak lagi tertukar ibu kota provinsi Kalimantan Timur.',
+      'Target bunga dibedakan dari total tabungan: berapa bunga dijawab besar bunganya, berapa total tetap jumlah akhir; tema My Sugarbloom pengguna tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.8',
     date: '17 Desember 2026',

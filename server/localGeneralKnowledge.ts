@@ -2097,6 +2097,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     reqEntityType !== "CURRENCY" &&
     reqEntityType !== "CONTINENT" &&
     reqEntityType !== "PERSON" &&
+    !/\b(?:ibu\s*kota\s+(?:baru|negara)|menggantikan\s+jakarta|ikn|nusantara|sudah\s+adakah)\b/i.test(clean) &&
     /\b(?:ibu\s*kota|ibukota|beribu\s*kota|beribukota)\b/i.test(clean)
   ) {
     const sortedProvinces = Object.entries(PROVINSI_IBUKOTA).sort((a, b) => b[0].length - a[0].length);
@@ -2125,6 +2126,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
   // Contoh: "Ibukota negara Jepang adalah...", "Jepang beribu kota di mana?", "Mata uang negara Thailand"
   if (
     /\b(?:ibu\s*kota|ibukota|beribu\s*kota|beribukota|mata\s+uang)\b/i.test(clean) &&
+    !/\b(?:sudah\s+adakah|apakah\s+sudah|resmi\s+menggantikan|sudah\s+resmi)\b/i.test(clean) &&
     !/\b(?:tahun\s+berapa|kapan|berapa\s+(?:penduduk|jumlah|luas|jarak|kecamatan|distrik|provinsi)|mengapa|bagaimana)\b/i.test(clean)
   ) {
     const isMataUang = clean.includes("mata uang");
@@ -2139,7 +2141,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
         reqEntityType !== "PERSON")
     ) {
       // New / administrative capital queries (e.g. "ibukota administratif baru Mesir", "ibukota baru Indonesia")
-      if (!isMataUang && /\b(?:baru|administratif|pemindahan)\b/i.test(clean)) {
+      if (!isMataUang && /\b(?:baru|administratif|pemindahan)\b/i.test(clean) && !/\b(?:sudah\s+adakah|apakah\s+sudah|resmi\s+menggantikan|sudah\s+resmi)\b/i.test(clean)) {
         if (clean.includes("mesir")) {
           return formatOptionAnswer(
             "New Administrative Capital",

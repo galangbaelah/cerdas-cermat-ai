@@ -3940,7 +3940,7 @@ function solveSocialArithmetic(text: string): MathResult | null {
       ? Math.round(hargaAwal * Math.pow(1 + bungaPct / 100, durasiTahun))
       : Math.round(hargaAwal + hargaAwal * (bungaPct / 100) * durasiTahun);
     const nilaiBunga = totalAkhir - Math.round(hargaAwal);
-    const asksInterestOnly = /\b(?:besar|jumlah)\s+bunga(?:nya)?\b/.test(clean) || /\bbunganya\s+(?:adalah\s+)?berapa\b/.test(clean);
+    const asksInterestOnly = /\b(?:besar|jumlah)\s+bunga(?:nya)?\b/.test(clean) || /\bbunganya\s+(?:adalah\s+)?berapa\b/.test(clean) || /\bberapa(?:kah)?\s+(?:besar\s+)?bunga(?:nya)?\b/.test(clean) || /\bbunga(?:nya)?\s+(?:yang\s+)?(?:diperoleh|didapat|diterima)\b/.test(clean);
     const asksFinalTotal = !asksInterestOnly && /\b(?:total|jumlah(?:nya|\s+uang|\s+akhir)?|seluruhnya|akhir(?:nya)?|tabungan(?:nya)?|modal(?:nya)?\s+setelah|setelah\s+\d+\s+(?:tahun|bulan))\b/.test(clean);
 
     if (asksFinalTotal) {
