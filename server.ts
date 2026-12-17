@@ -1870,6 +1870,24 @@ async function startServer() {
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`[CERDAS CERMAT AI] Server running on http://0.0.0.0:${PORT}`);
+    // Warm the local solver pipeline (JIT + lazy indexes) so the first
+    // real question after a cold start does not pay the ~10x cold cost.
+    // Local-only probes: zero external calls, zero token spend.
+    void (async () => {
+      const probes = [
+        "Ibu kota negara Jepang adalah kota apa?",
+        "Berapakah 15% dari 2400?",
+        "Planet terdekat dari Matahari adalah planet apa?",
+        "Sungai terpanjang di Pulau Kalimantan adalah sungai apa?",
+      ];
+      for (const q of probes) {
+        try {
+          await tryLocalCerdasCermatFast(q, "AUTO");
+        } catch {
+          // Warm-up is best-effort only.
+        }
+      }
+    })();
   });
 }
 

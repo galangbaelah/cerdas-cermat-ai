@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.6';
+export const APP_VERSION_NUMBER = '1.4.7';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '17 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.7',
+    date: '17 Desember 2026',
+    title: 'Optimasi Kecepatan Pipeline Lokal',
+    highlights: [
+      'Kandidat entitas dihitung sekali saat server menyala (bukan dibangun ulang tiap soal), Levenshtein dua baris, dan warm-up solver lokal saat boot agar soal pertama tidak membayar biaya cold start.',
+      'Debounce prefetch dipangkas 950ms menjadi 300ms agar jawaban spekulatif siap lebih cepat saat pengguna berhenti mengetik.',
+      'Perilaku dan akurasi jawaban tidak berubah; tema My Sugarbloom pengguna tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.6',
     date: '17 Desember 2026',
