@@ -1568,6 +1568,101 @@ function solveLiteratureAndKingdom(clean: string, options?: Record<string, strin
 }
 
 
+
+// Round27: bank timeline sejarah umum (organisasi kolonial, negara,
+// organisasi internasional, kerajaan Nusantara, peristiwa besar).
+// Akar fresh19: tahun bubar organisasi kolonial tidak ada di bank lokal,
+// sehingga soal lolos ke AI eksternal yang menukar digit tahun (1799->1999).
+// Perbaikan umum: solver deterministik tahun berdiri/bubar/mulai/berakhir,
+// durasi, dan abad untuk entitas timeline terverifikasi; entitas ambigu
+// (mis. "Perusahaan Hindia Timur" tanpa Belanda/Inggris), negasi, dan
+// entitas di luar bank dieskalasi (null), tidak ditebak dari kemiripan kata.
+interface TimelineEntry { label: string; aliases: string[]; start: number | null; end: number | null; active?: boolean; kind: "org" | "event"; }
+const HISTORICAL_TIMELINE: TimelineEntry[] = [
+  { label: "VOC (Vereenigde Oostindische Compagnie)", aliases: ["voc", "vereenigde oostindische compagnie", "perusahaan hindia timur belanda", "kongsi dagang belanda", "kompeni"], start: 1602, end: 1799, kind: "org" },
+  { label: "WIC (West-Indische Compagnie)", aliases: ["wic", "west-indische compagnie", "west indische compagnie", "perusahaan hindia barat belanda"], start: 1621, end: 1792, kind: "org" },
+  { label: "EIC (East India Company Inggris)", aliases: ["eic", "east india company", "perusahaan hindia timur inggris", "kongsi dagang inggris"], start: 1600, end: 1874, kind: "org" },
+  { label: "Liga Bangsa-Bangsa", aliases: ["liga bangsa-bangsa", "liga bangsa bangsa", "league of nations"], start: 1920, end: 1946, kind: "org" },
+  { label: "Uni Soviet", aliases: ["uni soviet", "ussr", "union of soviet socialist republics"], start: 1922, end: 1991, kind: "org" },
+  { label: "Yugoslavia", aliases: ["yugoslavia"], start: null, end: 1992, kind: "org" },
+  { label: "Cekoslowakia", aliases: ["cekoslowakia", "czechoslovakia"], start: 1918, end: 1993, kind: "org" },
+  { label: "Kekaisaran Ottoman (Utsmaniyah)", aliases: ["kekaisaran ottoman", "kesultanan utsmaniyah", "kekaisaran utsmaniyah", "ottoman"], start: 1299, end: 1922, kind: "org" },
+  { label: "Kekaisaran Romawi Barat", aliases: ["kekaisaran romawi barat"], start: null, end: 476, kind: "org" },
+  { label: "Kerajaan Majapahit", aliases: ["majapahit"], start: 1293, end: 1527, kind: "org" },
+  { label: "Kerajaan Sriwijaya", aliases: ["sriwijaya"], start: 650, end: 1377, kind: "org" },
+  { label: "Kesultanan Mataram Islam", aliases: ["mataram islam", "kesultanan mataram"], start: 1587, end: 1755, kind: "org" },
+  { label: "Kesultanan Demak", aliases: ["kesultanan demak"], start: 1475, end: 1554, kind: "org" },
+  { label: "Budi Utomo", aliases: ["budi utomo"], start: 1908, end: 1935, kind: "org" },
+  { label: "Indische Partij", aliases: ["indische partij"], start: 1912, end: 1913, kind: "org" },
+  { label: "ASEAN", aliases: ["asean"], start: 1967, end: null, active: true, kind: "org" },
+  { label: "PBB (Perserikatan Bangsa-Bangsa)", aliases: ["perserikatan bangsa-bangsa", "perserikatan bangsa bangsa", "pbb"], start: 1945, end: null, active: true, kind: "org" },
+  { label: "NATO", aliases: ["nato"], start: 1949, end: null, active: true, kind: "org" },
+  { label: "Uni Eropa", aliases: ["uni eropa", "european union"], start: 1993, end: null, active: true, kind: "org" },
+  { label: "WTO (Organisasi Perdagangan Dunia)", aliases: ["organisasi perdagangan dunia", "wto"], start: 1995, end: null, active: true, kind: "org" },
+  { label: "WHO (Organisasi Kesehatan Dunia)", aliases: ["organisasi kesehatan dunia", "who"], start: 1948, end: null, active: true, kind: "org" },
+  { label: "UNESCO", aliases: ["unesco"], start: 1945, end: null, active: true, kind: "org" },
+  { label: "Bank Dunia", aliases: ["bank dunia", "world bank"], start: 1944, end: null, active: true, kind: "org" },
+  { label: "OPEC", aliases: ["opec"], start: 1960, end: null, active: true, kind: "org" },
+  { label: "Gerakan Non-Blok", aliases: ["gerakan non-blok", "gerakan non blok"], start: 1961, end: null, active: true, kind: "org" },
+  { label: "Liga Arab", aliases: ["liga arab"], start: 1945, end: null, active: true, kind: "org" },
+  { label: "Perang Diponegoro (Perang Jawa)", aliases: ["perang diponegoro", "perang jawa"], start: 1825, end: 1830, kind: "event" },
+  { label: "Perang Padri", aliases: ["perang padri"], start: 1821, end: 1837, kind: "event" },
+  { label: "Tanam Paksa (Cultuurstelsel)", aliases: ["tanam paksa", "cultuurstelsel"], start: 1830, end: 1870, kind: "event" },
+  { label: "Sumpah Pemuda", aliases: ["sumpah pemuda"], start: 1928, end: 1928, kind: "event" },
+  { label: "Perang Dunia I", aliases: ["perang dunia i", "perang dunia 1", "perang dunia pertama"], start: 1914, end: 1918, kind: "event" },
+  { label: "Perang Dunia II", aliases: ["perang dunia ii", "perang dunia 2", "perang dunia kedua"], start: 1939, end: 1945, kind: "event" },
+  { label: "Revolusi Prancis", aliases: ["revolusi prancis"], start: 1789, end: 1799, kind: "event" },
+  { label: "Perang Dingin", aliases: ["perang dingin"], start: 1947, end: 1991, kind: "event" },
+  { label: "Konferensi Asia Afrika (Bandung)", aliases: ["konferensi asia afrika", "konferensi asia-afrika"], start: 1955, end: 1955, kind: "event" },
+  { label: "Supersemar", aliases: ["supersemar"], start: 1966, end: 1966, kind: "event" },
+  { label: "Orde Baru", aliases: ["orde baru"], start: 1966, end: 1998, kind: "event" },
+  { label: "Republik Indonesia Serikat", aliases: ["republik indonesia serikat"], start: 1949, end: 1950, kind: "org" },
+  { label: "Tembok Berlin", aliases: ["tembok berlin"], start: 1961, end: 1989, kind: "event" },
+  { label: "Gerakan 30 September (G30S)", aliases: ["gerakan 30 september", "g30s"], start: 1965, end: 1965, kind: "event" },
+];
+function solveHistoricalTimeline(clean: string, options?: Record<string, string>): MathResult | "ESCALATE" | null {
+  const asksYear = /\b(?:tahun|abad)\s+(?:berapa|apakah|manakah)\b/.test(clean) || /\bdi\s+tahun\s+berapa\b/.test(clean);
+  const asksDuration = /\bberapa\s+(?:tahun|lama)\b/.test(clean) && /\b(?:berdiri|berkuasa|berlangsung|bertahan|ada)\b/.test(clean);
+  if (!asksYear && !asksDuration) return null;
+  const startVerb = /\b(?:didirikan|berdiri|dibentuk|terbentuk|diresmikan|dimulai|mulai|pecah|terjadi|diproklamasikan|dikumandangkan|dikeluarkan|dibangun)\b/.test(clean);
+  const endVerb = /\b(?:dibubarkan|bubar|runtuh|berakhir|selesai|jatuh|tumbang|dihapuskan|terpecah|bubarannya|dirobohkan|roboh)\b/.test(clean);
+  if (!startVerb && !endVerb && !asksDuration) return null;
+  // Negasi / pilihan pengecualian bukan soal tahun langsung: eskalasi.
+  if (/\b(?:bukan|tidak|kecuali|selain)\b/.test(clean)) return "ESCALATE";
+  // Ambigu: kongsi Hindia Timur tanpa kualifikasi negara bisa VOC atau EIC.
+  if (clean.includes("perusahaan hindia timur") && !/\b(?:belanda|inggris|voc|eic)\b/.test(clean)) return "ESCALATE";
+  if (clean.includes("kongsi dagang") && !/\b(?:belanda|inggris|voc|eic)\b/.test(clean)) return "ESCALATE";
+  // Alias terpanjang menang agar kualifikasi spesifik tidak kalah generik.
+  let best: TimelineEntry | null = null; let bestLen = -1;
+  for (const e of HISTORICAL_TIMELINE) {
+    for (const a of e.aliases) {
+      const re = new RegExp(`(?:^|[^a-z0-9])${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`);
+      if (re.test(clean) && a.length > bestLen) { best = e; bestLen = a.length; }
+    }
+  }
+  if (!best) return null; // di luar bank: jangan tebak, eskalasi jalur biasa
+  const cat = "SEJARAH";
+  if (asksDuration) {
+    if (best.start == null || best.end == null) return "ESCALATE";
+    const years = best.end - best.start;
+    return formatOptionAnswer(`${years} tahun`, `${best.label} berlangsung ${best.start}-${best.end}, yaitu ${years} tahun.`, cat, options);
+  }
+  // Dua target sekaligus (berdiri dan bubar) tidak dijawab separuh.
+  if (startVerb && endVerb && best.start !== best.end) return "ESCALATE";
+  const year = endVerb && !startVerb ? best.end : best.start;
+  if (year == null) {
+    if (endVerb && best.active) return formatOptionAnswer("Belum dibubarkan (masih aktif)", `${best.label} berdiri tahun ${best.start} dan masih aktif, belum dibubarkan.`, cat, options);
+    return "ESCALATE";
+  }
+  if (/\babad\s+(?:berapa|apakah|manakah)\b/.test(clean)) {
+    const century = Math.floor((year - 1) / 100) + 1;
+    return formatOptionAnswer(`Abad ke-${century}`, `${best.label} ${endVerb && !startVerb ? "berakhir" : "mulai"} tahun ${year}, yaitu abad ke-${century}.`, cat, options);
+  }
+  return formatOptionAnswer(String(year), `${best.label} ${endVerb && !startVerb ? "berakhir/dibubarkan" : "berdiri/mulai"} pada tahun ${year}.`, cat, options);
+}
+
+
+
 function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<string, string>): MathResult | null {
   if (!text || typeof text !== "string") return null;
   const clean = text.toLowerCase().trim();
@@ -1603,6 +1698,9 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
   if (anatomyDietRes) return anatomyDietRes;
   const literatureKingdomRes = solveLiteratureAndKingdom(clean, options);
   if (literatureKingdomRes) return literatureKingdomRes;
+  const timelineRes = solveHistoricalTimeline(clean, options);
+  if (timelineRes === "ESCALATE") return null;
+  if (timelineRes) return timelineRes;
 
   // Special negation queries with known categorical exceptions
   if (

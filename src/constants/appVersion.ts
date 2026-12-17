@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.5';
+export const APP_VERSION_NUMBER = '1.4.6';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '17 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.6',
+    date: '17 Desember 2026',
+    title: 'Bank Timeline Sejarah: Tahun Berdiri/Bubar Organisasi & Peristiwa',
+    highlights: [
+      'Tahun berdiri/bubar organisasi kolonial, negara, organisasi internasional, kerajaan Nusantara, dan peristiwa besar dijawab lokal deterministik, tidak lagi lolos ke AI eksternal yang bisa menukar digit tahun.',
+      'Solver timeline juga menjawab durasi dan abad, membedakan target berdiri vs bubar dan mulai vs berakhir; entitas ambigu, negasi, dan di luar bank dieskalasi, bukan ditebak.',
+      'Tema My Sugarbloom pengguna tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.5',
     date: '17 Desember 2026',
