@@ -179,46 +179,52 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
 
   const cleanQuestion = (input.question || "").trim();
 
+  const skipLocal = Boolean(input.skipLocalChecks);
+
   // 1b. Fast-path boolean literal -> LOCAL (0ms deterministic preservation)
   if (cleanQuestion && isBooleanLiteral(cleanQuestion)) {
     return "LOCAL";
   }
 
-  // 1b.2 Fast-path Indonesian timezone calculation -> LOCAL
-  if (cleanQuestion && solveIndonesianTimezone(cleanQuestion)) {
-    return "LOCAL";
-  }
-
-  // 1b.3 Fast-path Universal Question Understanding & Multi-Hop Relational -> LOCAL
-  if (cleanQuestion) {
-    const frame = extractQuestionFrame(cleanQuestion);
-    if (solveMultiHopRelational(frame)) {
+  if (!skipLocal) {
+    // 1b.2 Fast-path Indonesian timezone calculation -> LOCAL
+    if (cleanQuestion && solveIndonesianTimezone(cleanQuestion)) {
       return "LOCAL";
     }
-  }
 
-  // 1b.4 Fast-path Deep Reasoning Graph & Knowledge Generalization (Patch #23) -> LOCAL
-  if (cleanQuestion && processDeepReasoningGraph(cleanQuestion)) {
-    return "LOCAL";
+    // 1b.3 Fast-path Universal Question Understanding & Multi-Hop Relational -> LOCAL
+    if (cleanQuestion) {
+      const frame = extractQuestionFrame(cleanQuestion);
+      if (solveMultiHopRelational(frame)) {
+        return "LOCAL";
+      }
+    }
+
+    // 1b.4 Fast-path Deep Reasoning Graph & Knowledge Generalization (Patch #23) -> LOCAL
+    if (cleanQuestion && processDeepReasoningGraph(cleanQuestion)) {
+      return "LOCAL";
+    }
   }
 
   // 1c. OPTION STRUCTURE DETECTOR (Option-First Routing)
   if (cleanQuestion) {
     const optStructure = detectOptionStructure(cleanQuestion);
     if (optStructure.hasOptions) {
-      // 1c.1 Local deterministic option solver (0ms)
-      if (solveLocalOptions(cleanQuestion, optStructure.options, optStructure.choiceType, optStructure.requestedCardinality)) {
-        return "LOCAL";
-      }
-      // 1c.1b Check local general knowledge deterministic solver with options
-      const optRecord = Object.fromEntries(optStructure.options);
-      const gkAnswer = solveLocalGeneralKnowledge(cleanQuestion, optRecord);
-      if (gkAnswer && gkAnswer.answer && !gkAnswer.answer.toLowerCase().includes("tidak pasti")) {
-        return "LOCAL";
-      }
-      // 1c.2 Local math with options (0ms)
-      if (isMathQuestion(cleanQuestion)) {
-        return "LOCAL";
+      if (!skipLocal) {
+        // 1c.1 Local deterministic option solver (0ms)
+        if (solveLocalOptions(cleanQuestion, optStructure.options, optStructure.choiceType, optStructure.requestedCardinality)) {
+          return "LOCAL";
+        }
+        // 1c.1b Check local general knowledge deterministic solver with options
+        const optRecord = Object.fromEntries(optStructure.options);
+        const gkAnswer = solveLocalGeneralKnowledge(cleanQuestion, optRecord);
+        if (gkAnswer && gkAnswer.answer && !gkAnswer.answer.toLowerCase().includes("tidak pasti")) {
+          return "LOCAL";
+        }
+        // 1c.2 Local math with options (0ms)
+        if (isMathQuestion(cleanQuestion)) {
+          return "LOCAL";
+        }
       }
       // 1c.3 Option-aware LLM routing (never route options to direct-fact knowledge base)
       // DeepSeek-first (user decision 2026-12-15): Groq is fallback only.
@@ -228,14 +234,16 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
     }
   }
 
-  // 2. ELSE IF valid math expression -> LOCAL (0ms deterministic)
-  if (cleanQuestion && isMathQuestion(cleanQuestion)) {
-    return "LOCAL";
-  }
+  if (!skipLocal) {
+    // 2. ELSE IF valid math expression -> LOCAL (0ms deterministic)
+    if (cleanQuestion && isMathQuestion(cleanQuestion)) {
+      return "LOCAL";
+    }
 
-  // 2b. ELSE IF verified local knowledge answer exists -> LOCAL (0ms deterministic Knowledge Graph / General Knowledge)
-  if (cleanQuestion && hasLocalKnowledgeAnswer(cleanQuestion)) {
-    return "LOCAL";
+    // 2b. ELSE IF verified local knowledge answer exists -> LOCAL (0ms deterministic Knowledge Graph / General Knowledge)
+    if (cleanQuestion && hasLocalKnowledgeAnswer(cleanQuestion)) {
+      return "LOCAL";
+    }
   }
 
   const groqAvailable = input.groqAvailable !== undefined ? input.groqAvailable : isGroqAvailable();

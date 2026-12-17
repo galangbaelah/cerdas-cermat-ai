@@ -501,7 +501,28 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
   }
   const result = (options.simulatedDate
     ? await runWithTemporalContext(options.simulatedDate, () => internalProcessCerdasCermatQuery(options))
-    : await internalProcessCerdasCermatQuery(options)) as EngineAnswerResult;
+    : await internalProcessCerdasCermatQuery(options)) as EngineAnswerResult | null;
+
+  if (!result) {
+    return {
+      answer: "TIDAK PASTI",
+      category: "UMUM",
+      confidence: 0,
+      explanation: "Tidak ditemukan jawaban lokal yang pasti untuk pertanyaan ini.",
+      mode: (options.mode || "AUTO").toUpperCase(),
+      detectedType: "LOCAL_MISS",
+      question: (options.question || "").trim(),
+      latencyMs: 0,
+      timestamp: new Date().toISOString(),
+      modelUsed: "local-only-gate",
+      engine: "LOCAL",
+      fallbackUsed: false,
+      cached: false,
+      knowledgeGapStatus: "INSUFFICIENT_EVIDENCE",
+      gapReason: "Permintaan localOnly tidak menemukan kecocokan lokal.",
+      verifyEligible: false,
+    } as EngineAnswerResult;
+  }
 
   // A misconception banner is only relevant when THIS question is itself a
   // trap. Cached/learned neighbours and resolved-context rewrites can carry
@@ -2633,12 +2654,25 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       }
     }
 
+    // For freshness queries (2025–2026 / live officials / recent events), if NO live web search
+    // succeeded (NONE or WIKIPEDIA only) and Gemini Google Search is healthy, skip ungrounded
+    // DeepSeek/Groq calls so we don't spend tokens/latency on stale training guesses.
+    const preferGeminiGoogleSearchForFreshness =
+      !image &&
+      !simulateGroqError &&
+      !simulateApiFailure &&
+      isFreshnessQuery(cleanQuestion) &&
+      (searchEngineUsed === "NONE" || searchEngineUsed === "WIKIPEDIA") &&
+      Boolean(process.env.GEMINI_API_KEY) &&
+      isModelHealthy("gemini-google-search");
+
     const isGroqCooldownFailoverToDeepSeek =
       difficulty.tier !== "SMART_COMPLEX" && areStrongGroqModelsRateLimited();
     if (
       !image &&
       !simulateGroqError &&
       !simulateApiFailure &&
+      !preferGeminiGoogleSearchForFreshness &&
       (searchEngineUsed !== "TAVILY" || isUnseenRiddleQuery) &&
       (difficulty.tier === "SMART_COMPLEX" || isGroqCooldownFailoverToDeepSeek || decidedEngine === "DEEPSEEK") &&
       isBangunWebAvailable() &&
@@ -2878,6 +2912,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     // JALUR 2: GROQ (Ultra-fast ~0.25s path for simple factual trivia or fallback from DeepSeek)
     const canTryGroq =
       !image &&
+      !preferGeminiGoogleSearchForFreshness &&
       (decidedEngine === "GROQ" || isGroqAvailable()) &&
       (simulateGroqError || simulateApiFailure || isProviderHealthy("GROQ"));
     if (canTryGroq) {

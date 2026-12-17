@@ -2676,7 +2676,11 @@ export function resolveUntilTargetType(
           else if (current.relations?.FIRST_KING) nextRel = "FIRST_KING";
           else if (current.relations?.KING) nextRel = "KING";
           else return null; // Monarki tidak ada di republik presidensial
-        } else if (asksFirst && current.relations?.FIRST_PRESIDENT) {
+        } else if (
+          asksFirst &&
+          current.relations?.FIRST_PRESIDENT &&
+          !/\b(dipilih\s+langsung|pemilu\s+langsung|ikn|nusantara|ibu\s+kota\s+nusantara|reformasi|brics|20\d\d)\b/.test(norm)
+        ) {
           nextRel = "FIRST_PRESIDENT";
         } else if (/\b(?:kaisar|emperor)\b/.test(norm) && current.relations?.FIRST_EMPEROR) {
           nextRel = "FIRST_EMPEROR";
@@ -2688,10 +2692,17 @@ export function resolveUntilTargetType(
           (/\b(?:siapa|siapakah|nama|pemimpin\s+pertama|presiden\s+pertama)\b/.test(norm) || targetType === "PERSON") &&
           !isEventOrVisitClause
         ) {
-          // If query specifies modern temporal context and is not asking for first leader, DO NOT default to LEADER
-          const hasModernTemporal = /\b(19[5-9]\d|20\d\d)\b/.test(norm) || /\b(saat ini|sekarang|kini|terbaru|terpilih)\b/.test(norm);
-          if (hasModernTemporal && !asksFirst) {
-            return null; // Yield to AI Router / Search for non-first presidents
+          // If query specifies temporal/event context or LEADER mirrors FIRST_PRESIDENT without asking for the first leader,
+          // DO NOT default to LEADER (e.g. never answer Soekarno for "Presiden RI ketika gabung BRICS").
+          const hasTemporalOrEventScope =
+            /\b(1[789]\d\d|20\d\d)\b/.test(norm) ||
+            /\b(saat\s+ini|sekarang|kini|terbaru|terkini|terpilih|sedang\s+menjabat|ketika|sewaktu|pada\s+saat|pada\s+masa|pada\s+era|masa\s+|era\s+|zaman\s+|periode\s+|terakhir|sebelumnya|mantan|bergabung|menjadi\s+anggota|brics|perang\s+dunia|reformasi|orde\s+baru|pandemi|covid|krisis|peristiwa|tragedi|konferensi|ktt|ikn|nusantara|dipilih\s+langsung)\b/.test(norm);
+          const isStaleFirstLeaderAlias =
+            Boolean(current.relations?.FIRST_PRESIDENT) &&
+            current.relations.LEADER === current.relations.FIRST_PRESIDENT &&
+            !/\b(proklamasi|kemerdekaan|1945|1776|1789|bapak\s+bangsa|pendiri\s+bangsa|founding\s+father)\b/.test(norm);
+          if ((hasTemporalOrEventScope || isStaleFirstLeaderAlias) && !asksFirst) {
+            return null; // Yield to dated temporal bank / AI Router / Search
           }
           nextRel = "LEADER";
         } else if (/\b(?:pendiri|founder)\b/.test(norm) && current.relations?.FOUNDER) {

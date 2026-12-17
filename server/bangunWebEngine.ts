@@ -465,9 +465,13 @@ export function buildCompactDeepSeekUserContext(
   isChatChallenge: boolean,
   retrievedContext?: string | null
 ): string {
+  const safeContext =
+    retrievedContext && retrievedContext.trim().length > 0
+      ? retrievedContext.trim().slice(0, 2200)
+      : "";
   if (isChatChallenge || !ir) {
-    if (!isChatChallenge && retrievedContext && retrievedContext.trim().length > 0) {
-      return `${question}\n[Fakta: ${retrievedContext.trim()}]`;
+    if (!isChatChallenge && safeContext) {
+      return `${question}\n[Fakta: ${safeContext}]`;
     }
     return question;
   }
@@ -493,8 +497,8 @@ export function buildCompactDeepSeekUserContext(
   if (hints.length > 0) {
     out += `\n[Petunjuk: ${hints.join(" | ")}]`;
   }
-  if (retrievedContext && retrievedContext.trim().length > 0) {
-    out += `\n[Fakta: ${retrievedContext.trim()}]`;
+  if (safeContext) {
+    out += `\n[Fakta: ${safeContext}]`;
   }
   return out;
 }
