@@ -8,6 +8,8 @@ import { extractQuestionFrame } from "./questionUnderstanding";
 import { solveMultiHopRelational } from "./relationalTargetClassifier";
 import { processDeepReasoningGraph } from "./deepReasoningGraph";
 import { isProviderHealthy } from "./providerHealth";
+import { isFreshnessQuery } from "./tavilySearch";
+import { detectRequestedEntityType } from "./entityValidator";
 
 export type EngineType = "LOCAL" | "GROQ" | "GEMINI" | "DEEPSEEK";
 
@@ -17,6 +19,24 @@ export type InternalClassification =
   | "FAKTUAL"
   | "PILIHAN_GANDA"
   | "IMAGE";
+
+export type ExplicitIntentCategory =
+  | "NEGATION"
+  | "FRESH_FACT"
+  | "ENTITY_TARGET"
+  | "MATH"
+  | "RIDDLE"
+  | "IMAGE"
+  | "GENERAL";
+
+export interface RouteDecision {
+  engine: EngineType;
+  intentCategory: ExplicitIntentCategory;
+  classification: InternalClassification;
+  isNegation: boolean;
+  isFreshFact: boolean;
+  requestedEntityType?: string;
+}
 
 export interface RouteQuestionInput {
   question?: string;
@@ -130,6 +150,49 @@ export function classifyQuestion(input: RouteQuestionInput): InternalClassificat
   }
 
   return "FAKTUAL";
+}
+
+const NEGATION_INTENT_REGEX =
+  /\b(?:bukan|bukanlah|kecuali|tidak\s+termasuk|bukan\s+termasuk|bukan\s+merupakan|tidak\s+tergolong|selain\s+yang|yang\s+tidak\s+(?:merupakan|termasuk|tergolong|berasal|dimiliki|terdapat|berada|terletak|menjadi))\b/i;
+
+const ENTITY_TARGET_ROLE_REGEX =
+  /\b(?:pengawas|penyelenggara|pemeriksa|penegak|pelaksana|lembaga|badan|komisi|kementerian|bahasa\s+resmi|mata\s+uang|ibu\s*kota|penemu|pencipta|pengarang|presiden|menteri|gubernur|perdana\s+menteri)\b/i;
+
+export function isNegationQuery(rawText: string): boolean {
+  if (!rawText || typeof rawText !== "string") return false;
+  return NEGATION_INTENT_REGEX.test(rawText);
+}
+
+/**
+ * Classifies a query into an explicit routing intent category so downstream
+ * solvers, guards, and telemetry can distinguish negation, fresh facts, and
+ * target-entity/role questions without relying on ad-hoc keyword chains.
+ */
+export function classifyExplicitIntent(input: {
+  question?: string;
+  image?: unknown;
+  isFreshFact?: boolean;
+  isRiddle?: boolean;
+  isMath?: boolean;
+}): ExplicitIntentCategory {
+  if (input.image) return "IMAGE";
+  const q = (input.question || "").trim();
+  if (!q) return "GENERAL";
+  if (isNegationQuery(q)) return "NEGATION";
+  const fresh = input.isFreshFact !== undefined ? input.isFreshFact : isFreshnessQuery(q);
+  if (fresh) return "FRESH_FACT";
+  const riddle = input.isRiddle !== undefined ? input.isRiddle : isRiddleQuestion(q);
+  if (riddle) return "RIDDLE";
+  const math = input.isMath !== undefined ? input.isMath : isMathQuestion(q);
+  if (math) return "MATH";
+  const entType = detectRequestedEntityType(q);
+  if (entType && entType !== "UNKNOWN" && entType !== "NUMBER" && entType !== "BOOLEAN") {
+    return "ENTITY_TARGET";
+  }
+  if (ENTITY_TARGET_ROLE_REGEX.test(q)) {
+    return "ENTITY_TARGET";
+  }
+  return "GENERAL";
 }
 
 /**
@@ -270,4 +333,26 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
   }
 
   return "GEMINI";
+}
+
+export function routeQuestionWithIntent(input: RouteQuestionInput): RouteDecision {
+  const q = (input.question || "").trim();
+  const isNegation = Boolean(!input.image && q && isNegationQuery(q));
+  const isFreshFact = Boolean(!input.image && q && isFreshnessQuery(q));
+  const requestedEntityType = !input.image && q ? detectRequestedEntityType(q) : undefined;
+  const intentCategory = classifyExplicitIntent({
+    question: q,
+    image: input.image,
+    isFreshFact,
+  });
+  const classification = classifyQuestion(input);
+  const engine = routeQuestion(input);
+  return {
+    engine,
+    intentCategory,
+    classification,
+    isNegation,
+    isFreshFact,
+    ...(requestedEntityType && requestedEntityType !== "UNKNOWN" ? { requestedEntityType } : {}),
+  };
 }

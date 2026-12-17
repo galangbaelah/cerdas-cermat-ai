@@ -1245,38 +1245,107 @@ export function validateAndTransformAnswer(
     }
   }
 
-  // Election institution target guard: pengawas (Bawaslu) vs penyelenggara (KPU) vs kode etik (DKPP)
+  // General institutional-role target guard (table-driven, skipped on negation/attribute queries)
   if (
-    /\b(pemilu|pemilihan\s+umum)\b/i.test(qClean) &&
     !/\b(bukan|kecuali|selain|tidak\s+termasuk|bukanlah)\b/i.test(qClean) &&
-    !/\b(ketua|kapan|tahun\s+berapa|alamat|gedung|kantor|pasal|sengketa\s+hasil)\b/i.test(qClean)
+    !/\b(ketua|wakil\s+ketua|gubernur\s+bi|kapan|tahun\s+berapa|alamat|gedung|kantor|pasal|kepanjangan|singkatan)\b/i.test(qClean)
   ) {
-    if (
-      /\b(kode\s+etik|dewan\s+kehormatan)\b/i.test(qClean) &&
-      /\b(kpu|bawaslu)\b/i.test(ansClean) &&
-      !ansClean.includes("dkpp")
-    ) {
-      return {
-        isValid: true,
-        transformedAnswer: "Dewan Kehormatan Penyelenggara Pemilu (DKPP)",
-        detectedEntityType: "ORGANIZATION",
-        originalAnswer: candidateAnswer,
+    const roleGuards: Array<{
+      domain: RegExp;
+      role: RegExp;
+      excludeRole?: RegExp;
+      wrongAns: RegExp;
+      rightAnsCheck: RegExp;
+      canonical: string;
+      reason: string;
+    }> = [
+      {
+        domain: /\b(pemilu|pemilihan\s+umum)\b/i,
+        role: /\b(kode\s+etik|dewan\s+kehormatan)\b/i,
+        excludeRole: /\bsengketa\s+hasil\b/i,
+        wrongAns: /\b(kpu|komisi\s+pemilihan\s+umum|bawaslu|badan\s+pengawas\s+pemilihan\s+umum)\b/i,
+        rightAnsCheck: /\bdkpp\b|dewan\s+kehormatan/i,
+        canonical: "Dewan Kehormatan Penyelenggara Pemilu (DKPP)",
         reason: "Target lembaga penegak kode etik pemilu adalah DKPP, bukan KPU/Bawaslu.",
-      };
-    }
-    if (
-      /\b(pengawas|mengawasi)\b/i.test(qClean) &&
-      !/\bkode\s+etik\b/i.test(qClean) &&
-      /\b(kpu|komisi\s+pemilihan\s+umum)\b/i.test(ansClean) &&
-      !ansClean.includes("bawaslu")
-    ) {
-      return {
-        isValid: true,
-        transformedAnswer: "Badan Pengawas Pemilihan Umum (Bawaslu)",
-        detectedEntityType: "ORGANIZATION",
-        originalAnswer: candidateAnswer,
-        reason: "Target lembaga pengawas pemilu adalah Bawaslu, bukan KPU (penyelenggara).",
-      };
+      },
+      {
+        domain: /\b(pemilu|pemilihan\s+umum)\b/i,
+        role: /\b(pengawas|mengawasi)\b/i,
+        excludeRole: /\b(kode\s+etik|sengketa\s+hasil)\b/i,
+        wrongAns: /\b(kpu|komisi\s+pemilihan\s+umum|dkpp)\b/i,
+        rightAnsCheck: /\bbawaslu\b|badan\s+pengawas/i,
+        canonical: "Badan Pengawas Pemilihan Umum (Bawaslu)",
+        reason: "Target lembaga pengawas pemilu adalah Bawaslu, bukan KPU/DKPP.",
+      },
+      {
+        domain: /\b(pemilu|pemilihan\s+umum)\b/i,
+        role: /\b(penyelenggara|menyelenggarakan|pelaksana)\b/i,
+        excludeRole: /\b(pengawas|mengawasi|kode\s+etik|dewan\s+kehormatan|sengketa\s+hasil)\b/i,
+        wrongAns: /\b(bawaslu|badan\s+pengawas\s+pemilihan\s+umum|dkpp)\b/i,
+        rightAnsCheck: /\bkpu\b|komisi\s+pemilihan\s+umum/i,
+        canonical: "Komisi Pemilihan Umum (KPU)",
+        reason: "Target lembaga penyelenggara pemilu adalah KPU, bukan Bawaslu/DKPP.",
+      },
+      {
+        domain: /\b(keuangan\s+negara|apbn|pengelolaan\s+keuangan|tanggung\s+jawab\s+keuangan)\b/i,
+        role: /\b(pemeriksa|memeriksa|mengaudit|audit)\b/i,
+        excludeRole: /\b(internal|bpkp|inspektorat|menyusun|mengelola)\b/i,
+        wrongAns: /\b(kemenkeu|kementerian\s+keuangan|bank\s+indonesia|\bbi\b|ojk|otoritas\s+jasa\s+keuangan)\b/i,
+        rightAnsCheck: /\bbpk\b|badan\s+pemeriksa\s+keuangan/i,
+        canonical: "Badan Pemeriksa Keuangan (BPK)",
+        reason: "Target lembaga pemeriksa keuangan negara adalah BPK, bukan Kemenkeu/BI/OJK.",
+      },
+      {
+        domain: /\b(jasa\s+keuangan|perbankan\s+dan\s+pasar\s+modal|sektor\s+jasa\s+keuangan)\b/i,
+        role: /\b(pengawas|mengawasi|mengatur\s+dan\s+mengawasi)\b/i,
+        excludeRole: /\b(penjamin\s+simpanan|kebijakan\s+moneter|mencetak\s+uang)\b/i,
+        wrongAns: /\b(bank\s+indonesia|\blps\b|kemenkeu|bpk)\b/i,
+        rightAnsCheck: /\bojk\b|otoritas\s+jasa\s+keuangan/i,
+        canonical: "Otoritas Jasa Keuangan (OJK)",
+        reason: "Target lembaga pengawas sektor jasa keuangan adalah OJK, bukan BI/LPS/BPK.",
+      },
+      {
+        domain: /\b(simpanan\s+nasabah|simpanan\s+bank|dana\s+nasabah)\b/i,
+        role: /\b(penjamin|menjamin)\b/i,
+        wrongAns: /\b(ojk|otoritas\s+jasa\s+keuangan|bank\s+indonesia|\bbpk\b)\b/i,
+        rightAnsCheck: /\blps\b|lembaga\s+penjamin\s+simpanan/i,
+        canonical: "Lembaga Penjamin Simpanan (LPS)",
+        reason: "Target lembaga penjamin simpanan nasabah adalah LPS, bukan OJK/BI.",
+      },
+      {
+        domain: /\b(hakim|kehakiman|peradilan)\b/i,
+        role: /\b(pengawas\s+perilaku\s+hakim|mengawasi\s+perilaku\s+hakim|kode\s+etik\s+hakim|menjaga\s+dan\s+menegakkan\s+kehormatan)\b/i,
+        wrongAns: /\b(mahkamah\s+agung|\bma\b|mahkamah\s+konstitusi|\bmk\b)\b/i,
+        rightAnsCheck: /\bky\b|komisi\s+yudisial/i,
+        canonical: "Komisi Yudisial (KY)",
+        reason: "Target lembaga pengawas perilaku dan kehormatan hakim adalah KY, bukan MA/MK.",
+      },
+      {
+        domain: /\b(undang-?undang|uud|konstitusi|sengketa\s+hasil\s+pemilu|pembubaran\s+partai)\b/i,
+        role: /\b(uji\s+materi|menguji\s+undang-?undang|memutus\s+perselisihan\s+hasil\s+pemilu|memutus\s+sengketa\s+hasil\s+pemilu|memutus\s+pembubaran\s+partai)\b/i,
+        excludeRole: /\bdi\s+bawah\s+undang-?undang\b/i,
+        wrongAns: /\b(mahkamah\s+agung|\bma\b|komisi\s+yudisial|\bky\b|\bkpu\b|\bbawaslu\b)\b/i,
+        rightAnsCheck: /\bmk\b|mahkamah\s+konstitusi/i,
+        canonical: "Mahkamah Konstitusi (MK)",
+        reason: "Target lembaga penguji UU/pemutus sengketa hasil pemilu adalah MK, bukan MA/KY/KPU.",
+      },
+    ];
+    for (const guard of roleGuards) {
+      if (
+        guard.domain.test(qClean) &&
+        guard.role.test(qClean) &&
+        !(guard.excludeRole && guard.excludeRole.test(qClean)) &&
+        guard.wrongAns.test(ansClean) &&
+        !guard.rightAnsCheck.test(ansClean)
+      ) {
+        return {
+          isValid: true,
+          transformedAnswer: guard.canonical,
+          detectedEntityType: "ORGANIZATION",
+          originalAnswer: candidateAnswer,
+          reason: guard.reason,
+        };
+      }
     }
   }
 

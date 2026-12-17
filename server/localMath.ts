@@ -4414,9 +4414,11 @@ function solvePhysicsAndUnits(text: string): MathResult | null {
   }
 
   // 8. Konversi Suhu (hanya untuk konversi 1 nilai suhu, dukung tanda negatif)
-  const isTempDelta = /\b(?:selisih|kenaikan|penurunan|perubahan|menjadi|ditambah|dikurangi)\b/i.test(clean);
-  if (!isTempDelta) {
-    const cToF = clean.match(/(?:^|\s)(-?\d+(?:\.\d+)?)\s*(?:°|derajat\s+)?c(?:el[sc]ius)?\s*(?:ke|dalam|berapa|sama\s+dengan)?\s*(?:°|derajat\s+)?f(?:ahrenheit)?/i);
+  const isTempDelta = /\b(?:selisih|kenaikan|penurunan|perubahan|menjadi|ditambah|dikurangi|kalor|kalori|kkal|kcal|joule|kj|energi\s+panas|dipanaskan|didinginkan|memanaskan|mendinginkan|massa|gram|kilogram|\bkg\b|kalor\s+jenis|lebur|uap|mendidih|mencair|membeku|menguap|dari\s+-?\d)\b|kal\/|kcal\/|j\/(?:kg|g)/i.test(clean);
+  const tempNumTokens = clean.match(/-?\d+(?:\.\d+)?/g);
+  if (!isTempDelta && tempNumTokens && tempNumTokens.length === 1) {
+    const conn = "(?:ke|dalam(?:\\s+skala)?|berapa(?:\\s+derajat)?|sama\\s+dengan|setara\\s+dengan|=|adalah|diubah\\s+ke|dikonversi\\s+ke)";
+    const cToF = clean.match(new RegExp(`(?:^|\\s)(-?\\d+(?:\\.\\d+)?)\\s*(?:°|derajat\\s+)?c(?:el[sc]ius)?(?![a-z/])\\s*${conn}\\s*(?:berapa\\s+)?(?:°|derajat\\s+)?f(?:ahrenheit)?\\b`, "i"));
     if (cToF) {
       const c = parseFloat(cToF[1]);
       const f = Math.round(((9 / 5) * c + 32) * 100) / 100;
@@ -4430,7 +4432,7 @@ function solvePhysicsAndUnits(text: string): MathResult | null {
       };
     }
 
-    const cToR = clean.match(/(?:^|\s)(-?\d+(?:\.\d+)?)\s*(?:°|derajat\s+)?c(?:el[sc]ius)?\s*(?:ke|dalam|berapa|sama\s+dengan)?\s*(?:°|derajat\s+)?r(?:eamur)?/i);
+    const cToR = clean.match(new RegExp(`(?:^|\\s)(-?\\d+(?:\\.\\d+)?)\\s*(?:°|derajat\\s+)?c(?:el[sc]ius)?(?![a-z/])\\s*${conn}\\s*(?:berapa\\s+)?(?:°|derajat\\s+)?r(?:eamur)?\\b`, "i"));
     if (cToR) {
       const c = parseFloat(cToR[1]);
       const r = Math.round(((4 / 5) * c) * 100) / 100;
@@ -4444,7 +4446,7 @@ function solvePhysicsAndUnits(text: string): MathResult | null {
       };
     }
 
-    const cToK = clean.match(/(?:^|\s)(-?\d+(?:\.\d+)?)\s*(?:°|derajat\s+)?c(?:el[sc]ius)?\s*(?:ke|dalam|berapa|sama\s+dengan)?\s*(?:°|derajat\s+)?k(?:elvin)?/i);
+    const cToK = clean.match(new RegExp(`(?:^|\\s)(-?\\d+(?:\\.\\d+)?)\\s*(?:°|derajat\\s+)?c(?:el[sc]ius)?(?![a-z/])\\s*${conn}\\s*(?:berapa\\s+)?(?:°|derajat\\s+)?k(?:elvin)?\\b`, "i"));
     if (cToK) {
       const c = parseFloat(cToK[1]);
       const k = Math.round((c + 273) * 100) / 100;
@@ -4458,7 +4460,7 @@ function solvePhysicsAndUnits(text: string): MathResult | null {
       };
     }
 
-    const fToC = clean.match(/(?:^|\s)(-?\d+(?:\.\d+)?)\s*(?:°|derajat\s+)?f(?:ahrenheit)?\s*(?:ke|dalam|berapa|sama\s+dengan)?\s*(?:°|derajat\s+)?c(?:el[sc]ius)?/i);
+    const fToC = clean.match(new RegExp(`(?:^|\\s)(-?\\d+(?:\\.\\d+)?)\\s*(?:°|derajat\\s+)?f(?:ahrenheit)?(?![a-z/])\\s*${conn}\\s*(?:berapa\\s+)?(?:°|derajat\\s+)?c(?:el[sc]ius)?\\b`, "i"));
     if (fToC) {
       const f = parseFloat(fToC[1]);
       const c = Math.round(((5 / 9) * (f - 32)) * 100) / 100;

@@ -5,7 +5,7 @@ import { solveLocalMath, solveDeterministicMath, isMathQuestion } from "./localM
 import { solveUnifiedKnowledge, isIntentCompatible } from "./knowledgeEngine";
 import { solveLocalGeneralKnowledge, solveNegationMembership } from "./localGeneralKnowledge";
 import { solveEngineBoostKnowledge } from "./engineBoostSolvers";
-import { routeQuestion, EngineType, isRiddleQuestion, isBooleanLiteral } from "./autoRouter";
+import { routeQuestion, EngineType, isRiddleQuestion, isBooleanLiteral, classifyExplicitIntent, ExplicitIntentCategory } from "./autoRouter";
 import { processGroqQuery, isGroqAvailable, areStrongGroqModelsRateLimited } from "./groqEngine";
 import { retrieveLocalContext } from "./localRAG";
 import { detectTrapQuestion } from "./trapDetector";
@@ -343,6 +343,108 @@ export interface EngineAnswerResult {
   reliabilityVerified?: boolean;
   reliabilityReason?: string;
   validationModified?: boolean;
+  intentCategory?: ExplicitIntentCategory;
+  stageTimingsMs?: StageTimingsMs;
+}
+
+export interface StageTimingsMs {
+  normalizeMs?: number;
+  cacheMs?: number;
+  intentMs?: number;
+  localSolversMs?: number;
+  routerMs?: number;
+  localRagMs?: number;
+  searchMs?: number;
+  providerMs?: number;
+  postProcessMs?: number;
+  totalMs: number;
+}
+
+export interface StageTimingRecord {
+  at: string;
+  mode: string;
+  engine: EngineType;
+  modelUsed: string;
+  cached: boolean;
+  cacheType?: string;
+  intentCategory?: ExplicitIntentCategory;
+  localOnly?: boolean;
+  ms: StageTimingsMs;
+}
+
+interface InternalTimingBag {
+  t0: number;
+  tLocalStart?: number;
+  intentCategory?: ExplicitIntentCategory;
+  stages: Partial<StageTimingsMs>;
+}
+
+const MAX_RECENT_STAGE_TIMINGS = 100;
+const recentStageTimings: StageTimingRecord[] = [];
+
+function roundStageMs(v: number): number {
+  if (!Number.isFinite(v) || v < 0) return 0;
+  return Math.round(v * 100) / 100;
+}
+
+function finalizeAndRecordStageTimings(
+  result: EngineAnswerResult,
+  timingBag: InternalTimingBag,
+  tAfterInternal: number,
+  localOnly?: boolean
+): void {
+  const now = performance.now();
+  const stages: StageTimingsMs = {
+    ...(timingBag.stages.normalizeMs !== undefined ? { normalizeMs: timingBag.stages.normalizeMs } : {}),
+    ...(timingBag.stages.cacheMs !== undefined ? { cacheMs: timingBag.stages.cacheMs } : {}),
+    ...(timingBag.stages.intentMs !== undefined ? { intentMs: timingBag.stages.intentMs } : {}),
+    ...(timingBag.stages.localSolversMs !== undefined
+      ? { localSolversMs: timingBag.stages.localSolversMs }
+      : result.engine === "LOCAL" && !result.cached && timingBag.tLocalStart !== undefined
+      ? { localSolversMs: roundStageMs(tAfterInternal - timingBag.tLocalStart) }
+      : {}),
+    ...(timingBag.stages.routerMs !== undefined ? { routerMs: timingBag.stages.routerMs } : {}),
+    ...(timingBag.stages.localRagMs !== undefined ? { localRagMs: timingBag.stages.localRagMs } : {}),
+    ...(typeof result.searchLatencyMs === "number" && result.searchLatencyMs >= 0
+      ? { searchMs: roundStageMs(result.searchLatencyMs) }
+      : {}),
+    ...(typeof result.providerLatencyMs === "number" && result.providerLatencyMs >= 0 && result.engine !== "LOCAL"
+      ? { providerMs: roundStageMs(result.providerLatencyMs) }
+      : {}),
+    postProcessMs: roundStageMs(now - tAfterInternal),
+    totalMs: roundStageMs(now - timingBag.t0),
+  };
+  result.stageTimingsMs = stages;
+  if (timingBag.intentCategory) {
+    result.intentCategory = timingBag.intentCategory;
+  }
+
+  // Strictly numeric & categorical record — NEVER include question or answer text.
+  const record: StageTimingRecord = {
+    at: new Date().toISOString(),
+    mode: String(result.mode || "AUTO").slice(0, 24),
+    engine: result.engine,
+    modelUsed: String(result.modelUsed || "unknown").slice(0, 64),
+    cached: Boolean(result.cached),
+    ...(result.cacheType ? { cacheType: result.cacheType } : {}),
+    ...(timingBag.intentCategory ? { intentCategory: timingBag.intentCategory } : {}),
+    ...(localOnly ? { localOnly: true } : {}),
+    ms: stages,
+  };
+  recentStageTimings.push(record);
+  if (recentStageTimings.length > MAX_RECENT_STAGE_TIMINGS) {
+    recentStageTimings.splice(0, recentStageTimings.length - MAX_RECENT_STAGE_TIMINGS);
+  }
+  console.log(`[STAGE TIMING] ${JSON.stringify(record)}`);
+}
+
+export function getRecentStageTimings(limit = 50): StageTimingRecord[] {
+  const safeLimit = Math.max(1, Math.min(MAX_RECENT_STAGE_TIMINGS, Math.floor(limit)));
+  return recentStageTimings.slice(-safeLimit);
+}
+
+export function clearRecentStageTimings(): void {
+  recentStageTimings.length = 0;
 }
 
 // Parallel Pre-Fired DeepSeek Verification Registry (starts DeepSeek in parallel with Groq so verify completes ~300ms faster)
@@ -485,16 +587,23 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
   // every other mode keep the existing escalation behaviour unchanged.
   if ((options.mode || "AUTO").toUpperCase() === "LOKAL KETAT" && !options.image) {
     const startTime = Date.now();
-    const local = await internalProcessCerdasCermatQuery({
-      ...options,
-      mode: "AUTO",
-      autoVerify: false,
-      localOnly: true,
-    });
+    const strictTiming: InternalTimingBag = { t0: performance.now(), stages: {} };
+    const local = await internalProcessCerdasCermatQuery(
+      {
+        ...options,
+        mode: "AUTO",
+        autoVerify: false,
+        localOnly: true,
+      },
+      strictTiming
+    );
+    const tAfterStrict = performance.now();
     if (local && isStrictLocalResult(local)) {
-      return { ...local, mode: "LOKAL KETAT", verifyEligible: false };
+      const strictRes: EngineAnswerResult = { ...local, mode: "LOKAL KETAT", verifyEligible: false };
+      finalizeAndRecordStageTimings(strictRes, strictTiming, tAfterStrict, true);
+      return strictRes;
     }
-    return {
+    const strictMiss: EngineAnswerResult = {
       answer: "TIDAK PASTI",
       category: "LOKAL KETAT",
       confidence: 100,
@@ -513,13 +622,17 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       gapReason: "Di luar cakupan solver lokal ketat.",
       verifyEligible: false,
     } as EngineAnswerResult;
+    finalizeAndRecordStageTimings(strictMiss, strictTiming, tAfterStrict, true);
+    return strictMiss;
   }
+  const timingBag: InternalTimingBag = { t0: performance.now(), stages: {} };
   const result = (options.simulatedDate
-    ? await runWithTemporalContext(options.simulatedDate, () => internalProcessCerdasCermatQuery(options))
-    : await internalProcessCerdasCermatQuery(options)) as EngineAnswerResult | null;
+    ? await runWithTemporalContext(options.simulatedDate, () => internalProcessCerdasCermatQuery(options, timingBag))
+    : await internalProcessCerdasCermatQuery(options, timingBag)) as EngineAnswerResult | null;
+  const tAfterInternal = performance.now();
 
   if (!result) {
-    return {
+    const missResult: EngineAnswerResult = {
       answer: "TIDAK PASTI",
       category: "UMUM",
       confidence: 0,
@@ -527,7 +640,7 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       mode: (options.mode || "AUTO").toUpperCase(),
       detectedType: "LOCAL_MISS",
       question: (options.question || "").trim(),
-      latencyMs: 0,
+      latencyMs: Math.round(tAfterInternal - timingBag.t0),
       timestamp: new Date().toISOString(),
       modelUsed: "local-only-gate",
       engine: "LOCAL",
@@ -537,6 +650,8 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       gapReason: "Permintaan localOnly tidak menemukan kecocokan lokal.",
       verifyEligible: false,
     } as EngineAnswerResult;
+    finalizeAndRecordStageTimings(missResult, timingBag, tAfterInternal, options.localOnly);
+    return missResult;
   }
 
   const resultMeta = internalResultMeta.get(result);
@@ -840,12 +955,13 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
     result.normalizedQuery = n.normalizedQuery;
   }
 
+  finalizeAndRecordStageTimings(result, timingBag, tAfterInternal, options.localOnly);
   return result;
 }
 
-async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions & { localOnly: true }): Promise<EngineAnswerResult | null>;
-async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): Promise<EngineAnswerResult>;
-async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): Promise<EngineAnswerResult | null> {
+async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions & { localOnly: true }, timingBag?: InternalTimingBag): Promise<EngineAnswerResult | null>;
+async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, timingBag?: InternalTimingBag): Promise<EngineAnswerResult>;
+async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, timingBag?: InternalTimingBag): Promise<EngineAnswerResult | null> {
   const {
     question = "",
     mode = "AUTO",
@@ -1036,8 +1152,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
   const cacheKey = createCacheKey(selectedMode, cleanQuestion, image, contextSignature);
 
   // 1. Check Semantic Memory Cache & Persistent Learned Cache (0-1ms fast path)
+  const tAfterNorm = performance.now();
+  if (timingBag) timingBag.stages.normalizeMs = roundStageMs(tAfterNorm - timingBag.t0);
   const cachedResult = getFromCache(cacheKey, cleanQuestion);
   if (cachedResult) {
+    if (timingBag) timingBag.stages.cacheMs = roundStageMs(performance.now() - tAfterNorm);
     console.log(`[AI ENGINE] Semantic Cache Hit (${cachedResult.cacheType || "EXACT"}) for "${cleanQuestion.slice(0, 40)}" (${Date.now() - startTime}ms)`);
     // A semantic-cache neighbour may carry a misconception banner from a
     // different question; only keep it if this question itself is a trap.
@@ -1059,12 +1178,25 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
   ) {
     const persistedHit = getLearnedSemanticCache(cacheKey);
     if (persistedHit) {
+      if (timingBag) timingBag.stages.cacheMs = roundStageMs(performance.now() - tAfterNorm);
       console.log(`[LEARNED SEMANTIC CACHE HIT] Served persistent answer (${Date.now() - startTime}ms): "${cleanQuestion.slice(0, 40)}"`);
       return persistedHit;
     }
   }
 
   recordSemanticCacheMiss();
+  const tAfterCache = performance.now();
+  if (timingBag) {
+    timingBag.stages.cacheMs = roundStageMs(tAfterCache - tAfterNorm);
+    timingBag.intentCategory = classifyExplicitIntent({
+      question: cleanQuestion,
+      image,
+      isFreshFact: isFreshnessCached,
+    });
+    const tAfterIntent = performance.now();
+    timingBag.stages.intentMs = roundStageMs(tAfterIntent - tAfterCache);
+    timingBag.tLocalStart = tAfterIntent;
+  }
 
   // 2. Check Inflight Request Deduplication
   const existingInflight = inflightRequests.get(cacheKey);
@@ -2145,6 +2277,10 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
   }
 
   // 3. AUTO ROUTER: Determine engine (skip local checks since steps 2a-2j already evaluated local solvers)
+  const tRouterStart = performance.now();
+  if (timingBag && timingBag.tLocalStart !== undefined) {
+    timingBag.stages.localSolversMs = roundStageMs(tRouterStart - timingBag.tLocalStart);
+  }
   const decidedEngine = routeQuestion({
     question: cleanQuestion,
     mode: selectedMode,
@@ -2154,6 +2290,9 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       !simulateGroqError && !simulateApiFailure && isBangunWebAvailable() && isProviderHealthy("DEEPSEEK"),
     skipLocalChecks: true,
   });
+  if (timingBag) {
+    timingBag.stages.routerMs = roundStageMs(performance.now() - tRouterStart);
+  }
 
   console.log(`[AUTO ROUTER] Input "${cleanQuestion.slice(0, 35)}" -> Assigned Engine: ${decidedEngine}`);
 
@@ -2257,7 +2396,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
   const executionPromise = (async (): Promise<EngineAnswerResult> => {
     let fallbackUsed = false;
     let fallbackFrom: EngineType | undefined = undefined;
+    const tRagStart = performance.now();
     let retrievedContext = retrieveLocalContext(cleanQuestion) || "";
+    if (timingBag) {
+      timingBag.stages.localRagMs = roundStageMs(performance.now() - tRagStart);
+    }
     let webSearchResults: TavilySearchResultItem[] | undefined = undefined;
     let searchEngineUsed: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "GOOGLE_SEARCH" | "NONE" = "NONE";
     let searchLatencyMs = 0;

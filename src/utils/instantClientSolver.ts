@@ -45,7 +45,7 @@ const memoryCache = new Map<string, CachedEntry>();
 let cacheHydrated = false;
 
 const TEMPORAL_SENSITIVE_REGEX =
-  /\b(sekarang|saat\s+ini|hari\s+ini|terbaru|terkini|tahun\s+ini|kemarin|besok|bulan\s+ini|minggu\s+ini|2026|2027|2028|live|klasemen|skor|kurs|harga\s+emas|cuaca)\b/i;
+  /\b(sekarang|saat\s+ini|hari\s+ini|terbaru|terkini|tahun\s+ini|kemarin|besok|bulan\s+ini|minggu\s+ini|2025|2026|2027|2028|sedang\s+menjabat|menjabat\s+(?:pada|di|saat)|dilantik|ikn|ibu\s+kota\s+nusantara|ibukota\s+nusantara|live|klasemen|skor|kurs|harga\s+emas|cuaca)\b/i;
 
 // Context-dependent (elliptical follow-up) questions must never be served
 // from or written to the question-only instant cache: the same surface text

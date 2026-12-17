@@ -165,6 +165,11 @@ function convertValue(value: number, from: UnitDef, to: UnitDef): number {
 }
 
 function solveTemperature(clean: string): MathResult | null {
+  if (/\b(?:selisih|perbedaan|beda|perubahan|kenaikan|penurunan|naik|turun|kalor|kalori|kkal|joule|kj|energi\s+panas|dipanaskan|didinginkan|massa|gram|kilogram|\bkg\b|kalor\s+jenis|lebur|uap|mendidih|mencair|membeku|menguap|dari\s+-?\d)\b|kal\/|kcal\/|j\/(?:kg|g)/i.test(clean)) {
+    return null;
+  }
+  const digitMatches = clean.match(/-?\d+(?:[.,]\d+)?/g);
+  if (digitMatches && digitMatches.length > 1) return null;
   const scaleAlt = String.raw`(celcius|celsius|fahrenheit|reamur|kelvin)`;
   const m =
     clean.match(new RegExp(`${WORD_NUM}\\s*(?:derajat\\s+)?${scaleAlt}\\b[^?]*?\\b(?:sama\\s+dengan|setara\\s+dengan|adalah|=|berapa)\\b[^?]*?${scaleAlt}\\b`, "i")) ||
@@ -303,6 +308,13 @@ const TIME_TO_SECONDS: Record<string, number> = { detik: 1, sekon: 1, menit: 60,
 export function solveDebitVolume(text: string): MathResult | null {
   const clean = text.toLowerCase();
   if (!/\b(debit|mengalir|dialirkan|diisi|mengisi)\b/.test(clean)) return null;
+  // Reject problems with leak/outflow/multi-tap/multi-stage clauses or multiple rates;
+  // solveNetRate (browserWordMath) handles clean inflow-vs-outflow cases and complex ones escalate.
+  if (/\b(bocor|kebocoran|keluar|terbuang|dibuang|tumpah|dikuras|pembuangan|berkurang|menyusut|lubang|keran\s+lain|keran\s+kedua|dua\s+keran|bersama-sama|setelah\s+\d|kemudian|ditutup|awalnya\s+berisi|sudah\s+terisi)\b/i.test(clean)) {
+    return null;
+  }
+  const allRates = clean.match(new RegExp(`${NUM}\\s*(liter|mililiter|ml|meter\\s+kubik|m3|m³|dm3|dm³|l)\\s*(?:per|/)\\s*(detik|sekon|menit|jam)\\b`, "gi"));
+  if (allRates && allRates.length >= 2) return null;
 
   const debitMatch = clean.match(
     new RegExp(`debit(?:nya)?\\s+(?:air\\s+)?(?:sebesar\\s+)?${NUM}\\s*(liter|ml|mililiter|m3|meter kubik)\\s*(?:per|/)\\s*(detik|menit|jam)`, "i")

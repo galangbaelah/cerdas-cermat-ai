@@ -2558,8 +2558,12 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       );
     }
     // Presiden Pertama (Ir. Soekarno)
+    const hasQualifiedFirstPresidentScope =
+      /\b(?:ikn|nusantara|ibu\s+kota\s+nusantara|ibukota\s+nusantara|penajam|kalimantan|brics|pbb|asean|g20|uni\s+eropa|mars|bulan|dunia|wanita|perempuan|reformasi|dipilih\s+langsung|terpilih\s+langsung)\b/i.test(clean) ||
+      /\byang\s+(?:berkantor|menjabat|tinggal|bekerja|dilantik|hadir|pindah|memimpin|bertempat|resmi)\s+di\b/i.test(clean);
     if (
       !asksPresidentAttrNotPerson &&
+      !hasQualifiedFirstPresidentScope &&
       clean.includes("presiden") && !clean.includes("wakil") &&
       (clean.includes("pertama") || /\b(ke-1|ke\s+1|awal)\b/i.test(clean)) &&
       !clean.includes("mandela") && !clean.includes("amerika") && !clean.includes("washington") &&

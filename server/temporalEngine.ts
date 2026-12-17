@@ -956,6 +956,12 @@ export function resolveTemporalFact(
     }
   }
 
+  // 2b. DATED OFFICIAL STATUS MILESTONES (e.g. "Belum ada" when official event/seat has not taken effect yet)
+  const milestoneHit = resolveDatedOfficialStatusMilestone(rawQuestion, refDate, optionsMap);
+  if (milestoneHit) {
+    return milestoneHit;
+  }
+
   // 3. DATED STATE OFFICIALS BANK (Validity-window checked)
   const datedOfficialHit = resolveDatedOfficialFact(rawQuestion, refDate, optionsMap);
   if (datedOfficialHit) {
@@ -1222,7 +1228,7 @@ export const DATED_STATE_OFFICIALS: DatedOfficeholderRecord[] = [
     startedAt: "2026-09-14",
     termEndYear: 2029,
     category: "PEMERINTAHAN INDONESIA",
-    source: "Pelantikan Menteri Keuangan RI Kabinet Merah Putih (14 September 2026)",
+    source: "Pelantikan Menteri Keuangan RI Kabinet Merah Putih (14 September 2026, Keppres No. 97/P Tahun 2026)",
   },
   {
     id: "menkeu-2025-purbaya",
@@ -1353,6 +1359,71 @@ function parseExplicitTargetDateFromQuery(
   return null;
 }
 
+export interface DatedOfficialStatusMilestone {
+  id: string;
+  matchers: RegExp[];
+  excludeMatchers?: RegExp[];
+  answer: string;
+  aliases: string[];
+  verifiedAsOf: string;
+  effectiveUntil: string;
+  category: string;
+  source: string;
+  explanation: string;
+}
+
+export const DATED_OFFICIAL_STATUS_MILESTONES: DatedOfficialStatusMilestone[] = [
+  {
+    id: "ikn-first-resident-president",
+    matchers: [
+      /\b(?:wakil\s+)?presiden\b[^?]*\b(?:pertama|ke-?1)\b[^?]*\b(?:berkantor|menjabat|tinggal|bekerja|duduk|resmi\s+berkantor|resmi\s+menjabat|memimpin\s+pemerintahan)\s+(?:(?:secara\s+)?(?:resmi|permanen|tetap|penuh)\s+)*(?:di|pada)\s+(?:istana(?:\s+garuda|\s+negara)?\s+)?(?:ikn|ibu\s+kota\s+nusantara|ibukota\s+nusantara|nusantara)\b/i,
+      /\b(?:wakil\s+)?presiden\s+(?:ri\s+|republik\s+indonesia\s+|indonesia\s+)?(?:pertama|ke-?1)\s+(?:di|pada)\s+(?:ikn|ibu\s+kota\s+nusantara|ibukota\s+nusantara)\b/i,
+      /\b(?:wakil\s+)?presiden\s+(?:pertama|ke-?1)\s+(?:ri\s+|indonesia\s+)?yang\s+(?:resmi\s+)?(?:berkantor|menjabat)\s+(?:(?:secara\s+)?(?:resmi|permanen|tetap|penuh)\s+)*di\s+(?:ikn|ibu\s+kota\s+nusantara|ibukota\s+nusantara|nusantara)\b/i,
+    ],
+    excludeMatchers: [
+      /\b(?:bukan|kecuali|selain|kapan|tahun\s+berapa|nama\s+istana|arsitek|provinsi|kabupaten|luas|kunjung|mengunjungi|berkunjung|meresmikan|upacara|hut\s+ri|17\s+agustus|menggagas|mengusulkan|mencetuskan|merencanakan|menginap|rapat|sidang\s+kabinet|groundbreaking|peletakan\s+batu|membangun|kepala\s+otorita)\b/i,
+    ],
+    answer: "Belum ada",
+    aliases: ["Belum ada", "Tidak ada"],
+    verifiedAsOf: "2026-12-18",
+    effectiveUntil: "2027-06-30",
+    category: "PEMERINTAHAN INDONESIA",
+    source: "UU No. 3/2022 jo. UU No. 21/2023 tentang Ibu Kota Negara (Keppres pemindahan ibu kota belum berlaku efektif per 2026-12-18)",
+    explanation: "Belum ada presiden atau wakil presiden RI yang secara resmi menjabat/berkantor permanen di Ibu Kota Nusantara (IKN) karena Keppres pemindahan ibu kota belum berlaku efektif per 2026-12-18.",
+  },
+];
+
+export function resolveDatedOfficialStatusMilestone(
+  rawQuestion: string,
+  refDate: Date = getReferenceDate(),
+  options?: Record<string, string> | Map<string, string>
+): TemporalFactualResult | null {
+  if (!rawQuestion || typeof rawQuestion !== "string") return null;
+  const q = cleanQuery(rawQuestion);
+  const optionsMap = options instanceof Map ? options : (options ? new Map(Object.entries(options)) : parseOptionsFromQuestion(rawQuestion));
+
+  for (const milestone of DATED_OFFICIAL_STATUS_MILESTONES) {
+    if (!milestone.verifiedAsOf || !milestone.source || !milestone.effectiveUntil) continue;
+    const expiry = new Date(`${milestone.effectiveUntil}T23:59:59Z`);
+    if (Number.isNaN(expiry.getTime()) || refDate > expiry) continue;
+    if (milestone.excludeMatchers?.some((rx) => rx.test(q))) continue;
+    if (!milestone.matchers.some((rx) => rx.test(q))) continue;
+
+    // If the question asks about a specific future year beyond effectiveUntil, escalate instead of guessing.
+    const parsedTarget = parseExplicitTargetDateFromQuery(q);
+    if (parsedTarget && parsedTarget.year > expiry.getUTCFullYear()) continue;
+
+    const formattedAnswer = matchOptionIfAvailable(milestone.answer, milestone.aliases, optionsMap);
+    return {
+      answer: formattedAnswer,
+      explanation: `${milestone.explanation} Sumber: ${milestone.source}.`,
+      category: milestone.category,
+      confidence: 1.0,
+    };
+  }
+  return null;
+}
+
 export function resolveDatedOfficialFact(
   rawQuestion: string,
   refDate: Date = getReferenceDate(),
@@ -1405,6 +1476,8 @@ export function resolveDatedOfficialFact(
   const checkYear = checkDate.getUTCFullYear();
 
   for (const record of DATED_STATE_OFFICIALS) {
+    // Stale or undated/unsourced entries cannot override live search
+    if (!record.startedAt || !record.source) continue;
     if (record.excludeMatchers?.some((rx) => rx.test(q))) continue;
     if (!record.roleMatchers.some((rx) => rx.test(q))) continue;
 

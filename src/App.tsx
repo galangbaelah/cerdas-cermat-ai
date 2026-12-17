@@ -257,7 +257,9 @@ export default function App() {
   // Speculative Prefetch: warm the backend silently as soon as the user finishes a question, MCQ,
   // or pauses briefly after pasting multi-word Discord chat text so pressing Enter returns near-instantly.
   useEffect(() => {
-    if (!isUnlocked || deepSeekOnlyMode || duelMode || selectedImage || isLoading || instantPreview || mode === 'LOKAL KETAT') {
+    const prefetchDisabledByQuery =
+      typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('noprefetch') === '1';
+    if (!isUnlocked || prefetchDisabledByQuery || deepSeekOnlyMode || duelMode || selectedImage || isLoading || instantPreview || mode === 'LOKAL KETAT') {
       if (prefetchRef.current) {
         prefetchRef.current.controller.abort();
         prefetchRef.current = null;

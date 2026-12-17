@@ -116,6 +116,15 @@ export interface BangunWebTokenLedgerEntry {
   reasoningTokens?: number;
   totalTokens?: number;
   billedTokens?: number;
+  /** Exact gap: billedTokens - (promptTokens + completionTokens). Never alters billedTokens. */
+  billingDeltaTokens?: number;
+  reasoningEffortSent?: string;
+  maxRetriesConfigured?: number;
+  streamUsed?: boolean;
+  /** Sorted provider usage object key names only (no values, no Q/A text). */
+  rawUsageKeys?: string[];
+  promptChars?: number;
+  contextChars?: number;
   latencyMs: number;
   httpStatus?: number;
   aborted?: boolean;
@@ -134,6 +143,8 @@ export interface BangunWebTokenLedgerModelSummary {
   reasoningTokens: number;
   totalTokens: number;
   billedTokens: number;
+  billingDeltaTokens: number;
+  requestsWithPositiveDelta: number;
 }
 
 export interface BangunWebTokenLedgerSummary {
@@ -147,6 +158,9 @@ export interface BangunWebTokenLedgerSummary {
   totalReasoningTokens: number;
   totalTokens: number;
   totalBilledTokens: number;
+  totalBillingDeltaTokens: number;
+  requestsWithPositiveDelta: number;
+  reasoningEffortCounts: Record<string, number>;
   byModel: Record<string, BangunWebTokenLedgerModelSummary>;
   recentEntries: BangunWebTokenLedgerEntry[];
 }
@@ -192,18 +206,65 @@ export function extractBangunWebUsageNumbers(usage: any): {
   };
 }
 
+/**
+ * Returns sorted key names from a provider `usage` payload (including nested
+ * `*_details` sub-keys) strictly without values or text, so unexpected router
+ * billing fields (e.g. `cached_tokens`, `billed_tokens`, `cost_multiplier`)
+ * can be audited and shared with BangunWeb support.
+ */
+export function extractBangunWebUsageKeys(usage: any): string[] | undefined {
+  if (!usage || typeof usage !== "object" || Array.isArray(usage)) return undefined;
+  const keys: string[] = [];
+  for (const k of Object.keys(usage).slice(0, 24)) {
+    const cleanKey = String(k).slice(0, 40);
+    keys.push(cleanKey);
+    const val = usage[k];
+    if (val && typeof val === "object" && !Array.isArray(val) && /details/i.test(cleanKey)) {
+      for (const sk of Object.keys(val).slice(0, 12)) {
+        keys.push(`${cleanKey}.${String(sk).slice(0, 32)}`);
+      }
+    }
+  }
+  return keys.length > 0 ? keys.sort().slice(0, 32) : undefined;
+}
+
 const tokenLedger: BangunWebTokenLedgerEntry[] = [];
 export function recordBangunWebTokenUsage(entry: BangunWebTokenLedgerEntry): void {
+  const hasPrompt = typeof entry.promptTokens === "number" && Number.isFinite(entry.promptTokens);
+  const hasCompletion = typeof entry.completionTokens === "number" && Number.isFinite(entry.completionTokens);
+  const effectiveBilled =
+    typeof entry.billedTokens === "number" && Number.isFinite(entry.billedTokens)
+      ? entry.billedTokens
+      : typeof entry.totalTokens === "number" && Number.isFinite(entry.totalTokens)
+      ? entry.totalTokens
+      : undefined;
+  const computedDelta =
+    typeof entry.billingDeltaTokens === "number" && Number.isFinite(entry.billingDeltaTokens)
+      ? entry.billingDeltaTokens
+      : hasPrompt && hasCompletion && effectiveBilled !== undefined
+      ? effectiveBilled - ((entry.promptTokens as number) + (entry.completionTokens as number))
+      : undefined;
+  const safeUsageKeys = Array.isArray(entry.rawUsageKeys)
+    ? entry.rawUsageKeys.filter((k): k is string => typeof k === "string" && k.length > 0).map((k) => k.slice(0, 48)).slice(0, 32)
+    : undefined;
+
   const safeEntry: BangunWebTokenLedgerEntry = {
     requestId: String(entry.requestId || "unknown").slice(0, 64),
     model: String(entry.model || "unknown").slice(0, 64),
     attempt: typeof entry.attempt === "number" ? entry.attempt : 0,
     success: Boolean(entry.success),
-    ...(typeof entry.promptTokens === "number" ? { promptTokens: entry.promptTokens } : {}),
-    ...(typeof entry.completionTokens === "number" ? { completionTokens: entry.completionTokens } : {}),
+    ...(hasPrompt ? { promptTokens: entry.promptTokens } : {}),
+    ...(hasCompletion ? { completionTokens: entry.completionTokens } : {}),
     ...(typeof entry.reasoningTokens === "number" ? { reasoningTokens: entry.reasoningTokens } : {}),
     ...(typeof entry.totalTokens === "number" ? { totalTokens: entry.totalTokens } : {}),
     ...(typeof entry.billedTokens === "number" ? { billedTokens: entry.billedTokens } : {}),
+    ...(computedDelta !== undefined ? { billingDeltaTokens: computedDelta } : {}),
+    ...(entry.reasoningEffortSent ? { reasoningEffortSent: String(entry.reasoningEffortSent).slice(0, 16) } : {}),
+    ...(typeof entry.maxRetriesConfigured === "number" ? { maxRetriesConfigured: entry.maxRetriesConfigured } : {}),
+    ...(typeof entry.streamUsed === "boolean" ? { streamUsed: entry.streamUsed } : {}),
+    ...(safeUsageKeys && safeUsageKeys.length > 0 ? { rawUsageKeys: safeUsageKeys } : {}),
+    ...(typeof entry.promptChars === "number" && Number.isFinite(entry.promptChars) ? { promptChars: entry.promptChars } : {}),
+    ...(typeof entry.contextChars === "number" && Number.isFinite(entry.contextChars) ? { contextChars: entry.contextChars } : {}),
     latencyMs: typeof entry.latencyMs === "number" ? entry.latencyMs : 0,
     ...(typeof entry.httpStatus === "number" ? { httpStatus: entry.httpStatus } : {}),
     ...(entry.aborted ? { aborted: true } : {}),
@@ -276,6 +337,9 @@ export function getBangunWebTokenLedgerSummary(limit = 50): BangunWebTokenLedger
   let totalReasoningTokens = 0;
   let totalTokens = 0;
   let totalBilledTokens = 0;
+  let totalBillingDeltaTokens = 0;
+  let requestsWithPositiveDelta = 0;
+  const reasoningEffortCounts: Record<string, number> = {};
 
   for (const e of tokenLedger) {
     requestIds.add(e.requestId);
@@ -288,12 +352,23 @@ export function getBangunWebTokenLedgerSummary(limit = 50): BangunWebTokenLedger
     const r = e.reasoningTokens ?? 0;
     const t = e.totalTokens ?? (e.promptTokens !== undefined && e.completionTokens !== undefined ? p + c : 0);
     const b = e.billedTokens ?? t;
+    const delta =
+      typeof e.billingDeltaTokens === "number"
+        ? e.billingDeltaTokens
+        : e.promptTokens !== undefined && e.completionTokens !== undefined
+        ? b - (p + c)
+        : 0;
 
     totalPromptTokens += p;
     totalCompletionTokens += c;
     totalReasoningTokens += r;
     totalTokens += t;
     totalBilledTokens += b;
+    totalBillingDeltaTokens += delta;
+    if (delta > 0) requestsWithPositiveDelta += 1;
+    if (e.reasoningEffortSent) {
+      reasoningEffortCounts[e.reasoningEffortSent] = (reasoningEffortCounts[e.reasoningEffortSent] || 0) + 1;
+    }
 
     if (!byModel[e.model]) {
       byModel[e.model] = {
@@ -306,6 +381,8 @@ export function getBangunWebTokenLedgerSummary(limit = 50): BangunWebTokenLedger
         reasoningTokens: 0,
         totalTokens: 0,
         billedTokens: 0,
+        billingDeltaTokens: 0,
+        requestsWithPositiveDelta: 0,
       };
     }
     const m = byModel[e.model];
@@ -318,6 +395,8 @@ export function getBangunWebTokenLedgerSummary(limit = 50): BangunWebTokenLedger
     m.reasoningTokens += r;
     m.totalTokens += t;
     m.billedTokens += b;
+    m.billingDeltaTokens += delta;
+    if (delta > 0) m.requestsWithPositiveDelta += 1;
   }
 
   return {
@@ -331,6 +410,9 @@ export function getBangunWebTokenLedgerSummary(limit = 50): BangunWebTokenLedger
     totalReasoningTokens,
     totalTokens,
     totalBilledTokens,
+    totalBillingDeltaTokens,
+    requestsWithPositiveDelta,
+    reasoningEffortCounts,
     byModel,
     recentEntries: tokenLedger.slice(-safeLimit).reverse(),
   };
@@ -774,6 +856,14 @@ export async function queryBangunWebDeepSeek(
   let lastHttpStatus: number | undefined;
 
   const requestId = options.requestId || `bw_${startTime.toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const useStreamingFlag = Boolean(options.onPartialAnswer && !options.fetchImpl);
+  const baseAuditMeta = {
+    reasoningEffortSent: effectiveReasoningEffort ?? "omitted",
+    maxRetriesConfigured: maxRetries,
+    streamUsed: useStreamingFlag,
+    promptChars: systemPrompt.length + userMessageContent.length,
+    contextChars: (options.retrievedContext || "").trim().length,
+  };
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const attemptStart = Date.now();
     if (options.signal?.aborted) {
@@ -782,6 +872,7 @@ export async function queryBangunWebDeepSeek(
         model: config.model,
         attempt,
         success: false,
+        ...baseAuditMeta,
         latencyMs: Date.now() - attemptStart,
         aborted: true,
         caller: "deepseek",
@@ -805,7 +896,7 @@ export async function queryBangunWebDeepSeek(
     options.signal?.addEventListener("abort", onExternalAbort, { once: true });
 
     try {
-      const useStreaming = Boolean(options.onPartialAnswer && !options.fetchImpl);
+      const useStreaming = useStreamingFlag;
       const requestBody: Record<string, any> = {
         model: config.model,
         messages: [
@@ -845,6 +936,7 @@ export async function queryBangunWebDeepSeek(
           model: config.model,
           attempt,
           success: false,
+          ...baseAuditMeta,
           latencyMs: Date.now() - attemptStart,
           httpStatus: response.status,
           caller: "deepseek",
@@ -940,6 +1032,7 @@ export async function queryBangunWebDeepSeek(
             model: config.model,
             attempt,
             success: false,
+            ...baseAuditMeta,
             latencyMs: Date.now() - attemptStart,
             httpStatus: response.status,
             caller: "deepseek",
@@ -963,6 +1056,8 @@ export async function queryBangunWebDeepSeek(
       }
 
       const usageNums = extractBangunWebUsageNumbers(data?.usage);
+      const rawUsageKeys = extractBangunWebUsageKeys(data?.usage);
+      const usageAuditMeta = { ...baseAuditMeta, ...(rawUsageKeys ? { rawUsageKeys } : {}) };
       const actualModel = typeof data?.model === "string" && data.model.trim() ? data.model.trim() : config.model;
 
       if (typeof rawContent !== "string" || rawContent.trim().length === 0) {
@@ -972,6 +1067,7 @@ export async function queryBangunWebDeepSeek(
           attempt,
           success: false,
           ...usageNums,
+          ...usageAuditMeta,
           latencyMs: Date.now() - attemptStart,
           httpStatus: response.status,
           caller: "deepseek",
@@ -1000,6 +1096,7 @@ export async function queryBangunWebDeepSeek(
           attempt,
           success: false,
           ...usageNums,
+          ...usageAuditMeta,
           latencyMs: Date.now() - attemptStart,
           httpStatus: response.status,
           caller: "deepseek",
@@ -1026,6 +1123,7 @@ export async function queryBangunWebDeepSeek(
           attempt,
           success: false,
           ...usageNums,
+          ...usageAuditMeta,
           latencyMs: Date.now() - attemptStart,
           httpStatus: response.status,
           caller: "deepseek",
@@ -1065,6 +1163,7 @@ export async function queryBangunWebDeepSeek(
           attempt,
           success: false,
           ...usageNums,
+          ...usageAuditMeta,
           latencyMs: Date.now() - attemptStart,
           httpStatus: response.status,
           caller: "deepseek",
@@ -1129,6 +1228,7 @@ export async function queryBangunWebDeepSeek(
         attempt,
         success: true,
         ...usageNums,
+        ...usageAuditMeta,
         latencyMs: Date.now() - attemptStart,
         httpStatus: response.status,
         caller: "deepseek",
@@ -1148,6 +1248,7 @@ export async function queryBangunWebDeepSeek(
         model: config.model,
         attempt,
         success: false,
+        ...baseAuditMeta,
         latencyMs: Date.now() - attemptStart,
         httpStatus: lastHttpStatus,
         aborted: Boolean(options.signal?.aborted || isAbort),

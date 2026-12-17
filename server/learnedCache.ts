@@ -89,7 +89,9 @@ function scheduleFlush(): void {
       for (const [k, v] of learnedMap.entries()) {
         payload[k] = v;
       }
-      await fs.promises.writeFile(LEARNED_CACHE_FILE, JSON.stringify(payload), "utf-8");
+      const tmpFile = `${LEARNED_CACHE_FILE}.tmp.${process.pid}`;
+      await fs.promises.writeFile(tmpFile, JSON.stringify(payload), "utf-8");
+      await fs.promises.rename(tmpFile, LEARNED_CACHE_FILE);
     } catch {
       // Ignore background disk persistence errors
     }

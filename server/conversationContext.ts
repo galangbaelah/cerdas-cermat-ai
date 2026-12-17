@@ -46,6 +46,7 @@ export function updateSessionContext(sessionId: string = "default", update: Part
     ...(update.subgraph || {}),
   };
 
+  sessionContextMap.delete(sessionId);
   sessionContextMap.set(sessionId, {
     ...current,
     ...update,
@@ -53,6 +54,11 @@ export function updateSessionContext(sessionId: string = "default", update: Part
     history,
     timestamp: Date.now(),
   });
+  while (sessionContextMap.size > 200) {
+    const oldestKey = sessionContextMap.keys().next().value;
+    if (oldestKey === undefined) break;
+    sessionContextMap.delete(oldestKey);
+  }
 }
 
 export function clearSessionContext(sessionId: string = "default") {

@@ -29,7 +29,7 @@
     "test:round10-fix": "tsx server/testRound10Fix20261214.ts",
     "test:round11-fix": "tsx server/testRound11Fix20261214.ts",
     "test:round12-fix": "tsx server/testRound12Fix20261214.ts",
-    "test:local-all": "npm run test:cache-version && npm run test:pin-auth && npm run test:benchmark-fix && npm run test:context-resolver && npm run test:audit-fix && npm run test:engine-boost && npm run test:hard-benchmark-fix && npm run test:round3-fix && npm run test:round4-fix && npm run test:round5-fix && npm run test:round6-fix && npm run test:round7-fix && npm run test:round8-fix && npm run test:round9-fix && npm run test:round10-fix && npm run test:round11-fix && npm run test:round12-fix && npm run test:round13-fix && npm run test:round14-fix && npm run test:round15-fix && npm run test:round16-fix && npm run test:round17-fix && npm run test:round18-fix && npm run test:round19-fix && npm run test:round20-fix && npm run test:round21-fix && npm run test:round22-fix && npm run test:round23-fix && npm run test:round24-fix && npm run test:round25-fix && npm run test:round26-fix && npm run test:round27-fix && npm run test:round28-fix && npm run test:round29-fix",
+    "test:local-all": "npm run test:cache-version && npm run test:pin-auth && npm run test:benchmark-fix && npm run test:context-resolver && npm run test:audit-fix && npm run test:engine-boost && npm run test:hard-benchmark-fix && npm run test:round3-fix && npm run test:round4-fix && npm run test:round5-fix && npm run test:round6-fix && npm run test:round7-fix && npm run test:round8-fix && npm run test:round9-fix && npm run test:round10-fix && npm run test:round11-fix && npm run test:round12-fix && npm run test:round13-fix && npm run test:round14-fix && npm run test:round15-fix && npm run test:round16-fix && npm run test:round17-fix && npm run test:round18-fix && npm run test:round19-fix && npm run test:round20-fix && npm run test:round21-fix && npm run test:round22-fix && npm run test:round23-fix && npm run test:round24-fix && npm run test:round25-fix && npm run test:round26-fix && npm run test:round27-fix && npm run test:round28-fix && npm run test:round29-fix && npm run test:round30-fix",
     "test:round13-fix": "tsx server/testRound13Fix20261215.ts",
     "test:round14-fix": "tsx server/testRound14Fix20261215.ts",
     "test:round15-fix": "tsx server/testRound15Fix20261215.ts",
@@ -46,7 +46,8 @@
     "test:round26-fix": "tsx server/testRound26Fix20261217.ts",
     "test:round27-fix": "tsx server/testRound27Fix20261217.ts",
     "test:round28-fix": "tsx server/testRound28Fix20261217.ts",
-    "test:round29-fix": "tsx server/testRound29Fix20261217.ts"
+    "test:round29-fix": "tsx server/testRound29Fix20261217.ts",
+    "test:round30-fix": "tsx server/testRound30Fix20261218.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

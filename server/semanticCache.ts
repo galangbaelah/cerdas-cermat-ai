@@ -18,6 +18,7 @@ import { normalizeDiscordInput } from "./inputNormalizer";
 import { detectChatChallenge } from "./chatChallengeDetector";
 import { isMathQuestion } from "./localMath";
 import { detectUnanchoredAnaphor } from "./conversationContext";
+import { isFreshnessQuery } from "./tavilySearch";
 import {
   ENGINE_CACHE_KEY_PREFIX,
   ENGINE_CACHE_VERSION,
@@ -298,7 +299,7 @@ export function isEligibleForPersistentCache(
   if (result.reliabilityVerified === false) return false;
 
   const ansTrim = result.answer.trim();
-  if (/^(?:tidak\s+pasti|ambigu|premise\s+mismatch)/i.test(ansTrim)) return false;
+  if (/^(?:tidak\s+pasti|ambigu|premise\s+mismatch|belum\s+ada|belum\s+ditetapkan|belum\s+diumumkan)/i.test(ansTrim)) return false;
 
   if (
     result.detectedType === "TEMPORAL_FUTURE_UNRESOLVED" ||
@@ -327,7 +328,29 @@ export function isEligibleForPersistentCache(
   if (/:IMG:/i.test(cacheKey)) return false;
   if (detectUnanchoredAnaphor(questionText)) return false;
 
+  if (questionText && isTemporalOrFreshForPersistence(questionText)) return false;
+
   return true;
+}
+
+const RECENT_OFFICEHOLDER_PERSIST_GUARD =
+  /\b(?:menteri|menkeu|menlu|mendagri|menhan|menkomdigi|presiden|wapres|wakil\s+presiden|gubernur|bupati|wali\s+kota|walikota|kapolri|panglima|ketua\s+(?:dpr|mpr|dpd|mk|ma|bpk|kpk|kpu|ky)|jaksa\s+agung|perdana\s+menteri)\b/i;
+const RECENT_TIME_PERSIST_GUARD =
+  /\b(?:saat\s+ini|sekarang|kini|hari\s+ini|terbaru|terkini|sedang\s+menjabat|menjabat\s+pada|202[4-9]|203\d)\b/i;
+
+function isTemporalOrFreshForPersistence(questionText: string): boolean {
+  if (!questionText) return false;
+  if (isFreshnessQuery(questionText)) return true;
+  if (RECENT_OFFICEHOLDER_PERSIST_GUARD.test(questionText) && RECENT_TIME_PERSIST_GUARD.test(questionText)) {
+    return true;
+  }
+  const temporal = classifyTemporal(questionText);
+  return (
+    temporal.category === "TEMPORAL_CURRENT" ||
+    temporal.category === "TEMPORAL_LATEST" ||
+    temporal.category === "TEMPORAL_FUTURE_UNRESOLVED" ||
+    Boolean(temporal.isFutureUnresolved)
+  );
 }
 
 export function getSemanticCache(key: string, questionText?: string): EngineAnswerResult | null {
@@ -376,6 +399,14 @@ export function getLearnedSemanticCache(key: string): EngineAnswerResult | null 
   if (isSimulationActive()) return null;
   const hit = getLearnedCache(key);
   if (!hit) return null;
+  if (hit.question && isTemporalOrFreshForPersistence(hit.question)) {
+    invalidateLearnedCache(key);
+    return null;
+  }
+  if (/^(?:tidak\s+pasti|ambigu|premise\s+mismatch|belum\s+ada|belum\s+ditetapkan|belum\s+diumumkan)/i.test((hit.answer || "").trim())) {
+    invalidateLearnedCache(key);
+    return null;
+  }
 
   cacheHits++;
   learnedHits++;
@@ -468,12 +499,15 @@ export function cacheWithSemanticTtl(
     return;
   }
 
+  const isFreshOrRecentOffice = Boolean(questionText && isTemporalOrFreshForPersistence(questionText));
+  const isMutableStatusAnswer = /^(?:belum\s+ada|belum\s+ditetapkan|belum\s+diumumkan)/i.test((data.answer || "").trim());
+
   let ttlMs = DEFAULT_CACHE_TTL_MS;
   if (temporal.scope?.domain === "FINANCE" || /\b(harga|kurs|saham|bitcoin|btc)\b/i.test(questionText)) {
     ttlMs = 30 * 1000;
   } else if (temporal.scope?.domain === "SPORTS" && /\b(skor|live|pertandingan|klasemen|ranking saat ini)\b/i.test(questionText)) {
     ttlMs = 60 * 1000;
-  } else if (temporal.category === "TEMPORAL_CURRENT") {
+  } else if (temporal.category === "TEMPORAL_CURRENT" || isFreshOrRecentOffice || isMutableStatusAnswer) {
     ttlMs = 5 * 60 * 1000;
   } else if (temporal.category === "TEMPORAL_LATEST") {
     ttlMs = 15 * 60 * 1000;
@@ -518,11 +552,10 @@ export function updateSemanticCacheEntry(
 ): { key: string; updated: boolean } {
   const key = buildSemanticCacheKey({ mode, question });
   invalidateSemanticCache(key, mode);
-  const stored = setSemanticCache(key, updatedData, 24 * 60 * 60 * 1000, question);
-  if (stored && updatedData.engine !== "LOCAL" && isEligibleForPersistentCache(updatedData, question, key)) {
-    setLearnedCache(key, updatedData);
-  }
-  return { key, updated: stored };
+  // Delegate to cacheWithSemanticTtl so temporal/freshness/officeholder answers
+  // never receive a 24h TTL or leak into the 14-day persistent learnedCache.
+  cacheWithSemanticTtl(key, updatedData, question, false);
+  return { key, updated: localSemanticCache.has(key) };
 }
 
 export function clearAllSemanticCache(resetStats = false): void {

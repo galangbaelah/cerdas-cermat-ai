@@ -58,6 +58,16 @@ function formatNum(val: number): string {
   return String(parseFloat(rounded.toFixed(4)));
 }
 
+function formatGroupedNum(val: number): string {
+  if (!Number.isFinite(val)) return '';
+  const rounded = Math.round(val * 10000) / 10000;
+  if (Math.abs(rounded - Math.round(rounded)) < 1e-9) {
+    return String(Math.round(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+  const [intPart, decPart] = parseFloat(rounded.toFixed(4)).toString().split('.');
+  return `${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${decPart}`;
+}
+
 function formatRupiah(val: number): string {
   const rounded = Math.round(val);
   return `Rp ${rounded.toLocaleString('id-ID')}`;
@@ -421,15 +431,270 @@ function solveMapScale(lower: string): BrowserWordMathHit | null {
   return null;
 }
 
+const HEAT_OR_PHASE_PATTERN =
+  /\b(?:kalor|kalori|kkal|kcal|joule|kj|kilojoule|energi\s+panas|dipanaskan|didinginkan|memanaskan|mendinginkan|massa|gram|kilogram|\bkg\b|kalor\s+jenis|kapasitas\s+kalor|lebur|uap|mendidih|mencair|melebur|membeku|menguap|mengembun)\b|kal\/|kcal\/|j\/(?:kg|g)/i;
+
+function solveCalorimetry(lower: string): BrowserWordMathHit | null {
+  const asksHeat =
+    /\b(?:kalor|energi\s+panas)\b/.test(lower) &&
+    /\b(?:berapa(?:kah)?|hitung(?:lah)?|tentukan(?:lah)?|dibutuhkan|diperlukan|dilepas(?:kan)?|diserap|besar(?:nya)?)\b/.test(lower);
+  if (!asksHeat) return null;
+
+  // Reject if asking for a different target quantity (mass, specific heat, temperature, power, time, unit)
+  if (
+    /\b(?:berapa(?:kah)?|apa(?:kah)?|tentukan(?:lah)?|hitung(?:lah)?)\s+(?:satuan|massa|suhu(?:\s+(?:awal|akhir|campuran))?|kalor\s+jenis|kapasitas\s+kalor|daya|waktu|lama|jenis\s+zat)\b/.test(lower) ||
+    /\b(?:suhu\s+akhir(?:nya)?|suhu\s+awal(?:nya)?|suhu\s+campuran)\b/.test(lower) ||
+    /\b(?:apa(?:kah)?\s+satuan|satuan\s+(?:si\s+)?(?:dari\s+)?kalor)\b/.test(lower)
+  ) {
+    return null;
+  }
+
+  // Reject phase changes, mixing (Asas Black), heating power, or efficiency problems
+  if (
+    /\b(?:lebur|uap|mendidih|mencair|melebur|membeku|menguap|mengembun|es\s+batu|dicampur|campuran|az?as\s+black|asas\s+black|pemanas|kompor|watt|efisiensi|kalor\s+laten|\bl\s*=|\bu\s*=)\b/.test(lower) ||
+    /\bes\b/.test(lower)
+  ) {
+    return null;
+  }
+
+  // Confidence gate: all 4 numbers (m, T1, T2, c) must be accounted for, no stray numbers
+  const strippedExp = lower.replace(/(?:m|dm|cm)3\b/g, 'vol').replace(/[°]/g, ' ');
+  const allNums = strippedExp.match(/-?\d+(?:[.,]\d+)?/g);
+  if (!allNums || allNums.length !== 4) return null;
+
+  const massMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(kg|kilogram|g|gram)\b/);
+  if (!massMatch) return null;
+  const rawMass = parseIndoNumber(massMatch[1]);
+  if (!Number.isFinite(rawMass) || rawMass <= 0) return null;
+  const massIsKg = massMatch[2].startsWith('k');
+  const massG = massIsKg ? rawMass * 1000 : rawMass;
+  const massKg = massIsKg ? rawMass : rawMass / 1000;
+
+  let t1: number | null = null;
+  let t2: number | null = null;
+  const rangeMatch = lower.match(
+    /dari\s+(?:suhu\s+)?(-?\d+(?:[.,]\d+)?)\s*(?:°|derajat\s*)?(cel[sc]ius|c|kelvin|k)?\s*(?:menjadi|ke|hingga|sampai(?:\s+dengan)?|naik\s+menjadi|turun\s+menjadi|→|->|-)\s*(-?\d+(?:[.,]\d+)?)\s*(?:°|derajat\s*)?(cel[sc]ius|c|kelvin|k)\b/
+  );
+  if (rangeMatch) {
+    const s1 = rangeMatch[2]?.[0];
+    const s2 = rangeMatch[4]?.[0];
+    if (s1 && s2 && s1 !== s2) return null;
+    t1 = parseIndoNumber(rangeMatch[1]);
+    t2 = parseIndoNumber(rangeMatch[3]);
+  } else {
+    const tAwal = lower.match(/suhu\s+awal(?:nya)?\s*(?:adalah|=|:|sebesar)?\s*(-?\d+(?:[.,]\d+)?)\s*(?:°|derajat\s*)?(cel[sc]ius|c|kelvin|k)\b/);
+    const tAkhir = lower.match(/suhu\s+akhir(?:nya)?\s*(?:adalah|=|:|sebesar)?\s*(-?\d+(?:[.,]\d+)?)\s*(?:°|derajat\s*)?(cel[sc]ius|c|kelvin|k)\b/);
+    if (tAwal && tAkhir && tAwal[2][0] === tAkhir[2][0]) {
+      t1 = parseIndoNumber(tAwal[1]);
+      t2 = parseIndoNumber(tAkhir[1]);
+    }
+  }
+  if (t1 === null || t2 === null || !Number.isFinite(t1) || !Number.isFinite(t2) || t1 === t2) return null;
+  const deltaT = Math.abs(t2 - t1);
+
+  const cMatch = lower.match(
+    /(?:\bc\s*=\s*|kalor\s+jenis(?:\s+[a-z]+)?(?:\s*(?:adalah|=|:|sebesar))?\s*)(\d+(?:[.,]\d+)?)\s*(kkal|kcal|kal|cal|kj|joule|j)\s*\/\s*\(?\s*(kg|kilogram|g|gram)\s*[·*•×.\s]*(?:°|derajat\s*)?(?:cel[sc]ius|c|kelvin|k)\s*\)?/
+  );
+  if (!cMatch) return null;
+  const cVal = parseIndoNumber(cMatch[1]);
+  if (!Number.isFinite(cVal) || cVal <= 0) return null;
+  const cEnergyUnit = cMatch[2];
+  const cMassIsKg = cMatch[3].startsWith('k');
+  const effMass = cMassIsKg ? massKg : massG;
+
+  let qCal: number | null = null;
+  let qJoule: number | null = null;
+  if (cEnergyUnit === 'kal' || cEnergyUnit === 'cal') {
+    qCal = effMass * cVal * deltaT;
+  } else if (cEnergyUnit === 'kkal' || cEnergyUnit === 'kcal') {
+    qCal = effMass * cVal * deltaT * 1000;
+  } else if (cEnergyUnit === 'j' || cEnergyUnit === 'joule') {
+    qJoule = effMass * cVal * deltaT;
+  } else if (cEnergyUnit === 'kj') {
+    qJoule = effMass * cVal * deltaT * 1000;
+  }
+
+  const wantsKkal = /\b(?:berapa(?:kah)?|dalam(?:\s+satuan)?)\s*(?:kkal|kilokalori)\b/.test(lower);
+  const wantsKal = /\b(?:berapa(?:kah)?|dalam(?:\s+satuan)?)\s*(?:kalori|kal)\b/.test(lower);
+  const wantsKj = /\b(?:berapa(?:kah)?|dalam(?:\s+satuan)?)\s*(?:kj|kilojoule)\b/.test(lower);
+  const wantsJoule = /\b(?:berapa(?:kah)?|dalam(?:\s+satuan)?)\s*(?:joule|j)\b/.test(lower);
+
+  let outVal: number | null = null;
+  let outUnit = '';
+  if (wantsKkal) {
+    if (qCal === null) return null;
+    outVal = qCal / 1000;
+    outUnit = 'kkal';
+  } else if (wantsKal) {
+    if (qCal === null) return null;
+    outVal = qCal;
+    outUnit = 'kalori';
+  } else if (wantsKj) {
+    if (qJoule === null) return null;
+    outVal = qJoule / 1000;
+    outUnit = 'kJ';
+  } else if (wantsJoule) {
+    if (qJoule === null) return null;
+    outVal = qJoule;
+    outUnit = 'J';
+  } else if (qCal !== null) {
+    outVal = qCal;
+    outUnit = 'kalori';
+  } else if (qJoule !== null) {
+    outVal = qJoule;
+    outUnit = 'J';
+  }
+
+  if (outVal === null || !Number.isFinite(outVal)) return null;
+  const formatted = formatGroupedNum(outVal);
+  return {
+    answer: `${formatted} ${outUnit}`,
+    explanation: `Q = m · c · ΔT = ${formatNum(effMass)} × ${formatNum(cVal)} × |${formatNum(t2)} − ${formatNum(t1)}| = ${formatted} ${outUnit}.`,
+    category: 'FISIKA',
+  };
+}
+
+const NET_RATE_OUTFLOW_CUE =
+  /\b(?:bocor|kebocoran|keluar|terbuang|dibuang|tumpah|dikuras|pembuangan|mengalir\s+keluar|menyusut|berkurang|lubang)\b/i;
+const NET_RATE_INFLOW_CUE =
+  /\b(?:diisi|mengisi|isi|masuk|aliran\s+masuk|pengisian|debit\s+masuk|ditambah)\b/i;
+const NET_RATE_COMPLEX_CUE =
+  /\b(?:setelah\s+\d|kemudian|lalu|dibuka\s+selama|ditutup|awalnya\s+berisi|sudah\s+terisi|setengah|seperempat|1\/\d|3\/4|2\/3|berhenti|bergantian|biaya|rupiah|\brp\b|berapa\s+(?:liter|ml|m3|volume)|kosong)\b/i;
+
+function solveNetRate(lower: string): BrowserWordMathHit | null {
+  if (
+    !/\b(?:tangki|bak|kolam|drum|wadah|toren|ember|penampung|debit|mengisi|diisi|keran|kran|pipa|bocor|kebocoran)\b/.test(lower) ||
+    !/\b(?:penuh|terisi|lama|waktu|berapa\s+(?:lama|menit|jam|detik|sekon))\b/.test(lower)
+  ) {
+    return null;
+  }
+  if (NET_RATE_COMPLEX_CUE.test(lower)) return null;
+
+  const hasOutflowCue = NET_RATE_OUTFLOW_CUE.test(lower);
+  const hasShortLiter = /\b\d+(?:[.,]\d+)?\s*l(?:\b|\/)/i.test(lower);
+  if (!hasOutflowCue && !hasShortLiter) return null;
+
+  const timeToSec: Record<string, number> = { detik: 1, sekon: 1, menit: 60, jam: 3600 };
+  const toLiters = (v: number, u: string): number => {
+    const unit = u.replace(/\s+/g, ' ').trim();
+    if (unit === 'ml' || unit === 'mililiter') return v / 1000;
+    if (unit === 'm3' || unit === 'm³' || unit === 'meter kubik') return v * 1000;
+    return v; // liter, l, dm3, dm³
+  };
+
+  const rateRegex = /(\d+(?:[.,]\d+)?)\s*(liter|mililiter|ml|meter\s+kubik|m3|m³|dm3|dm³|l)\s*(?:per|\/)\s*(detik|sekon|menit|jam)(?![a-z0-9])/gi;
+  const rates: Array<{ val: number; unit: string; tUnit: string; perSec: number; start: number; end: number }> = [];
+  let rm: RegExpExecArray | null;
+  while ((rm = rateRegex.exec(lower)) !== null) {
+    const val = parseIndoNumber(rm[1]);
+    if (!Number.isFinite(val) || val < 0) continue;
+    const tUnit = rm[3] === 'sekon' ? 'detik' : rm[3];
+    rates.push({
+      val,
+      unit: rm[2],
+      tUnit,
+      perSec: toLiters(val, rm[2]) / timeToSec[tUnit],
+      start: rm.index,
+      end: rm.index + rm[0].length,
+    });
+  }
+
+  // If an outflow/leak cue is present, require >= 2 parsed rates; otherwise reject and escalate.
+  if (hasOutflowCue && rates.length < 2) return null;
+  if (!hasOutflowCue && rates.length !== 1) return null;
+
+  // Find volume strictly outside rate spans
+  const masked = rates.reduce(
+    (acc, r) => acc.slice(0, r.start) + ' '.repeat(r.end - r.start) + acc.slice(r.end),
+    lower
+  );
+  const volRegex = /(\d+(?:[.,]\d+)?)\s*(liter|mililiter|ml|meter\s+kubik|m3|m³|dm3|dm³|l)(?![a-z0-9³\/])(?!\s*(?:per|\/))/gi;
+  const vols = Array.from(masked.matchAll(volRegex));
+  if (vols.length !== 1) return null;
+  const volumeLiters = toLiters(parseIndoNumber(vols[0][1]), vols[0][2]);
+  if (!Number.isFinite(volumeLiters) || volumeLiters <= 0) return null;
+
+  // Confidence gate: all numeric tokens in the question must be accounted for (volume + rates)
+  const strippedExp = lower.replace(/(?:m|dm|cm)3\b/g, 'vol');
+  const allNums = strippedExp.match(/-?\d+(?:[.,]\d+)?/g);
+  if (!allNums || allNums.length !== rates.length + 1) return null;
+
+  let inPerSec = 0;
+  let outPerSec = 0;
+  let inCount = 0;
+  let outCount = 0;
+
+  if (!hasOutflowCue) {
+    inPerSec = rates[0].perSec;
+    inCount = 1;
+  } else {
+    for (let i = 0; i < rates.length; i++) {
+      const prevEnd = i === 0 ? 0 : rates[i - 1].end;
+      const rawClause = lower.slice(Math.max(prevEnd, rates[i].start - 80), rates[i].start);
+      const segments = rawClause.split(/[,;.]|\b(?:tetapi|namun|tapi|sedangkan|sementara)\b/i);
+      const clause = segments[segments.length - 1] || rawClause;
+      const hasOut = NET_RATE_OUTFLOW_CUE.test(clause);
+      const hasIn = NET_RATE_INFLOW_CUE.test(clause);
+      if (hasOut && !hasIn) {
+        outPerSec += rates[i].perSec;
+        outCount++;
+      } else if (hasIn && !hasOut) {
+        inPerSec += rates[i].perSec;
+        inCount++;
+      } else if (hasOut && hasIn) {
+        const lastOut = Math.max(...Array.from(clause.matchAll(new RegExp(NET_RATE_OUTFLOW_CUE.source, 'gi'))).map((m) => m.index ?? -1));
+        const lastIn = Math.max(...Array.from(clause.matchAll(new RegExp(NET_RATE_INFLOW_CUE.source, 'gi'))).map((m) => m.index ?? -1));
+        if (lastOut > lastIn) {
+          outPerSec += rates[i].perSec;
+          outCount++;
+        } else {
+          inPerSec += rates[i].perSec;
+          inCount++;
+        }
+      } else {
+        return null; // Ambiguous rate direction -> escalate
+      }
+    }
+    if (inCount === 0 || outCount === 0) return null;
+  }
+
+  const netPerSec = inPerSec - outPerSec;
+  if (netPerSec <= 0) {
+    return {
+      answer: 'Tidak pernah penuh',
+      explanation: `Debit keluar (${formatNum(outPerSec * 60)} L/menit) lebih besar atau sama dengan debit masuk (${formatNum(inPerSec * 60)} L/menit), sehingga wadah tidak pernah penuh.`,
+      category: 'FISIKA',
+    };
+  }
+
+  const targetMatch =
+    lower.match(/berapa\s+(?:lama\s+(?:dalam\s+)?)?(detik|sekon|menit|jam)\b/) ||
+    lower.match(/dalam\s+(?:satuan\s+)?(detik|sekon|menit|jam)\b/);
+  const targetUnit = targetMatch ? (targetMatch[1] === 'sekon' ? 'detik' : targetMatch[1]) : rates[0].tUnit;
+  const outVal = volumeLiters / netPerSec / timeToSec[targetUnit];
+  if (!Number.isFinite(outVal) || outVal <= 0) return null;
+
+  const netDisplay = formatNum(netPerSec * timeToSec[targetUnit]);
+  const expl = hasOutflowCue
+    ? `Debit bersih = ${formatNum(inPerSec * timeToSec[targetUnit])} − ${formatNum(outPerSec * timeToSec[targetUnit])} = ${netDisplay} L/${targetUnit}. Waktu = ${formatNum(volumeLiters)} ÷ ${netDisplay} = ${formatNum(outVal)} ${targetUnit}.`
+    : `Waktu = ${formatNum(volumeLiters)} ÷ ${netDisplay} = ${formatNum(outVal)} ${targetUnit}.`;
+  return {
+    answer: `${formatNum(outVal)} ${targetUnit}`,
+    explanation: expl,
+    category: 'FISIKA',
+  };
+}
+
 function solveTemperature(lower: string): BrowserWordMathHit | null {
   if (/\b(?:selisih|perbedaan|beda|perubahan|kenaikan|penurunan|naik|turun|bertambah|berkurang|rata-rata)\b/i.test(lower)) {
     return null;
   }
+  if (HEAT_OR_PHASE_PATTERN.test(lower)) return null;
   const allNums = lower.match(/-?\d+(?:[.,]\d+)?/g);
   if (!allNums || allNums.length !== 1) return null;
 
   const m = lower.match(
-    /(-?\d+(?:[.,]\d+)?)\s*(?:°|derajat\s+)?(celcius|celsius|c|fahrenheit|f|reamur|r|kelvin|k)\s*(?:=|adalah|sama\s+dengan|ke|dalam(?:\s+skala)?|berapa(?:\s+derajat)?)\s*(?:berapa\s+)?(?:°|derajat\s+)?(celcius|celsius|c|fahrenheit|f|reamur|r|kelvin|k)\b/i
+    /(-?\d+(?:[.,]\d+)?)\s*(?:°|derajat\s+)?(celcius|celsius|c|fahrenheit|f|reamur|r|kelvin|k)(?![a-z/])\s*(?:=|adalah|sama\s+dengan|ke|dalam(?:\s+skala)?|berapa(?:\s+derajat)?)\s*(?:berapa\s+)?(?:°|derajat\s+)?(celcius|celsius|c|fahrenheit|f|reamur|r|kelvin|k)\b/i
   );
   if (!m) return null;
 
@@ -660,15 +925,23 @@ function solveSimpleLinearAlgebra(raw: string, lower: string): BrowserWordMathHi
   if ((raw.match(/=/g) || []).length !== 1) return null;
   if (/\b(dan|serta)\b/.test(lower) && /[a-z]\s*[+\-]/i.test(lower)) return null;
 
-  // Never treat a quadratic tail or a given physics parameter ("jika g = 10 m/s²")
+  // Never treat a quadratic tail or a given physics parameter ("jika g = 10 m/s²", "c = 1 kal/g°C")
   // as a linear equation to solve: the asked target is something else entirely.
   if (/[²³]|\^\s*[23]/.test(raw)) return null;
   if (/\b(?:jika|dengan|diketahui|ambil)\s+[a-z]\s*=/i.test(raw)) return null;
+  if (
+    /\b(?:kalor|kalori|kkal|joule|dipanaskan|didinginkan|massa|suhu|debit|bocor|tangki|bak|kecepatan|percepatan|gaya|usaha|tekanan|tegangan|hambatan|arus\s+listrik|gravitasi|energi|daya|frekuensi|panjang\s+gelombang|massa\s+jenis)\b/.test(lower)
+  ) {
+    return null;
+  }
   const eqMatch = raw.match(/(?:^|[\s,:])(-?\d*)\s*([a-z])\s*([+-]\s*\d+(?:[.,]\d+)?)?\s*=\s*(-?\d+(?:[.,]\d+)?)(?:\s|$|[?,!.])/i);
   if (!eqMatch) return null;
+  // Reject trivial assignment ("c = 1", "g = 10") with no coefficient or constant offset
+  if (eqMatch[1] === '' && !eqMatch[3]) return null;
   // RHS carrying a physical unit means a parameter assignment, not an unknown.
   const afterEq = raw.slice((eqMatch.index ?? 0) + eqMatch[0].length);
-  if (/^\s*(?:m\/s|kg|joule|newton|volt|ampere|ohm|watt|pascal|hz|cm|mm|km|meter)\b/i.test(afterEq)) return null;
+  if (/^\s*(?:m\/s|kg|g|gram|mg|kal|kkal|kcal|cal|joule|kj|j|newton|volt|ampere|ohm|watt|pascal|hz|cm|mm|km|dm|m|meter|liter|ml|l|m3|dm3|detik|sekon|menit|jam|°|derajat|atm|bar|mol|n|w|v|a)\b/i.test(afterEq)) return null;
+  if (/^\s*[a-z]+\/[a-z°]/i.test(afterEq)) return null;
 
   const aStr = eqMatch[1];
   const varName = eqMatch[2].toLowerCase();
@@ -1082,6 +1355,8 @@ export function solveBrowserWordMath(question: string): BrowserWordMathHit | nul
     solveAdvancedLocalMath(raw) ||
     solveQuadraticEquation(raw, lower) ||
     solvePhysicsEnergy(lower) ||
+    solveCalorimetry(lower) ||
+    solveNetRate(lower) ||
     solveTabung(lower) ||
     solveBalok(lower) ||
     solveKubus(lower) ||
