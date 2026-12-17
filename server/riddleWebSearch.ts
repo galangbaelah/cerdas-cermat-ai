@@ -367,7 +367,7 @@ function buildRiddleFocusedContext(
  */
 export async function searchWebContextForQuery(
   question: string,
-  options?: { timeoutMs?: number; intent?: WebSearchIntent; signal?: AbortSignal; requestId?: string }
+  options?: { timeoutMs?: number; intent?: WebSearchIntent; signal?: AbortSignal; requestId?: string; skipTavily?: boolean }
 ): Promise<RiddleWebSearchResult> {
   const startTime = Date.now();
   const cleanQuestion = String(question || "").trim();
@@ -398,11 +398,11 @@ export async function searchWebContextForQuery(
   }
 
   const runPromise = (async (): Promise<RiddleWebSearchResult> => {
-    const totalTimeout = Math.max(1500, Math.min(6000, options?.timeoutMs ?? DEFAULT_RIDDLE_WEB_TIMEOUT_MS));
+    const totalTimeout = Math.max(800, Math.min(6000, options?.timeoutMs ?? DEFAULT_RIDDLE_WEB_TIMEOUT_MS));
     const ttlOverride = intent === "FRESHNESS" ? 15 * 60 * 1000 : CACHE_TTL_MS;
 
-    // 1. Optional Tavily Search if key is configured
-    if (isTavilyAvailable()) {
+    // 1. Optional Tavily Search if key is configured and caller has not already tried it
+    if (!options?.skipTavily && isTavilyAvailable()) {
       const tavilyQuery =
         intent === "RIDDLE"
           ? `${cleanQuestion} jawaban tebak tebakan`
@@ -410,7 +410,7 @@ export async function searchWebContextForQuery(
           ? `${cleanQuestion} lirik lagu penyanyi`
           : cleanQuestion;
       const tavilyRes = await executeTavilySearch(tavilyQuery, {
-        overrideTimeoutMs: Math.min(2000, totalTimeout),
+        overrideTimeoutMs: Math.min(1800, totalTimeout),
         includeAnswer: true,
       });
       if (tavilyRes.success && tavilyRes.results.length > 0) {
@@ -434,9 +434,28 @@ export async function searchWebContextForQuery(
       }
     }
 
-    // 2. Built-in Live Web Search via BangunWeb (`gpt-6-luna-search`)
-    const remainingBudget = Math.max(1200, Math.min(3500, totalTimeout - (Date.now() - startTime)));
-    const webRes = await queryBangunWebSearchModel(cleanQuestion, remainingBudget, intent, options?.signal, options?.requestId);
+    // 2. Built-in Live Web Search via BangunWeb (`gpt-6-luna-search`) within remaining budget
+    const remainingBudget = totalTimeout - (Date.now() - startTime);
+    if (remainingBudget < 500) {
+      return {
+        success: false,
+        query: cleanQuestion,
+        directAnswer: "",
+        formattedContext: "",
+        results: [],
+        searchEngineUsed: "NONE",
+        latencyMs: Date.now() - startTime,
+        cached: false,
+        error: "Anggaran waktu pencarian web habis.",
+      };
+    }
+    const webRes = await queryBangunWebSearchModel(
+      cleanQuestion,
+      Math.min(3000, remainingBudget),
+      intent,
+      options?.signal,
+      options?.requestId
+    );
     if (webRes.rawText) {
       const searchSuffix =
         intent === "RIDDLE"

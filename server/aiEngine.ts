@@ -1,5 +1,5 @@
 import "./envLoader";
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import crypto from "crypto";
 import { solveLocalMath, solveDeterministicMath, isMathQuestion } from "./localMath";
 import { solveUnifiedKnowledge, isIntentCompatible } from "./knowledgeEngine";
@@ -120,15 +120,14 @@ export {
   resetProviderHealth,
 };
 
-// Centralized model configuration
-export const PRIMARY_MODEL = "gemini-flash-lite-latest";
+// Centralized model configuration (low-latency first; avoids slow latest aliases & default high thinking)
+export const PRIMARY_MODEL = "gemini-3.5-flash-lite";
 export const FALLBACK_MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-flash-latest",
+  "gemini-4-hydrogen",
 ];
 
 export const MAX_RETRIES_PER_MODEL = 0;
-export const MAX_TOTAL_MODEL_ATTEMPTS = 3;
+export const MAX_TOTAL_MODEL_ATTEMPTS = 2;
 
 export enum GeminiErrorType {
   RATE_LIMIT = "RATE_LIMIT",
@@ -2434,7 +2433,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
 
     if (isUnseenRiddleQuery && !simulateApiFailure) {
       const riddleSearch = await searchWebForUnseenRiddle(cleanQuestion, {
-        timeoutMs: 3600,
+        timeoutMs: 2800,
         signal,
         requestId: queryRequestId,
       });
@@ -2455,7 +2454,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
     } else if (isLyricsLookupQuery && !simulateApiFailure) {
       const lyricsSearch = await searchWebContextForQuery(cleanQuestion, {
         intent: "LYRICS",
-        timeoutMs: 2800,
+        timeoutMs: 2200,
         signal,
         requestId: queryRequestId,
       });
@@ -2470,10 +2469,27 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
         }
       }
     } else if (!image && isFreshnessQuery(cleanQuestion)) {
-      if (shouldPerformWebSearch(cleanQuestion)) {
-        const remainingForSearch = Math.max(500, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
-        const searchTimeout = Math.min(2200, remainingForSearch);
-        const searchRes = await executeTavilySearch(cleanQuestion, { overrideTimeoutMs: searchTimeout });
+      const freshnessStartRemaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+      let parallelWikiPromise: Promise<Awaited<ReturnType<typeof executeWikiSearch>> | null> | null = null;
+      const startParallelWiki = () => {
+        if (!parallelWikiPromise && shouldAttemptWikiLookup(cleanQuestion)) {
+          const wikiRem = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+          if (wikiRem >= 600) {
+            parallelWikiPromise = executeWikiSearch(cleanQuestion, {
+              timeoutMs: Math.min(1200, wikiRem),
+            }).catch(() => null);
+          }
+        }
+      };
+
+      let triedTavily = false;
+      if (shouldPerformWebSearch(cleanQuestion) && freshnessStartRemaining >= 600) {
+        triedTavily = true;
+        const searchTimeout = Math.min(1800, freshnessStartRemaining);
+        const tavilyPromise = executeTavilySearch(cleanQuestion, { overrideTimeoutMs: searchTimeout });
+        // Run Wikipedia in parallel as a zero-extra-wait fallback if live search is empty/times out.
+        startParallelWiki();
+        const searchRes = await tavilyPromise;
         if (searchRes.success && searchRes.results.length > 0) {
           searchEngineUsed = "TAVILY";
           searchLatencyMs = searchRes.latencyMs;
@@ -2485,27 +2501,33 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       }
 
       if (searchEngineUsed === "NONE" && !simulateApiFailure && isBangunWebAvailable()) {
-        const remainingForFreshWeb = Math.max(800, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
-        const freshWeb = await searchWebContextForQuery(cleanQuestion, {
-          intent: "FRESHNESS",
-          timeoutMs: Math.min(2600, remainingForFreshWeb),
-          signal,
-          requestId: queryRequestId,
-        });
-        if (freshWeb.success && freshWeb.formattedContext) {
-          searchEngineUsed = freshWeb.searchEngineUsed;
-          searchLatencyMs = freshWeb.latencyMs;
-          webSearchResults = freshWeb.results;
-          retrievedContext = retrievedContext
-            ? `${retrievedContext}\n\n${freshWeb.formattedContext}`
-            : freshWeb.formattedContext;
+        const remainingForFreshWeb = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+        if (remainingForFreshWeb >= 800) {
+          const freshWebPromise = searchWebContextForQuery(cleanQuestion, {
+            intent: "FRESHNESS",
+            timeoutMs: Math.min(triedTavily ? 1800 : 2200, remainingForFreshWeb),
+            skipTavily: triedTavily,
+            signal,
+            requestId: queryRequestId,
+          });
+          // Start Wikipedia right after live search dispatch so both run concurrently.
+          startParallelWiki();
+          const freshWeb = await freshWebPromise;
+          if (freshWeb.success && freshWeb.formattedContext) {
+            searchEngineUsed = freshWeb.searchEngineUsed;
+            searchLatencyMs = freshWeb.latencyMs;
+            webSearchResults = freshWeb.results;
+            retrievedContext = retrievedContext
+              ? `${retrievedContext}\n\n${freshWeb.formattedContext}`
+              : freshWeb.formattedContext;
+          }
         }
       }
 
-      if (searchEngineUsed === "NONE" && shouldAttemptWikiLookup(cleanQuestion)) {
-        const remainingForWiki = Math.max(600, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
-        const wikiRes = await executeWikiSearch(cleanQuestion, { timeoutMs: Math.min(1200, remainingForWiki) });
-        if (wikiRes.success && wikiRes.results.length > 0) {
+      if (searchEngineUsed === "NONE") {
+        startParallelWiki();
+        const wikiRes = parallelWikiPromise ? await parallelWikiPromise : null;
+        if (wikiRes && wikiRes.success && wikiRes.results.length > 0) {
           searchEngineUsed = "WIKIPEDIA";
           searchLatencyMs = wikiRes.latencyMs;
           webSearchResults = wikiRes.results;
@@ -2611,7 +2633,12 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions): P
       isBangunWebAvailable() &&
       isProviderHealthy("DEEPSEEK")
     ) {
-      const remainingForDeepSeek = Math.min(difficulty.tier === "SMART_COMPLEX" ? 6000 : 3500, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
+      const groqReadyFallback = !simulateGroqError && isGroqAvailable() && isProviderHealthy("GROQ");
+      const dsCapMs =
+        difficulty.tier === "SMART_COMPLEX"
+          ? groqReadyFallback ? 4800 : 6000
+          : groqReadyFallback ? 2800 : 3800;
+      const remainingForDeepSeek = Math.min(dsCapMs, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
       if (remainingForDeepSeek > 1200) {
         let dsCallStart = Date.now();
         try {
@@ -3141,18 +3168,12 @@ ATURAN UTAMA:
 7. SOAL JEBAKAN, PREMIS KELIRU & FAKTA: Waspadai jebakan (Musa bukan pembawa bahtera -> Nuh; semua 12 bulan punya 28 hari; menyalip posisi 2 -> posisi 2; ibu kota Australia -> Canberra, Brazil -> Brasilia, Turki -> Ankara; jumlah provinsi RI -> 38; 1 gross = 144, 1 kodi = 20, 1 rim = 500). VERIFIKASI hubungan subjek-tindakan-objek-tahun/lokasi: JANGAN langsung mengambil angka/tahun dari soal ("Pada tahun berapa Edison menemukan telepon tahun 1876?") bila premis salah. Jika miskonsepsi/premis keliru punya koreksi faktual pasti, koreksi singkat & akurat ("Bukan Edison — telepon oleh Alexander Graham Bell (1876)"); jika dasar tidak cukup atau premis tidak berdasar, wajib jawab "TIDAK PASTI".
 8. TEMPORAL (${new Date().getFullYear()}): Presiden RI: Prabowo Subianto, Wapres: Gibran Rakabuming Raka. Event masa depan yang belum terjadi (misal juara Piala Dunia 2026) -> "TIDAK PASTI (Peristiwa masa depan belum ditentukan)".`;
 
-    const generateConfig = {
+    const baseGenerateConfig = {
       systemInstruction,
-      temperature: 0.1,
-      maxOutputTokens: 320,
       responseMimeType: "application/json",
       responseSchema: {
         type: Type.OBJECT,
         properties: {
-          detected_type: {
-            type: Type.STRING,
-            description: "Tipe soal/gambar: PILIHAN GANDA, MATEMATIKA, TEBAK-TEBAKAN, HEWAN, KARAKTER, LOGO, LIRIK, atau NORMAL",
-          },
           answer: {
             type: Type.STRING,
             description: "Jawaban singkat dan paling akurat sesuai aturan cerdas cermat.",
@@ -3165,16 +3186,20 @@ ATURAN UTAMA:
             type: Type.INTEGER,
             description: "Tingkat keyakinan jawaban (0 - 100)",
           },
+          detected_type: {
+            type: Type.STRING,
+            description: "Tipe soal/gambar: PILIHAN GANDA, MATEMATIKA, TEBAK-TEBAKAN, HEWAN, KARAKTER, LOGO, LIRIK, atau NORMAL",
+          },
           explanation: {
             type: Type.STRING,
-            description: "Penjelasan atau langkah verifikasi singkat (1 kalimat).",
+            description: "Penjelasan sangat singkat (maks 1 kalimat pendek).",
           },
         },
         required: [
-          "detected_type",
           "answer",
           "category",
           "confidence",
+          "detected_type",
           "explanation",
         ],
       },
@@ -3214,16 +3239,17 @@ ATURAN UTAMA:
     let rawResponseText: string | null = null;
 
     if (!simulateApiFailure) {
-      const MAX_TOTAL_EXTERNAL_BUDGET_MS = 10500;
+      const GEMINI_TOTAL_BUDGET_MS = image ? 13000 : 11500;
       const baseSequence = [PRIMARY_MODEL, ...FALLBACK_MODELS];
       const healthyGeminiModels = baseSequence.filter((m) => isModelHealthy(m));
-      const activeGeminiSequence = healthyGeminiModels.length > 0 ? healthyGeminiModels : baseSequence;
+      const unhealthyGeminiModels = baseSequence.filter((m) => !isModelHealthy(m));
+      const activeGeminiSequence = [...healthyGeminiModels, ...unhealthyGeminiModels];
 
       // Fallback loop over candidate models
       for (let i = 0; i < activeGeminiSequence.length; i++) {
         const elapsedSoFar = Date.now() - startTime;
-        if (elapsedSoFar >= MAX_TOTAL_EXTERNAL_BUDGET_MS) {
-          console.warn(`[AI ENGINE] Total time elapsed (${elapsedSoFar}ms) reached MAX_TOTAL_EXTERNAL_BUDGET_MS (${MAX_TOTAL_EXTERNAL_BUDGET_MS}ms). Breaking immediately to fast fallback.`);
+        if (elapsedSoFar >= GEMINI_TOTAL_BUDGET_MS) {
+          console.warn(`[AI ENGINE] Total time elapsed (${elapsedSoFar}ms) reached GEMINI_TOTAL_BUDGET_MS (${GEMINI_TOTAL_BUDGET_MS}ms). Breaking immediately to fast fallback.`);
           break;
         }
 
@@ -3242,10 +3268,11 @@ ATURAN UTAMA:
 
         while (modelRetries <= MAX_RETRIES_PER_MODEL) {
           const attemptStart = Date.now();
-          const remainingBudget = Math.max(1000, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
-          const attemptTimeoutMs = Math.min(5500, remainingBudget);
+          const remainingBudget = Math.max(1000, GEMINI_TOTAL_BUDGET_MS - (Date.now() - startTime));
+          const perModelCap = model === PRIMARY_MODEL ? (image ? 6500 : 6000) : 5500;
+          const attemptTimeoutMs = Math.min(perModelCap, remainingBudget);
 
-          if (Date.now() - startTime >= MAX_TOTAL_EXTERNAL_BUDGET_MS) {
+          if (Date.now() - startTime >= GEMINI_TOTAL_BUDGET_MS) {
             break;
           }
 
@@ -3256,12 +3283,26 @@ ATURAN UTAMA:
             const onClientAbort = () => attemptController.abort();
             signal?.addEventListener("abort", onClientAbort, { once: true });
             const timeoutTimer = setTimeout(() => attemptController.abort(), attemptTimeoutMs);
+            const isGemini4 = model.startsWith("gemini-4-");
+            const modelConfig = isGemini4
+              ? {
+                  ...baseGenerateConfig,
+                  maxOutputTokens: 450,
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                  abortSignal: attemptController.signal,
+                }
+              : {
+                  ...baseGenerateConfig,
+                  temperature: 0.1,
+                  maxOutputTokens: 220,
+                  abortSignal: attemptController.signal,
+                };
             let res;
             try {
               res = await ai.models.generateContent({
                 model,
                 contents,
-                config: { ...generateConfig, abortSignal: attemptController.signal },
+                config: modelConfig,
               });
             } catch (err: any) {
               if (attemptController.signal.aborted && !signal?.aborted) {
@@ -3297,14 +3338,24 @@ ATURAN UTAMA:
               throw classified;
             }
 
-            // If rate limited, quota exceeded, or 503 unavailable, cool down this model and fast failover to the next model
+            // If rate limited, quota exceeded, or non-timeout 503 unavailable, cool down this model and fast failover.
+            // A single client-side timeout spike should fail over for this request without banishing the primary model.
+            const isClientTimeout = /generateContent timeout/i.test(String(err?.message || ""));
             if (
               classified.type === GeminiErrorType.RATE_LIMIT ||
               classified.type === GeminiErrorType.QUOTA_EXCEEDED ||
               classified.statusCode === 503
             ) {
-              setModelCooldown(model, Math.min(30_000, Math.max(12_000, classified.retryAfterMs ?? 15_000)));
-              console.log(`[AI ENGINE] Model '${model}' rate-limited/unavailable. Fast failover to next model in sequence.`);
+              if (!isClientTimeout) {
+                const cooldownMs =
+                  classified.statusCode === 503
+                    ? 10_000
+                    : Math.min(30_000, Math.max(12_000, classified.retryAfterMs ?? 15_000));
+                setModelCooldown(model, cooldownMs);
+              }
+              console.log(
+                `[AI ENGINE] Model '${model}' ${isClientTimeout ? "timed out" : "rate-limited/unavailable"}. Fast failover to next model in sequence.`
+              );
               break;
             }
 

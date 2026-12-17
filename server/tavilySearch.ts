@@ -81,7 +81,16 @@ export function isFreshnessQuery(query: string): boolean {
   ) {
     return true;
   }
-  return /\b(sekarang|saat\s+ini|terbaru|terkini|hari\s+ini|kemarin|minggu\s+ini|bulan\s+ini|tahun\s+ini|2024|2025|2026|terakhir|skor|pertandingan|juara\s+terbaru|presiden\s+saat\s+ini|menteri\s+saat\s+ini|cuaca|kurs|gempa|berita)\b/i.test(q);
+  const isStaticOrHistoricalLast =
+    /\b(raja|sultan|kaisar|kerajaan|dinasti|nabi|rasul|huruf|abjad|unsur|planet|perang\s+dunia|zaman|abad|khulafaur|bab|ayat|juz)\s+terakhir\b/i.test(q);
+  const hasRecentLast =
+    !isStaticOrHistoricalLast &&
+    !isClearlyHistorical &&
+    /\b((?:\d+\s+)?(?:hari|minggu|pekan|bulan|tahun|laga|pertandingan|babak|pemilu|pilpres|piala\s+dunia|musim|edisi|juara|update|rilis|episode)\s+terakhir|terakhir\s+(?:ini|kali|tercatat))\b/i.test(q);
+  return (
+    hasRecentLast ||
+    /\b(sekarang|saat\s+ini|terbaru|terkini|hari\s+ini|kemarin|minggu\s+ini|bulan\s+ini|tahun\s+ini|2025|2026|skor|pertandingan|juara\s+terbaru|presiden\s+saat\s+ini|menteri\s+saat\s+ini|cuaca|kurs|gempa|berita)\b/i.test(q)
+  );
 }
 
 /**

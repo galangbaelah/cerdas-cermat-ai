@@ -225,11 +225,13 @@ export default function App() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const verifyAbortControllerRef = useRef<AbortController | null>(null);
   const abortReasonRef = useRef<'user' | 'timeout' | 'superseded' | 'locked' | null>(null);
-  // Speculative prefetch cache (Google Instant Prefetch when user pauses after '?')
+  // Speculative prefetch cache (streams over SSE so Enter mid-flight keeps partial previews)
   const prefetchRef = useRef<{
     key: string;
     controller: AbortController;
     promise: Promise<{ ok: boolean; status: number; json: any } | null>;
+    latestPartial: { answer: string; engine?: string; providerDisplay?: string; complete?: boolean } | null;
+    onPartial: ((p: { answer: string; engine?: string; providerDisplay?: string; complete?: boolean }) => void) | null;
   } | null>(null);
   // Ref for scroll-to-result on mobile
   const resultRef = useRef<HTMLDivElement>(null);
@@ -273,6 +275,10 @@ export default function App() {
     // multi-word drafts fires paid backend calls for text the user may
     // still edit or abandon.
     if (!isCompleteQuestion && !isCompleteMcq) {
+      if (prefetchRef.current) {
+        prefetchRef.current.controller.abort();
+        prefetchRef.current = null;
+      }
       return;
     }
 
@@ -281,7 +287,7 @@ export default function App() {
       return;
     }
 
-    const debounceMs = 300;
+    const debounceMs = 450;
 
     const timer = window.setTimeout(() => {
       if (isSubmittingRef.current) return;
@@ -289,19 +295,82 @@ export default function App() {
         prefetchRef.current.controller.abort();
       }
       const controller = new AbortController();
-      const promise = authFetch('/api/cerdas-cermat/answer', {
+      const entry: {
+        key: string;
+        controller: AbortController;
+        promise: Promise<{ ok: boolean; status: number; json: any } | null>;
+        latestPartial: { answer: string; engine?: string; providerDisplay?: string; complete?: boolean } | null;
+        onPartial: ((p: { answer: string; engine?: string; providerDisplay?: string; complete?: boolean }) => void) | null;
+      } = {
+        key: prefetchKey,
+        controller,
+        promise: Promise.resolve(null),
+        latestPartial: null,
+        onPartial: null,
+      };
+      entry.promise = authFetch('/api/cerdas-cermat/stream', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         signal: controller.signal,
         body: JSON.stringify({ question: trimmed, mode, autoVerify: autoVerifyDeepSeek, sessionId: getTabSessionId(), clientTurns: recentClientTurns() }),
       })
         .then(async (res) => {
-          const json = await res.json();
-          return { ok: res.ok, status: res.status, json };
+          if (res.status === 401) return { ok: false, status: 401, json: null };
+          const contentType = res.headers.get('content-type') || '';
+          if (!contentType.includes('text/event-stream') || !res.body) {
+            const json = await res.json();
+            return { ok: res.ok, status: res.status, json };
+          }
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder('utf-8');
+          let sseBuffer = '';
+          let ok = false;
+          let status = 500;
+          let finalJson: any = null;
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            sseBuffer += decoder.decode(value, { stream: true });
+            const blocks = sseBuffer.split('\n\n');
+            sseBuffer = blocks.pop() ?? '';
+            for (const block of blocks) {
+              let ev = 'message';
+              let dataLine = '';
+              for (const line of block.split('\n')) {
+                if (line.startsWith('event:')) ev = line.slice(6).trim();
+                else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
+              }
+              if (!dataLine) continue;
+              try {
+                const parsed = JSON.parse(dataLine);
+                if (ev === 'partial' && parsed?.answer) {
+                  const partialObj = {
+                    answer: String(parsed.answer),
+                    engine: parsed.engine,
+                    providerDisplay: parsed.providerDisplay,
+                    complete: Boolean(parsed.complete),
+                  };
+                  entry.latestPartial = partialObj;
+                  entry.onPartial?.(partialObj);
+                } else if (ev === 'final') {
+                  ok = true;
+                  status = 200;
+                  finalJson = parsed;
+                } else if (ev === 'error') {
+                  ok = false;
+                  status = typeof parsed?.status === 'number' ? parsed.status : 500;
+                  finalJson = parsed;
+                }
+              } catch {
+                // Ignore malformed SSE chunk
+              }
+            }
+          }
+          return finalJson ? { ok, status, json: finalJson } : null;
         })
         .catch(() => null);
 
-      prefetchRef.current = { key: prefetchKey, controller, promise };
+      prefetchRef.current = entry;
     }, debounceMs);
 
     return () => window.clearTimeout(timer);
@@ -771,14 +840,35 @@ export default function App() {
       const activePrefetch = !deepSeekOnlyMode && !useDuelEndpoint && !activeImage ? prefetchRef.current : null;
       if (activePrefetch && activePrefetch.key === prefetchKey) {
         prefetchRef.current = null;
-        const prefetched = await activePrefetch.promise;
-        if (prefetched?.status === 401) {
-          return;
+        const onAbortPrefetch = () => activePrefetch.controller.abort();
+        controller.signal.addEventListener('abort', onAbortPrefetch, { once: true });
+        if (activePrefetch.latestPartial && thisRequestId === activeRequestIdRef.current) {
+          setStreamingPreview(activePrefetch.latestPartial);
         }
-        if (prefetched && prefetched.json) {
-          responseOk = prefetched.ok;
-          responseStatus = prefetched.status;
-          json = prefetched.json;
+        activePrefetch.onPartial = (partialObj) => {
+          if (thisRequestId === activeRequestIdRef.current) {
+            setStreamingPreview(partialObj);
+          }
+        };
+        try {
+          const prefetched = await activePrefetch.promise;
+          if (thisRequestId !== activeRequestIdRef.current) {
+            return;
+          }
+          if (controller.signal.aborted) {
+            throw new DOMException('Permintaan dibatalkan.', 'AbortError');
+          }
+          if (prefetched?.status === 401) {
+            return;
+          }
+          if (prefetched && prefetched.json) {
+            responseOk = prefetched.ok;
+            responseStatus = prefetched.status;
+            json = prefetched.json;
+          }
+        } finally {
+          activePrefetch.onPartial = null;
+          controller.signal.removeEventListener('abort', onAbortPrefetch);
         }
       } else if (prefetchRef.current) {
         prefetchRef.current.controller.abort();

@@ -68,8 +68,15 @@ export function isRiddleQuestion(rawText: string): boolean {
     return true;
   }
 
-  // 3. Classic Indonesian riddle formulas: "Benda apa yang...", "Hewan apa yang...", "Pintu apa yang..."
-  if (/^(?:benda|hewan|binatang|buah|pohon|kue|ikan|burung|sayur|orang|mobil|kereta|pintu|lemari|celana|baju|sepatu)\s+apa\s+(?:yang|kalau|bisa|jika)\b/i.test(text)) {
+  // 3. Classic Indonesian riddle formulas: absurd inanimate puns ("Pintu apa yang...", "Kue apa yang...")
+  // or playful/pun predicates ("Hewan apa yang paling kaya?", "Buah apa kalau...").
+  // Avoid matching plain factual quiz questions like "Hewan apa yang menyusui?" or "Burung apa yang tidak bisa terbang?".
+  if (/^(?:kue|mobil|kereta|motor|sepeda|pintu|lemari|celana|baju|sepatu|sandal|topi|kursi|meja|lampu|kaca|jam)\s+apa\s+(?:yang|kalau|kalo|bisa|jika)\b/i.test(text)) {
+    return true;
+  }
+  if (
+    /^(?:benda|hewan|binatang|buah|pohon|ikan|burung|sayur|orang)\s+apa\s+(?:(?:kalau|kalo|jika)\b|(?:yang\s+)?(?:suka|selalu|takut|malu|rajin|kaya(?!\s+(?:akan|dengan|vitamin|protein|serat|zat|kalsium|kalium|karbohidrat|lemak|mineral|gizi|nutrisi|oksigen|energi|antioksidan|air|omega|klorofil|natrium|fosfor|sumber|budaya|flora|fauna|rempah|sejarah|kandungan))|miskin|jago|bodoh|sering|gampang|hobi|nggak\s+pernah|gak\s+pernah|namanya\s+sama|cuma\s+satu\s+huruf|paling\s+(?:suka|takut|malu|rajin|kaya|miskin|sabar|ramah|nakal|pelit|sombong|sopan|setia|santuy|hebat|galak|cengeng|romantis))\b)/i.test(text)
+  ) {
     return true;
   }
 

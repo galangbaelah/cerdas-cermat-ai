@@ -1879,6 +1879,8 @@ async function startServer() {
         "Berapakah 15% dari 2400?",
         "Planet terdekat dari Matahari adalah planet apa?",
         "Sungai terpanjang di Pulau Kalimantan adalah sungai apa?",
+        "Siapa Ketua Mahkamah Agung RI saat ini?",
+        "Apa nama stadion kandang klub sepak bola xzq99 warm probe?",
       ];
       for (const q of probes) {
         try {
