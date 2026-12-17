@@ -17,11 +17,11 @@ function check(name: string, actual: unknown, expected: unknown) {
 const math = (q: string) => solveLocalMath(q)?.answer ?? null;
 const smart = (q: string) => solveSmartLocalSolvers(q)?.answer ?? null;
 
-// Versi/cache sinkron v1.4.11 / .35, tema Sugarbloom utuh
-check("versi 1.4.11", APP_VERSION_NUMBER, "1.4.11");
-check("cache server .35", ENGINE_CACHE_VERSION, "20261215.35");
-check("cache client .35", CLIENT_ENGINE_CACHE_VERSION, "20261215.35");
-check("package 1.4.11", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.11");
+// Versi/cache sinkron v1.4.12 / .35, tema Sugarbloom utuh
+check("versi 1.4.12", APP_VERSION_NUMBER, "1.4.12");
+check("cache server .35", ENGINE_CACHE_VERSION, "20261215.36");
+check("cache client .35", CLIENT_ENGINE_CACHE_VERSION, "20261215.36");
+check("package 1.4.12", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.12");
 check("logo Sugarbloom utuh", readFileSync("src/constants/appVersion.ts", "utf8").length > 0, true);
 
 // Komposit tuntas (variasi angka/fungsi/tingkat)
