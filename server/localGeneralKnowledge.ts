@@ -4072,8 +4072,22 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     }
   }
 
-  // Ruang Jantung yang memompa darah ke seluruh tubuh
-  if (clean.includes("jantung") && (clean.includes("memompa") || clean.includes("seluruh tubuh") || clean.includes("paling tebal"))) {
+  // Round26: target entitas anatomi — pembuluh darah != ruang jantung.
+  // "pembuluh ... dari jantung ke seluruh tubuh" = arteri, bukan bilik kiri;
+  // pemicu lama jantung+seluruh tubuh mengabaikan kata target "pembuluh".
+  if (clean.includes("pembuluh")) {
+    if (/(?:dari|meninggalkan|keluar dari)\s+jantung|ke seluruh tubuh|membawa darah bersih|kaya oksigen/.test(clean) && !/kembali ke jantung|menuju jantung|darah kotor|kaya karbon/.test(clean)) {
+      return { answer: "Arteri", category: "BIOLOGI", confidence: 0.98, explanation: "Pembuluh yang membawa darah keluar dari jantung ke seluruh tubuh adalah arteri.", engine: "LOCAL", latencyMs: 0 };
+    }
+    if (/kembali ke jantung|menuju jantung|ke jantung|darah kotor|kaya karbon/.test(clean)) {
+      return { answer: "Vena", category: "BIOLOGI", confidence: 0.98, explanation: "Pembuluh yang membawa darah kembali menuju jantung adalah vena.", engine: "LOCAL", latencyMs: 0 };
+    }
+    if (/terkecil|halus|pertukaran (?:gas|zat)|antara arteri dan vena/.test(clean)) {
+      return { answer: "Kapiler", category: "BIOLOGI", confidence: 0.98, explanation: "Pembuluh darah terkecil tempat pertukaran gas dan zat adalah kapiler.", engine: "LOCAL", latencyMs: 0 };
+    }
+  }
+  // Ruang Jantung yang memompa darah ke seluruh tubuh (bukan pembuluh)
+  if (!clean.includes("pembuluh") && clean.includes("jantung") && (clean.includes("memompa") || clean.includes("seluruh tubuh") || clean.includes("paling tebal"))) {
     return {
       answer: "Bilik Kiri (Ventrikel Kiri)",
       category: "BIOLOGI",
