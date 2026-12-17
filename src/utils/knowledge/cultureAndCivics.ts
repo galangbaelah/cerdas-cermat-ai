@@ -743,15 +743,21 @@ const CULTURE_CIVICS_RULES: Array<{
     category: 'PPKN',
   },
   {
-    pattern: /(?:lembaga|badan)(?:\s+negara)?\s+(?:yang\s+)?(?:bertugas|berwenang)\s+menyelenggarakan\s+(?:pemilu|pemilihan\s+umum)/i,
-    answer: 'Komisi Pemilihan Umum (KPU)',
-    explanation: 'KPU adalah lembaga penyelenggara pemilihan umum di Indonesia yang bersifat nasional, tetap, dan mandiri.',
+    pattern: /^(?!.*(?:ketua|kapan|tahun\s+berapa|alamat|gedung|kantor|pasal|kepanjangan|singkatan|(?:apa\s+(?:itu|tugas|fungsi|wewenang)\s+dkpp|dkpp\s+(?:adalah|merupakan|bertugas)))).*(?:lembaga|badan|dewan)(?:\s+negara)?.*(?:kode\s+etik|pelanggaran\s+kode\s+etik)\s+(?:penyelenggara\s+)?(?:pemilu|pemilihan\s+umum)/i,
+    answer: 'Dewan Kehormatan Penyelenggara Pemilu (DKPP)',
+    explanation: 'DKPP bertugas menangani pelanggaran kode etik penyelenggara pemilihan umum di Indonesia.',
     category: 'PPKN',
   },
   {
-    pattern: /(?:lembaga|badan)(?:\s+negara)?\s+(?:yang\s+)?(?:bertugas|berwenang)\s+mengawasi\s+(?:penyelenggaraan\s+)?(?:pemilu|pemilihan\s+umum)/i,
+    pattern: /^(?!.*(?:ketua|kapan|tahun\s+berapa|alamat|gedung|kantor|pasal|kepanjangan|singkatan|(?:apa\s+(?:itu|tugas|fungsi|wewenang)\s+bawaslu|bawaslu\s+(?:adalah|merupakan|bertugas))|kode\s+etik|sengketa\s+hasil)).*(?:(?:lembaga|badan|instansi)(?:\s+negara)?\s+(?:(?:yang\s+)?(?:bertugas|berwenang|berfungsi)\s+mengawasi|pengawas)\s+(?:penyelenggaraan\s+)?(?:pemilu|pemilihan\s+umum)|^pengawas\s+(?:penyelenggaraan\s+)?(?:pemilu|pemilihan\s+umum))/i,
     answer: 'Badan Pengawas Pemilihan Umum (Bawaslu)',
     explanation: 'Bawaslu bertugas mengawasi penyelenggaraan pemilihan umum di seluruh wilayah NKRI.',
+    category: 'PPKN',
+  },
+  {
+    pattern: /^(?!.*(?:ketua|kapan|tahun\s+berapa|alamat|gedung|kantor|pasal|kepanjangan|singkatan|(?:apa\s+(?:itu|tugas|fungsi|wewenang)\s+kpu|kpu\s+(?:adalah|merupakan|bertugas))|pengawas|mengawasi|kode\s+etik|kehormatan|sengketa\s+hasil)).*(?:lembaga|badan|komisi|instansi)(?:\s+negara)?\s+(?:(?:yang\s+)?(?:bertugas|berwenang|berfungsi)\s+menyelenggarakan|penyelenggara)\s+(?:pemilu|pemilihan\s+umum)/i,
+    answer: 'Komisi Pemilihan Umum (KPU)',
+    explanation: 'KPU adalah lembaga penyelenggara pemilihan umum di Indonesia yang bersifat nasional, tetap, dan mandiri.',
     category: 'PPKN',
   },
   {

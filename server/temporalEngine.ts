@@ -1208,39 +1208,147 @@ export const DATED_STATE_OFFICIALS: DatedOfficeholderRecord[] = [
     category: "TOKOH DUNIA & POLITIK",
     source: "Pemilihan Umum Britania Raya (5 Juli 2024)",
   },
+  {
+    id: "menkeu-2026-suahasil",
+    officeName: "Menteri Keuangan Republik Indonesia",
+    roleMatchers: [
+      /\b(?:menteri\s+keuangan|menkeu)(?:\s+(?:republik\s+indonesia|ri|indonesia|kabinet\s+merah\s+putih))?\b/i,
+    ],
+    excludeMatchers: [
+      /\b(?:amerika|as|usa|inggris|britania|jepang|cina|china|tiongkok|jerman|prancis|perancis|korea|india|rusia|australia|malaysia|singapura|thailand|kanada|brasil|italia|spanyol|belanda|filipina|vietnam|arab|turki|wakil\s+menteri|wamenkeu)\b/i,
+    ],
+    holder: "Prof. Suahasil Nazara, Ph.D.",
+    aliases: ["Prof. Suahasil Nazara, Ph.D.", "Suahasil Nazara", "Prof. Suahasil Nazara", "Suahasil"],
+    startedAt: "2026-09-14",
+    termEndYear: 2029,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Pelantikan Menteri Keuangan RI Kabinet Merah Putih (14 September 2026)",
+  },
+  {
+    id: "menkeu-2025-purbaya",
+    officeName: "Menteri Keuangan Republik Indonesia",
+    roleMatchers: [
+      /\b(?:menteri\s+keuangan|menkeu)(?:\s+(?:republik\s+indonesia|ri|indonesia|kabinet\s+merah\s+putih))?\b/i,
+    ],
+    excludeMatchers: [
+      /\b(?:amerika|as|usa|inggris|britania|jepang|cina|china|tiongkok|jerman|prancis|perancis|korea|india|rusia|australia|malaysia|singapura|thailand|kanada|brasil|italia|spanyol|belanda|filipina|vietnam|arab|turki|wakil\s+menteri|wamenkeu)\b/i,
+    ],
+    holder: "Purbaya Yudhi Sadewa",
+    aliases: ["Purbaya Yudhi Sadewa", "Purbaya"],
+    startedAt: "2025-09-08",
+    endedAt: "2026-09-13",
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Keppres No. 86P Tahun 2025 tentang Pengangkatan Menteri Keuangan RI (8 September 2025 – 14 September 2026)",
+  },
+  {
+    id: "menkeu-2016-srimulyani",
+    officeName: "Menteri Keuangan Republik Indonesia",
+    roleMatchers: [
+      /\b(?:menteri\s+keuangan|menkeu)(?:\s+(?:republik\s+indonesia|ri|indonesia|kabinet\s+merah\s+putih))?\b/i,
+    ],
+    excludeMatchers: [
+      /\b(?:amerika|as|usa|inggris|britania|jepang|cina|china|tiongkok|jerman|prancis|perancis|korea|india|rusia|australia|malaysia|singapura|thailand|kanada|brasil|italia|spanyol|belanda|filipina|vietnam|arab|turki|wakil\s+menteri|wamenkeu)\b/i,
+    ],
+    holder: "Sri Mulyani Indrawati",
+    aliases: ["Sri Mulyani Indrawati", "Sri Mulyani", "Dr. Sri Mulyani Indrawati"],
+    startedAt: "2016-07-27",
+    endedAt: "2025-09-07",
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Pelantikan Menteri Keuangan RI (27 Juli 2016 – 8 September 2025)",
+  },
+  {
+    id: "kapolri-2026-suyudi",
+    officeName: "Kepala Kepolisian Negara Republik Indonesia (Kapolri)",
+    roleMatchers: [
+      /\b(?:kapolri|kepala\s+(?:kepolisian\s+negara\s+republik\s+indonesia|kepolisian\s+ri|polri))(?:\s+(?:ri|indonesia))?\b/i,
+    ],
+    excludeMatchers: [/\b(?:wakapolri|wakil\s+kapolri|wakil\s+kepala)\b/i],
+    holder: "Jenderal Polisi Suyudi Ario Seto",
+    aliases: ["Jenderal Polisi Suyudi Ario Seto", "Suyudi Ario Seto", "Jenderal Suyudi Ario Seto"],
+    startedAt: "2026-10-01",
+    termEndYear: 2029,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Pelantikan Kapolri oleh Presiden RI (1 Oktober 2026)",
+  },
+  {
+    id: "kapolri-2021-listyo",
+    officeName: "Kepala Kepolisian Negara Republik Indonesia (Kapolri)",
+    roleMatchers: [
+      /\b(?:kapolri|kepala\s+(?:kepolisian\s+negara\s+republik\s+indonesia|kepolisian\s+ri|polri))(?:\s+(?:ri|indonesia))?\b/i,
+    ],
+    excludeMatchers: [/\b(?:wakapolri|wakil\s+kapolri|wakil\s+kepala)\b/i],
+    holder: "Jenderal Polisi Listyo Sigit Prabowo",
+    aliases: ["Jenderal Polisi Listyo Sigit Prabowo", "Listyo Sigit Prabowo", "Listyo Sigit"],
+    startedAt: "2021-01-27",
+    endedAt: "2026-09-30",
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Pelantikan Kapolri oleh Presiden RI (27 Januari 2021 – 1 Oktober 2026)",
+  },
+  {
+    id: "paus-2025-leo-xiv",
+    officeName: "Paus Gereja Katolik (Sri Paus)",
+    roleMatchers: [
+      /\bsri\s+paus\b/i,
+      /\bpaus\s+(?:gereja\s+katolik|katolik|vatikan|roma|terpilih|yang\s+terpilih|saat\s+ini|sekarang|kini|terbaru|baru|ke-?267|202[5-9]|pengganti)\b/i,
+      /\bpemimpin\s+(?:tertinggi\s+)?gereja\s+katolik\b/i,
+      /\bkonklaf\s+(?:vatikan\s+)?2025\b/i,
+      /^(?:siapa|siapakah)\s+(?:nama\s+)?(?:sri\s+)?paus(?:\s+yang)?\b/i,
+    ],
+    excludeMatchers: [
+      /\b(?:ikan|hewan|binatang|mamalia|satwa|biru|orca|pembunuh|sperma|bungkuk|beluga|narwhal|laut|samudra|sirip|paru|bernapas|ekolokasi|plankton|krill|spesies|migras\w*|cetacea|terbesar|terberat)\b/i,
+      /\b(?:sebelum|benediktus|yohanes|pius|gregorius|nama\s+lahir|nama\s+asli|nama\s+kecil|asal\s+negara|negara\s+asal|kewarganegaraan|kapan|tanggal\s+berapa|wafat|meninggal|usia|umur|lahir)\b/i,
+      /^(?!.*(?:pengganti|menggantikan|setelah)).*\bfransiskus\b/i,
+      /\bke-?(?!267\b)\d+\b/i,
+    ],
+    holder: "Paus Leo XIV",
+    aliases: ["Paus Leo XIV", "Leo XIV", "Pope Leo XIV", "Robert Francis Prevost", "Robert Prevost"],
+    startedAt: "2025-05-08",
+    termEndYear: 2035,
+    category: "SEJARAH & TOKOH DUNIA",
+    source: "Konklaf Kepausan Vatikan (8 Mei 2025)",
+  },
 ];
 
 const ID_MONTH_INDEX: Record<string, number> = {
-  januari: 0, january: 0,
-  februari: 1, february: 1,
-  maret: 2, march: 2,
-  april: 3,
+  januari: 0, january: 0, jan: 0,
+  februari: 1, february: 1, feb: 1,
+  maret: 2, march: 2, mar: 2,
+  april: 3, apr: 3,
   mei: 4, may: 4,
-  juni: 5, june: 5,
-  juli: 6, july: 6,
-  agustus: 7, august: 7,
-  september: 8,
-  oktober: 9, october: 9,
-  november: 10, nopember: 10,
-  desember: 11, december: 11,
+  juni: 5, june: 5, jun: 5,
+  juli: 6, july: 6, jul: 6,
+  agustus: 7, august: 7, agu: 7, agt: 7, aug: 7,
+  september: 8, sept: 8, sep: 8,
+  oktober: 9, october: 9, okt: 9, oct: 9,
+  november: 10, nopember: 10, nov: 10, nop: 10,
+  desember: 11, december: 11, des: 11, dec: 11,
 };
 
-function parseExplicitTargetDateFromQuery(q: string): { date: Date; year: number; hasExplicitDate: boolean } | null {
-  const monthYear = q.match(
-    /\b(januari|january|februari|february|maret|march|april|mei|may|juni|june|juli|july|agustus|august|september|oktober|october|november|nopember|desember|december)\s+(19\d{2}|20\d{2})\b/i
+const ID_MONTH_TOKEN_PATTERN =
+  "januari|january|jan|februari|february|feb|maret|march|mar|april|apr|mei|may|juni|june|jun|juli|july|jul|agustus|august|agu|agt|aug|september|sept|sep|oktober|october|okt|oct|november|nopember|nov|nop|desember|december|des|dec";
+
+function parseExplicitTargetDateFromQuery(
+  q: string
+): { date: Date; year: number; hasExplicitDate: boolean; isYearOnly: boolean } | null {
+  const monthYearRx = new RegExp(
+    `(?:\\b(\\d{1,2})\\s+)?\\b(${ID_MONTH_TOKEN_PATTERN})\\.?\\s+(19\\d{2}|20\\d{2})\\b`,
+    "i"
   );
+  const monthYear = q.match(monthYearRx);
   if (monthYear) {
-    const mIdx = ID_MONTH_INDEX[monthYear[1].toLowerCase()];
-    const year = parseInt(monthYear[2], 10);
+    const rawDay = monthYear[1] ? parseInt(monthYear[1], 10) : 15;
+    const day = rawDay >= 1 && rawDay <= 31 ? rawDay : 15;
+    const mIdx = ID_MONTH_INDEX[monthYear[2].toLowerCase()];
+    const year = parseInt(monthYear[3], 10);
     if (mIdx !== undefined && !isNaN(year)) {
-      return { date: new Date(Date.UTC(year, mIdx, 15)), year, hasExplicitDate: true };
+      return { date: new Date(Date.UTC(year, mIdx, day)), year, hasExplicitDate: true, isYearOnly: false };
     }
   }
   const yearOnly = q.match(/\b(19\d{2}|20\d{2})\b/);
   if (yearOnly) {
     const year = parseInt(yearOnly[1], 10);
     // Mid-year anchor when only a calendar year is given
-    return { date: new Date(Date.UTC(year, 6, 1)), year, hasExplicitDate: true };
+    return { date: new Date(Date.UTC(year, 6, 1)), year, hasExplicitDate: true, isYearOnly: true };
   }
   return null;
 }
@@ -1260,10 +1368,21 @@ export function resolveDatedOfficialFact(
     return null;
   }
 
+  // Never return an officeholder's name when the question asks for a non-person attribute or relative
+  if (
+    /\b(istri|suami|pasangan|anak|ayah|ibu|orang\s+tua)\b/i.test(q) ||
+    (!/\b(siapa|siapakah)\b/i.test(q) &&
+      /\b(lahir|kelahiran|di\s+mana|dimana|wafat|meninggal|umur|usia|tugas|wewenang|fungsi|alamat|kantor|gedung|gaji|berapa\s+lama|kapan|tanggal\s+berapa|tahun\s+berapa|partai|almamater|lulusan|pendidikan|asal\s+negara|negara\s+asal|kewarganegaraan|nama\s+lahir|nama\s+asli)\b/i.test(q))
+  ) {
+    return null;
+  }
+
+  const monthYearIntentRx = new RegExp(`\\b(${ID_MONTH_TOKEN_PATTERN})\\.?\\s+202\\d\\b`, "i");
   // Must express incumbent / temporal officeholder intent
   const asksIncumbentOrDated =
     /\b(saat\s+ini|sekarang|kini|hari\s+ini|terbaru|terkini|sedang\s+menjabat|menjabat\s+(?:pada|saat|sebagai)|dijabat|dipegang|periode\s+202\d)\b/i.test(q) ||
-    /\b(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s+202\d\b/i.test(q) ||
+    /\b(?:terpilih|dilantik)(?:\s+(?:pada|di))?(?:\s+tahun)?\s+202\d\b/i.test(q) ||
+    monthYearIntentRx.test(q) ||
     /^(?:siapa|siapakah)\b/i.test(q);
   if (!asksIncumbentOrDated) return null;
 
@@ -1274,7 +1393,15 @@ export function resolveDatedOfficialFact(
     return null;
   }
 
-  const checkDate = parsedTarget ? parsedTarget.date : refDate;
+  let checkDate = parsedTarget ? parsedTarget.date : refDate;
+  if (parsedTarget && parsedTarget.isYearOnly) {
+    if (parsedTarget.year === refYear) {
+      checkDate = refDate;
+    } else if (/\b(?:terpilih|dilantik)\b/i.test(q)) {
+      const yearEnd = new Date(Date.UTC(parsedTarget.year, 11, 31, 23, 59, 59));
+      checkDate = yearEnd.getTime() > refDate.getTime() ? refDate : yearEnd;
+    }
+  }
   const checkYear = checkDate.getUTCFullYear();
 
   for (const record of DATED_STATE_OFFICIALS) {
@@ -1288,22 +1415,25 @@ export function resolveDatedOfficialFact(
 
     const startDate = new Date(`${record.startedAt}T00:00:00Z`);
     if (checkDate < startDate) {
-      return null;
+      continue;
     }
     if (record.endedAt) {
       const endDate = new Date(`${record.endedAt}T23:59:59Z`);
       if (checkDate > endDate) {
-        return null;
+        continue;
       }
     }
     if (record.termEndYear && checkYear > record.termEndYear) {
-      return null;
+      continue;
     }
 
     const formattedAnswer = matchOptionIfAvailable(record.holder, record.aliases, optionsMap);
+    const tenureText = record.endedAt
+      ? `menjabat ${record.startedAt} s.d. ${record.endedAt}`
+      : `menjabat sejak ${record.startedAt}${record.termEndYear ? `, masa jabatan s.d. ${record.termEndYear}` : ""}`;
     return {
       answer: formattedAnswer,
-      explanation: `${record.officeName} (menjabat sejak ${record.startedAt}${record.termEndYear ? `, masa jabatan s.d. ${record.termEndYear}` : ""}) adalah ${record.holder}. Sumber: ${record.source}.`,
+      explanation: `${record.officeName} (${tenureText}) adalah ${record.holder}. Sumber: ${record.source}.`,
       category: record.category,
       confidence: 1.0,
     };

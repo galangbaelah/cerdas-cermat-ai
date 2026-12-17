@@ -1173,16 +1173,8 @@ export function validateAndTransformAnswer(
     !hasForeignScope || /\b(?:indonesia|ri|prabowo|merah\s+putih)\b/i.test(qClean);
 
   if (isModernTemporal && !isHistoricalFirst) {
-    // Menteri Keuangan Indonesia (Sri Mulyani)
-    if (isDomesticIndonesianScope && (qClean.includes("menteri keuangan") || qClean.includes("menkeu"))) {
-      return {
-        isValid: true,
-        transformedAnswer: "Sri Mulyani",
-        detectedEntityType: "PERSON",
-        originalAnswer: candidateAnswer,
-        reason: "Modern temporal leadership: Menteri Keuangan Kabinet Merah Putih (2024-2029) is Sri Mulyani Indrawati.",
-      };
-    }
+    // Menteri Keuangan RI is resolved with dated term records in temporalEngine.ts
+    // (never overwrite unconditionally here because cabinet reshuffles change incumbents).
 
     // Indonesia Cabinet
     if (
@@ -1250,6 +1242,41 @@ export function validateAndTransformAnswer(
           reason: "Modern temporal context (2024 election/47th): Corrected from George Washington to Donald Trump.",
         };
       }
+    }
+  }
+
+  // Election institution target guard: pengawas (Bawaslu) vs penyelenggara (KPU) vs kode etik (DKPP)
+  if (
+    /\b(pemilu|pemilihan\s+umum)\b/i.test(qClean) &&
+    !/\b(bukan|kecuali|selain|tidak\s+termasuk|bukanlah)\b/i.test(qClean) &&
+    !/\b(ketua|kapan|tahun\s+berapa|alamat|gedung|kantor|pasal|sengketa\s+hasil)\b/i.test(qClean)
+  ) {
+    if (
+      /\b(kode\s+etik|dewan\s+kehormatan)\b/i.test(qClean) &&
+      /\b(kpu|bawaslu)\b/i.test(ansClean) &&
+      !ansClean.includes("dkpp")
+    ) {
+      return {
+        isValid: true,
+        transformedAnswer: "Dewan Kehormatan Penyelenggara Pemilu (DKPP)",
+        detectedEntityType: "ORGANIZATION",
+        originalAnswer: candidateAnswer,
+        reason: "Target lembaga penegak kode etik pemilu adalah DKPP, bukan KPU/Bawaslu.",
+      };
+    }
+    if (
+      /\b(pengawas|mengawasi)\b/i.test(qClean) &&
+      !/\bkode\s+etik\b/i.test(qClean) &&
+      /\b(kpu|komisi\s+pemilihan\s+umum)\b/i.test(ansClean) &&
+      !ansClean.includes("bawaslu")
+    ) {
+      return {
+        isValid: true,
+        transformedAnswer: "Badan Pengawas Pemilihan Umum (Bawaslu)",
+        detectedEntityType: "ORGANIZATION",
+        originalAnswer: candidateAnswer,
+        reason: "Target lembaga pengawas pemilu adalah Bawaslu, bukan KPU (penyelenggara).",
+      };
     }
   }
 

@@ -2596,14 +2596,8 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     if (!asksPresidentAttrNotPerson && clean.includes("presiden") && (clean.includes("ketujuh") || clean.includes("ke-7") || clean.includes("ke 7"))) {
       return formatOptionAnswer("Joko Widodo (Jokowi)", "Presiden ketujuh Republik Indonesia adalah Joko Widodo / Jokowi (menjabat 2014–2024).", "SEJARAH & TWK", options);
     }
-    // Menteri Keuangan Kabinet Merah Putih: Sri Mulyani
-    if (
-      !asksPresidentAttrNotPerson &&
-      (clean.includes("menteri keuangan") || clean.includes("menkeu")) &&
-      (clean.includes("merah putih") || clean.includes("prabowo") || clean.includes("2024") || clean.includes("saat ini") || clean.includes("sekarang") || clean.includes("kembali dipercaya"))
-    ) {
-      return formatOptionAnswer("Sri Mulyani", "Menteri Keuangan Republik Indonesia pada Kabinet Merah Putih (2024–2029) adalah Sri Mulyani Indrawati.", "SEJARAH & TWK", options);
-    }
+    // Menteri Keuangan RI handled by dated timeline in temporalEngine.ts (resolveDatedOfficialFact)
+
     // Kabinet Merah Putih
     if (
       (clean.includes("kabinet") || clean.includes("nama kabinet")) &&
@@ -6363,6 +6357,75 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       temporalFact.category,
       options
     );
+  }
+
+  // Lembaga Pemilu Indonesia: DKPP vs Bawaslu vs KPU (target tegas agar tidak tertukar)
+  const pemiluStem = clean.split(/(?:\r?\n|\s+)[a-e][.)]\s+/i)[0].trim();
+  if (
+    /\b(pemilu|pemilihan\s+umum)\b/i.test(pemiluStem) &&
+    !/\b(bukan|kecuali|tidak\s+termasuk|selain|bukanlah|ketua|kapan|tahun\s+berapa|tanggal\s+berapa|alamat|gedung|kantor|pasal|undang-?undang|kepanjangan|singkatan|jumlah\s+anggota|sengketa\s+hasil|perselisihan\s+hasil)\b/i.test(pemiluStem) &&
+    !/\b(amerika|as|usa|inggris|jepang|malaysia|singapura|prancis|jerman|korea|australia|india)\b/i.test(pemiluStem)
+  ) {
+    if (
+      /\b(?:lembaga|badan|dewan|siapa)\b/i.test(pemiluStem) &&
+      /\b(?:kode\s+etik|pelanggaran\s+kode\s+etik|kehormatan\s+penyelenggara)\b/i.test(pemiluStem) &&
+      !/\bdkpp\b/i.test(pemiluStem)
+    ) {
+      return formatOptionAnswer(
+        "Dewan Kehormatan Penyelenggara Pemilu (DKPP)",
+        "DKPP adalah lembaga yang bertugas menangani pelanggaran kode etik penyelenggara pemilu di Indonesia.",
+        "PPKN & TWK",
+        options
+      );
+    }
+    if (
+      /\b(?:(?:lembaga|badan|instansi)(?:\s+negara)?\s+(?:(?:yang\s+)?(?:bertugas|berwenang|berfungsi)\s+mengawasi|pengawas)\s+(?:penyelenggaraan\s+)?(?:pemilu|pemilihan\s+umum)|pengawas\s+(?:penyelenggaraan\s+)?(?:pemilu|pemilihan\s+umum))\b/i.test(pemiluStem) &&
+      !/\bbawaslu\b/i.test(pemiluStem)
+    ) {
+      return formatOptionAnswer(
+        "Badan Pengawas Pemilihan Umum (Bawaslu)",
+        "Bawaslu adalah lembaga pengawas penyelenggaraan pemilihan umum di Indonesia (berbeda dengan KPU sebagai penyelenggara dan DKPP sebagai penegak kode etik).",
+        "PPKN & TWK",
+        options
+      );
+    }
+    if (
+      /\b(?:(?:lembaga|badan|komisi|instansi)(?:\s+negara)?\s+(?:(?:yang\s+)?(?:bertugas|berwenang|berfungsi)\s+menyelenggarakan|penyelenggara)\s+(?:pemilu|pemilihan\s+umum))\b/i.test(pemiluStem) &&
+      !/\b(?:pengawas|mengawasi|kode\s+etik|kehormatan|kpu)\b/i.test(pemiluStem)
+    ) {
+      return formatOptionAnswer(
+        "Komisi Pemilihan Umum (KPU)",
+        "KPU adalah lembaga penyelenggara pemilihan umum di Indonesia yang bersifat nasional, tetap, dan mandiri.",
+        "PPKN & TWK",
+        options
+      );
+    }
+  }
+
+  // Paus Leo XIV (Konklaf 2025, Paus ke-267) — dijaga ketat agar tidak bentrok dengan hewan paus
+  if (
+    /\b(paus|konklaf)\b/i.test(pemiluStem) &&
+    !/\b(bukan|kecuali|tidak\s+termasuk|selain|bukanlah|sebelum|sebelumnya|mantan|ikan|hewan|binatang|mamalia|satwa|biru|orca|sperma|bungkuk|beluga|narwhal|laut|samudra|sirip|paru|bernapas|ekolokasi|plankton|krill|spesies|cetacea|terbesar|terberat)\b/i.test(pemiluStem)
+  ) {
+    if (/\bpaus\s+leo\s+(?:xiv|14|ke-?14)\b/i.test(pemiluStem) && /\b(?:nama\s+lahir|nama\s+asli|nama\s+kecil|nama\s+lengkap\s+asli)\b/i.test(pemiluStem)) {
+      return formatOptionAnswer(
+        "Robert Francis Prevost",
+        "Paus Leo XIV lahir dengan nama Robert Francis Prevost dan terpilih sebagai Paus ke-267 pada 8 Mei 2025.",
+        "SEJARAH & TOKOH DUNIA",
+        options
+      );
+    }
+    if (
+      !/\b(kapan|tanggal\s+berapa|tahun\s+berapa|di\s+mana|dimana|asal\s+negara|negara\s+asal|kewarganegaraan|umur|usia|lahir|nama\s+lahir|nama\s+asli)\b/i.test(pemiluStem) &&
+      (/\b(?:paus\s+(?:yang\s+)?terpilih\s+(?:(?:pada\s+)?(?:tahun\s+|mei\s+)?)?2025|konklaf\s+(?:vatikan\s+)?2025|paus\s+ke-?267|paus\s+(?:baru\s+)?pengganti\s+paus\s+fransiskus|pengganti\s+paus\s+fransiskus)\b/i.test(pemiluStem))
+    ) {
+      return formatOptionAnswer(
+        "Paus Leo XIV",
+        "Paus Leo XIV (Robert Francis Prevost) terpilih pada 8 Mei 2025 dalam konklaf Vatikan sebagai Paus ke-267 menggantikan Paus Fransiskus.",
+        "SEJARAH & TOKOH DUNIA",
+        options
+      );
+    }
   }
 
   // Juara Piala Dunia 2022

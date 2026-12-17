@@ -76,8 +76,9 @@ export function isFreshnessQuery(query: string): boolean {
   if (
     !isClearlyHistorical &&
     (/\b(sedang\s+menjabat|menjabat\s+(?:pada|saat|sekarang|sebagai)|pejabat\s+(?:saat\s+ini|sekarang)|masa\s+jabatan)\b/i.test(q) ||
-      /\b(ketua\s+(?:ma|mahkamah\s+agung|mk|mahkamah\s+konstitusi|mpr|dpr|dpd|bpk|ky|kpk)|kapolri|panglima\s+tni|jaksa\s+agung|gubernur\s+(?:bank\s+indonesia|bi))\b/i.test(q) ||
-      /\b(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s+202[4-9]\b/i.test(q))
+      /\b(ketua\s+(?:ma|mahkamah\s+agung|mk|mahkamah\s+konstitusi|mpr|dpr|dpd|bpk|ky|kpk)|menteri\s+keuangan|menkeu|kapolri|panglima\s+tni|jaksa\s+agung|gubernur\s+(?:bank\s+indonesia|bi)|paus\s+terpilih|sri\s+paus|konklaf)\b/i.test(q) ||
+      (/\b(peraih\s+nobel|pemenang\s+nobel|hadiah\s+nobel)\b/i.test(q) && /\b(202[4-9]|terbaru|terkini|tahun\s+ini|terakhir|saat\s+ini)\b/i.test(q)) ||
+      /\b(januari|january|jan|februari|february|feb|maret|march|mar|april|apr|mei|may|juni|june|jun|juli|july|jul|agustus|august|agu|agt|aug|september|sept|sep|oktober|october|okt|oct|november|nopember|nov|nop|desember|december|des|dec)\.?\s+202[4-9]\b/i.test(q))
   ) {
     return true;
   }
