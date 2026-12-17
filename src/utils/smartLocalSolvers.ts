@@ -815,8 +815,16 @@ function solveAnagram(raw: string, lower: string): SmartSolverHit | null {
   const matches = getAnagramIndex().get(sig);
   if (!matches || matches.length === 0) return null;
 
-  // Prefer a word different from the scrambled input itself
-  const best = matches.find((w) => w !== letters) || matches[0];
+  // Confidence gate: an anagram answer must differ from the source word.
+  // If the only dictionary match is the input itself (e.g. "melati" whose
+  // intended anagram is a word outside this vocab), abstain so the question
+  // escalates instead of confidently repeating the question word. When a
+  // meaning clue is present ("yang berarti ...") and several different
+  // candidates exist, we cannot verify which one fits the clue -> abstain.
+  const different = matches.filter((w) => w !== letters);
+  if (different.length === 0) return null;
+  if (different.length > 1 && /\b(berarti|artinya|adalah|merupakan|yaitu|yakni)\b/i.test(lower)) return null;
+  const best = different[0];
   return {
     answer: best,
     explanation: `Susunan huruf acak "${letters}" membentuk kata "${best}".`,
