@@ -5,13 +5,13 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.13';
+export const APP_VERSION_NUMBER = '1.4.14';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '18 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.4.13',
+    version: 'v1.4.14',
     date: '18 Desember 2026',
     title: 'Perbaikan Akar Fresh26: Target Akar Kuadrat, Permutasi Jabatan & Kapolri Temporal',
     highlights: [

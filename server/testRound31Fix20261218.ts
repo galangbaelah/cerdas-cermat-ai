@@ -17,7 +17,7 @@ function check(name: string, got: unknown, want: unknown) {
 }
 const bw = (q: string) => solveBrowserWordMath(q)?.answer ?? null;
 
-console.log("Round31 v1.4.13 / cache .33");
+console.log("Round31 v1.4.14 / cache .33");
 // Net-rate: kata kosong = keadaan awal deterministik
 check("tangki kosong bocor=isi", bw("Tangki 500 liter diisi 8 liter per menit dan bocor 8 liter per menit. Berapa lama tangki kosong menjadi penuh?"), "Tidak pernah penuh");
 check("held-out bak kosong bocor>isi", bw("Bak 320 liter diisi 5 liter per menit, bocor 9 liter per menit. Berapa menit bak kosong penuh?"), "Tidak pernah penuh");
@@ -40,10 +40,10 @@ check("berapa bunga", solveDeterministicMath("Tabungan Rp2.000.000 berbunga tung
 check("held-out bunga diperoleh", solveDeterministicMath("Modal Rp5.000.000 bunga tunggal 10% per tahun selama 3 tahun. Berapa bunga yang diperoleh?")?.answer, "Rp1.500.000");
 check("total tabungan tetap total", solveDeterministicMath("Tabungan Rp2.000.000 berbunga tunggal 6% per tahun. Berapa total tabungan setelah 2 tahun?")?.answer, "Rp2.240.000");
 // Invarian
-check("versi 1.4.13", APP_VERSION_NUMBER, "1.4.13");
-check("cache server .33", ENGINE_CACHE_VERSION, "20261215.37");
-check("cache client .33", CLIENT_ENGINE_CACHE_VERSION, "20261215.37");
-check("package 1.4.13", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.13");
+check("versi 1.4.14", APP_VERSION_NUMBER, "1.4.14");
+check("cache server .33", ENGINE_CACHE_VERSION, "20261215.38");
+check("cache client .33", CLIENT_ENGINE_CACHE_VERSION, "20261215.38");
+check("package 1.4.14", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.14");
 
 console.log(`Round31: ${pass} pass, ${fail} fail`);
 if (fail) process.exit(1);

@@ -1605,6 +1605,7 @@ const HISTORICAL_TIMELINE: TimelineEntry[] = [
   { label: "OPEC", aliases: ["opec"], start: 1960, end: null, active: true, kind: "org" },
   { label: "Gerakan Non-Blok", aliases: ["gerakan non-blok", "gerakan non blok"], start: 1961, end: null, active: true, kind: "org" },
   { label: "Liga Arab", aliases: ["liga arab"], start: 1945, end: null, active: true, kind: "org" },
+  { label: "Perang Bubat", aliases: ["perang bubat"], start: 1357, end: 1357, kind: "event" },
   { label: "Perang Diponegoro (Perang Jawa)", aliases: ["perang diponegoro", "perang jawa"], start: 1825, end: 1830, kind: "event" },
   { label: "Perang Padri", aliases: ["perang padri"], start: 1821, end: 1837, kind: "event" },
   { label: "Tanam Paksa (Cultuurstelsel)", aliases: ["tanam paksa", "cultuurstelsel"], start: 1830, end: 1870, kind: "event" },
@@ -1641,6 +1642,9 @@ function solveHistoricalTimeline(clean: string, options?: Record<string, string>
     }
   }
   if (!best) return null; // di luar bank: jangan tebak, eskalasi jalur biasa
+  // Gate relasi target: soal menyebut peristiwa bernama (perang/peristiwa X terjadi)
+  // tetapi yang cocok hanya organisasi -> tahun berdiri org bukan jawaban peristiwa.
+  if (best.kind === "org" && /\b(?:perang|peristiwa|pertempuran)\s+[a-z]+/.test(clean) && /\b(?:terjadi|pecah|berlangsung)\b/.test(clean) && !/\b(?:berdiri|didirikan|dibentuk)\b/.test(clean)) return "ESCALATE";
   const cat = "SEJARAH";
   if (asksDuration) {
     if (best.start == null || best.end == null) return "ESCALATE";
@@ -1663,9 +1667,83 @@ function solveHistoricalTimeline(clean: string, options?: Record<string, string>
 
 
 
+
+// Round36: gate relasi target umum (akar fresh27).
+// - Presiden negara bertanggal/peristiwa: jawab pejabat pada masa itu, bukan pendiri/pertama.
+// - Rute dua ujung: "menghubungkan A dengan kota/benua apa" jawab ujung lawan B, bukan A.
+// - Frasa bahasa daerah terverifikasi: arti frasa, bukan tebakan kemiripan kata.
+const US_PRESIDENTS_DATED: Array<[string, number, number]> = [
+  ["George Washington", 1789, 1797], ["John Adams", 1797, 1801], ["Thomas Jefferson", 1801, 1809],
+  ["James Madison", 1809, 1817], ["James Monroe", 1817, 1825], ["John Quincy Adams", 1825, 1829],
+  ["Andrew Jackson", 1829, 1837], ["Martin Van Buren", 1837, 1841], ["William Henry Harrison", 1841, 1841],
+  ["John Tyler", 1841, 1845], ["James K. Polk", 1845, 1849], ["Zachary Taylor", 1849, 1850],
+  ["Millard Fillmore", 1850, 1853], ["Franklin Pierce", 1853, 1857], ["James Buchanan", 1857, 1861],
+  ["Abraham Lincoln", 1861, 1865], ["Andrew Johnson", 1865, 1869], ["Ulysses S. Grant", 1869, 1877],
+  ["Rutherford B. Hayes", 1877, 1881], ["James A. Garfield", 1881, 1881], ["Chester A. Arthur", 1881, 1885],
+  ["Grover Cleveland", 1885, 1889], ["Benjamin Harrison", 1889, 1893], ["Grover Cleveland", 1893, 1897],
+  ["William McKinley", 1897, 1901], ["Theodore Roosevelt", 1901, 1909], ["William Howard Taft", 1909, 1913],
+  ["Woodrow Wilson", 1913, 1921], ["Warren G. Harding", 1921, 1923], ["Calvin Coolidge", 1923, 1929],
+  ["Herbert Hoover", 1929, 1933], ["Franklin D. Roosevelt", 1933, 1945], ["Harry S. Truman", 1945, 1953],
+  ["Dwight D. Eisenhower", 1953, 1961], ["John F. Kennedy", 1961, 1963], ["Lyndon B. Johnson", 1963, 1969],
+  ["Richard Nixon", 1969, 1974], ["Gerald Ford", 1974, 1977], ["Jimmy Carter", 1977, 1981],
+  ["Ronald Reagan", 1981, 1989], ["George H. W. Bush", 1989, 1993], ["Bill Clinton", 1993, 2001],
+  ["George W. Bush", 2001, 2009], ["Barack Obama", 2009, 2017], ["Donald Trump", 2017, 2021],
+  ["Joe Biden", 2021, 2025], ["Donald Trump", 2025, 2029],
+];
+const REGIONAL_PHRASES: Array<[string, string, string]> = [
+  ["mator sakalangkong", "Terima kasih", "Madura"], ["matur sakalangkong", "Terima kasih", "Madura"],
+  ["matur nuwun", "Terima kasih", "Jawa"], ["hatur nuhun", "Terima kasih", "Sunda"],
+  ["matur suksma", "Terima kasih", "Bali"], ["mauliate", "Terima kasih", "Batak"],
+  ["sugeng rawuh", "Selamat datang", "Jawa"], ["wilujeng sumping", "Selamat datang", "Sunda"],
+  ["om swastiastu", "Salam sejahtera (semoga dalam keadaan baik)", "Bali"],
+];
+function solveRelationTargetFacts(clean: string, options?: Record<string, string>): MathResult | null {
+  if (/\b(?:bukan|tidak|kecuali|selain)\b/.test(clean)) return null;
+  // Frasa bahasa daerah
+  if (/\b(?:berarti|artinya|maknanya)\b/.test(clean)) {
+    for (const [phrase, meaning, lang] of REGIONAL_PHRASES) {
+      if (clean.includes(phrase)) return formatOptionAnswer(meaning, `Ungkapan bahasa ${lang} "${phrase}" berarti ${meaning.toLowerCase()}.`, "BAHASA DAERAH", options);
+    }
+  }
+  // Rute dua ujung: jawaban ujung lawan dari yang disebut
+  if (/\bmenghubungkan\b/.test(clean) && /\b(?:kota|benua)\s+apa\b/.test(clean)) {
+    if (/\b(?:whoosh|kereta\s+cepat)\b/.test(clean)) {
+      if (clean.includes("jakarta") && !clean.includes("bandung")) return formatOptionAnswer("Bandung", "Kereta cepat Whoosh menghubungkan Jakarta dengan Bandung.", "TRANSPORTASI", options);
+      if (clean.includes("bandung") && !clean.includes("jakarta")) return formatOptionAnswer("Jakarta", "Kereta cepat Whoosh menghubungkan Bandung dengan Jakarta.", "TRANSPORTASI", options);
+      return null;
+    }
+    if (clean.includes("jalur sutra")) {
+      if (/\b(?:tiongkok|china|cina)\b/.test(clean)) return formatOptionAnswer("Eropa", "Jalur Sutra kuno terutama menghubungkan Tiongkok di Asia dengan Eropa.", "SEJARAH DUNIA", options);
+      if (clean.includes("eropa")) return formatOptionAnswer("Asia", "Jalur Sutra kuno terutama menghubungkan Eropa dengan Asia (Tiongkok).", "SEJARAH DUNIA", options);
+      return null;
+    }
+  }
+  // Presiden AS bertanggal / saat peristiwa
+  if (/\bpresiden\b/.test(clean) && /\b(?:amerika\s+serikat|amerika|usa)\b/.test(clean) && !/\b(?:pertama|ke-?\d+|wakil)\b/.test(clean)) {
+    const eventYear = /perang\s+dunia\s+(?:ii|2|kedua)/.test(clean)
+      ? (/\b(?:berakhir|selesai|usai)\b/.test(clean) ? 1945.6 : /\b(?:dimulai|mulai|pecah)\b/.test(clean) ? 1939.7 : null)
+      : /perang\s+dunia\s+(?:i|1|pertama)/.test(clean)
+        ? (/\b(?:berakhir|selesai|usai)\b/.test(clean) ? 1918.9 : /\b(?:dimulai|mulai|pecah)\b/.test(clean) ? 1914.6 : null)
+        : null;
+    const yearMatch = clean.match(/\btahun\s+(1[7-9]\d\d|20\d\d)\b/);
+    const when = eventYear ?? (yearMatch ? Number(yearMatch[1]) + 0.5 : null);
+    if (when != null) {
+      const hits = US_PRESIDENTS_DATED.filter(([, a, b]) => when >= a && when < b);
+      // Tahun batas pergantian tanpa penanda peristiwa = ambigu, eskalasi.
+      if (eventYear == null && yearMatch && US_PRESIDENTS_DATED.some(([, a, b]) => Number(yearMatch[1]) === a || Number(yearMatch[1]) === b)) return null;
+      if (hits.length === 1) return formatOptionAnswer(hits[0][0], `Presiden Amerika Serikat pada masa itu adalah ${hits[0][0]} (menjabat ${hits[0][1]}-${hits[0][2]}).`, "SEJARAH DUNIA", options);
+      return null;
+    }
+  }
+  return null;
+}
+
 function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<string, string>): MathResult | null {
   if (!text || typeof text !== "string") return null;
   const clean = text.toLowerCase().trim();
+
+  const relationTargetRes = solveRelationTargetFacts(clean, options);
+  if (relationTargetRes) return relationTargetRes;
 
   // 0. Relational Target Container Queries (PATCH #19: SUBJECT + RELATION + TARGET_CLASS)
   // e.g. "gunung tertinggi di dunia terletak di pegunungan apa" -> "Himalaya"
