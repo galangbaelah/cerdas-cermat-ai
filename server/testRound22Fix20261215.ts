@@ -26,10 +26,10 @@ function lum(hex: string) {
 const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 console.log('Versi & cache sinkron:');
-check('cache server .27', ENGINE_CACHE_VERSION, '20261215.39');
-check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.39');
-check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.15');
-check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.15');
+check('cache server .27', ENGINE_CACHE_VERSION, '20261215.40');
+check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.40');
+check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.16');
+check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.16');
 check('changelog v1.4.3', read('src/constants/appVersion.ts').includes("version: 'v1.4.3'"), true);
 
 console.log('Tema My Sugarbloom (cocoa-plum + pink/gold):');
