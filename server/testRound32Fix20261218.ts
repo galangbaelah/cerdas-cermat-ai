@@ -69,8 +69,8 @@ check("freshness harga emas", isFreshnessQuery("Berapa harga emas per gram hari 
 check("soal statis utuh", applyGroundedGuards("Berapa 15% dari 240?", "36", []).answer, "36");
 
 // versi/cache
-check("versi 1.4.15", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.15");
-check("cache .34", ENGINE_CACHE_VERSION, "20261215.39");
+check("versi 1.4.16", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.16");
+check("cache .34", ENGINE_CACHE_VERSION, "20261215.40");
 check("cache client=server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
 
 console.log(`\n${passed} passed, ${failed} failed`);
