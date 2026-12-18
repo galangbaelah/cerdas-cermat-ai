@@ -904,10 +904,72 @@ function solveQuadraticEquation(raw: string, lower: string): BrowserWordMathHit 
   if (/\b(hasil\s+kali|perkalian)\b[^?]*\bakar/.test(lower)) return { answer: formatNum(r1 * r2), explanation: expl, category: 'MATEMATIKA' };
   if (/\b(terbesar|tertinggi|paling\s+besar|maksimum)\b/.test(lower)) return { answer: formatNum(hi), explanation: expl, category: 'MATEMATIKA' };
   if (/\b(terkecil|terendah|paling\s+kecil|minimum)\b/.test(lower)) return { answer: formatNum(lo), explanation: expl, category: 'MATEMATIKA' };
+  // Target tanda akar: saring akar sesuai kata tanya, jangan tampilkan dua-duanya.
+  // Tidak ada akar bertanda itu -> abstain (null), bukan headline akar lain.
+  const signTarget = /\bakar(?:-akar)?(?:nya)?\s+positif\b|\bpositif\b[^?]*\bakar/.test(lower)
+    ? 'positif'
+    : /\bakar(?:-akar)?(?:nya)?\s+negatif\b|\bnegatif\b[^?]*\bakar/.test(lower)
+      ? 'negatif'
+      : null;
+  if (signTarget) {
+    const roots = lo === hi ? [lo] : [lo, hi];
+    const picked = roots.filter((r) => (signTarget === 'positif' ? r > 1e-9 : r < -1e-9));
+    if (picked.length === 0) return null;
+    return { answer: picked.map(formatNum).join(' dan '), explanation: expl, category: 'MATEMATIKA' };
+  }
   if (/\bakar(?:-akar)?(?:nya)?\b/.test(lower)) {
     return { answer: lo === hi ? formatNum(lo) : `${formatNum(lo)} dan ${formatNum(hi)}`, explanation: expl, category: 'MATEMATIKA' };
   }
   return null;
+}
+
+function solvePermutationRoles(lower: string): BrowserWordMathHit | null {
+  // Permutasi eksplisit nPk / P(n,k)
+  const explicit = lower.match(/\b(\d+)\s*p\s*(\d+)\b/) || lower.match(/\bp\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/);
+  let n: number | null = null;
+  let k: number | null = null;
+  let roles: string[] = [];
+  if (explicit && /\bpermutasi\b|\bp\s*\(/.test(lower)) {
+    n = parseInt(explicit[1], 10);
+    k = parseInt(explicit[2], 10);
+  } else {
+    // Jabatan berurutan dari n orang: urutan penting -> P(n,k), bukan kombinasi.
+    // Tanpa jabatan/peringkat berbeda (delegasi, tim) bukan permutasi -> abstain.
+    if (/\btanpa\s+(?:jabatan|urutan)\b|\bdelegasi\b|\btim\b/.test(lower)) return null;
+    const from = lower.match(/\bdari\s+(\d+)\s+(?:orang|siswa|peserta|anggota|kandidat|calon)\b/);
+    if (!from) return null;
+    const rolePatterns: Array<[RegExp, string]> = [
+      [/\bketua\b(?!\s+kelas)/, 'ketua'],
+      [/\bwakil(?:\s+ketua)?\b/, 'wakil ketua'],
+      [/\bsekretaris\b/, 'sekretaris'],
+      [/\bbendahara\b/, 'bendahara'],
+      [/\bjuara\s*1\b|\bjuara\s+satu\b/, 'juara 1'],
+      [/\bjuara\s*2\b|\bjuara\s+dua\b/, 'juara 2'],
+      [/\bjuara\s*3\b|\bjuara\s+tiga\b/, 'juara 3'],
+    ];
+    // "wakil ketua" memuat kata ketua: hitung wakil dulu, ketua polos hanya bila ada kemunculan lain.
+    const hasWakil = /\bwakil(?:\s+ketua)?\b/.test(lower);
+    const ketuaCount = (lower.match(/\bketua\b/g) || []).length;
+    for (const [re, label] of rolePatterns) {
+      if (label === 'ketua') {
+        if (ketuaCount - (hasWakil ? 1 : 0) > 0) roles.push(label);
+      } else if (re.test(lower)) roles.push(label);
+    }
+    if (roles.length < 2) return null;
+    if (!/\b(?:susunan|cara|mungkin|berapa)\b/.test(lower)) return null;
+    n = parseInt(from[1], 10);
+    k = roles.length;
+  }
+  if (n === null || k === null || !(n > 0) || !(k > 0) || k > n || n > 30) return null;
+  let result = 1;
+  const factors: number[] = [];
+  for (let i = 0; i < k; i++) { result *= n - i; factors.push(n - i); }
+  const roleText = roles.length ? ` untuk ${roles.join(', ')}` : '';
+  return {
+    answer: roles.length ? `${formatGroupedNum(result)} susunan` : formatGroupedNum(result),
+    explanation: `Urutan jabatan penting${roleText}, jadi permutasi P(${n},${k}) = ${factors.join(' × ')} = ${formatGroupedNum(result)}.`,
+    category: 'MATEMATIKA',
+  };
 }
 
 function solvePhysicsEnergy(lower: string): BrowserWordMathHit | null {
@@ -1365,6 +1427,7 @@ export function solveBrowserWordMath(question: string): BrowserWordMathHit | nul
   return (
     solveAdvancedLocalMath(raw) ||
     solveQuadraticEquation(raw, lower) ||
+    solvePermutationRoles(lower) ||
     solvePhysicsEnergy(lower) ||
     solveCalorimetry(lower) ||
     solveNetRate(lower) ||

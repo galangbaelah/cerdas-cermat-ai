@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.12';
+export const APP_VERSION_NUMBER = '1.4.13';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '18 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.13',
+    date: '18 Desember 2026',
+    title: 'Perbaikan Akar Fresh26: Target Akar Kuadrat, Permutasi Jabatan & Kapolri Temporal',
+    highlights: [
+      'Soal akar positif/negatif persamaan kuadrat kini menyaring akar sesuai target (tidak lagi headline dua akar); akar terbesar/terkecil tetap.',
+      'Susunan ketua-wakil dan jabatan berurutan lain dihitung lokal sebagai permutasi P(n,k); pemilihan tanpa jabatan tidak ditebak sebagai permutasi.',
+      'Fakta Kapolri bertanggal terkunci tes: Suyudi Ario Seto sejak 1 Oktober 2026, sebelumnya Listyo Sigit Prabowo; tema My Sugarbloom pengguna tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.12',
     date: '18 Desember 2026',
