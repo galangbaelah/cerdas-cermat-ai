@@ -1607,7 +1607,7 @@ const HISTORICAL_TIMELINE: TimelineEntry[] = [
   { label: "Liga Arab", aliases: ["liga arab"], start: 1945, end: null, active: true, kind: "org" },
   { label: "Perang Bubat", aliases: ["perang bubat"], start: 1357, end: 1357, kind: "event" },
   { label: "Perang Diponegoro (Perang Jawa)", aliases: ["perang diponegoro", "perang jawa"], start: 1825, end: 1830, kind: "event" },
-  { label: "Perang Padri", aliases: ["perang padri"], start: 1821, end: 1837, kind: "event" },
+  { label: "Perang Padri", aliases: ["perang padri"], start: 1803, end: 1837, kind: "event" },
   { label: "Tanam Paksa (Cultuurstelsel)", aliases: ["tanam paksa", "cultuurstelsel"], start: 1830, end: 1870, kind: "event" },
   { label: "Sumpah Pemuda", aliases: ["sumpah pemuda"], start: 1928, end: 1928, kind: "event" },
   { label: "Perang Dunia I", aliases: ["perang dunia i", "perang dunia 1", "perang dunia pertama"], start: 1914, end: 1918, kind: "event" },
@@ -1699,6 +1699,24 @@ const REGIONAL_PHRASES: Array<[string, string, string]> = [
 ];
 function solveRelationTargetFacts(clean: string, options?: Record<string, string>): MathResult | null {
   if (/\b(?:bukan|tidak|kecuali|selain)\b/.test(clean)) return null;
+  // Round37 gate target: organ tumbuhan != organel sel; legislatif spesifik != generik;
+  // hari raya ditentukan petunjuk peringatannya, bukan agama saja.
+  if (/\bfotosintesis\b/.test(clean) && /\b(?:organ|bagian)\b/.test(clean) && /\btumbuhan\b/.test(clean) && !/\borganel\b/.test(clean))
+    return formatOptionAnswer("Daun", "Daun adalah organ utama tumbuhan tempat fotosintesis berlangsung, di dalam kloroplas sel-selnya.", "BIOLOGI", options);
+  if (/\blegislatif\b/.test(clean) && /\b(?:provinsi|daerah|kabupaten|kota)\b/.test(clean) && !/\bbersama\s+presiden\b/.test(clean))
+    return formatOptionAnswer("Dewan Perwakilan Rakyat Daerah (DPRD)", "Lembaga legislatif tingkat daerah (provinsi/kabupaten/kota) adalah DPRD.", "PPKN / TWK", options);
+  if (/\blegislatif\b/.test(clean) && /\bbersama\s+presiden\b/.test(clean))
+    return formatOptionAnswer("Dewan Perwakilan Rakyat (DPR)", "DPR dipilih melalui pemilu dan membuat undang-undang bersama Presiden.", "PPKN / TWK", options);
+  if (/\bperwakilan\s+daerah\b/.test(clean) && !/\blegislatif\s+(?:tingkat\s+)?(?:provinsi|daerah)\b/.test(clean))
+    return formatOptionAnswer("Dewan Perwakilan Daerah (DPD)", "DPD adalah lembaga perwakilan daerah dalam sistem ketatanegaraan Indonesia.", "PPKN / TWK", options);
+  if (/\bhari\s+raya\b/.test(clean)) {
+    if (/\bbuddha\b/.test(clean) && /\b(?:kelahiran|pencerahan|wafat)\b/.test(clean) && /\bgautama\b/.test(clean))
+      return formatOptionAnswer("Waisak", "Waisak memperingati kelahiran, pencerahan, dan wafat Buddha Gautama.", "AGAMA", options);
+    if (/\bhindu\b/.test(clean) && /\b(?:tahun\s+baru\s+saka|menyepi)\b/.test(clean))
+      return formatOptionAnswer("Nyepi", "Nyepi adalah hari raya umat Hindu memperingati Tahun Baru Saka dengan menyepi.", "AGAMA", options);
+    if (/\bkristen\b/.test(clean) && /\bkelahiran\b/.test(clean) && /\byesus\b/.test(clean))
+      return formatOptionAnswer("Natal", "Natal memperingati kelahiran Yesus Kristus.", "AGAMA", options);
+  }
   // Frasa bahasa daerah
   if (/\b(?:berarti|artinya|maknanya)\b/.test(clean)) {
     for (const [phrase, meaning, lang] of REGIONAL_PHRASES) {
@@ -1719,8 +1737,9 @@ function solveRelationTargetFacts(clean: string, options?: Record<string, string
     }
   }
   // Presiden AS bertanggal / saat peristiwa
-  if (/\bpresiden\b/.test(clean) && /\b(?:amerika\s+serikat|amerika|usa)\b/.test(clean) && !/\b(?:pertama|ke-?\d+|wakil)\b/.test(clean)) {
-    const eventYear = /perang\s+dunia\s+(?:ii|2|kedua)/.test(clean)
+  if (/\bpresiden\b/.test(clean) && /\b(?:amerika\s+serikat|amerika|usa)\b/.test(clean) && (!/\b(?:pertama|ke-?\d+|wakil)\b/.test(clean) || /\b(?:mendarat\s+di\s+bulan|apollo\s*11)\b/.test(clean))) {
+    const eventYear = /\b(?:mendarat\s+di\s+bulan|pendaratan\s+(?:di\s+)?bulan|apollo\s*11)\b/.test(clean) ? 1969.6
+      : /perang\s+dunia\s+(?:ii|2|kedua)/.test(clean)
       ? (/\b(?:berakhir|selesai|usai)\b/.test(clean) ? 1945.6 : /\b(?:dimulai|mulai|pecah)\b/.test(clean) ? 1939.7 : null)
       : /perang\s+dunia\s+(?:i|1|pertama)/.test(clean)
         ? (/\b(?:berakhir|selesai|usai)\b/.test(clean) ? 1918.9 : /\b(?:dimulai|mulai|pecah)\b/.test(clean) ? 1914.6 : null)
