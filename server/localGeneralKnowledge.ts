@@ -2009,6 +2009,49 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     }
   }
 
+  // 1a2. HUKUM NEWTON (deskripsi -> nomor hukum / bunyi hukum)
+  if (/\bhukum\s+newton\b/i.test(clean)) {
+    const asksWhich = /\b(?:ke\s*berapa|yang\s+mana|nomor\s+berapa)\b/i.test(clean);
+    const asksStatement = /\b(?:bunyi|isi|menyatakan\s+apa|rumus)\b/i.test(clean);
+    const isActionReaction = /\baksi\b/i.test(clean) && /\breaksi\b/i.test(clean);
+    const isInertia = /\b(?:kelembaman|inersia|mempertahankan\s+(?:keadaan|kedudukan)|tetap\s+diam|bergerak\s+lurus\s+beraturan)\b/i.test(clean);
+    const isForceAccel = /\bpercepatan\b/i.test(clean) && /\b(?:gaya|massa)\b/i.test(clean);
+    if (isActionReaction && (asksWhich || asksStatement)) {
+      return formatOptionAnswer(
+        asksWhich ? "Hukum Newton III" : "Setiap aksi menimbulkan reaksi yang sama besar dan berlawanan arah",
+        "Hukum Newton III: setiap aksi menimbulkan reaksi yang sama besar dan berlawanan arah.",
+        "FISIKA",
+        options
+      );
+    }
+    if (isInertia && asksWhich) {
+      return formatOptionAnswer("Hukum Newton I", "Hukum Newton I adalah hukum kelembaman/inersia.", "FISIKA", options);
+    }
+    if (isForceAccel && asksWhich) {
+      return formatOptionAnswer("Hukum Newton II", "Hukum Newton II: percepatan sebanding dengan gaya total dan berbanding terbalik dengan massa (F = m.a).", "FISIKA", options);
+    }
+  }
+
+  // 1a3. SERANGAN UMUM 1 MARET 1949: pemimpin serangan vs Panglima Besar
+  if (/\bserangan\s+umum\b/i.test(clean) && /\b(?:1\s+maret|yogyakarta|1949)\b/i.test(clean)) {
+    if (/\bpanglima\s+besar\b/i.test(clean)) {
+      return formatOptionAnswer(
+        "Jenderal Soedirman",
+        "Panglima Besar TNI pada masa Serangan Umum 1 Maret 1949 adalah Jenderal Soedirman.",
+        "SEJARAH",
+        options
+      );
+    }
+    if (/\b(?:siapa|panglima|komandan|memimpin|pemimpin)\b/i.test(clean)) {
+      return formatOptionAnswer(
+        "Letnan Kolonel Soeharto",
+        "Serangan Umum 1 Maret 1949 di Yogyakarta dipimpin oleh Letnan Kolonel Soeharto; Jenderal Soedirman adalah Panglima Besar TNI saat itu.",
+        "SEJARAH",
+        options
+      );
+    }
+  }
+
   // 1b. EKONOMI & FINANSIAL (ECO-01 sampai ECO-10)
   if (/\bkenaikan\s+harga\s+barang\s+dan\s+jasa\s+secara\s+umum\b/i.test(clean) || /\bharga\s+naik\s+terus\s+menerus\b/i.test(clean)) {
     return formatOptionAnswer("Inflasi", "Kondisi kenaikan harga barang dan jasa secara umum dan terus-menerus disebut Inflasi.", "EKONOMI", options);
