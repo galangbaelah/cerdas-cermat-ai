@@ -2970,6 +2970,28 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
     else if (finalAnswer === "australia") finalAnswer = "Australia";
   }
 
+  // Round39: nilai DYNASTY komposit "X (dilanjutkan Y)" harus menghormati
+  // kualifikasi era pada soal. Abad/tahun era lanjutan memilih Y, kualifikasi
+  // awal/pertama memilih X; tanpa kualifikasi era nilai komposit dipertahankan.
+  if (finalRelPath[finalRelPath.length - 1] === "DYNASTY" && typeof finalAnswer === "string") {
+    const composite = finalAnswer.match(/^(.+?)\s*\(dilanjutkan\s+(.+?)\)$/i);
+    if (composite) {
+      const centuryMatch = norm.match(/\babad\s+(?:ke\s*-?\s*)?(\d{1,2})\b/);
+      const century = centuryMatch ? parseInt(centuryMatch[1], 10) : null;
+      const yearMatch = norm.match(/\b(1[0-9]{3}|[0-9]{3})\s*(?:masehi|m\b)?/);
+      const year = yearMatch ? parseInt(yearMatch[1], 10) : null;
+      const asksLaterEra =
+        (century !== null && century >= 14 && !/\bsm\b|sebelum\s+masehi/.test(norm)) ||
+        (year !== null && year >= 1300 && year <= 1700) ||
+        /\b(?:dilanjutkan|pembangunan\s+lanjutan|era\s+lanjutan)\b/.test(norm);
+      const asksEarlyEra =
+        /\b(?:pertama\s+kali|awal(?:nya)?|mula-mula|qin\s+shi\s+huang|sebelum\s+masehi)\b/.test(norm) ||
+        /\babad\s+(?:ke\s*-?\s*)?\d{1,2}\s*(?:sm|sebelum\s+masehi)\b/.test(norm);
+      if (asksLaterEra && !asksEarlyEra) finalAnswer = composite[2].trim();
+      else if (asksEarlyEra && !asksLaterEra) finalAnswer = composite[1].trim();
+    }
+  }
+
   finalAnswer = canonicalizeLexicalAnswer(finalAnswer);
 
   // Strict WHO/PERSON vs PLACE/CONTINENT compatibility guard (prevents returning "Eropa" for explorer/person queries)

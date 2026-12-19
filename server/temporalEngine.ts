@@ -1396,6 +1396,8 @@ export const DATED_OFFICIAL_STATUS_MILESTONES: DatedOfficialStatusMilestone[] = 
     matchers: [
       /\b(?:sudah\s+adakah|apakah\s+sudah\s+ada|apakah)\b[^?]*\bibu\s*kota\s+baru\b[^?]*\b(?:resmi|menggantikan\s+jakarta)\b/i,
       /\bapakah\b[^?]*\b(?:ikn|ibu\s*kota\s+nusantara)\b[^?]*\b(?:sudah\s+)?(?:resmi\s+)?(?:menjadi|berstatus)\s+ibu\s*kota\s+(?:negara|indonesia)\b/i,
+      /\b(?:apakah|sudahkah)\b[^?]*\b(?:ikn|ibu\s*kota\s+nusantara)\b[^?]*\b(?:sudah\s+)?(?:resmi\s+)?(?:berfungsi|beroperasi|ditempati|berkedudukan|menjadi|berstatus)\s+sebagai\s+ibu\s*kota\b/i,
+      /\b(?:ikn|ibu\s*kota\s+nusantara)\b[^?]*\b(?:sudah\s+)?(?:ditempati|berfungsi|beroperasi)\s+sebagai\s+ibu\s*kota\b/i,
       /\b(?:sudah\s+adakah|apakah\s+sudah\s+ada)\b[^?]*\bibu\s*kota\s+negara\s+baru\b/i,
     ],
     excludeMatchers: [
