@@ -9,6 +9,17 @@
  * - Protection for legitimate answers containing "/" or "atau" (e.g. 5/8, A/B, Indonesia atau Malaysia)
  */
 
+export function asksForDynasty(question: string): boolean {
+  return /\b(?:dinasti|wangsa)\s+(?:apa(?:kah)?|mana(?:kah)?)\b/i.test(question) ||
+    /\b(?:nama|sebutkan|tuliskan)\s+(?:dinasti|wangsa)\b/i.test(question) ||
+    /(?:^|[.!?])\s*(?:dinasti|wangsa)\s+(?:yang|pembangun|pendiri)\b/i.test(question) ||
+    /\b(?:dinasti|wangsa)\s*(?:\.{2,}|…|_+)/i.test(question) ||
+    /\b(?:peninggalan|oleh|masa|era|zaman)\s+(?:dinasti|wangsa)\s*\??\s*$/i.test(question);
+}
+export function asksForOrganelle(question: string): boolean {
+  if (/\b(?:organ|kelenjar|hormon)\s+(?:apa(?:kah)?|mana(?:kah)?)\b/i.test(question)) return false;
+  return /\b(?:organel|bagian\s+(?:dari\s+)?sel)\b/i.test(question);
+}
 export interface ParsedOption {
   letter: string;
   text: string;
@@ -530,8 +541,8 @@ export function solveLocalOptions(
     }
   }
 
-  // 3d. Insulin / Glukagon
-  if (qLower.includes("insulin") || qLower.includes("glukagon")) {
+  const organelleTarget = asksForOrganelle(qLower);
+  if (!organelleTarget && (qLower.includes("insulin") || qLower.includes("glukagon"))) {
     for (const [l, text] of options.entries()) {
       if (text.toLowerCase().includes("pankreas")) {
         return {
@@ -1004,7 +1015,7 @@ export function solveLocalOptions(
   }
 
   // 14. Organ ekskresi / menyaring darah
-  if ((qLower.includes("ekskresi") || qLower.includes("organ")) && (qLower.includes("saring") || qLower.includes("darah"))) {
+  if (!organelleTarget && (qLower.includes("ekskresi") || /\borgan\b/.test(qLower)) && (qLower.includes("saring") || qLower.includes("darah"))) {
     for (const [l, text] of options.entries()) {
       if (text.toLowerCase().includes("ginjal")) {
         return {
