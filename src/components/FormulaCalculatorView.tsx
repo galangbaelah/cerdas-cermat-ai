@@ -634,19 +634,19 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
   };
 
   const inputClass =
-    'w-full px-3 py-2.5 rounded-xl bg-[var(--surface)] border border-white/[0.1] focus:border-white/40 focus:outline-none text-sm font-mono tabular-nums text-[var(--text)] placeholder:text-[var(--muted)] transition-colors';
+    'w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] focus:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 text-sm font-mono tabular-nums text-[var(--text)] placeholder:text-[var(--muted)] transition-colors';
   const selectClass =
-    'w-full px-3 py-2.5 rounded-xl bg-[var(--surface)] border border-white/[0.1] focus:border-white/40 focus:outline-none text-sm text-[var(--text)] transition-colors cursor-pointer';
+    'w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] focus:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 text-sm text-[var(--text)] transition-colors cursor-pointer';
   const labelClass = 'block text-xs font-medium text-[var(--muted)] mb-1.5';
 
   return (
     <div id="formula-calculator-view" className="space-y-5">
       {/* Header & Category Tabs */}
-      <div className="bg-[var(--surface-2)] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
+      <div className="bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-white/[0.08] flex items-center justify-center shrink-0">
-              <Calculator className="w-4 h-4 text-[var(--text)]" />
+            <span className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center shrink-0">
+              <Calculator className="w-4 h-4 text-[var(--accent)]" />
             </span>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-[var(--text)] tracking-tight">
@@ -667,10 +667,10 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
               id={`btn-formula-cat-${cat.id}`}
               type="button"
               onClick={() => setCategory(cat.id)}
-              className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 category === cat.id
-                  ? 'bg-[var(--text-strong)] text-[var(--bg)] border-[var(--text-strong)] font-semibold'
-                  : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted-2)] hover:text-[var(--text)] hover:border-white/[0.18]'
+                  ? 'bg-[var(--accent)] text-white border-[var(--accent)] font-semibold'
+                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted-2)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
               }`}
             >
               {cat.label}
@@ -682,7 +682,7 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
       {/* Two-Column Calculator Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left: Input Form */}
-        <section className="lg:col-span-7 bg-[var(--surface-2)] border border-white/[0.08] rounded-2xl p-5 space-y-5">
+        <section className="lg:col-span-7 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl p-5 space-y-5">
           {category === 'pekerja' && (
             <div className="space-y-4">
               <div className="flex flex-wrap gap-2">
@@ -697,8 +697,8 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
                     onClick={() => setPekMode(m.id as typeof pekMode)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer whitespace-nowrap ${
                       pekMode === m.id
-                        ? 'bg-[var(--surface-3)] border-white/30 text-[var(--text)]'
-                        : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)]'
+                        ? 'bg-[var(--surface-3)] border-[var(--border-strong)] text-[var(--text)]'
+                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     {m.label}
@@ -720,7 +720,7 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
                     <select
                       value={pekSourceUnit}
                       onChange={(e) => setPekSourceUnit(e.target.value as typeof pekSourceUnit)}
-                      className="px-3 py-2.5 rounded-xl bg-[var(--surface)] border border-white/[0.1] text-sm text-[var(--text)] shrink-0"
+                      className="min-h-[44px] px-3 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] focus:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 text-sm text-[var(--text)] shrink-0"
                     >
                       <option value="hari">hari</option>
                       <option value="jam">jam</option>
@@ -772,8 +772,8 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
                     onClick={() => setKecMode(m.id as typeof kecMode)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer whitespace-nowrap ${
                       kecMode === m.id
-                        ? 'bg-[var(--surface-3)] border-white/30 text-[var(--text)]'
-                        : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)]'
+                        ? 'bg-[var(--surface-3)] border-[var(--border-strong)] text-[var(--text)]'
+                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     {m.label}
@@ -844,8 +844,8 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
                     onClick={() => setSosMode(m.id as typeof sosMode)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer whitespace-nowrap ${
                       sosMode === m.id
-                        ? 'bg-[var(--surface-3)] border-white/30 text-[var(--text)]'
-                        : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)]'
+                        ? 'bg-[var(--surface-3)] border-[var(--border-strong)] text-[var(--text)]'
+                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     {m.label}
@@ -946,8 +946,8 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
                   onClick={() => setSatTab('suhu')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     satTab === 'suhu'
-                      ? 'bg-[var(--surface-3)] border-white/30 text-[var(--text)]'
-                      : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)]'
+                      ? 'bg-[var(--surface-3)] border-[var(--border-strong)] text-[var(--text)]'
+                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                   }`}
                 >
                   Konversi Suhu (°C / °F / °R / K)
@@ -957,8 +957,8 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
                   onClick={() => setSatTab('satuan')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     satTab === 'satuan'
-                      ? 'bg-[var(--surface-3)] border-white/30 text-[var(--text)]'
-                      : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)]'
+                      ? 'bg-[var(--surface-3)] border-[var(--border-strong)] text-[var(--text)]'
+                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                   }`}
                 >
                   Satuan &amp; Jumlah (Lusin/Gross/Windu)
@@ -1032,7 +1032,7 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
                         setUnitFrom(unitTo);
                         setUnitTo(prevFrom);
                       }}
-                      className="p-2.5 rounded-xl bg-[var(--surface)] border border-white/[0.1] text-[var(--muted)] hover:text-[var(--text)] cursor-pointer flex items-center justify-center"
+                      className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] cursor-pointer flex items-center justify-center transition-colors"
                       title="Tukar satuan"
                     >
                       <ArrowRightLeft className="w-4 h-4" />
@@ -1069,8 +1069,8 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
                     onClick={() => setSkalaMode(m.id as typeof skalaMode)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer whitespace-nowrap ${
                       skalaMode === m.id
-                        ? 'bg-[var(--surface-3)] border-white/30 text-[var(--text)]'
-                        : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)]'
+                        ? 'bg-[var(--surface-3)] border-[var(--border-strong)] text-[var(--text)]'
+                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     {m.label}
@@ -1197,8 +1197,8 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
                   onClick={() => setDeretType('aritmatika')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     deretType === 'aritmatika'
-                      ? 'bg-[var(--surface-3)] border-white/30 text-[var(--text)]'
-                      : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)]'
+                      ? 'bg-[var(--surface-3)] border-[var(--border-strong)] text-[var(--text)]'
+                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                   }`}
                 >
                   Aritmatika (+ beda)
@@ -1208,8 +1208,8 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
                   onClick={() => setDeretType('geometri')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     deretType === 'geometri'
-                      ? 'bg-[var(--surface-3)] border-white/30 text-[var(--text)]'
-                      : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted)] hover:text-[var(--text)]'
+                      ? 'bg-[var(--surface-3)] border-[var(--border-strong)] text-[var(--text)]'
+                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                   }`}
                 >
                   Geometri (× rasio)
@@ -1235,14 +1235,14 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
         </section>
 
         {/* Right: Instant Result Panel */}
-        <section className="lg:col-span-5 bg-[var(--surface-2)] border border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between gap-5">
+        <section className="lg:col-span-5 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl p-5 flex flex-col justify-between gap-5">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
               <span>Hasil Hitung Instan</span>
               <span>0 ms lokal</span>
             </div>
 
-            <div className="rounded-xl bg-[var(--surface)] border border-white/[0.08] p-4 sm:p-5 space-y-2">
+            <div className="rounded-xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 space-y-2">
               <div
                 id="formula-result-answer"
                 className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[var(--accent)] tracking-tight break-words"
@@ -1264,15 +1264,15 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-white/[0.08]">
+          <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-[var(--border)]">
             <button
               id="btn-formula-copy"
               type="button"
               disabled={!computed}
               onClick={() => void handleCopyAnswer()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[var(--text-strong)] disabled:opacity-40 text-[var(--surface)] font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-white font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-[var(--accent)]" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? 'Tersalin' : 'Salin Hasil'}</span>
             </button>
 
@@ -1280,7 +1280,7 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
               <button
                 type="button"
                 onClick={() => onSendToConsole(computed.sampleQuestion!)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-white/[0.1] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-[var(--muted-2)]" />
                 <span>Uji di Konsol</span>

@@ -1,0 +1,41 @@
+# Siap dijalankan secara lokal/eksternal: npx promptfoo eval -c evals/promptfooconfig.yaml
+# Mengukur akurasi dan latensi pada paket soal fresh/blind tanpa menambah beban runtime aplikasi.
+description: "Cerdas Cermat AI - Fresh Blind Benchmark"
+
+prompts:
+  - "{{question}}"
+
+providers:
+  - id: http
+    label: "Cerdas Cermat AI Local"
+    config:
+      url: "http://localhost:3000/api/cerdas-cermat/answer"
+      method: "POST"
+      headers:
+        Content-Type: "application/json"
+      body:
+        question: "{{prompt}}"
+        mode: "AUTO"
+      transformResponse: "json.data?.answer ?? ''"
+
+tests:
+  - vars:
+      question: "Berapa hasil dari sqrt(144) + 5!?"
+    assert:
+      - type: equals
+        value: "132"
+  - vars:
+      question: "Konversi 5 km ke m"
+    assert:
+      - type: icontains
+        value: "5000"
+  - vars:
+      question: "Siapa presiden pertama yang berkantor tetap di IKN?"
+    assert:
+      - type: icontains
+        value: "Belum ada"
+  - vars:
+      question: "Apa ibu kota negara dengan kode ISO JP?"
+    assert:
+      - type: icontains
+        value: "Tokyo"

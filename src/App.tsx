@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { Toaster } from 'sonner';
 import { QuizMode, QuizResult, QuizStats, QuotaErrorState, ClipboardOutputStatus, RequestTimingState, DuelCandidate } from './types';
 import { DashboardHeader } from './components/DashboardHeader';
 import { ChatSidebar } from './components/ChatSidebar';
@@ -7,6 +8,8 @@ import { ChatThread } from './components/ChatThread';
 import { QuestionInput } from './components/QuestionInput';
 import { BankSoalView } from './components/BankSoalView';
 import { ErrorReviewPanel } from './components/ErrorReviewPanel';
+import { CommandPalette } from './components/CommandPalette';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { FormulaCalculatorView } from './components/FormulaCalculatorView';
 import { MiniSplitMode, MiniModeVariant, PipNoticeInfo } from './components/MiniSplitMode';
 import { optimizeImageForQuiz } from './utils/imageOptimizer';
@@ -86,6 +89,7 @@ export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [isErrorPanelOpen, setIsErrorPanelOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [errorCount, setErrorCount] = useState(0);
 
   // Auto-Copy & Clipboard Output State
@@ -1687,7 +1691,7 @@ export default function App() {
 
   useEffect(() => {
     const onGlobalPaste = (e: ClipboardEvent) => {
-      if (activeTab !== 'console' || isErrorPanelOpen || isLoading) return;
+      if (activeTab !== 'console' || isErrorPanelOpen || commandPaletteOpen || isLoading) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -1731,7 +1735,7 @@ export default function App() {
       window.removeEventListener('paste', onGlobalPaste);
       pipWin?.removeEventListener('paste', onGlobalPaste);
     };
-  }, [activeTab, isErrorPanelOpen, isLoading, autoSubmitOnPaste, deepSeekOnlyMode, pipState]);
+  }, [activeTab, isErrorPanelOpen, commandPaletteOpen, isLoading, autoSubmitOnPaste, deepSeekOnlyMode, pipState]);
 
   const handleToggleAutoFocusClipboard = async () => {
     if (autoFocusClipboard) {
@@ -1996,7 +2000,7 @@ export default function App() {
   // '/' focuses question input, 'Escape' cancels inflight request, 'Alt+C' copies latest answer, 'Alt+M' toggles Mode Mini
   useEffect(() => {
     const onGlobalKeyDown = (e: KeyboardEvent) => {
-      if (isErrorPanelOpen) return;
+      if (isErrorPanelOpen || commandPaletteOpen) return;
 
       if (e.altKey && e.key.toLowerCase() === 'm') {
         e.preventDefault();
@@ -2053,7 +2057,7 @@ export default function App() {
       window.removeEventListener('keydown', onGlobalKeyDown);
       pipWin?.removeEventListener('keydown', onGlobalKeyDown);
     };
-  }, [activeTab, isErrorPanelOpen, isLoading, currentResult, miniMode, pipState]);
+  }, [activeTab, isErrorPanelOpen, commandPaletteOpen, isLoading, currentResult, miniMode, pipState]);
 
   const activeMiniVariant: MiniModeVariant =
     miniMode && pipState && !pipState.win.closed ? 'pip' : miniVariant;
@@ -2191,13 +2195,14 @@ export default function App() {
             }
           }}
           onNewChat={handleNewChat}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         />
 
         {/* Isolated DeepSeek Only Banner */}
         {deepSeekOnlyMode && (
           <div
             id="deepseek-only-mode-banner"
-            className="bg-[var(--surface)] border-b border-white/[0.08] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
+            className="bg-[var(--surface)] border-b border-[var(--border)] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
           >
             <div className="flex flex-wrap items-center gap-2 text-[var(--text)]">
               <span className="font-semibold text-[var(--accent-text)]">DeepSeek Only Live Test Mode</span>
@@ -2210,7 +2215,7 @@ export default function App() {
               type="button"
               disabled={isLoading}
               onClick={handleToggleDeepSeekOnly}
-              className="inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--border)] text-[var(--text)] border border-white/[0.1] font-medium text-xs transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text)] border border-[var(--border)] font-medium text-xs transition-colors cursor-pointer shrink-0"
             >
               Nonaktifkan
             </button>
@@ -2223,7 +2228,7 @@ export default function App() {
             <section
               id="section-question-input"
               aria-label="Input Pertanyaan"
-              className="shrink-0 bg-[var(--bg)] border-b border-white/[0.06] pt-2"
+              className="shrink-0 bg-[var(--bg)] border-b border-[var(--border)] pt-2"
             >
               <QuestionInput
                 question={question}
@@ -2339,11 +2344,41 @@ export default function App() {
         onQueueUpdated={fetchErrorCount}
       />
 
+      {/* Quick Command Palette (Ctrl+K / Cmd+K) */}
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        currentMode={mode}
+        onSelectMode={(newMode) => {
+          setMode(newMode);
+          if (quotaError) setQuotaError(null);
+        }}
+        onSelectTab={setActiveTab}
+        onNewChat={handleNewChat}
+        onToggleMiniMode={handleToggleMiniMode}
+        onOpenErrorPanel={() => setIsErrorPanelOpen(true)}
+        onLockApp={handleLockApp}
+        history={deepSeekOnlyMode ? deepSeekHistory : history}
+        onSelectHistoryItem={handleSelectHistoryItem}
+      />
+
       {/* Mode Mini Pop-Up: Either Always-on-Top Document PiP Portal or In-Page Draggable Floating Pop-Up */}
       {miniMode && activeMiniVariant === 'pip' && pipState && !pipState.win.closed
         ? createPortal(renderMiniComponent('pip'), pipState.container)
         : null}
       {miniMode && activeMiniVariant === 'floating' ? renderMiniComponent('floating') : null}
+      <OfflineIndicator />
+      <Toaster
+        position="bottom-right"
+        theme="dark"
+        toastOptions={{
+          style: {
+            background: 'var(--surface-2)',
+            border: '1px solid var(--border)',
+            color: 'var(--text-strong)',
+          },
+        }}
+      />
     </div>
   );
 }

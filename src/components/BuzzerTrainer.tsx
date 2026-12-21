@@ -84,7 +84,7 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
           isRunning
             ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
             : isOpen
-            ? 'bg-[var(--surface-2)] text-[var(--text-strong)] border-white/[0.16]'
+            ? 'bg-[var(--surface-2)] text-[var(--text-strong)] border-[var(--border-strong)]'
             : 'bg-transparent hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)] border-transparent'
         }`}
         title="Timer Rebutan Cerdas Cermat"
@@ -114,8 +114,8 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
 
       {/* Timer Rebutan Popover */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] p-4 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.45)] z-50">
-          <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-white/[0.08]">
+        <div className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] p-4 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl shadow-lg shadow-black/30 z-50">
+          <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[var(--border)]">
             <span className="text-xs font-semibold tracking-wide text-[var(--text-strong)] flex items-center gap-1.5">
               <Timer className="w-3.5 h-3.5 text-[var(--gold)]" />
               Timer Rebutan
@@ -123,7 +123,7 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
             <button
               type="button"
               onClick={() => setSoundEnabled((prev) => !prev)}
-              className="inline-flex items-center gap-1 text-xs text-[var(--muted-2)] hover:text-[var(--text)] px-2 py-1 rounded-lg bg-[var(--surface)] border border-white/[0.08] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs text-[var(--muted-2)] hover:text-[var(--text)] px-2 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] transition-colors cursor-pointer"
               title={soundEnabled ? 'Matikan suara buzzer' : 'Aktifkan suara buzzer'}
             >
               {soundEnabled ? (
@@ -140,7 +140,7 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
             </button>
           </div>
 
-          <div className="text-center py-3 mb-3 bg-[var(--surface)] rounded-xl border border-white/[0.06]">
+          <div className="text-center py-3 mb-3 bg-[var(--surface)] rounded-xl border border-[var(--border)]">
             <div
               className={`text-4xl font-bold font-mono tabular-nums tracking-tight ${
                 timeLeft === 0
@@ -166,7 +166,7 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
                 className={`py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer border tabular-nums ${
                   selectedDuration === sec && isRunning
                     ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
-                    : 'bg-[var(--surface)] text-[var(--text)] border-white/[0.08] hover:border-white/[0.25]'
+                    : 'bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--border-strong)]'
                 }`}
               >
                 {sec}s
@@ -180,7 +180,7 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
               onClick={() => (isRunning ? setIsRunning(false) : startTimer(selectedDuration))}
               className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 isRunning
-                  ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                  ? 'bg-amber-400 hover:bg-amber-300 text-[var(--bg)]'
                   : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white'
               }`}
             >
@@ -190,7 +190,7 @@ export const BuzzerTrainer: React.FC<BuzzerTrainerProps> = ({ onBuzzerTrigger, c
             <button
               type="button"
               onClick={resetTimer}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-white/[0.08] text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
               title="Reset Timer"
               aria-label="Reset Timer"
             >

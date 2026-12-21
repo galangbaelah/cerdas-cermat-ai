@@ -1,4 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
+import {
+  useFloating,
+  autoUpdate,
+  offset,
+  flip,
+  shift,
+  FloatingPortal,
+} from '@floating-ui/react';
+import NumberFlow from '@number-flow/react';
 import { QuizStats, QuizMode } from '../types';
 import {
   PanelLeft,
@@ -8,8 +17,11 @@ import {
   Lock,
   Check,
   Trophy,
+  Search,
 } from 'lucide-react';
 import { BuzzerTrainer } from './BuzzerTrainer';
+import { cn } from '../utils/cn';
+import { buttonVariants } from './ui/buttonVariants';
 
 interface DashboardHeaderProps {
   stats: QuizStats;
@@ -25,6 +37,7 @@ interface DashboardHeaderProps {
   isSidebarOpen: boolean;
   onToggleSidebar: () => void;
   onNewChat: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 const MODE_OPTIONS: Array<{ id: QuizMode; label: string; shortLabel: string; hint: string }> = [
@@ -53,14 +66,25 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   isSidebarOpen,
   onToggleSidebar,
   onNewChat,
+  onOpenCommandPalette,
 }) => {
   const [modeOpen, setModeOpen] = useState(false);
   const modeRef = useRef<HTMLDivElement>(null);
+  const { refs, floatingStyles } = useFloating({
+    open: modeOpen,
+    onOpenChange: setModeOpen,
+    placement: 'bottom-start',
+    whileElementsMounted: autoUpdate,
+    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
+  });
 
   useEffect(() => {
     if (!modeOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (modeRef.current && !modeRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideTrigger = modeRef.current?.contains(target);
+      const insideFloating = refs.floating.current?.contains(target);
+      if (!insideTrigger && !insideFloating) {
         setModeOpen(false);
       }
     };
@@ -73,13 +97,13 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
-  }, [modeOpen]);
+  }, [modeOpen, refs.floating]);
 
   const activeMeta = MODE_OPTIONS.find((m) => m.id === currentMode) || MODE_OPTIONS[0];
-  const avgSeconds = stats.averageLatencyMs > 0 ? (stats.averageLatencyMs / 1000).toFixed(2) : '0.00';
+  const avgSecondsNum = stats.averageLatencyMs > 0 ? Number((stats.averageLatencyMs / 1000).toFixed(2)) : 0;
 
   return (
-    <header className="w-full h-14 border-b border-[var(--border)]/70 bg-[var(--surface)]/90 backdrop-blur-md sticky top-0 z-30 shrink-0">
+    <header className="w-full h-14 border-b border-[var(--border)] bg-[var(--surface)] sticky top-0 z-30 shrink-0">
       <div className="h-full px-2 sm:px-5 flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
         {/* Left: Navigation Rail Toggle + New Session + Quiz Mode Selector */}
         <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1">
@@ -126,6 +150,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <div ref={modeRef} className="relative min-w-0 max-w-full">
             <button
               id="btn-mode-selector"
+              ref={refs.setReference}
               type="button"
               disabled={disabled}
               onClick={() => setModeOpen((prev) => !prev)}
@@ -143,37 +168,43 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             </button>
 
             {modeOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-72 max-w-[calc(100vw-1.5rem)] py-1.5 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.45)] z-50">
-                <div className="px-3.5 py-1.5 text-xs font-semibold text-[var(--muted-2)] border-b border-white/[0.06] mb-1">
-                  Mode Kompetisi Soal
+              <FloatingPortal>
+                <div
+                  ref={refs.setFloating}
+                  style={floatingStyles}
+                  className="w-72 max-w-[calc(100vw-1rem)] py-1.5 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl shadow-lg shadow-black/30 z-50"
+                >
+                  <div className="px-3.5 py-1.5 text-xs font-semibold text-[var(--muted-2)] border-b border-[var(--border)] mb-1">
+                    Mode Kompetisi Soal
+                  </div>
+                  {MODE_OPTIONS.map((m) => {
+                    const isActive = currentMode === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        id={`mode-button-${m.id.toLowerCase().replace(/\s+/g, '-')}`}
+                        type="button"
+                        onClick={() => {
+                          onSelectMode(m.id);
+                          onSelectTab('console');
+                          setModeOpen(false);
+                        }}
+                        className={`w-full text-left px-3.5 min-h-[44px] text-xs transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                          isActive
+                            ? 'bg-[var(--accent)]/15 text-[var(--text-strong)] font-semibold'
+                            : 'text-[var(--text-2)] hover:bg-[var(--surface-3)]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate">{m.label}</div>
+                          <div className="text-xs text-[var(--muted)] font-normal truncate">{m.hint}</div>
+                        </div>
+                        {isActive && <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />}
+                      </button>
+                    );
+                  })}
                 </div>
-                {MODE_OPTIONS.map((m) => {
-                  const isActive = currentMode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      id={`mode-button-${m.id.toLowerCase().replace(/\s+/g, '-')}`}
-                      type="button"
-                      onClick={() => {
-                        onSelectMode(m.id);
-                        onSelectTab('console');
-                        setModeOpen(false);
-                      }}
-                      className={`w-full text-left px-3.5 min-h-[44px] text-xs transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                        isActive
-                          ? 'bg-[var(--accent)]/15 text-[var(--text-strong)] font-semibold'
-                          : 'text-[var(--text-2)] hover:bg-white/[0.05]'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate">{m.label}</div>
-                        <div className="text-xs text-[var(--muted)] font-normal truncate">{m.hint}</div>
-                      </div>
-                      {isActive && <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
+              </FloatingPortal>
             )}
           </div>
 
@@ -188,11 +219,30 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
           <span
             id="header-avg-latency"
-            className="hidden md:inline-block text-xs font-mono tabular-nums text-[var(--muted-2)] pr-2 whitespace-nowrap shrink-0"
+            className="hidden md:inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[var(--muted-2)] pr-2 whitespace-nowrap shrink-0"
             title={`Rata-rata respons produksi (${stats.totalAnswered} soal)`}
           >
-            Avg {avgSeconds}s
+            <span>Avg</span>
+            <NumberFlow
+              value={avgSecondsNum}
+              format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+              suffix="s"
+            />
           </span>
+
+          {onOpenCommandPalette && (
+            <button
+              id="btn-command-palette"
+              type="button"
+              onClick={onOpenCommandPalette}
+              className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'px-2')}
+              title="Perintah cepat (Ctrl+K)"
+              aria-label="Buka perintah cepat"
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden lg:inline font-mono text-xs text-[var(--muted)]">Ctrl+K</span>
+            </button>
+          )}
 
           <BuzzerTrainer compact />
 
@@ -205,7 +255,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 min-h-[44px] min-w-[40px] sm:min-w-[44px] rounded-xl border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 miniMode
                   ? 'bg-[var(--accent)]/15 border-[var(--accent)]/45 text-[var(--accent-text)]'
-                  : 'bg-[var(--surface-2)] border-white/[0.08] text-[var(--text)] hover:bg-[var(--border)]'
+                  : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-3)]'
               }`}
               title="Buka Pop-up Mode Mini / Always-on-Top Discord (Alt+M)"
               aria-label="Mode Mini"
@@ -219,7 +269,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             <button
               type="button"
               onClick={onLockApp}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0 lg:hidden"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer shrink-0 lg:hidden"
               title="Kunci aplikasi dengan PIN"
               aria-label="Kunci aplikasi"
             >

@@ -9,6 +9,8 @@
  *        searched in 0ms before calling AI!
  */
 
+import Fuse from 'fuse.js';
+
 const CORRECTIONS_KEY = 'cerdas_cermat_learned_corrections_v1';
 const CUSTOM_BANK_KEY = 'cerdas_cermat_custom_kisikisi_v1';
 
@@ -189,10 +191,34 @@ export function clearCustomKisiKisi(): void {
   writeList(CUSTOM_BANK_KEY, []);
 }
 
+function extractNumericSignature(text: string): string {
+  const nums = text.match(/\d+/g);
+  return nums ? nums.join('|') : '';
+}
+
+function normalizedLevenshteinSimilarity(a: string, b: string): number {
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen === 0) return 1;
+  const prev = new Array<number>(b.length + 1);
+  const curr = new Array<number>(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    const chA = a.charCodeAt(i - 1);
+    for (let j = 1; j <= b.length; j++) {
+      const cost = chA === b.charCodeAt(j - 1) ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+  }
+  return 1 - prev[b.length] / maxLen;
+}
+
 function matchEntryList(
   query: string,
   entries: CustomQAEntry[],
-  fuzzyThreshold: number
+  fuzzyThreshold: number,
+  fuseMaxScore: number
 ): CustomQAEntry | null {
   if (entries.length === 0) return null;
   const queryNorm = normalizeCustomKey(query);
@@ -202,34 +228,84 @@ function matchEntryList(
   const exact = entries.find((e) => e.normalizedKey === queryNorm);
   if (exact) return exact;
 
-  // 2. High-precision Jaccard token overlap (guarding negation parity so "bukan X" never matches "X")
+  // 2. High-precision Jaccard token overlap (guarding negation & number parity)
   const queryNeg = NEGATION_WORDS.test(query);
+  const queryNumSig = extractNumericSignature(queryNorm);
   const queryTokens = extractSignificantTokens(query);
-  if (queryTokens.length < 2) return null;
-  const querySet = new Set(queryTokens);
 
-  let best: CustomQAEntry | null = null;
-  let bestScore = 0;
+  const safeCandidates = entries.filter((entry) => {
+    if (NEGATION_WORDS.test(entry.question) !== queryNeg) return false;
+    // Never match "presiden ke 7" with "presiden ke 6" or "1945" with "1946"
+    if (extractNumericSignature(entry.normalizedKey) !== queryNumSig) return false;
+    return true;
+  });
 
-  for (const entry of entries) {
-    if (NEGATION_WORDS.test(entry.question) !== queryNeg) continue;
-    const entryTokens = entry.tokens && entry.tokens.length > 0 ? entry.tokens : extractSignificantTokens(entry.question);
-    if (entryTokens.length < 2) continue;
+  if (safeCandidates.length === 0) return null;
 
-    let intersection = 0;
-    for (const t of entryTokens) {
-      if (querySet.has(t)) intersection++;
+  if (queryTokens.length >= 2) {
+    const querySet = new Set(queryTokens);
+    let best: CustomQAEntry | null = null;
+    let bestScore = 0;
+
+    for (const entry of safeCandidates) {
+      const entryTokens =
+        entry.tokens && entry.tokens.length > 0
+          ? entry.tokens
+          : extractSignificantTokens(entry.question);
+      if (entryTokens.length < 2) continue;
+
+      let intersection = 0;
+      for (const t of entryTokens) {
+        if (querySet.has(t)) intersection++;
+      }
+      const union = querySet.size + entryTokens.length - intersection;
+      const score = union > 0 ? intersection / union : 0;
+
+      if (score >= fuzzyThreshold && score > bestScore) {
+        bestScore = score;
+        best = entry;
+      }
     }
-    const union = querySet.size + entryTokens.length - intersection;
-    const score = union > 0 ? intersection / union : 0;
 
-    if (score >= fuzzyThreshold && score > bestScore) {
-      bestScore = score;
-      best = entry;
+    if (best) return best;
+  }
+
+  // 3. Guarded Fuse.js recall + Levenshtein confirmation (e.g. "siapa penmu lampu pijarr")
+  if (queryNorm.length < 8) return null;
+
+  const lengthFiltered = safeCandidates.filter((entry) => {
+    const maxLen = Math.max(queryNorm.length, entry.normalizedKey.length);
+    const minLen = Math.min(queryNorm.length, entry.normalizedKey.length);
+    return maxLen > 0 && minLen / maxLen >= 0.72;
+  });
+
+  if (lengthFiltered.length === 0) return null;
+
+  const fuse = new Fuse(lengthFiltered, {
+    keys: ['normalizedKey'],
+    includeScore: true,
+    ignoreLocation: true,
+    threshold: 0.42,
+    minMatchCharLength: 3,
+  });
+
+  const hits = fuse.search(queryNorm).slice(0, 5);
+  if (hits.length === 0) return null;
+
+  // fuseMaxScore acts as minimum edit similarity complement (1 - fuseMaxScore)
+  const minSimilarity = 1 - fuseMaxScore;
+  let bestHit: CustomQAEntry | null = null;
+  let bestSim = 0;
+
+  for (const hit of hits) {
+    const sim = normalizedLevenshteinSimilarity(queryNorm, hit.item.normalizedKey);
+    if (sim >= minSimilarity && sim > bestSim) {
+      bestSim = sim;
+      bestHit = hit.item;
     }
   }
 
-  return best;
+  return bestHit;
 }
 
 export interface CustomLookupHit {
@@ -246,7 +322,7 @@ export function lookupCustomKnowledge(question: string): CustomLookupHit | null 
   const clean = (question || '').trim();
   if (!clean) return null;
 
-  const correctionHit = matchEntryList(clean, getLearnedCorrections(), 0.82);
+  const correctionHit = matchEntryList(clean, getLearnedCorrections(), 0.82, 0.16);
   if (correctionHit) {
     return {
       answer: correctionHit.answer,
@@ -256,7 +332,7 @@ export function lookupCustomKnowledge(question: string): CustomLookupHit | null 
     };
   }
 
-  const kisiHit = matchEntryList(clean, getCustomKisiKisi(), 0.72);
+  const kisiHit = matchEntryList(clean, getCustomKisiKisi(), 0.72, 0.24);
   if (kisiHit) {
     return {
       answer: kisiHit.answer,

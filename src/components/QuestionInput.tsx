@@ -17,7 +17,6 @@ import {
   SlidersHorizontal,
   ClipboardCheck,
   Square,
-  Sparkles,
 } from 'lucide-react';
 import { QuizMode } from '../types';
 import { getSpecializedPreset } from '../constants/modePresets';
@@ -322,7 +321,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
           className="rounded-xl bg-[var(--surface-2)] border border-[var(--border)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-3.5 h-3.5 text-[var(--gold)] shrink-0" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--gold)] shrink-0" />
             <span className="font-semibold text-[var(--text-strong)]">{activePreset.label}</span>
             <span className="text-[var(--muted-2)] truncate hidden sm:inline">
               · {activePreset.activePromptText}
@@ -343,7 +342,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
 
       {/* Arena Quiz Command Deck */}
       <div
-        className={`rounded-2xl px-4 pt-3 pb-2.5 transition-colors border shadow-[0_10px_30px_rgba(0,0,0,0.3)] ${
+        className={`rounded-2xl px-4 pt-3 pb-2.5 transition-colors border ${
           isDragging
             ? 'bg-[var(--surface-2)] border-[var(--accent)]'
             : 'bg-[var(--surface)] border-[var(--border)] focus-within:border-[var(--accent)]/80'
@@ -378,7 +377,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               disabled={isLoading}
               onClick={onRemoveImage}
               title="Hapus gambar"
-              className="p-1.5 rounded-lg hover:bg-white/[0.06] text-[var(--muted)] hover:text-rose-300 transition-colors cursor-pointer shrink-0"
+              className="p-1.5 rounded-lg hover:bg-[var(--surface-3)] text-[var(--muted)] hover:text-rose-300 transition-colors cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -415,7 +414,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 if (selectedImage) onRemoveImage();
                 textareaRef.current?.focus();
               }}
-              className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/[0.06] cursor-pointer shrink-0 mt-0.5"
+              className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] cursor-pointer shrink-0 mt-0.5 transition-colors"
               title="Bersihkan teks"
             >
               <X className="w-4 h-4" />
@@ -424,7 +423,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
         </div>
 
         {/* Deck Toolbar */}
-        <div className="mt-2 pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2">
+        <div className="mt-2 pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2">
           {/* Left Quick Action Tools */}
           <div id="image-upload-trigger" className="flex items-center gap-1 flex-wrap">
             <button
@@ -507,8 +506,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               </button>
 
               {settingsOpen && (
-                <div className="absolute left-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] shadow-[0_16px_40px_rgba(0,0,0,0.45)] p-3.5 z-50 space-y-3 text-xs">
-                  <div className="font-semibold text-[var(--text-strong)] pb-1.5 border-b border-white/[0.08]">
+                <div className="absolute left-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] shadow-lg shadow-black/30 p-3.5 z-50 space-y-3 text-xs">
+                  <div className="font-semibold text-[var(--text-strong)] pb-1.5 border-b border-[var(--border)]">
                     Otomatisasi &amp; Format Discord
                   </div>
 
@@ -518,7 +517,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         id="btn-toggle-autocopy"
                         type="button"
                         onClick={onToggleAutoCopy}
-                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[var(--surface-3)] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 text-[var(--text)]">
                           <ClipboardCheck className="w-3.5 h-3.5 text-[var(--muted-2)]" />
@@ -534,7 +533,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                       <button
                         type="button"
                         onClick={onToggleAutoSubmitOnPaste}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-3)] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 text-[var(--text)]">
                           <Zap className="w-3.5 h-3.5 text-[var(--muted-2)]" />
@@ -550,7 +549,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                       <button
                         type="button"
                         onClick={onToggleAutoFocusClipboard}
-                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[var(--surface-3)] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 text-[var(--text)]">
                           <ScanSearch className="w-3.5 h-3.5 text-[var(--muted-2)]" />
@@ -567,7 +566,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         type="button"
                         disabled={isLoading}
                         onClick={onToggleDuelMode}
-                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[var(--surface-3)] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 text-[var(--text)]">
                           <Scale className="w-3.5 h-3.5 text-[var(--muted-2)]" />
@@ -583,7 +582,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                       <button
                         type="button"
                         onClick={onToggleAutoVerifyDeepSeek}
-                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[var(--surface-3)] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 text-[var(--text)]">
                           <ShieldCheck className="w-3.5 h-3.5 text-[var(--muted-2)]" />
@@ -600,7 +599,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                         id="btn-auto-speak-toggle"
                         type="button"
                         onClick={onToggleAutoSpeak}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-3)] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2 text-[var(--text)]">
                           <Volume2 className="w-3.5 h-3.5 text-[var(--muted-2)]" />
@@ -614,7 +613,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                   </div>
 
                   {onSelectDiscordCopyFormat && (
-                    <div className="pt-2 border-t border-white/[0.08] space-y-1.5">
+                    <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
                       <div className="text-xs text-[var(--muted-2)]">Format Salin ke Discord</div>
                       <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--surface)]">
                         {(
@@ -641,7 +640,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                     </div>
                   )}
 
-                  <div className="pt-1 border-t border-white/[0.08]">
+                  <div className="pt-1 border-t border-[var(--border)]">
                     <button
                       id="btn-test-sound-input"
                       type="button"

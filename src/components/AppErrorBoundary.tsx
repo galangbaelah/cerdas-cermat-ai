@@ -85,11 +85,11 @@ export class AppErrorBoundary extends BaseErrorBoundary<
 
     return (
       <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex items-center justify-center p-4 font-sans antialiased">
-        <div className="w-full max-w-[520px] rounded-2xl bg-[var(--surface)] border border-rose-500/35 shadow-[0_20px_48px_rgba(0,0,0,0.45)] p-6 sm:p-8 space-y-5">
+        <div className="w-full max-w-[520px] rounded-2xl bg-[var(--surface)] border border-rose-500/35 shadow-lg shadow-black/35 p-6 sm:p-8 space-y-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[var(--accent-text)] uppercase">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--accent-text)]">
               <Zap className="w-4 h-4 fill-current" />
-              <span>CERDAS CERMAT AI · {APP_VERSION}</span>
+              <span>Cerdas Cermat AI · {APP_VERSION}</span>
             </div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/35 text-xs font-semibold text-rose-300">
               <AlertTriangle className="w-3.5 h-3.5" />

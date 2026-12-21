@@ -71,6 +71,7 @@ import {
   sanitizeDiagnosticText,
 } from "./server/errorFeedback";
 import { validateQueryInput, expensiveRateLimit, MAX_QUESTION_CHARS } from "./server/requestGuards";
+import { ErrorReportSchema, ExpectedAnswerSchema, ErrorRecordIdSchema } from "./server/validationSchemas";
 
 dotenv.config();
 
@@ -1444,29 +1445,32 @@ app.post("/api/cerdas-cermat/errors/report", (req, res) => {
     });
   }
 
-  const { question, aiAnswer, expectedAnswer, userExpected, route, engine, model, category, parsedQuestion, latencyMs, metadata } = req.body;
-
-  if (!question || !aiAnswer) {
+  const parsed = ErrorReportSchema.safeParse(req.body);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0]?.message || "question and aiAnswer are required.";
     return res.status(400).json({
       success: false,
-      error: "question and aiAnswer are required.",
+      error: firstIssue,
     });
   }
 
+  const { question, aiAnswer, expectedAnswer, userExpected, route, engine, model, category, parsedQuestion, latencyMs, metadata } = parsed.data;
+
   try {
+    const metaRoute = typeof metadata?.route === "string" ? metadata.route : undefined;
     const record = addErrorRecord({
-      question: String(question),
-      aiAnswer: String(aiAnswer),
-      userExpected: userExpected ? String(userExpected) : expectedAnswer ? String(expectedAnswer) : undefined,
-      expectedAnswer: expectedAnswer ? String(expectedAnswer) : userExpected ? String(userExpected) : undefined,
-      route: route ? String(route) : metadata?.route ? String(metadata.route) : engine ? String(engine) : undefined,
-      engine: engine ? String(engine) : undefined,
-      model: model ? String(model) : undefined,
-      category: category ? String(category) : undefined,
-      parsedQuestion: parsedQuestion || undefined,
-      latencyMs: typeof latencyMs === "number" ? latencyMs : undefined,
+      question,
+      aiAnswer,
+      userExpected: userExpected ?? expectedAnswer,
+      expectedAnswer: expectedAnswer ?? userExpected,
+      route: route ?? metaRoute ?? engine,
+      engine,
+      model,
+      category,
+      parsedQuestion: parsedQuestion as any,
+      latencyMs,
       userMarkedWrong: true,
-      metadata,
+      metadata: metadata as any,
     });
 
     return res.json({
@@ -1485,17 +1489,17 @@ app.post("/api/cerdas-cermat/errors/report", (req, res) => {
 
 // 3. Mark/update expected answer for an error record
 app.post("/api/cerdas-cermat/errors/:id/expected", (req, res) => {
-  const { id } = req.params;
-  const { expectedAnswer } = req.body;
+  const idParsed = ErrorRecordIdSchema.safeParse(req.params.id);
+  const bodyParsed = ExpectedAnswerSchema.safeParse(req.body);
 
-  if (!expectedAnswer || typeof expectedAnswer !== "string") {
+  if (!idParsed.success || !bodyParsed.success) {
     return res.status(400).json({
       success: false,
       error: "expectedAnswer string is required.",
     });
   }
 
-  const updated = markExpectedAnswer(id, expectedAnswer);
+  const updated = markExpectedAnswer(idParsed.data, bodyParsed.data.expectedAnswer);
   if (!updated) {
     return res.status(404).json({
       success: false,
@@ -1845,8 +1849,34 @@ app.get("/api/bangunweb/ledger", (req, res) => {
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: "spa",
+    });
+    // Vite 6 middlewareMode with hmr:false still injects /@vite/client with
+    // hmrPort=24678 and calls transport.connect(...), which throws
+    // "Error: WebSocket closed without opened." when no WS server is attached.
+    app.get("/@vite/client", async (_req, res, next) => {
+      try {
+        const result = await vite.transformRequest("/@vite/client");
+        if (!result) return next();
+        const patched = result.code
+          .replace(
+            "transport.connect(createHMRHandler(handleMessage));",
+            "/* HMR disabled: skip WebSocket connection */",
+          )
+          .replace(
+            'throw new Error("send was called before connect");',
+            "return;",
+          )
+          .replace(
+            'throw new Error("invoke was called before connect");',
+            "return;",
+          );
+        res.setHeader("Cache-Control", "no-store");
+        res.type("application/javascript").send(patched);
+      } catch (err) {
+        next(err);
+      }
     });
     app.use(vite.middlewares);
   } else {

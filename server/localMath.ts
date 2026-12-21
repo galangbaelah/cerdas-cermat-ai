@@ -46,6 +46,7 @@ import {
   solveEngineBoostKnowledge,
   validateAnswerTarget,
 } from "./engineBoostSolvers";
+import { trySafeMathJsEval } from "./safeMathEval";
 
 export function gcd(a: bigint, b: bigint): bigint {
   let x = a < 0n ? -a : a;
@@ -5588,6 +5589,9 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
 
   // 18. Logic & Syllogism (Negasi Kuantor, Implikasi, Konvers, Invers, Silogisme)
   if (!res) res = solveLogicAndSyllogism(targetQuestion);
+
+  // 19. Sandboxed mathjs fallback (pure expressions & explicit unit conversions)
+  if (!res) res = trySafeMathJsEval(targetQuestion);
 
   if (!res) return null;
 

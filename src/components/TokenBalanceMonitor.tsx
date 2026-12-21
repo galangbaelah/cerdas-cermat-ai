@@ -235,7 +235,6 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
           <div className="flex items-center gap-1.5 min-w-0 text-xs">
             <Layers className="w-3.5 h-3.5 text-[var(--muted-2)] shrink-0" />
             <span className="font-medium text-[var(--text)] truncate">Saldo Token</span>
-            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDotColor}`} />
           </div>
 
           <div className="flex items-center gap-1 shrink-0">

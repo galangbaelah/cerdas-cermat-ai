@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ErrorRecord, ErrorReportAnalysis } from '../types';
-import { AlertOctagon, Brain, Copy, Trash2, X, Check, RefreshCw, Cpu, Zap, Sparkles } from 'lucide-react';
+import { AlertOctagon, Brain, Copy, Trash2, X, Check, RefreshCw, Cpu, Zap } from 'lucide-react';
 import { saveLearnedCorrection } from '../utils/customKnowledgeStore';
 import { authFetch } from '../utils/authSession';
 import { safeCopyToClipboard } from '../utils/clipboardOutput';
@@ -140,10 +140,10 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-sm">
-      <div className="relative w-full max-w-4xl max-h-[90vh] bg-[var(--surface)] border border-white/[0.1] rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden text-[var(--text)]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/65">
+      <div className="relative w-full max-w-4xl max-h-[90vh] bg-[var(--surface)] border border-[var(--border)] rounded-2xl shadow-lg shadow-black/40 flex flex-col overflow-hidden text-[var(--text)]">
         {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3 bg-[var(--surface)]">
+        <div className="p-4 sm:p-6 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3 bg-[var(--surface)]">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
               <AlertOctagon className="w-5 h-5" />
@@ -171,7 +171,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer disabled:opacity-40 ${
                 copiedReport
                   ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
-                  : 'bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border-white/[0.08] text-[var(--text)]'
+                  : 'bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border-[var(--border)] text-[var(--text)]'
               }`}
             >
               {copiedReport ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5 text-[var(--muted-2)]" />}
@@ -182,7 +182,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
               type="button"
               onClick={handleAnalyzeErrors}
               disabled={analyzing || errors.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-neutral-200 text-[var(--surface)] transition-colors cursor-pointer disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white transition-colors cursor-pointer disabled:opacity-40"
             >
               {analyzing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Brain className="w-3.5 h-3.5" />}
               <span>{analyzing ? 'Menganalisis...' : 'Analisis AI'}</span>
@@ -192,10 +192,10 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
               <button
                 type="button"
                 onClick={handleClearAll}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                   confirmClearAll
                     ? 'bg-rose-500 text-white border-rose-500'
-                    : 'bg-[var(--surface-2)] hover:bg-rose-500/15 text-[var(--muted-2)] hover:text-rose-300 border-white/[0.08]'
+                    : 'bg-[var(--surface-2)] hover:bg-rose-500/15 text-[var(--muted-2)] hover:text-rose-300 border-[var(--border)]'
                 }`}
                 title="Kosongkan Antrean"
               >
@@ -207,7 +207,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-[var(--muted)] hover:text-[var(--text)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-white/[0.08] transition-colors cursor-pointer"
+              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl text-[var(--muted)] hover:text-[var(--text)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] transition-colors cursor-pointer"
               aria-label="Tutup panel error"
             >
               <X className="w-4 h-4" />
@@ -218,10 +218,10 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[var(--surface)]">
           {analysis && (
-            <div className="p-4 rounded-2xl bg-[var(--surface-2)] border border-white/[0.1] space-y-3">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
-                <div className="flex items-center gap-2 text-[var(--accent)] text-xs font-semibold uppercase tracking-wider">
-                  <Sparkles className="w-4 h-4" />
+            <div className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+                <div className="flex items-center gap-2 text-[var(--accent-text)] text-xs font-semibold">
+                  <Brain className="w-4 h-4" />
                   <span>Hasil Analisis Akar Masalah</span>
                 </div>
                 <span className="text-xs font-mono text-[var(--muted-2)]">
@@ -231,7 +231,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
 
               <p className="text-sm text-[var(--text)] leading-relaxed">{analysis.summary}</p>
 
-              <div className="p-3 rounded-xl bg-[var(--surface)] border border-white/[0.06] text-xs space-y-1">
+              <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs space-y-1">
                 <div className="text-[var(--text)] font-semibold">
                   Saran Perbaikan: {analysis.nextPatch.title}
                 </div>
@@ -259,7 +259,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
               return (
                 <div
                   key={err.id}
-                  className="p-4 rounded-2xl bg-[var(--surface-2)] border border-white/[0.08] space-y-3 text-xs"
+                  className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] space-y-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 font-mono text-[var(--muted)]">
@@ -296,7 +296,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
                     <p className="text-[var(--text)] font-medium text-sm">{err.question}</p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-white/[0.06]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--border)]">
                     <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20">
                       <span className="text-rose-300 font-semibold block mb-0.5">Jawaban AI:</span>
                       <p className="text-[var(--text)] font-mono">{err.aiAnswer || '(Kosong)'}</p>
@@ -315,7 +315,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
                               setEditingExpected((prev) => ({ ...prev, [err.id]: e.target.value }))
                             }
                             placeholder="Ketik kunci jawaban..."
-                            className="flex-1 bg-[var(--surface)] border border-[var(--accent)]/40 rounded-lg px-2 py-1 text-xs text-[var(--text)] font-mono outline-none"
+                            className="flex-1 bg-[var(--surface)] border border-[var(--accent)]/40 focus:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 rounded-lg px-2 py-1 text-xs text-[var(--text)] font-mono"
                             autoFocus
                           />
                           <button
@@ -355,12 +355,12 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-3 sm:p-4 border-t border-white/[0.08] bg-[var(--surface)] flex items-center justify-between text-xs text-[var(--muted)]">
+        <div className="p-3 sm:p-4 border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-between text-xs text-[var(--muted)]">
           <span>{errors.length} catatan tersimpan</span>
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-white/[0.08] text-[var(--text)] font-medium cursor-pointer"
+            className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-[var(--text)] font-medium cursor-pointer transition-colors"
           >
             Tutup
           </button>

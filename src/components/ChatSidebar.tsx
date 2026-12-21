@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import {
   SquarePen,
   PanelLeftClose,
@@ -8,12 +9,13 @@ import {
   AlertTriangle,
   Trash2,
   Lock,
-  Sparkles,
+  History,
   X,
   Zap,
 } from 'lucide-react';
 import { QuizResult } from '../types';
 import { TokenBalanceMonitor } from './TokenBalanceMonitor';
+import { PWAInstallButton } from './PWAInstallButton';
 import { APP_VERSION, APP_CHANGELOG } from '../constants/appVersion';
 
 interface ChatSidebarProps {
@@ -60,6 +62,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onLockApp,
 }) => {
   const [versionOpen, setVersionOpen] = useState(false);
+  const [historyListRef] = useAutoAnimate<HTMLDivElement>();
   const versionContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -83,7 +86,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   const sidebarBody = (
     <div className="flex flex-col h-full w-[260px] bg-[var(--surface)] text-[var(--text)] select-none">
       {/* Top Row: Arena Brand + Collapse + New Round */}
-      <div className="h-14 px-3 flex items-center justify-between gap-2 shrink-0 border-b border-white/[0.06]">
+      <div className="h-14 px-3 flex items-center justify-between gap-2 shrink-0 border-b border-[var(--border)]">
         <button
           type="button"
           onClick={() => {
@@ -113,7 +116,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       </div>
 
       {/* Primary Workspace Navigation */}
-      <nav className="px-2.5 py-3 space-y-1 shrink-0 border-b border-white/[0.06]">
+      <nav className="px-2.5 py-3 space-y-1 shrink-0 border-b border-[var(--border)]">
         <button
           id="btn-nav-console"
           type="button"
@@ -220,65 +223,68 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             Belum ada soal dijawab. Tempel atau ketik soal di panel atas untuk memulai.
           </div>
         ) : (
-          history.slice(0, 40).map((item, idx) => {
-            const isActive = activeTab === 'console' && activeResultId === item.id;
-            return (
-              <div
-                key={item.id}
-                className={`group flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs transition-colors cursor-pointer border ${
-                  isActive
-                    ? 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-strong)]'
-                    : 'border-transparent text-[var(--muted-2)] hover:bg-[var(--surface-2)]/60 hover:text-[var(--text)]'
-                }`}
-                onClick={() => {
-                  onSelectHistoryItem(item);
-                  onCloseMobile();
-                }}
-                title={`${item.question}\nJawaban: ${item.answer}`}
-              >
-                <span className="text-xs font-mono tabular-nums text-[var(--muted)] shrink-0">
-                  {String(idx + 1).padStart(2, '0')}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium leading-snug">{item.question}</div>
-                  {item.answer && (
-                    <div
-                      className={`truncate text-xs mt-0.5 font-medium ${
-                        item.tag === 'favorite'
-                          ? 'text-[var(--gold)]'
-                          : item.tag === 'review'
-                          ? 'text-rose-300'
-                          : isActive
-                          ? 'text-pink-300'
-                          : 'text-pink-300/80'
-                      }`}
+          <div ref={historyListRef} className="space-y-1">
+            {history.slice(0, 40).map((item, idx) => {
+              const isActive = activeTab === 'console' && activeResultId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  className={`group flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs transition-colors cursor-pointer border ${
+                    isActive
+                      ? 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-strong)]'
+                      : 'border-transparent text-[var(--muted-2)] hover:bg-[var(--surface-2)]/60 hover:text-[var(--text)]'
+                  }`}
+                  onClick={() => {
+                    onSelectHistoryItem(item);
+                    onCloseMobile();
+                  }}
+                  title={`${item.question}\nJawaban: ${item.answer}`}
+                >
+                  <span className="text-xs font-mono tabular-nums text-[var(--muted)] shrink-0">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium leading-snug">{item.question}</div>
+                    {item.answer && (
+                      <div
+                        className={`truncate text-xs mt-0.5 font-medium ${
+                          item.tag === 'favorite'
+                            ? 'text-[var(--gold)]'
+                            : item.tag === 'review'
+                            ? 'text-rose-300'
+                            : isActive
+                            ? 'text-[var(--accent-text)]'
+                            : 'text-[var(--accent-text)]/80'
+                        }`}
+                      >
+                        {item.answer}
+                      </div>
+                    )}
+                  </div>
+                  {!deepSeekOnlyMode && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteHistoryItem(item.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-[var(--muted)] hover:text-rose-300 transition-opacity cursor-pointer shrink-0"
+                      title="Hapus riwayat ini"
                     >
-                      {item.answer}
-                    </div>
+                      <Trash2 className="w-3 h-3" />
+                    </button>
                   )}
                 </div>
-                {!deepSeekOnlyMode && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteHistoryItem(item.id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-[var(--muted)] hover:text-rose-300 transition-opacity cursor-pointer shrink-0"
-                    title="Hapus riwayat ini"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
 
       {/* Bottom Sidebar Footer */}
-      <div className="p-2.5 border-t border-white/[0.07] space-y-2 shrink-0 bg-[var(--surface)]">
+      <div className="p-2.5 border-t border-[var(--border)] space-y-2 shrink-0 bg-[var(--surface)]">
         <TokenBalanceMonitor variant="sidebar" />
+        <PWAInstallButton />
 
         <button
           id="btn-toggle-deepseek-only"
@@ -288,7 +294,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
             deepSeekOnlyMode
               ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--text)]'
-              : 'bg-[var(--surface)] border-white/[0.08] text-[var(--muted-2)] hover:text-[var(--text)]'
+              : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted-2)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
           }`}
           title="Mode pengujian terisolasi menggunakan DeepSeek V4.1 Flash saja"
         >
@@ -307,7 +313,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               id="btn-app-version"
               type="button"
               onClick={() => setVersionOpen((prev) => !prev)}
-              className="px-2 py-1 rounded-lg text-xs font-mono text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="px-2 py-1 rounded-lg text-xs font-mono text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
               title="Lihat riwayat versi aplikasi"
             >
               {APP_VERSION}
@@ -316,11 +322,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             {versionOpen && (
               <div
                 id="app-version-popover"
-                className="absolute left-0 bottom-full mb-2 w-[290px] sm:w-[340px] rounded-2xl bg-[var(--surface-2)] border border-white/[0.12] shadow-[0_16px_40px_rgba(0,0,0,0.45)] p-4 z-50 space-y-3"
+                className="absolute left-0 bottom-full mb-2 w-[290px] sm:w-[340px] rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] shadow-lg shadow-black/30 p-4 z-50 space-y-3"
               >
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
                   <div className="flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    <History className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                     <span className="text-xs font-bold text-[var(--text)]">Riwayat Versi Aplikasi</span>
                   </div>
                   <button
@@ -360,7 +366,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             id="btn-lock-app"
             type="button"
             onClick={onLockApp}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs text-[var(--muted-2)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
             title="Kunci aplikasi dengan PIN"
           >
             <Lock className="w-3 h-3" />
@@ -375,7 +381,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     <>
       {/* Desktop persistent collapsible sidebar */}
       <aside
-        className={`hidden lg:block shrink-0 transition-[width] duration-200 overflow-hidden border-r border-white/[0.08] bg-[var(--surface)] ${
+        className={`hidden lg:block shrink-0 transition-[width] duration-200 overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] ${
           isOpen ? 'w-[260px]' : 'w-0 border-r-0'
         }`}
       >
@@ -386,11 +392,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       {isMobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/65"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative z-10 h-full shadow-2xl border-r border-white/[0.1]">
+          <div className="relative z-10 h-full shadow-lg shadow-black/35 border-r border-[var(--border)]">
             {sidebarBody}
           </div>
         </div>
