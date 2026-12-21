@@ -28,7 +28,7 @@ import type { EngineAnswerResult } from "./aiEngine";
  * checked before the backend, so server-only versioning is not enough —
  * that gap is exactly why stale answers survived the 20261214.1 bump.
  */
-export const ENGINE_CACHE_VERSION = "20261215.41";
+export const ENGINE_CACHE_VERSION = "20261215.42";
 export const ENGINE_CACHE_KEY_PREFIX = `ENG:${ENGINE_CACHE_VERSION}:`;
 
 const LEARNED_CACHE_DIR = path.resolve(process.cwd(), "server/data");

@@ -12,7 +12,7 @@
  * 6. Unknown / Insufficient Knowledge Detection (Returns "TIDAK PASTI" for unrecorded/unknowable trivia)
  */
 
-import { detectOptionStructure, binaryGateRejects } from "./quizUtils";
+import { asksForDynasty, detectOptionStructure, binaryGateRejects } from "./quizUtils";
 import { solveBinaryCountryAreaComparison } from "./countryAreaBank";
 import { UniversalQuestionIR, UniversalAnswerType, HopMetadata } from "./types/universalQuestionIR";
 import { canonicalizeLexicalAnswer } from "./entityResolver";
@@ -2903,8 +2903,10 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
   // indirectly ("negara beribu kota X") or asks island/continent/language/
   // currency/leader: the IR answerType can still be CITY from the identifier
   // phrase, and leaf traversal would answer the identifier city (v1.2.2).
-  const headRelPath = detectTargetRelationPath(question, startEntity);
+  const dynastyTarget = asksForDynasty(question);
+  const headRelPath = dynastyTarget ? ["DYNASTY"] : detectTargetRelationPath(question, startEntity);
   const hasHeadTarget =
+    dynastyTarget ||
     /\b(?:bahasa\s+(?:resmi|nasional|apa)|mata\s+uang|benua\s+(?:apa|mana)|pulau\s+(?:apa|mana)|(?:siapa|siapakah)\s+(?:nama\s+)?(?:presiden|perdana\s+menteri|raja|kaisar|kepala\s+negara|pemimpin))\b/i.test(question);
   const relPath = hasHeadTarget && headRelPath.length > 0 ? headRelPath : null;
   if (!relPath) {
@@ -5206,7 +5208,7 @@ export function processDeepReasoningGraph(question: string, universalIR?: Univer
     if (borderResult) return borderResult;
   }
   const graphResult = resolveMultiHopGraph(question, universalIR);
-  if (graphResult) {
+  if (graphResult || asksForDynasty(question)) {
     return graphResult;
   }
 

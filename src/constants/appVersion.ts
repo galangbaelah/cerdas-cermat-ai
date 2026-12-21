@@ -5,13 +5,23 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.17';
+export const APP_VERSION_NUMBER = '1.4.18';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '18 Desember 2026';
+export const APP_RELEASE_DATE = '21 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.4.17',
+    version: 'v1.4.18',
+    date: '21 Desember 2026',
+    title: 'Ketepatan jawaban lokal untuk dinasti dan organel',
+    highlights: [
+      'Pertanyaan tentang dinasti atau wangsa mengutamakan penguasa yang diminta meski soal menyebut lokasi.',
+      'Jawaban lokal membedakan organel dari organ, termasuk pada soal pilihan ganda.',
+      'Aplikasi dan server mengabaikan jawaban yang tersimpan pada versi mesin sebelumnya.',
+    ],
+  },
+  {
+    version: 'v1.4.18',
     date: '18 Desember 2026',
     title: 'Perbaikan Akar Fresh26: Target Akar Kuadrat, Permutasi Jabatan & Kapolri Temporal',
     highlights: [

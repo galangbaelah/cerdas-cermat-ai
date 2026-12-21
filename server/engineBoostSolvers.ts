@@ -32,6 +32,7 @@
  */
 
 import type { MathResult } from "./localMath";
+import { asksForOrganelle } from "./quizUtils";
 
 function result(answer: string, explanation: string, category = "MATEMATIKA"): MathResult {
   return { answer, category, confidence: 1, explanation, engine: "LOCAL", latencyMs: 0 };
@@ -817,6 +818,7 @@ const RANKED_SUPERLATIVES: Array<{ pattern: RegExp; answer: string; explanation:
 
 export function solveEngineBoostKnowledge(text: string): MathResult | null {
   const clean = text.toLowerCase();
+  if (asksForOrganelle(clean)) return null;
   // Negation questions must not be answered by a positive fact pattern.
   if (/\b(bukan|kecuali|tidak\s+termasuk|selain)\b/.test(clean)) return null;
   for (const entry of [...ORGAN_FUNCTIONS, ...RANKED_SUPERLATIVES]) {

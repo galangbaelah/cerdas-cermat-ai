@@ -15,7 +15,7 @@ import { MathResult } from "./localMath";
 import { resolveTemporalFact, getReferenceDate } from "./temporalEngine";
 import { solveRelationalTarget } from "./relationalTargetClassifier";
 import { validateAndTransformAnswer, COUNTRY_OFFICIAL_LANGUAGE, detectRequestedEntityType } from "./entityValidator";
-import { detectOptionStructure, isWhApakahQuery, binaryGateRejects } from "./quizUtils";
+import { asksForDynasty, asksForOrganelle, detectOptionStructure, isWhApakahQuery, binaryGateRejects } from "./quizUtils";
 
 // ============================================================================
 // DATA TABLES
@@ -1701,7 +1701,7 @@ function solveRelationTargetFacts(clean: string, options?: Record<string, string
   if (/\b(?:bukan|tidak|kecuali|selain)\b/.test(clean)) return null;
   // Round37 gate target: organ tumbuhan != organel sel; legislatif spesifik != generik;
   // hari raya ditentukan petunjuk peringatannya, bukan agama saja.
-  if (/\bfotosintesis\b/.test(clean) && /\b(?:organ|bagian)\b/.test(clean) && /\btumbuhan\b/.test(clean) && !/\borganel\b/.test(clean))
+  if (/\bfotosintesis\b/.test(clean) && /\b(?:organ|bagian)\b/.test(clean) && /\btumbuhan\b/.test(clean) && !asksForOrganelle(clean))
     return formatOptionAnswer("Daun", "Daun adalah organ utama tumbuhan tempat fotosintesis berlangsung, di dalam kloroplas sel-selnya.", "BIOLOGI", options);
   if (/\blegislatif\b/.test(clean) && /\b(?:provinsi|daerah|kabupaten|kota)\b/.test(clean) && !/\bbersama\s+presiden\b/.test(clean))
     return formatOptionAnswer("Dewan Perwakilan Rakyat Daerah (DPRD)", "Lembaga legislatif tingkat daerah (provinsi/kabupaten/kota) adalah DPRD.", "PPKN / TWK", options);
@@ -1760,7 +1760,12 @@ function solveRelationTargetFacts(clean: string, options?: Record<string, string
 function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<string, string>): MathResult | null {
   if (!text || typeof text !== "string") return null;
   const clean = text.toLowerCase().trim();
-
+  if (asksForDynasty(clean)) {
+    if (/\b(?:bukan|tidak|kecuali|selain)\b/.test(clean)) return null;
+    if (clean.includes("borobudur")) return formatOptionAnswer("Wangsa Syailendra", "Candi Borobudur dibangun pada masa kejayaan Dinasti / Wangsa Syailendra (sekitar abad ke-8 hingga ke-9 Masehi).", "BUDAYA & SEJARAH", options);
+    if (clean.includes("prambanan")) return formatOptionAnswer("Wangsa Sanjaya (Rakai Pikatan)", "Candi Prambanan dibangun pada masa Dinasti / Wangsa Sanjaya di bawah kepemimpinan Rakai Pikatan.", "BUDAYA & SEJARAH", options);
+    return null;
+  }
   const relationTargetRes = solveRelationTargetFacts(clean, options);
   if (relationTargetRes) return relationTargetRes;
 
@@ -3758,9 +3763,9 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     };
   }
 
-  // Organel Sel & Fungsinya
+  const organelleTarget = asksForOrganelle(clean);
   if (
-    clean.includes("organel") ||
+    organelleTarget ||
     clean.includes("mitokondria") ||
     clean.includes("kloroplas") ||
     clean.includes("ribosom") ||
@@ -3832,7 +3837,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
         latencyMs: 0,
       };
     }
-    if ((clean.includes("organel") || clean.includes("tempat")) && (clean.includes("fotosintesis") || clean.includes("klorofil") || clean.includes("kloroplas"))) {
+    if ((organelleTarget || clean.includes("tempat")) && (clean.includes("fotosintesis") || clean.includes("klorofil") || clean.includes("kloroplas"))) {
       return {
         answer: "Kloroplas",
         category: "BIOLOGI",
@@ -3842,7 +3847,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
         latencyMs: 0,
       };
     }
-    if (clean.includes("sintesis protein")) {
+    if (clean.includes("sintesis protein") || (organelleTarget && /\b(?:translasi|menerjemahkan)\s+mrna\b/.test(clean))) {
       return {
         answer: "Ribosom",
         category: "BIOLOGI",
@@ -5776,7 +5781,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     );
   }
 
-  if ((clean.includes("gula darah") || clean.includes("insulin") || clean.includes("pankreas")) && (clean.includes("kelenjar") || clean.includes("organ") || clean.includes("hormon"))) {
+  if (!organelleTarget && /\b(?:gula darah|insulin|pankreas)\b/.test(clean) && /\b(?:kelenjar|organ|hormon)\b/.test(clean)) {
     if (/\b(?:hormon(?:\s+apa|\s+yang)|memproduksi\s+hormon)\b/i.test(clean) && !/\b(?:kelenjar|organ)\s+apa\b/i.test(clean)) {
       return formatOptionAnswer(
         "Insulin",
@@ -5785,7 +5790,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
         options
       );
     }
-    if (clean.includes("kelenjar") || clean.includes("organ")) {
+    if (/\b(?:kelenjar|organ)\b/.test(clean)) {
       return formatOptionAnswer(
         "Pankreas",
         "Kelenjar endokrin yang mengatur kadar gula darah dengan memproduksi hormon insulin (dan glukagon) dari pulau-pulau Langerhans adalah Pankreas.",
