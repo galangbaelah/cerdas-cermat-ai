@@ -100,3 +100,42 @@ test("gas ozon vs atmospheric layer",()=>{
   assert.equal(isIntentCompatible("Gas apa yang terdapat pada lapisan ozon di stratosfer?","Stratosfer","GEOGRAFI / SAINS"),false);
 });
 
+
+// 5. v1.4.21 held-out: pH/pOH target wording, polynomial derivative, ATP organelle
+test("pH pOH known-vs-asked wording variants",()=>{
+  assert.equal(solveLocalMath("Jika pOH suatu larutan adalah 6, pH larutan itu berapa?")?.answer,"8");
+  assert.equal(solveLocalMath("Suatu larutan memiliki pOH 3 pada 25°C. Berapa pH larutan tersebut?")?.answer,"11");
+  assert.equal(solveLocalMath("pOH-nya 2,5. pH larutan itu berapa?")?.answer,"11,5");
+  assert.equal(solveLocalMath("Jika pH larutan itu 4, pOH-nya berapa?")?.answer,"10");
+  assert.equal(solveLocalMath("Konsentrasi ion OH- suatu larutan 10^-3 M, pH larutan itu berapa?")?.answer,"11");
+  assert.equal(solveLocalMath("Konsentrasi ion H+ suatu larutan 10^-4 M, pOH larutan itu berapa?")?.answer,"10");
+  assert.equal(solveLocalMath("Jika pOH suatu larutan adalah 6 pada suhu 30°C, pH larutan itu berapa?"),null);
+  assert.equal(solveLocalMath("Jika konsentrasi ion H+ suatu larutan adalah 10^-4 M pada suhu 30°C, pH larutan itu berapa?"),null);
+});
+
+test("polynomial derivative evaluation",()=>{
+  assert.equal(solveLocalMath("Turunan fungsi f(x)=5x²-4x+7 pada x=2 bernilai berapa?")?.answer,"16");
+  assert.equal(solveLocalMath("Diketahui g(x) = 2x³ - 3x² + 5. Berapakah nilai g'(-1)?")?.answer,"12");
+  assert.equal(solveLocalMath("Turunan f(x)=0,5x²+2,5x pada x=4 adalah?")?.answer,"6,5");
+  assert.equal(solveLocalMath("Jika f(x) = -3x^2 + 8x, turunan f pada x=1 berapa?")?.answer,"2");
+  assert.equal(solveLocalMath("Diketahui f(x)=x⁴-2x. Nilai f'(2) adalah?")?.answer,"30");
+  assert.equal(solveLocalMath("Turunan fungsi f(x)=7 pada x=3 bernilai berapa?")?.answer,"0");
+  assert.equal(solveLocalMath("Turunan fungsi f(x)=3x²-2x pada x=2 adalah? A. 8 B. 10 C. 12 D. 14")?.answer,"B. 10");
+  // Function value is not the derivative.
+  assert.equal(solveLocalMath("Diketahui f(x)=5x²-4x+7, berapakah nilai f(2)?")?.answer,"19");
+  // Outside the strict polynomial grammar: abstain, do not guess.
+  assert.equal(solveLocalMath("Turunan fungsi f(x)=sin(x) pada x=0 bernilai berapa?"),null);
+  assert.equal(solveLocalMath("Turunan fungsi f(x)=log(x) pada x=10 bernilai berapa?"),null);
+  assert.equal(solveLocalMath("Turunan fungsi f(x)=akar(x) pada x=4 bernilai berapa?"),null);
+  assert.equal(solveLocalMath("Turunan fungsi f(x)=1/x pada x=2 bernilai berapa?"),null);
+  assert.equal(solveLocalMath("Turunan fungsi f(x)=ax²+2x pada x=3 bernilai berapa?"),null);
+});
+
+test("ATP organelle wording and photosynthesis trap",()=>{
+  assert.equal(solveLocalGeneralKnowledge("Organel yang menjadi tempat utama pembentukan ATP disebut apa?")?.answer,"Mitokondria");
+  assert.equal(solveLocalGeneralKnowledge("Organel penghasil ATP utama pada respirasi seluler adalah?")?.answer,"Mitokondria");
+  assert.equal(solveLocalGeneralKnowledge("Organel yang menghasilkan sebagian besar ATP bagi sel disebut?")?.answer,"Mitokondria");
+  assert.equal(solveLocalGeneralKnowledge("Organel tempat produksi ATP melalui respirasi seluler adalah?")?.answer,"Mitokondria");
+  assert.equal(solveLocalGeneralKnowledge("Organel tempat pembentukan ATP pada fotosintesis adalah?")?.answer,"Kloroplas");
+  assert.equal(solveLocalGeneralKnowledge("Molekul ATP tersusun dari komponen apa?"),null);
+});
