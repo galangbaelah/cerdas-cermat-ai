@@ -5,11 +5,20 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.41';
+export const APP_VERSION_NUMBER = '1.4.42';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '25 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.42',
+    date: '25 Desember 2026',
+    title: 'Hedged fallback Groq + validator jawaban eksternal',
+    highlights: [
+      'Groq mulai paralel sesudah 2.400ms bila DeepSeek belum menjawab; jawaban pertama yang lolos validator menang dan yang kalah dibatalkan, memotong klaster fallback 5,2 detik tanpa mengubah prioritas DeepSeek AUTO. Rollback CERDAS_HEDGE_MS=0.',
+      'Jawaban DeepSeek/Groq divalidasi deterministik: soal dua slot tidak boleh dijawab satu slot, jawaban temporal basi yang bertentangan dengan fact bank ditolak/eskalasi. Circuit breaker provider tetap aktif.',
+    ],
+  },
   {
     version: 'v1.4.41',
     date: '25 Desember 2026',

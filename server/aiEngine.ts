@@ -94,6 +94,7 @@ import {
   setQuestionTargetShadowEnabled,
 } from "./questionTargetShadow";
 import { lookupFactBank, lookupFactBankAnswerForGate, lookupFactBankChainForGate } from "./factBank";
+import { raceHedged, validateExternalAnswer, hedgeDelayMs, getHedgeMetrics } from "./hedgedExternal";
 import { evaluateLocalAnswerGate } from "../shared/questionTargetGate";
 import {
   classifyFallbackReason,
@@ -3100,6 +3101,13 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       Boolean(process.env.GEMINI_API_KEY) &&
       isModelHealthy("gemini-google-search");
 
+    // v1.4.42 hedged fallback: hasil Groq mentah bila hedge menang atas DeepSeek lambat.
+    let hedgedGroqRaw: Awaited<ReturnType<typeof processGroqQuery>> | null = null;
+    let hedgedGroqLatencyMs = 0;
+    const externalExpectedTemporal = (() => {
+      try { return lookupFactBankAnswerForGate(cleanQuestion, parseQuestionTarget(cleanQuestion)); }
+      catch { return null; }
+    })();
     const isGroqCooldownFailoverToDeepSeek =
       difficulty.tier !== "SMART_COMPLEX" && areStrongGroqModelsRateLimited();
     if (
@@ -3123,7 +3131,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         try {
           dsCallStart = Date.now();
           attemptedLiveProviders.add("DEEPSEEK");
-          const dsResult = await queryBangunWebDeepSeek({
+          const hedgeMs = groqReadyFallback && !hasOptionsInQuery ? hedgeDelayMs() : 0;
+          const dsCall = (dsSignal: AbortSignal) => queryBangunWebDeepSeek({
             question: cleanQuestion,
             mode: selectedMode,
             retrievedContext: retrievedContext || undefined,
@@ -3132,7 +3141,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             maxTokens: computeDeepSeekMaxTokens(cleanQuestion, selectedMode, hasOptionsInQuery),
             promptVariant: "optimized",
             reasoningEffort: "none",
-            signal,
+            signal: signal ? AbortSignal.any([signal, dsSignal]) : dsSignal,
             requestId: queryRequestId,
             precomputed: { universalIR, isChatChallenge: false, isRiddle: isRiddleCached },
             onPartialAnswer: onPartialAnswer
@@ -3148,6 +3157,39 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
                 }
               : undefined,
           });
+          let dsResult: Awaited<ReturnType<typeof queryBangunWebDeepSeek>>;
+          if (hedgeMs > 0 && hedgeMs < remainingForDeepSeek) {
+            const hedgeStart = Date.now();
+            const race = await raceHedged({
+              hedgeAfterMs: hedgeMs,
+              primary: (sig) => dsCall(sig),
+              hedge: async (sig) => {
+                attemptedLiveProviders.add("GROQ");
+                return processGroqQuery({
+                  question: cleanQuestion,
+                  mode: selectedMode,
+                  retrievedContext,
+                  questionIR: universalIR,
+                  maxTimeoutMs: Math.max(700, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime)),
+                  allowWeakFallback: false,
+                  signal: sig,
+                });
+              },
+              validate: (v: any) => validateExternalAnswer(cleanQuestion, v?.answer || "", {
+                expectedTemporalAnswer: externalExpectedTemporal,
+              }),
+            });
+            if (race.winner === "hedge") {
+              hedgedGroqRaw = race.value as Awaited<ReturnType<typeof processGroqQuery>>;
+              hedgedGroqLatencyMs = Date.now() - hedgeStart;
+              const m = getHedgeMetrics();
+              console.log(`[HEDGE] Groq menang atas DeepSeek lambat (${hedgedGroqLatencyMs}ms, hedgeWins=${m.hedgeWins}/${m.races})`);
+              throw new Error("HEDGED_GROQ_WON");
+            }
+            dsResult = race.value as Awaited<ReturnType<typeof queryBangunWebDeepSeek>>;
+          } else {
+            dsResult = await dsCall(signal as AbortSignal);
+          }
           const dsProviderLatencyMs = Date.now() - dsCallStart;
 
           if (dsResult.success && dsResult.answer && dsResult.answer.trim().length > 0) {
@@ -3246,6 +3288,13 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             }
 
             finalDsAnswer = applyGroundedGuards(cleanQuestion, finalDsAnswer, webSearchResults).answer;
+            const dsExternal = hasOptionsInQuery ? { valid: true } : validateExternalAnswer(cleanQuestion, finalDsAnswer, {
+              expectedTemporalAnswer: externalExpectedTemporal,
+            });
+            if (!dsExternal.valid) {
+              console.warn(`[EXTERNAL VALIDATOR] DeepSeek answer rejected (${dsExternal.reason}). Escalating...`);
+              throw new Error(`DeepSeek external validator rejected: ${dsExternal.reason}`);
+            }
             recordProviderOutcome({
               engine: "DEEPSEEK",
               latencyMs: dsProviderLatencyMs,
@@ -3347,6 +3396,10 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           recordFallbackReason({ from: "DEEPSEEK", to: "GROQ", reason: classifyFallbackReason(dsResult.error || "empty_response") });
           console.warn(`[SMART ROUTER] DeepSeek returned empty/error (${dsResult.error}). Falling back to GROQ...`);
         } catch (dsErr: any) {
+          if (dsErr?.message === "HEDGED_GROQ_WON") {
+            // DeepSeek dibatalkan karena hedge menang: bukan kegagalan provider,
+            // jangan trip circuit breaker. Lanjut ke jalur Groq di bawah.
+          } else {
           recordProviderOutcome({
             engine: "DEEPSEEK",
             latencyMs: Date.now() - dsCallStart,
@@ -3356,6 +3409,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           });
           recordFallbackReason({ from: "DEEPSEEK", to: "GROQ", reason: classifyFallbackReason(dsErr) });
           console.warn(`[SMART ROUTER] DeepSeek failed (${dsErr?.message}). Falling back to GROQ...`);
+          }
         }
       }
     }
@@ -3399,7 +3453,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             isProviderHealthy("GEMINI");
           groqCallStart = Date.now();
           attemptedLiveProviders.add("GROQ");
-          const groqResult = await processGroqQuery({
+          const groqResult = hedgedGroqRaw ?? await processGroqQuery({
             question: cleanQuestion,
             mode: selectedMode,
             retrievedContext,
@@ -3549,6 +3603,13 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           }
 
           groqResult.answer = applyGroundedGuards(cleanQuestion, groqResult.answer, webSearchResults).answer;
+          const groqExternal = hasOptionsInQuery ? { valid: true } : validateExternalAnswer(cleanQuestion, groqResult.answer, {
+            expectedTemporalAnswer: externalExpectedTemporal,
+          });
+          if (!groqExternal.valid) {
+            console.warn(`[EXTERNAL VALIDATOR] Groq answer rejected (${groqExternal.reason}). Escalating...`);
+            throw new Error(`Groq external validator rejected: ${groqExternal.reason}`);
+          }
           recordProviderOutcome({
             engine: groqFinalEngine,
             latencyMs: groqProviderLatencyMs,
