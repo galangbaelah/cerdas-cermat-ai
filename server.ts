@@ -12,6 +12,8 @@ import {
   GeminiErrorType,
   PRIMARY_MODEL,
   FALLBACK_MODELS,
+  getTargetGateMetrics,
+  getQuestionTargetShadowMetrics,
 } from "./server/aiEngine";
 import {
   processGroqQuery,
@@ -188,6 +190,16 @@ async function geminiWithTimeout(ai: any, params: any, timeoutMs: number): Promi
     clearTimeout(timer);
   }
 }
+
+// Agregat metadata gerbang target + shadow + fallback + ledger (di balik PIN
+// lewat app.use /api/cerdas-cermat). Hanya angka/kategori, tanpa isi soal/jawaban.
+app.get("/api/cerdas-cermat/target-gate-metrics", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  return res.json({
+    success: true,
+    data: { gate: getTargetGateMetrics(), shadow: getQuestionTargetShadowMetrics() },
+  });
+});
 
 // Answer endpoint for Cerdas Cermat AI (Multimodal: Text + Image or Image Only or Text Only)
 app.post("/api/cerdas-cermat/answer", async (req, res) => {
