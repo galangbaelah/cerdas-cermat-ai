@@ -4,7 +4,7 @@ import { clearCache, processCerdasCermatQuery } from "./aiEngine";
 import { tryInstantClientSolve } from "../src/utils/instantClientSolver";
 
 /**
- * v1.4.40 — sisa negasi/penemu/kuantor dua entitas.
+ * v1.4.41 — sisa negasi/penemu/kuantor dua entitas.
  * Kelas kesalahan: blok negasi spesifik localGeneralKnowledge menjawab
  * substring tanpa parsing opsi/kuantor (minta dua, dijawab satu);
  * kunci generik penemu (vaksin/lampu/pesawat/mobil) menangkap entitas

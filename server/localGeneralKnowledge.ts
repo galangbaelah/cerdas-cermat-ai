@@ -5959,7 +5959,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       }
       const keyRe = new RegExp(`(?:^|[^a-z0-9])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
       if (keyRe.test(clean)) {
-        // v1.4.40: kunci generik tidak menangkap entitas berkualifikasi
+        // v1.4.41: kunci generik tidak menangkap entitas berkualifikasi
         // baru ("vaksin COVID-19" bukan Jenner, "lampu LED" bukan Edison).
         // Kata isi tepat sesudah kunci yang bukan kualifikasi sah kunci
         // itu berarti target lain; abstain/eskalasi.
