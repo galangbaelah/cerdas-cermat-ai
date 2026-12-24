@@ -62,8 +62,8 @@ async function chain(
 
 async function main() {
   // --- Version / cache sync ---
-  check("versi aplikasi 1.4.2", APP_VERSION_NUMBER, "1.4.22");
-  check("cache version naik .22", ENGINE_CACHE_VERSION, "20261215.46");
+  check("versi aplikasi 1.4.2", APP_VERSION_NUMBER, "1.4.23");
+  check("cache version naik .22", ENGINE_CACHE_VERSION, "20261215.47");
   check("cache client == server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
 
   // --- 1. Marsupial temporal qualifiers ---

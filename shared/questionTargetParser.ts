@@ -1,0 +1,372 @@
+/**
+ * Shared question-target parser (architecture stage 1, shadow mode).
+ *
+ * Pure and dependency-free so the same contract can run on the server today
+ * and in the browser later without duplicating target regexes. It only
+ * describes what a question asks for; it never answers the question.
+ */
+
+export type QuestionTargetKind = "fact" | "calculation" | "choice" | "follow_up" | "unknown";
+export type RelationOwner = "entity" | "container_country" | "donor" | "recipient" | "unknown";
+export type TemporalFreshness = "static" | "dated" | "live" | "unknown";
+
+export interface QuestionTarget {
+  rawKind: QuestionTargetKind;
+  entityText?: string;
+  entityId?: string;
+  entityType?: string;
+  relation?: string;
+  relationOwner?: RelationOwner;
+  answerType?: string;
+  answerUnit?: string;
+  negated: boolean;
+  temporal?: {
+    asOf?: string;
+    freshness: TemporalFreshness;
+  };
+  choices?: string[];
+  knowns: Array<{ name: string; value: string; unit?: string }>;
+  confidence: number;
+  ambiguities: string[];
+}
+
+export interface QuestionTargetContext {
+  previousEntityText?: string;
+  previousRelation?: string;
+}
+
+const QUESTION_WORDS = new Set([
+  "apa", "apakah", "siapa", "siapakah", "mana", "manakah", "berapa", "berapakah",
+  "kapan", "mengapa", "kenapa", "bagaimana", "berikut", "berikutnya",
+]);
+
+function normalizeSpaces(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function stripChoices(question: string): { stem: string; choices?: string[] } {
+  const marker = question.search(/(?:^|\s)A\.\s+/);
+  if (marker < 0) return { stem: question.trim() };
+  const stem = question.slice(0, marker).trim();
+  const tail = question.slice(marker).trim();
+  const parts = tail.split(/\s+(?=[A-H]\.\s+)/).map((part) => part.replace(/^[A-H]\.\s+/, "").trim());
+  return parts.length >= 2 ? { stem, choices: parts } : { stem: question.trim() };
+}
+
+function cleanEntity(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  let text = normalizeSpaces(raw)
+    .replace(/[?.!,;:]+$/g, "")
+    .replace(/^(?:yang|adalah|merupakan|ialah)\s+/i, "")
+    .replace(/\s+(?:adalah|merupakan|ialah|disebut|dinamakan)$/i, "")
+    .trim();
+  // Drop trailing temporal/container qualifiers that identify rather than name.
+  text = text.replace(/\s+(?:dulu|sekarang|saat ini)$/i, "").trim();
+  if (!text || QUESTION_WORDS.has(text.toLowerCase())) return undefined;
+  if (/^(?:negara|kota|bahasa|mata uang|ibu kota)(?:\s+(?:apa|mana|manakah))?$/i.test(text)) return undefined;
+  return text;
+}
+
+function capitalizedEntity(stem: string): string | undefined {
+  const matches = stem.match(/\b(?:[A-Z][\p{L}'-]+)(?:\s+(?:[A-Z][\p{L}'-]+|Kuno|Baru|Utara|Selatan|Timur|Barat))*/gu) ?? [];
+  const candidates = matches
+    .map((match) => cleanEntity(match))
+    .filter((match): match is string => Boolean(match))
+    .filter((match) => !/^(?:Apa|Siapa|Berapa|Berikut|Kecuali|Jika|Diketahui|Turunan|Organel|Organ|Dinasti|Ibu|Bahasa|Mata|Negara|Konsentrasi|Nilai|Lalu)$/.test(match));
+  return candidates.sort((a, b) => b.length - a.length)[0];
+}
+
+function entityAfter(stem: string, pattern: RegExp): string | undefined {
+  const match = stem.match(pattern);
+  return cleanEntity(match?.[1]);
+}
+
+function entityBefore(stem: string, pattern: RegExp): string | undefined {
+  const match = stem.match(pattern);
+  return cleanEntity(match?.[1]);
+}
+
+function temporalFor(q: string): QuestionTarget["temporal"] {
+  const year = q.match(/\b(?:tahun|pada)\s+((?:1[0-9]{3}|20[0-9]{2}))\b/);
+  if (year) return { asOf: year[1], freshness: "dated" };
+  if (/\b(?:saat ini|sekarang|hari ini|terkini|terbaru)\b/.test(q)) return { freshness: "live" };
+  if (/\bterakhir\b/.test(q)) return { freshness: "dated" };
+  if (/\bpertama\b/.test(q)) return { freshness: "static" };
+  return { freshness: "unknown" };
+}
+
+function knownsFor(stem: string, q: string): QuestionTarget["knowns"] {
+  const knowns: QuestionTarget["knowns"] = [];
+  const concentration = stem.match(
+    /konsentrasi\s+(?:ion\s+)?(H\+|OH-|hidrogen|hidroksida)(?=[\s=])[^?]{0,40}?(10\^-?\d+|10[⁻-]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+|0[.,]\d+)\s*(M|mol\/L)?/i,
+  ) ?? stem.match(/\[(H\+|OH-)\]\s*=\s*(10\^-?\d+|0[.,]\d+)\s*(M|mol\/L)?/i);
+  if (concentration) {
+    const species = concentration[1].toLowerCase();
+    knowns.push({
+      name: species === "oh-" || species === "hidroksida" ? "CONCENTRATION_OH" : "CONCENTRATION_H",
+      value: concentration[2],
+      ...(concentration[3] ? { unit: concentration[3] } : {}),
+    });
+  }
+  const ph = q.match(/\bph(?:-nya|\s+larutan(?:\s+itu|\s+tersebut)?)?\s*(?:adalah|=|sebesar)?\s*(\d+(?:[.,]\d+)?)/);
+  if (ph && !/\bberapa[^?]{0,30}\bph\b|\bph[^?]{0,30}\bberapa\b/.test(q)) {
+    knowns.push({ name: "PH", value: ph[1] });
+  }
+  const poh = q.match(/\bpoh(?:-nya|\s+larutan(?:\s+itu|\s+tersebut)?)?\s*(?:adalah|=|sebesar)?\s*(\d+(?:[.,]\d+)?)/);
+  if (poh && !/\bberapa[^?]{0,30}\bpoh\b|\bpoh[^?]{0,30}\bberapa\b/.test(q)) {
+    knowns.push({ name: "POH", value: poh[1] });
+  }
+  return knowns;
+}
+
+export function parseQuestionTarget(
+  rawQuestion: string,
+  context: QuestionTargetContext = {},
+): QuestionTarget {
+  const { stem, choices } = stripChoices(rawQuestion || "");
+  const q = stem.toLowerCase();
+  const negated = /\b(?:bukan|kecuali|pengecualian|tidak termasuk|yang salah|tidak benar)\b/.test(q);
+  const temporal = temporalFor(q);
+  const knowns = knownsFor(stem, q);
+  const ambiguities: string[] = [];
+
+  const hasFollowUpPronoun = /\b(?:itu|tersebut|nya|tadi)\b/.test(q) &&
+    /\b(?:negara|kota|bahasa|mata uang|ibu kota|presiden|raja|gunung|sungai|danau|pulau|provinsi)(?:nya|\s+(?:itu|tersebut|tadi))\b/.test(q);
+  const isFollowUp = hasFollowUpPronoun || /^lalu\b/.test(q);
+  const baseKind: QuestionTargetKind = choices ? "choice" : isFollowUp ? "follow_up" : "fact";
+
+  const make = (partial: Partial<QuestionTarget>): QuestionTarget => ({
+    rawKind: baseKind,
+    negated,
+    temporal,
+    knowns,
+    confidence: 0.2,
+    ambiguities,
+    ...(choices ? { choices } : {}),
+    ...partial,
+  });
+
+  if (isFollowUp && !context.previousEntityText) {
+    ambiguities.push("follow_up_unanchored");
+  }
+  const followUpEntity = isFollowUp ? cleanEntity(context.previousEntityText) : undefined;
+
+  // --- Chemistry: asked target wins over known concentration/value. ---
+  const asksPh = /\bph(?:-nya)?\b[^?,]{0,40}\bberapa\b/.test(q) ||
+    /\bberapa(?:kah)?\b[^?,]{0,40}\bph\b/.test(q) ||
+    /\bberapakah\s+(?:nilai\s+)?ph\b/.test(q);
+  const asksPoh = /\bpoh(?:-nya)?\b[^?,]{0,40}\bberapa\b/.test(q) ||
+    /\bberapa(?:kah)?\b[^?,]{0,40}\bpoh\b/.test(q) ||
+    /\bberapakah\s+(?:nilai\s+)?poh\b/.test(q);
+  const asksConcentration = /\bberapa(?:kah)?\s+konsentrasi\b/.test(q) ||
+    (/\bkonsentrasi\b[^?,]{0,50}\bberapa\b/.test(q) && !asksPh && !asksPoh);
+  if ((asksPh && asksPoh) || (asksConcentration && (asksPh || asksPoh))) {
+    ambiguities.push("multiple_targets");
+    return make({ rawKind: "calculation", answerType: "NUMBER", confidence: 0.45 });
+  }
+  if (asksConcentration) {
+    const species = /\boh-|hidroksida\b/.test(q) ? "CONCENTRATION_OH" : "CONCENTRATION_H";
+    return make({ rawKind: "calculation", relation: species, relationOwner: "entity", answerType: "NUMBER", answerUnit: "M", confidence: 0.95 });
+  }
+  if (asksPh || asksPoh) {
+    return make({
+      rawKind: "calculation",
+      relation: asksPh ? "PH" : "POH",
+      relationOwner: "entity",
+      answerType: "NUMBER",
+      confidence: 0.95,
+    });
+  }
+  if (/^\s*nilai\s+10\^-?\d+\s*(?:adalah)?\s*\??\s*$/.test(q)) {
+    return make({ rawKind: "calculation", relation: "ARITHMETIC_VALUE", answerType: "NUMBER", confidence: 0.95 });
+  }
+
+  // --- Derivative vs plain function value. ---
+  if (/\bturunan\b/.test(q) || /\b[a-z]'\s*\(/.test(q)) {
+    return make({ rawKind: "calculation", relation: "DERIVATIVE_AT", answerType: "NUMBER", confidence: 0.95 });
+  }
+  if (/\bnilai\s+[a-z]\s*\(/.test(q) || /\b[a-z]\s*\(\s*-?\d+(?:[.,]\d+)?\s*\)\s*(?:adalah|berapa|=)/.test(q)) {
+    return make({ rawKind: "calculation", relation: "FUNCTION_VALUE", answerType: "NUMBER", confidence: 0.95 });
+  }
+
+  // --- Gift donor / recipient / location. Recipient target wins first. ---
+  const giftContext = /\b(?:hadiah|hibah|sumbangan|pemberian|dihadiahkan|menghadiahkan|diberikan|disumbangkan|dihibahkan|pemberi|donatur)\b/.test(q);
+  if (giftContext) {
+    const donorAttribute = q.match(
+      /\b(ibu kota|bahasa resmi|mata uang|benua|presiden)\s+negara\s+pemberi\b/,
+    );
+    const entityText = entityBefore(stem, /^(.+?)\s+(?:merupakan|adalah|dihadiahkan|diberikan|disumbangkan|dihibahkan)\b/i)
+      ?? entityAfter(stem, /\bmenghadiahkan\s+(.+?)\s+kepada\b/i)
+      ?? entityAfter(stem, /\bhadiah\s+(.+?)\s+(?:dari|untuk|kepada)\b/i)
+      ?? capitalizedEntity(stem);
+    if (donorAttribute) {
+      const relationByAttribute: Record<string, { relation: string; answerType: string }> = {
+        "ibu kota": { relation: "CAPITAL", answerType: "CITY" },
+        "bahasa resmi": { relation: "OFFICIAL_LANGUAGE", answerType: "LANGUAGE" },
+        "mata uang": { relation: "CURRENCY", answerType: "CURRENCY" },
+        benua: { relation: "CONTINENT", answerType: "CONTINENT" },
+        presiden: { relation: "CURRENT_OFFICE_HOLDER", answerType: "PERSON" },
+      };
+      const mapped = relationByAttribute[donorAttribute[1]];
+      return make({ entityText, relation: mapped.relation, relationOwner: "donor", answerType: mapped.answerType, confidence: 0.92 });
+    }
+
+    const asksRecipient =
+      /\bnegara\s+(?:mana|manakah|apa)\s+yang\s+menerima\b/.test(q) ||
+      /\b(?:dihadiahkan|diberikan|disumbangkan|dihibahkan)\s+(?:kepada|untuk|bagi)\s+(?:negara\s+)?(?:mana|manakah|apa|siapa)\b/.test(q) ||
+      /\b(?:hadiah|hibah|sumbangan|pemberian)\s+dari\s+[^?]{1,60}?\s+(?:untuk|bagi|kepada)\s+(?:negara\s+)?(?:mana|manakah|apa|siapa)\b/.test(q) ||
+      /\bpenerima\s+(?:hadiah|hibah|sumbangan)\b/.test(q);
+    if (asksRecipient) {
+      return make({ entityText, relation: "GIFT_RECIPIENT", relationOwner: "recipient", answerType: "COUNTRY", confidence: 0.95 });
+    }
+    if (/\bdi\s+negara\s+mana\b[^?]*\bberada\b/.test(q)) {
+      return make({ entityText, relation: "LOCATED_IN", relationOwner: "entity", answerType: "COUNTRY", confidence: 0.95 });
+    }
+    const asksDonor =
+      /\b(?:pemberi|donatur|menghadiahkan|menyumbangkan)\b/.test(q) ||
+      /\b(?:hadiah|hibah|sumbangan|pemberian)\b[^?]{0,80}?\b(?:berasal\s+)?dari\s+(?:negara\s+)?(?:apa|mana|manakah|siapa)\b/.test(q) ||
+      /\b(?:dihadiahkan|diberikan|disumbangkan|dihibahkan)\b[^?]{0,80}?\boleh\s+(?:negara\s+)?(?:apa|mana|manakah|siapa)\b/.test(q) ||
+      /\bmenerima\b[^?]{0,80}?\b(?:hadiah|hibah|sumbangan)\b[^?]{0,80}?\bdari\s+(?:negara\s+)?(?:apa|mana|manakah|siapa)\b/.test(q);
+    if (asksDonor && !/\bbukan\s+(?:merupakan\s+)?(?:hadiah|hibah|sumbangan)\s+dari\b/.test(q)) {
+      return make({ entityText, relation: "GIFTED_BY", relationOwner: "donor", answerType: "COUNTRY", confidence: 0.95 });
+    }
+    ambiguities.push("donor_or_recipient");
+    return make({ entityText, answerType: "COUNTRY", confidence: 0.45 });
+  }
+
+  // --- Dynasty before location: location may only identify the building. ---
+  if (/\b(?:dinasti|wangsa)\s+(?:apa|manakah|mana)\b/.test(q) || /\bmasa\s+(?:dinasti|wangsa)\s+apa\b/.test(q)) {
+    return make({
+      entityText: capitalizedEntity(stem),
+      entityType: "DYNASTY",
+      relation: "DYNASTY",
+      relationOwner: "entity",
+      answerType: "DYNASTY",
+      confidence: 0.95,
+    });
+  }
+
+  // --- Organelle vs organ (word boundary keeps organel out of organ). ---
+  if (/\borganel\b/.test(q)) {
+    return make({ entityType: "ORGANELLE", relation: "ORGANELLE", relationOwner: "entity", answerType: "ORGANELLE", confidence: 0.95 });
+  }
+  if (/\borgan\b/.test(q)) {
+    return make({ entityType: "ORGAN", relation: "ORGAN", relationOwner: "entity", answerType: "ORGAN", confidence: 0.95 });
+  }
+
+  // --- Possessive attributes and explicit country container. ---
+  const attribute = q.match(/\b(ibu kota|ibukota|mata uang|bahasa resmi|bahasa nasional)\b/);
+  if (attribute) {
+    const relationByAttribute: Record<string, { relation: string; answerType: string }> = {
+      "ibu kota": { relation: "CAPITAL", answerType: "CITY" },
+      ibukota: { relation: "CAPITAL", answerType: "CITY" },
+      "mata uang": { relation: "CURRENCY", answerType: "CURRENCY" },
+      "bahasa resmi": { relation: "OFFICIAL_LANGUAGE", answerType: "LANGUAGE" },
+      "bahasa nasional": { relation: "OFFICIAL_LANGUAGE", answerType: "LANGUAGE" },
+    };
+    const mapped = relationByAttribute[attribute[1]];
+    const container = stem.match(/\bnegara\s+(?:tempat|asal)\s+(.+?)(?:\s+dulu)?\s+berada\b/i);
+    if (container && mapped.relation === "CAPITAL") {
+      return make({
+        entityText: cleanEntity(container[1]),
+        relation: "CAPITAL",
+        relationOwner: "container_country",
+        answerType: "CITY",
+        confidence: 0.95,
+      });
+    }
+    const identifierEntity =
+      entityAfter(stem, /\bnegara\s+beribu\s*kota\s+(.+?)(?:\s+adalah|\?|$)/i) ??
+      entityAfter(stem, /\bnegara\s+berbahasa\s+resmi\s+(.+?)(?:\s+adalah|\?|$)/i) ??
+      entityAfter(stem, /\bnegara\s+bermata\s*uang\s+(.+?)(?:\s+adalah|\?|$)/i);
+    const possessiveEntity =
+      followUpEntity ??
+      entityAfter(stem, new RegExp(`\\b${attribute[1].replace(" ", "\\s+")}(?:nya)?\\s+(.+?)(?:\\s+terletak\\b|\\s+adalah\\b|\\?|$)`, "i")) ??
+      entityBefore(stem, /^(.+?)\s+(?:beribu\s*kota|bermata\s*uang|berbahasa\s+resmi)\b/i);
+    const entityText = identifierEntity ?? possessiveEntity ?? capitalizedEntity(stem);
+    const confidence = ambiguities.includes("follow_up_unanchored") ? 0.45 : 0.92;
+    return make({
+      entityText,
+      relation: mapped.relation,
+      relationOwner: "entity",
+      answerType: mapped.answerType,
+      confidence,
+    });
+  }
+  if (/\bmata\s*uangnya\b/.test(q)) {
+    return make({
+      entityText: followUpEntity,
+      relation: "CURRENCY",
+      relationOwner: "entity",
+      answerType: "CURRENCY",
+      confidence: ambiguities.length ? 0.45 : 0.92,
+    });
+  }
+  if (/\bbahasa\s+resminya\b/.test(q)) {
+    return make({
+      entityText: followUpEntity,
+      relation: "OFFICIAL_LANGUAGE",
+      relationOwner: "entity",
+      answerType: "LANGUAGE",
+      confidence: ambiguities.length ? 0.45 : 0.92,
+    });
+  }
+
+  // --- Temporal office / price / winner. ---
+  if (/\bharga\b/.test(q) && /\b(?:berapa|hari ini|sekarang|terkini)\b/.test(q)) {
+    return make({
+      entityText: capitalizedEntity(stem),
+      relation: "PRICE",
+      relationOwner: "entity",
+      answerType: "NUMBER",
+      temporal: { freshness: "live" },
+      confidence: 0.9,
+    });
+  }
+  if (/\bjuara\b/.test(q) && /\bterakhir\b/.test(q)) {
+    return make({ relation: "LATEST_WINNER", relationOwner: "entity", answerType: "UNKNOWN", confidence: 0.88 });
+  }
+  const office = /\b(?:presiden|wakil presiden|kapolri|menteri|perdana menteri|gubernur|raja|sultan)\b/.test(q);
+  if (office && /\bsiapa\b/.test(q)) {
+    if (/\bpertama\b/.test(q)) {
+      return make({ relation: "FIRST_OFFICE_HOLDER", relationOwner: "entity", answerType: "PERSON", confidence: 0.92 });
+    }
+    if (temporal?.freshness === "dated") {
+      return make({ relation: "OFFICE_HOLDER_AT", relationOwner: "entity", answerType: "PERSON", confidence: 0.92 });
+    }
+    if (temporal?.freshness === "live" || /\b(?:menjabat|sekarang|saat ini)\b/.test(q)) {
+      return make({
+        relation: "CURRENT_OFFICE_HOLDER",
+        relationOwner: "entity",
+        answerType: "PERSON",
+        temporal: { freshness: "live" },
+        confidence: 0.92,
+      });
+    }
+  }
+
+  // --- Negated membership / choice exclusion. ---
+  if (negated && choices) {
+    return make({ relation: "MEMBER_OF", relationOwner: "entity", answerType: "CHOICE", confidence: 0.9 });
+  }
+
+  // --- Generic location / country / person / number fallbacks. ---
+  if (/\bdi\s+negara\s+mana\b|\bnegara\s+apa\b[^?]*\bberada\b|\bberada\s+di\s+negara\b/.test(q)) {
+    return make({
+      entityText: followUpEntity ?? capitalizedEntity(stem),
+      relation: "LOCATED_IN",
+      relationOwner: "entity",
+      answerType: "COUNTRY",
+      confidence: ambiguities.length ? 0.45 : 0.9,
+    });
+  }
+  if (/\bsiapa(?:kah)?\b/.test(q)) {
+    return make({ entityText: capitalizedEntity(stem), relation: "PERSON", relationOwner: "entity", answerType: "PERSON", confidence: 0.75 });
+  }
+  if (/\bberapa(?:kah)?\b/.test(q)) {
+    return make({ rawKind: "calculation", relation: "NUMERIC_VALUE", answerType: "NUMBER", confidence: 0.7 });
+  }
+
+  ambiguities.push("relation_unknown");
+  return make({ entityText: followUpEntity ?? capitalizedEntity(stem), confidence: 0.2 });
+}
