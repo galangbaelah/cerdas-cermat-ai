@@ -88,6 +88,22 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   // Abstain/guard dan koreksi milik pengguna sendiri bukan jawaban faktual lokal.
   if (/tidak\s+pasti|tidak\s+dapat\s+ditentukan|ambigu/i.test(answer)) return allow("abstain");
   if (USER_OWNED_MODEL.test(model)) return allow("user_owned");
+
+  // Guard bentuk jawaban (v1.4.34): YA/TIDAK/BENAR/SALAH hanya sah untuk
+  // pertanyaan boolean eksplisit. "Apakah nama..." dan "Kota apakah..."
+  // adalah pertanyaan entitas, bukan boolean.
+  const normalizedAnswer = normalizeAnswer(answer);
+  if (["ya", "tidak", "benar", "salah", "betul"].includes(normalizedAnswer)) {
+    const q = question.toLowerCase();
+    const isBooleanQuestion =
+      /\b(benar|betul)\s+atau\s+salah\b/.test(q) ||
+      /\bya\s+atau\s+tidak\b/.test(q) ||
+      /\btrue\s*(?:or|\/)\s*false\b/.test(q) ||
+      /\bbenarkah\b/.test(q) ||
+      /(?:^|[.,;:]\s*|\bmenurut\s+(?:premis|soal|teks|cerita),?\s+|\bberdasarkan\s+(?:premis|soal),?\s+)apakah\s+(?!nama\b|ibu\s*kota\b|kota\b|negara\b|hewan\b|organel\b)/.test(q) ||
+      /\bapakah\s+benar\b/.test(q);
+    if (!isBooleanQuestion) return reject("boolean_answer_non_boolean_question");
+  }
   if (relationAllowedByRollback(relation)) return allow("rollback_allow_relation");
 
   // Bukti terkuat: fact bank terverifikasi untuk entity+relation sama berbeda.

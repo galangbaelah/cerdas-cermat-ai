@@ -18,12 +18,12 @@ function check(name: string, actual: unknown, expected: unknown) {
 const math = (q: string) => solveLocalMath(q)?.answer ?? null;
 const conf = (q: string) => solveLocalMath(q)?.confidence ?? null;
 
-console.log("1. Versi/cache sinkron v1.4.33 / .30, tema Sugarbloom utuh:");
-check("APP_VERSION_NUMBER", APP_VERSION_NUMBER, "1.4.33");
+console.log("1. Versi/cache sinkron v1.4.34 / .30, tema Sugarbloom utuh:");
+check("APP_VERSION_NUMBER", APP_VERSION_NUMBER, "1.4.34");
 check("cache client=server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
-check("cache .28", ENGINE_CACHE_VERSION, "20261215.57");
+check("cache .28", ENGINE_CACHE_VERSION, "20261215.58");
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-check("package version", pkg.version, "1.4.33");
+check("package version", pkg.version, "1.4.34");
 check("script round25", typeof pkg.scripts["test:round25-fix"], "string");
 check("local-all memuat round25", pkg.scripts["test:local-all"].includes("test:round25-fix"), true);
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");

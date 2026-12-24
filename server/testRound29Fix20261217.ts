@@ -1,4 +1,4 @@
-// Round29: akar kegagalan fresh21 v1.4.33.
+// Round29: akar kegagalan fresh21 v1.4.34.
 // 1) Kuadrat dibaca solver linear dari ekor "- 7x + 12 = 0" -> -1.7143.
 // 2) Parameter "jika g = 10 m/s²" dibaca persamaan linear -> jawaban "10",
 //    padahal targetnya energi potensial.
@@ -16,8 +16,8 @@ const check = (n: string, got: unknown, want: unknown) => {
   if (JSON.stringify(got) === JSON.stringify(want)) pass++;
   else { fail++; console.log("FAIL", n, "got", got, "want", want); }
 };
-check("cache .32 server", ENGINE_CACHE_VERSION, "20261215.57");
-check("cache .32 client", CLIENT_ENGINE_CACHE_VERSION, "20261215.57");
+check("cache .32 server", ENGINE_CACHE_VERSION, "20261215.58");
+check("cache .32 client", CLIENT_ENGINE_CACHE_VERSION, "20261215.58");
 
 const wm = (q: string) => solveBrowserWordMath(q)?.answer ?? null;
 // Kuadrat: reproduksi + variasi held-out (angka, target, redaksi)
