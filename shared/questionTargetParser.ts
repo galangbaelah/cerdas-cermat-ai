@@ -20,6 +20,10 @@ export interface QuestionTarget {
   answerType?: string;
   answerUnit?: string;
   negated: boolean;
+  /** Kuantor soal (v1.4.36): semua / tidak semua-sebagian / tepat N / tak terbaca. */
+  quantifier?: "all" | "partial" | "exact" | "none" | "unknown";
+  /** Polaritas predikat yang ditanyakan (v1.4.36). */
+  polarity?: "positive" | "negated";
   temporal?: {
     asOf?: string;
     freshness: TemporalFreshness;
@@ -128,6 +132,17 @@ export function parseQuestionTarget(
   const { stem, choices } = stripChoices(rawQuestion || "");
   const q = stem.toLowerCase();
   const negated = /\b(?:bukan|kecuali|pengecualian|tidak termasuk|yang salah|tidak benar)\b/.test(q);
+  const quantifier: QuestionTarget["quantifier"] =
+    /\b(?:tidak semua|sebagian|beberapa|ada yang)\b/.test(q) ? "partial"
+    : /\btepat\s+(?:\d+|satu|dua|tiga|empat|lima)\b/.test(q) ? "exact"
+    : /\b(?:semua|setiap|seluruh)\b/.test(q) ? "all"
+    : /\b(?:tidak ada|tak ada|tiada)\b/.test(q) ? "none"
+    : "unknown";
+  const polarity: QuestionTarget["polarity"] =
+    /\bapakah\b[^?]{0,80}\b(?:tidak|bukan|belum|gagal)\b/.test(q) ||
+    /\bbenarkah\b[^?]{0,80}\b(?:tidak|bukan)\b/.test(q)
+      ? "negated"
+      : "positive";
   const temporal = temporalFor(q);
   const knowns = knownsFor(stem, q);
   const ambiguities: string[] = [];
@@ -140,6 +155,8 @@ export function parseQuestionTarget(
   const make = (partial: Partial<QuestionTarget>): QuestionTarget => ({
     rawKind: baseKind,
     negated,
+    quantifier,
+    polarity,
     temporal,
     knowns,
     confidence: 0.2,

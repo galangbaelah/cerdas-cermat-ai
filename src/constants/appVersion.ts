@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.35';
+export const APP_VERSION_NUMBER = '1.4.36';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '25 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.36',
+    date: '25 Desember 2026',
+    title: 'Fondasi kontrak solver dan gerbang fail-closed',
+    highlights: [
+      'Kontrak solver wajib target/polaritas/kuantor/abstain/evidence dan registry engine eksplisit; gerbang client+server fail-closed tanpa bypass nama model, parser membaca kuantor dan polaritas predikat.',
+      'Fact bank bersumber dinilai sebelum cache server, hit cache parafrase dinilai dari pertanyaan sekarang, dan cache browser hanya disimpan sesudah verify atau melewati ambang confidence.',
+      'Routing DeepSeek V4 Flash AUTO, isi fact bank, tampilan, dan PIN tidak diubah. Coverage lokal bisa turun sementara karena soal longgar dieskalasi.',
+    ],
+  },
   {
     version: 'v1.4.35',
     date: '25 Desember 2026',

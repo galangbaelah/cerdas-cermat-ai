@@ -1083,14 +1083,17 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     if (result.engine !== "LOCAL" && !result.cached) return true;
     const gateStart = performance.now();
     try {
-      const target = parseQuestionTarget(result.question || question);
+      // Fondasi v1.4.36: hit cache parafrase dinilai dari pertanyaan
+      // sekarang, bukan pertanyaan lama yang menghasilkan cache.
+      const gateQuestion = result.cached ? question : result.question || question;
+      const target = parseQuestionTarget(gateQuestion);
       const decision = evaluateLocalAnswerGate({
-        question: result.question || question,
+        question: gateQuestion,
         target,
         answer: result.answer,
         modelUsed: result.modelUsed,
         cached: result.cached,
-        expectedAnswer: lookupFactBankChainForGate(result.question || question, target),
+        expectedAnswer: lookupFactBankChainForGate(gateQuestion, target),
       });
       recordTargetGateDecision({
         allowed: decision.allowed,
@@ -1099,12 +1102,13 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         latencyMs: performance.now() - gateStart,
       });
       if (!decision.allowed) {
-        invalidateSemanticCache(result.question || question, selectedMode);
+        invalidateSemanticCache(gateQuestion, selectedMode);
         console.warn(`[TARGET GATE] Local answer rejected (${decision.reason}); escalating.`);
       }
       return decision.allowed;
     } catch {
-      return true;
+      // Fondasi v1.4.36: server fail-closed sama seperti client.
+      return false;
     }
   };
 
@@ -1282,6 +1286,64 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     : undefined;
   const cacheKey = createCacheKey(selectedMode, cleanQuestion, image, contextSignature);
 
+  // 0d. STRUCTURED FACT BANK SEBELUM CACHE (fondasi v1.4.36: fakta bersumber mengalahkan cache) (architecture stage 2, expanded): polities,
+  // landmarks, organelle/organ function, bounded countries. Answers only on
+  // exact entity+relation from the stage-1 target parser; otherwise
+  // abstains to the legacy path below.
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    try {
+      const previousEntityText =
+        sessionCtx?.activeEntity?.name ||
+        sessionCtx?.activeLocation?.name ||
+        sessionCtx?.activeOrganization?.name ||
+        sessionCtx?.activeCreation?.name;
+      const fact = lookupFactBank(parseQuestionTarget(cleanQuestion, { previousEntityText }));
+      if (fact) {
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: fact.answer,
+          category:
+            fact.entityType === "ORGANELLE" || fact.entityType === "ORGAN" ||
+            fact.entityType === "CELL_FUNCTION" || fact.entityType === "BODY_FUNCTION"
+              ? "BIOLOGI"
+              : fact.entityType === "ELEMENT" || fact.entityType === "ELEMENT_SYMBOL" ||
+                  fact.entityType === "QUANTITY" || fact.entityType === "SUBSTANCE" ||
+                  fact.entityType === "ATMOSPHERE_LAYER" || fact.entityType === "PLANET" ||
+                  fact.entityType === "CELESTIAL_BODY"
+                ? "IPA"
+                : fact.entityType === "COUNTRY" || fact.entityType === "PROVINCE" ||
+                    fact.entityType === "RIVER" || fact.entityType === "MOUNTAIN" ||
+                    fact.entityType === "LAKE" || fact.entityType === "REGION" ||
+                    fact.entityType === "MUSICAL_INSTRUMENT" || fact.entityType === "DISH"
+                  ? "GEOGRAFI"
+                  : fact.entityType === "INVENTION"
+                    ? "TEKNOLOGI"
+                    : "SEJARAH",
+          confidence: 100,
+          explanation: `Fakta terstruktur ${fact.entityName} (${fact.relation}), terverifikasi ${fact.verifiedAt}.`,
+          mode: selectedMode,
+          detectedType: "FACT_BANK",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-fact-bank-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVED_LOCALLY",
+          gapReason: "Diselesaikan via fact bank terstruktur.",
+        };
+        if (gateLocalResult(finalResult)) {
+          setInCache(cacheKey, finalResult);
+          return finalResult;
+        }
+      }
+    } catch (error) {
+      // Fact bank is an abstaining fast path; failures fall through to legacy.
+      console.warn("[FACT BANK] lookup_failed", error instanceof Error ? error.name : "unknown");
+    }
+  }
+
   // 1. Check Semantic Memory Cache & Persistent Learned Cache (0-1ms fast path)
   const tAfterNorm = performance.now();
   if (timingBag) timingBag.stages.normalizeMs = roundStageMs(tAfterNorm - timingBag.t0);
@@ -1334,62 +1396,6 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
   if (existingInflight) {
     console.log(`[AI ENGINE] Joining inflight request for: "${cleanQuestion.slice(0, 40)}"`);
     return await existingInflight;
-  }
-
-  // 2a.0 STRUCTURED FACT BANK (architecture stage 2, expanded): polities,
-  // landmarks, organelle/organ function, bounded countries. Answers only on
-  // exact entity+relation from the stage-1 target parser; otherwise
-  // abstains to the legacy path below.
-  if (!image && !isSpecializedAiMode && cleanQuestion) {
-    try {
-      const previousEntityText =
-        sessionCtx?.activeEntity?.name ||
-        sessionCtx?.activeLocation?.name ||
-        sessionCtx?.activeOrganization?.name ||
-        sessionCtx?.activeCreation?.name;
-      const fact = lookupFactBank(parseQuestionTarget(cleanQuestion, { previousEntityText }));
-      if (fact) {
-        const latencyMs = Date.now() - startTime;
-        const finalResult: EngineAnswerResult = {
-          answer: fact.answer,
-          category:
-            fact.entityType === "ORGANELLE" || fact.entityType === "ORGAN" ||
-            fact.entityType === "CELL_FUNCTION" || fact.entityType === "BODY_FUNCTION"
-              ? "BIOLOGI"
-              : fact.entityType === "ELEMENT" || fact.entityType === "ELEMENT_SYMBOL" ||
-                  fact.entityType === "QUANTITY" || fact.entityType === "SUBSTANCE" ||
-                  fact.entityType === "ATMOSPHERE_LAYER" || fact.entityType === "PLANET" ||
-                  fact.entityType === "CELESTIAL_BODY"
-                ? "IPA"
-                : fact.entityType === "COUNTRY" || fact.entityType === "PROVINCE" ||
-                    fact.entityType === "RIVER" || fact.entityType === "MOUNTAIN" ||
-                    fact.entityType === "LAKE" || fact.entityType === "REGION" ||
-                    fact.entityType === "MUSICAL_INSTRUMENT" || fact.entityType === "DISH"
-                  ? "GEOGRAFI"
-                  : fact.entityType === "INVENTION"
-                    ? "TEKNOLOGI"
-                    : "SEJARAH",
-          confidence: 100,
-          explanation: `Fakta terstruktur ${fact.entityName} (${fact.relation}), terverifikasi ${fact.verifiedAt}.`,
-          mode: selectedMode,
-          detectedType: "FACT_BANK",
-          question: cleanQuestion,
-          latencyMs,
-          timestamp: new Date().toISOString(),
-          modelUsed: "local-fact-bank-engine",
-          engine: "LOCAL",
-          fallbackUsed: false,
-          cached: false,
-          knowledgeGapStatus: "SOLVED_LOCALLY",
-          gapReason: "Diselesaikan via fact bank terstruktur.",
-        };
-        setInCache(cacheKey, finalResult);
-        if (gateLocalResult(finalResult)) return finalResult;
-      }
-    } catch (error) {
-      // Fact bank is an abstaining fast path; failures fall through to legacy.
-      console.warn("[FACT BANK] lookup_failed", error instanceof Error ? error.name : "unknown");
-    }
   }
 
   // 2a. BOOLEAN LITERAL FAST-PATH (0ms Deterministic Preservation - X9)

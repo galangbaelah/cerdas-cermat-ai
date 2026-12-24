@@ -14,10 +14,10 @@ function check(name: string, actual: unknown, expected: unknown) {
 const read = (p: string) => readFileSync(p, 'utf8');
 
 console.log('Versi & cache sinkron:');
-check('cache server .27', ENGINE_CACHE_VERSION, '20261215.59');
-check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.59');
-check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.35');
-check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.35');
+check('cache server .27', ENGINE_CACHE_VERSION, '20261215.60');
+check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.60');
+check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.36');
+check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.36');
 check('changelog v1.4.3 ada', read('src/constants/appVersion.ts').includes("version: 'v1.4.3'"), true);
 
 console.log('UI fokus jawaban:');

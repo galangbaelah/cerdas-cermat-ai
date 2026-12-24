@@ -1,4 +1,5 @@
 import type { QuestionTarget } from "./questionTargetParser";
+import { lookupEngine, type SolverContract } from "./solverContract";
 
 /**
  * Tahap 3 — gerbang wajib jawaban lokal.
@@ -18,6 +19,9 @@ export interface LocalAnswerGateInput {
   cached?: boolean;
   /** Jawaban fact bank terverifikasi untuk entity+relation yang sama. */
   expectedAnswer?: string;
+  /** Kontrak solver v1.4.36: bukti target/polaritas/kuantor terbaca. */
+  contract?: SolverContract;
+  confidence?: number;
 }
 
 export interface LocalAnswerGateDecision {
@@ -36,9 +40,6 @@ const RISKY_RELATIONS = new Set([
 const RISKY_KEYWORDS =
   /\b(ibu\s*kota\w*|mata\s*uang\w*|bahasa\s+resmi|hadiah\s+dari|dinasti|organel|mitokondria|kloroplas|ribosom|ph|poh|menteri|presiden|harga|juara)\b/i;
 
-const DETERMINISTIC_MODEL =
-  /(math|derivative|turunan|deterministic|smart-solver|word-math|browser-local|advanced-math|timezone|calendar|roman|cipher|anagram|english|fast-typing|gibberish)/i;
-const GUARD_MODEL = /(guard|trap|uncertainty|temporal|ambiguity|follow-?up|context|negation|membership)/i;
 const USER_OWNED_MODEL = /(learned-correction|personal-kisikisi|user-correction)/i;
 
 function env(name: string): string | undefined {
@@ -85,6 +86,16 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   const relation = target.relation;
 
   if (!answer || !answer.trim()) return reject("empty_answer");
+  // Fondasi v1.4.36: false-abstain bingkai fiksi tidak boleh mengunci soal;
+  // "dalam film/novel/anime" adalah target yang sah untuk dieskalasi.
+  if (/\bdalam\s+(?:film|novel|anime|komik|cerita|serial)\b/i.test(question) && /fiktif|tidak ada di dunia nyata/i.test(answer)) {
+    return reject("false_abstain_fictional_frame");
+  }
+  // Kualifikasi relatif sesudah target jabatan pertama ("presiden pertama
+  // yang bergigi") tidak terbaca solver substring; abstain/eskalasi.
+  if (target.relation === "FIRST_OFFICE_HOLDER" && /\bpertama\s+yang\s+(?!berkantor\b|berkedudukan\b|menjabat\b)/i.test(question) && !input.contract?.targetExact) {
+    return reject("unread_relative_qualifier");
+  }
   // Abstain/guard dan koreksi milik pengguna sendiri bukan jawaban faktual lokal.
   if (/tidak\s+pasti|tidak\s+dapat\s+ditentukan|ambigu/i.test(answer)) return allow("abstain");
   if (USER_OWNED_MODEL.test(model)) return allow("user_owned");
@@ -93,6 +104,7 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   // pertanyaan boolean eksplisit. "Apakah nama..." dan "Kota apakah..."
   // adalah pertanyaan entitas, bukan boolean.
   const normalizedAnswer = normalizeAnswer(answer);
+  let booleanAnswerVerified = false;
   if (["ya", "tidak", "benar", "salah", "betul"].includes(normalizedAnswer)) {
     const q = question.toLowerCase();
     const isBooleanQuestion =
@@ -103,6 +115,20 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
       /(?:^|[.,;:]\s*|\bmenurut\s+(?:premis|soal|teks|cerita),?\s+|\bberdasarkan\s+(?:premis|soal),?\s+)apakah\s+(?!nama\b|ibu\s*kota\b|kota\b|negara\b|hewan\b|organel\b)/.test(q) ||
       /\bapakah\s+benar\b/.test(q);
     if (!isBooleanQuestion) return reject("boolean_answer_non_boolean_question");
+    // Fondasi v1.4.36: boolean lokal wajib membuktikan kuantor/polaritas
+    // terbaca. Tanpa kontrak, kuantor partikular, polaritas ternegasi,
+    // dan konjungsi dua klausa diabstain/eskalasi.
+    const contract = input.contract;
+    if (target.quantifier === "partial" && !contract?.quantifierRead) {
+      return reject("boolean_partial_quantifier_unread");
+    }
+    if (target.polarity === "negated" && !contract?.polarityRead) {
+      return reject("boolean_negated_polarity_unread");
+    }
+    if (/\bapakah\b[^?]*\bdan\b[^?]*\b(?:ibu\s*kota|mata\s*uang|bahasa\s+resmi|adalah|merupakan)\b/i.test(question) && !contract?.targetExact) {
+      return reject("boolean_conjunction_unread");
+    }
+    booleanAnswerVerified = true;
   }
   if (relationAllowedByRollback(relation)) return allow("rollback_allow_relation");
 
@@ -112,21 +138,35 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   }
 
   const risky = (relation !== null && RISKY_RELATIONS.has(relation)) || RISKY_KEYWORDS.test(question);
-  const deterministic = DETERMINISTIC_MODEL.test(model);
-  const guard = GUARD_MODEL.test(model);
+  // Fondasi v1.4.36: tidak ada bypass berdasarkan nama model. Bukti yang
+  // sah hanya kontrak solver target-persis atau fact bank terverifikasi.
+  const engine = lookupEngine(model);
+  const contractVerified = Boolean(
+    input.contract?.targetExact && input.contract?.polarityRead && input.contract?.quantifierRead,
+  );
+  const factBankVerified = engine?.risk === "fact_bank" && Boolean(input.expectedAnswer);
+  const verified = contractVerified || factBankVerified;
+  // Solver deterministik berelasi persis (pH/pOH/turunan) terbukti dari
+  // parser berkeyakinan tinggi + tipe jawaban, bukan dari nama model.
+  const deterministicRelation =
+    relation !== null &&
+    ["PH", "POH", "CONCENTRATION_H", "CONCENTRATION_OH", "DERIVATIVE_AT", "FUNCTION_VALUE", "ARITHMETIC_VALUE"].includes(relation) &&
+    target.confidence >= 0.9 &&
+    target.polarity !== "negated" &&
+    target.quantifier !== "partial";
 
   const multiTarget = /(ibu\s*kota|mata\s*uang|bahasa\s+resmi|dinasti)\b[^?]*\bdan\b[^?]*(ibu\s*kota|mata\s*uang|bahasa\s+resmi|dinasti)\b/i.test(question);
-  if (multiTarget && !guard) {
+  if (multiTarget && !verified) {
     return reject("ambiguous_multi_target");
   }
   if (
     target.ambiguities.length > 0 &&
-    !guard &&
+    !verified &&
     (risky || target.ambiguities.some((a) => a !== "relation_unknown"))
   ) {
     return reject(`ambiguous_target:${target.ambiguities[0]}`);
   }
-  if (target.negated && risky && !guard && !deterministic) {
+  if (target.negated && risky && !verified && !deterministicRelation) {
     return reject("negated_risky_target");
   }
   const freshness = target.temporal?.freshness;
@@ -134,8 +174,7 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
     (freshness === "live" || freshness === "dated") &&
     relation &&
     ["CURRENT_OFFICE_HOLDER", "PRICE", "LATEST_WINNER"].includes(relation) &&
-    !guard &&
-    model !== "fact-bank"
+    !verified
   ) {
     return reject("temporal_unverified");
   }
@@ -149,20 +188,21 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
     relation !== null &&
     RISKY_RELATIONS.has(relation) &&
     !input.expectedAnswer &&
-    !deterministic &&
-    !guard &&
-    model !== "fact-bank"
+    !verified &&
+    !deterministicRelation &&
+    !booleanAnswerVerified
   ) {
     return reject("unverified_risky_relation");
   }
   if (
     risky &&
     target.confidence < 0.5 &&
-    !deterministic &&
-    !guard &&
-    model !== "fact-bank"
+    !verified &&
+    !deterministicRelation &&
+    !booleanAnswerVerified
   ) {
     return reject("low_confidence_risky_target");
   }
+  if (risky && !engine && !verified) return reject("unregistered_engine_risky");
   return allow();
 }

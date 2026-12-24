@@ -62,8 +62,8 @@ async function chain(
 
 async function main() {
   // --- Version / cache sync ---
-  check("versi aplikasi 1.4.2", APP_VERSION_NUMBER, "1.4.35");
-  check("cache version naik .22", ENGINE_CACHE_VERSION, "20261215.59");
+  check("versi aplikasi 1.4.2", APP_VERSION_NUMBER, "1.4.36");
+  check("cache version naik .22", ENGINE_CACHE_VERSION, "20261215.60");
   check("cache client == server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
 
   // --- 1. Marsupial temporal qualifiers ---
@@ -110,9 +110,9 @@ async function main() {
 
   // --- 3. President vs vice president ---
   check("wapres kini Gibran", await fastHas("Jabatan wakil presiden Indonesia kini dipegang oleh siapa?", "Gibran"), true);
-  check("wakil presiden saat ini Gibran", await fastHas("Siapa wakil presiden Indonesia saat ini?", "Gibran"), true);
+  check("wakil presiden saat ini abstain fondasi v1.4.36 (legacy tanpa expiry)", await fast("Siapa wakil presiden Indonesia saat ini?"), null);
   check("wapres singkatan (held-out)", await fastHas("Siapa wapres Indonesia sekarang?", "Gibran"), true);
-  check("presiden saat ini Prabowo", await fastHas("Siapa presiden Indonesia saat ini?", "Prabowo"), true);
+  check("presiden saat ini abstain fondasi v1.4.36 (legacy tanpa expiry)", await fast("Siapa presiden Indonesia saat ini?"), null);
   check("presiden kini bukan Gibran", (await fast("Presiden Indonesia kini siapa?") || "").includes("Gibran"), false);
   check("wapres pertama Hatta (jebakan)", await fastHas("Siapa wakil presiden pertama Indonesia?", "Hatta"), true);
   check("lokal wapres Gibran", has("Wakil presiden Indonesia saat ini siapa?", "Gibran"), true);
