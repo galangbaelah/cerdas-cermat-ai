@@ -31,6 +31,14 @@ import {
   ELEMENT_EXPANSION_FACTS,
   ANIMAL_DIET_FACTS,
   PLANT_FUNCTION_FACTS,
+  ELEMENT_FINAL_FACTS,
+  PLANET_ORDER_FACTS,
+  WORLD_GEOGRAPHY_FACTS,
+  TEAM_SIZE_FACTS,
+  GOVERNING_BODY_FACTS,
+  GAMELAN_FACTS,
+  REGIONAL_PHRASE_FACTS,
+  LANDMARK2_FACTS,
   FACT_BANK_FACTS,
   HISTORICAL_POLITY_FACTS,
   LANDMARK_FACTS,
@@ -80,7 +88,15 @@ test("expanded fact bank schema stays auditable", () => {
       CONTINENT_FACTS.length +
       ELEMENT_EXPANSION_FACTS.length +
       ANIMAL_DIET_FACTS.length +
-      PLANT_FUNCTION_FACTS.length,
+      PLANT_FUNCTION_FACTS.length +
+      ELEMENT_FINAL_FACTS.length +
+      PLANET_ORDER_FACTS.length +
+      WORLD_GEOGRAPHY_FACTS.length +
+      TEAM_SIZE_FACTS.length +
+      GOVERNING_BODY_FACTS.length +
+      GAMELAN_FACTS.length +
+      REGIONAL_PHRASE_FACTS.length +
+      LANDMARK2_FACTS.length,
   );
   for (const fact of FACT_BANK_FACTS) {
     assert.match(fact.source, /^https:\/\//, fact.entityId);
@@ -152,7 +168,6 @@ test("landmark donor recipient location and dynasty do not swap", () => {
     "Taj Mahal dihadiahkan kepada negara mana?",
     "Patung Liberty merupakan peninggalan Dinasti apa?",
     "Di negara mana Candi Borobudur Baru berada?",
-    "Di negara mana Menara Pisa berada?",
     "Berikut ini yang bukan negara tempat Menara Eiffel berada adalah? A. Prancis B. Italia C. Spanyol D. Jerman",
     "Di negara mana Menara Eiffel berada saat ini?",
     "Di negara mana Menara Eiffel berada? A. Italia B. Spanyol C. Jerman D. Belanda",

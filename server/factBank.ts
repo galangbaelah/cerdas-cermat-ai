@@ -23,6 +23,9 @@ import { STANDARD_FORM_FACTS, SYNONYM_FACTS, ANTONYM_FACTS, PROVERB_FACTS, DISH_
 import { CITY_PROVINCE_FACTS } from "./factBankCities";
 import { COUNTRY_EXPANSION2_FACTS, CONTINENT_FACTS } from "./factBankCountries2";
 import { ELEMENT_EXPANSION_FACTS, ANIMAL_DIET_FACTS, PLANT_FUNCTION_FACTS } from "./factBankScience3";
+import { ELEMENT_FINAL_FACTS, PLANET_ORDER_FACTS, WORLD_GEOGRAPHY_FACTS } from "./factBankScience4";
+import { TEAM_SIZE_FACTS, GOVERNING_BODY_FACTS } from "./factBankSports";
+import { GAMELAN_FACTS, REGIONAL_PHRASE_FACTS, LANDMARK2_FACTS } from "./factBankCulture2";
 
 export {
   PROVINCE_FACTS,
@@ -53,6 +56,14 @@ export {
   ELEMENT_EXPANSION_FACTS,
   ANIMAL_DIET_FACTS,
   PLANT_FUNCTION_FACTS,
+  ELEMENT_FINAL_FACTS,
+  PLANET_ORDER_FACTS,
+  WORLD_GEOGRAPHY_FACTS,
+  TEAM_SIZE_FACTS,
+  GOVERNING_BODY_FACTS,
+  GAMELAN_FACTS,
+  REGIONAL_PHRASE_FACTS,
+  LANDMARK2_FACTS,
 };
 
 export interface FactRecord {
@@ -639,6 +650,14 @@ export const FACT_BANK_FACTS: FactRecord[] = [
   ...ELEMENT_EXPANSION_FACTS,
   ...ANIMAL_DIET_FACTS,
   ...PLANT_FUNCTION_FACTS,
+  ...ELEMENT_FINAL_FACTS,
+  ...PLANET_ORDER_FACTS,
+  ...WORLD_GEOGRAPHY_FACTS,
+  ...TEAM_SIZE_FACTS,
+  ...GOVERNING_BODY_FACTS,
+  ...GAMELAN_FACTS,
+  ...REGIONAL_PHRASE_FACTS,
+  ...LANDMARK2_FACTS,
 ];
 
 export function validateFactRecords(records: FactRecord[]): string[] {
@@ -743,7 +762,10 @@ export function lookupFactBank(
     }
   }
 
-  if (matches.length !== 1) return null;
+  if (matches.length === 0) return null;
+  // Identical duplicate records (same answer) are one fact, not ambiguity;
+  // differing answers for the same entity+relation still abstain.
+  if (new Set(matches.map((fact) => normalizeEntity(fact.answer))).size !== 1) return null;
   const fact = matches[0];
 
   if (target.choices?.length) {
