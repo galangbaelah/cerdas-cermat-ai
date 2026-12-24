@@ -318,7 +318,7 @@ export function parseQuestionTarget(
       q.match(/^(.+?)\s+berfungsi\s+(?:untuk|sebagai)\s+apa\b/) ??
       q.match(/^(.+?)\s+fungsinya\s+(?:apa|adalah\s+apa)\b/);
     const entityText = cleanEntity(forward?.[1]?.replace(/^(?:organel|organ)\s+/, ""));
-    if (entityText) {
+    if (entityText && !/^(?:troposfer|stratosfer|mesosfer|termosfer|eksosfer)$/i.test(entityText)) {
       return make({
         entityText,
         relation: "FUNCTION",
@@ -344,13 +344,13 @@ export function parseQuestionTarget(
     entityAfter(stem, /\bsiapa(?:kah)?\s+(?:yang\s+)?(?:menemukan|menciptakan|menemu)\s+(.+?)(?:\?|$)/i) ??
     entityAfter(stem, /\bpenemu\s+(.+?)(?:\s+adalah|\s+ialah|\?|$)/i) ??
     entityBefore(stem, /^(.+?)\s+(?:ditemukan|diciptakan|ditemu)\s+oleh\s+siapa/i);
-  if (inventorEntity && /\b(?:penemu|menemukan|menciptakan|ditemukan|diciptakan)\b/.test(q)) {
+  if (inventorEntity && !/\blagu\b/.test(q) && /\b(?:penemu|menemukan|menciptakan|ditemukan|diciptakan)\b/.test(q)) {
     return make({ entityText: inventorEntity, entityType: "INVENTION", relation: "INVENTED_BY", relationOwner: "entity", answerType: "PERSON", confidence: 0.95 });
   }
 
   // Traditional instrument origin: instrument -> region/province. Asking for
   // a country abstains here (gamelan is not a country-origin fact).
-  if (/\balat\s+musik\b/.test(q) || /\bberasal\s+dari\s+(?:daerah|provinsi)\s+mana\b/.test(q)) {
+  if ((/\balat\s+musik\b/.test(q) || /\bberasal\s+dari\s+(?:daerah|provinsi)\s+mana\b/.test(q)) && !/\b(?:rendang|pempek|gudeg|papeda|coto|betutu|rawon|kerak telor|bika ambon|sate|soto|mie aceh|makanan khas)\b/.test(q)) {
     const instrumentEntity =
       entityAfter(stem, /\balat\s+musik\s+(?:tradisional\s+)?(.+?)\s+berasal\s+dari\b/i) ??
       entityBefore(stem, /^(.+?)\s+(?:adalah\s+)?alat\s+musik\s+tradisional\s+dari\b/i) ??
@@ -408,6 +408,95 @@ export function parseQuestionTarget(
       entityAfter(stem, /\bdi\s+provinsi\s+mana\s+(.+?)(?:\s+terletak|\s+berada|\?|$)/i);
     if (geoEntity) {
       return make({ entityText: geoEntity, relation: "LOCATED_IN_PROVINCE", relationOwner: "entity", answerType: "PROVINCE", confidence: 0.95 });
+    }
+  }
+
+  // --- Fact-bank batch 2 relations. ---
+  const composedEntity =
+    entityAfter(stem, /\bpencipta\s+lagu\s+(.+?)(?:\?|$)/i) ??
+    entityBefore(stem, /^lagu\s+(.+?)\s+diciptakan\s+oleh\s+siapa/i) ??
+    entityAfter(stem, /\bsiapa\s+pencipta\s+(?:lagu\s+)?(.+?)(?:\?|$)/i);
+  if (composedEntity && /\b(?:pencipta|diciptakan)\b/.test(q)) {
+    return make({ entityText: composedEntity, entityType: "SONG", relation: "COMPOSED_BY", relationOwner: "entity", answerType: "PERSON", confidence: 0.95 });
+  }
+  const authorEntity =
+    entityAfter(stem, /\bpenulis\s+(?:novel\s+|buku\s+)?(.+?)(?:\s+adalah|\?|$)/i) ??
+    entityBefore(stem, /^(?:novel\s+)?(.+?)\s+(?:ditulis|dikarang)\s+oleh\s+siapa/i);
+  if (authorEntity && /\b(?:penulis|ditulis|dikarang|pengarang)\b/.test(q)) {
+    return make({ entityText: authorEntity, entityType: "NOVEL", relation: "AUTHOR_OF", relationOwner: "entity", answerType: "PERSON", confidence: 0.95 });
+  }
+  const sila = q.match(/\bsila\s+(pertama|kesatu|kedua|ketiga|keempat|kelima|satu|dua|tiga|empat|lima|[1-5])\b/);
+  if (sila && /\bpancasila\b/.test(q)) {
+    const entityText = `Sila ${sila[1]}`;
+    if (/\b(?:lambang|simbol)\b/.test(q)) {
+      return make({ entityText, entityType: "PANCASILA_PRINCIPLE", relation: "PRINCIPLE_SYMBOL", relationOwner: "entity", answerType: "SYMBOL", confidence: 0.95 });
+    }
+    if (/\b(?:bunyi|isi|teks)\b/.test(q)) {
+      return make({ entityText, entityType: "PANCASILA_PRINCIPLE", relation: "PRINCIPLE_TEXT", relationOwner: "entity", answerType: "PRINCIPLE_TEXT", confidence: 0.95 });
+    }
+  }
+  if (/\bdiperingati\b/.test(q) && /\btanggal\b/.test(q)) {
+    const entityText = entityBefore(stem, /^(.+?)\s+diperingati\b/i);
+    if (entityText) {
+      return make({ entityText, entityType: "COMMEMORATION", relation: "COMMEMORATION_DATE", relationOwner: "entity", answerType: "DATE", confidence: 0.92 });
+    }
+  }
+  const founderEntity =
+    entityAfter(stem, /\bpendiri\s+(.+?)(?:\s+adalah|\?|$)/i) ??
+    entityBefore(stem, /^(.+?)\s+didirikan\s+oleh\s+siapa/i);
+  if (founderEntity && /\b(?:pendiri|didirikan)\b/.test(q)) {
+    return make({ entityText: founderEntity, entityType: "HISTORICAL_POLITY", relation: "FOUNDER_OF", relationOwner: "entity", answerType: "PERSON", confidence: 0.95 });
+  }
+  if (/\btahun\s+berapa\b/.test(q) && !/\b(?:lahir|meninggal|wafat|berdiri|didirikan)\b/.test(q)) {
+    const entityText = entityBefore(stem, /^(.+?)\s+(?:terjadi|dilaksanakan|diadakan|berlangsung)\b/i);
+    if (entityText) {
+      return make({ entityText, entityType: "HISTORICAL_EVENT", relation: "EVENT_YEAR", relationOwner: "entity", answerType: "YEAR", confidence: 0.92 });
+    }
+  }
+  const formulaEntity = entityAfter(stem, /\brumus\s+kimia\s+(.+?)(?:\s+adalah|\?|$)/i);
+  if (formulaEntity) {
+    return make({ entityText: formulaEntity, entityType: "SUBSTANCE", relation: "CHEMICAL_FORMULA", relationOwner: "entity", answerType: "FORMULA", confidence: 0.95 });
+  }
+  const atmosphereEntity =
+    entityAfter(stem, /\bfungsi\s+(?:lapisan\s+)?(troposfer|stratosfer|mesosfer|termosfer|eksosfer)\b/i) ??
+    entityBefore(stem, /^(troposfer|stratosfer|mesosfer|termosfer|eksosfer)\s+berfungsi\b/i);
+  if (atmosphereEntity) {
+    return make({ entityText: atmosphereEntity, entityType: "ATMOSPHERE_LAYER", relation: "ATMOSPHERE_FUNCTION", relationOwner: "entity", answerType: "FUNCTION", confidence: 0.95 });
+  }
+  const orbitEntity =
+    entityAfter(stem, /\bplanet\s+(.+?)\s+mengelilingi\s+apa\b/i) ??
+    entityBefore(stem, /^(.+?)\s+mengelilingi\s+apa\b/i);
+  if (orbitEntity && /\bmengelilingi\b/.test(q)) {
+    return make({ entityText: orbitEntity, relation: "ORBITS", relationOwner: "entity", confidence: 0.92 });
+  }
+  const satelliteEntity = entityAfter(stem, /\bsatelit\s+(?:alami\s+)?terbesar\s+(?:planet\s+)?(.+?)(?:\s+adalah|\?|$)/i);
+  if (satelliteEntity) {
+    return make({ entityText: satelliteEntity, entityType: "PLANET", relation: "LARGEST_SATELLITE", relationOwner: "entity", answerType: "SATELLITE", confidence: 0.95 });
+  }
+  const standardEntity =
+    entityAfter(stem, /\bbentuk\s+baku\s+(?:kata\s+)?(.+?)(?:\s+adalah|\?|$)/i) ??
+    entityAfter(stem, /\bkata\s+baku\s+(?:dari\s+)?(.+?)(?:\s+adalah|\?|$)/i);
+  if (standardEntity) {
+    return make({ entityText: standardEntity, entityType: "NONSTANDARD_WORD", relation: "STANDARD_FORM", relationOwner: "entity", answerType: "WORD", confidence: 0.95 });
+  }
+  const synonymEntity = entityAfter(stem, /\bsinonim\s+(?:kata\s+)?(.+?)(?:\s+adalah|\?|$)/i);
+  if (synonymEntity) {
+    return make({ entityText: synonymEntity, entityType: "WORD", relation: "SYNONYM_OF", relationOwner: "entity", answerType: "WORD", confidence: 0.92 });
+  }
+  const antonymEntity = entityAfter(stem, /\bantonim\s+(?:kata\s+)?(.+?)(?:\s+adalah|\?|$)/i);
+  if (antonymEntity) {
+    return make({ entityText: antonymEntity, entityType: "WORD", relation: "ANTONYM_OF", relationOwner: "entity", answerType: "WORD", confidence: 0.92 });
+  }
+  const proverbEntity = entityAfter(stem, /\bmakna\s+peribahasa\s+(.+?)(?:\s+adalah|\?|$)/i);
+  if (proverbEntity) {
+    return make({ entityText: proverbEntity, entityType: "PROVERB", relation: "PROVERB_MEANING", relationOwner: "entity", answerType: "MEANING", confidence: 0.95 });
+  }
+  if (/\bmakanan\s+khas\b/.test(q) || /\bberasal\s+dari\s+(?:daerah|provinsi)\s+mana\b/.test(q)) {
+    const dishEntity =
+      entityBefore(stem, /^(.+?)\s+(?:adalah\s+)?makanan\s+khas\b/i) ??
+      entityBefore(stem, /^(.+?)\s+berasal\s+dari\s+(?:daerah|provinsi)\s+mana\b/i);
+    if (dishEntity && /\b(?:daerah|provinsi)\s+mana\b/.test(q)) {
+      return make({ entityText: dishEntity, entityType: "DISH", relation: "DISH_ORIGIN", relationOwner: "entity", answerType: "REGION", confidence: 0.95 });
     }
   }
 

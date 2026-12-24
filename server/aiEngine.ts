@@ -1307,12 +1307,14 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             fact.entityType === "CELL_FUNCTION" || fact.entityType === "BODY_FUNCTION"
               ? "BIOLOGI"
               : fact.entityType === "ELEMENT" || fact.entityType === "ELEMENT_SYMBOL" ||
-                  fact.entityType === "QUANTITY"
+                  fact.entityType === "QUANTITY" || fact.entityType === "SUBSTANCE" ||
+                  fact.entityType === "ATMOSPHERE_LAYER" || fact.entityType === "PLANET" ||
+                  fact.entityType === "CELESTIAL_BODY"
                 ? "IPA"
                 : fact.entityType === "COUNTRY" || fact.entityType === "PROVINCE" ||
                     fact.entityType === "RIVER" || fact.entityType === "MOUNTAIN" ||
                     fact.entityType === "LAKE" || fact.entityType === "REGION" ||
-                    fact.entityType === "MUSICAL_INSTRUMENT"
+                    fact.entityType === "MUSICAL_INSTRUMENT" || fact.entityType === "DISH"
                   ? "GEOGRAFI"
                   : fact.entityType === "INVENTION"
                     ? "TEKNOLOGI"

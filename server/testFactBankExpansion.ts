@@ -11,6 +11,20 @@ import {
   ELEMENT_FACTS,
   SI_UNIT_FACTS,
   GEOGRAPHY_FACTS,
+  SONG_FACTS,
+  NOVEL_FACTS,
+  PANCASILA_FACTS,
+  COMMEMORATION_FACTS,
+  KINGDOM_FOUNDER_FACTS,
+  EVENT_YEAR_FACTS,
+  CHEMICAL_FORMULA_FACTS,
+  ATMOSPHERE_FACTS,
+  PLANET_FACTS,
+  STANDARD_FORM_FACTS,
+  SYNONYM_FACTS,
+  ANTONYM_FACTS,
+  PROVERB_FACTS,
+  DISH_FACTS,
   FACT_BANK_FACTS,
   HISTORICAL_POLITY_FACTS,
   LANDMARK_FACTS,
@@ -40,7 +54,21 @@ test("expanded fact bank schema stays auditable", () => {
       REGIONAL_CULTURE_FACTS.length +
       ELEMENT_FACTS.length +
       SI_UNIT_FACTS.length +
-      GEOGRAPHY_FACTS.length,
+      GEOGRAPHY_FACTS.length +
+      SONG_FACTS.length +
+      NOVEL_FACTS.length +
+      PANCASILA_FACTS.length +
+      COMMEMORATION_FACTS.length +
+      KINGDOM_FOUNDER_FACTS.length +
+      EVENT_YEAR_FACTS.length +
+      CHEMICAL_FORMULA_FACTS.length +
+      ATMOSPHERE_FACTS.length +
+      PLANET_FACTS.length +
+      STANDARD_FORM_FACTS.length +
+      SYNONYM_FACTS.length +
+      ANTONYM_FACTS.length +
+      PROVERB_FACTS.length +
+      DISH_FACTS.length,
   );
   for (const fact of FACT_BANK_FACTS) {
     assert.match(fact.source, /^https:\/\//, fact.entityId);

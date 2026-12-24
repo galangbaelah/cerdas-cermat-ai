@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.27';
+export const APP_VERSION_NUMBER = '1.4.28';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.28',
+    date: '24 Desember 2026',
+    title: 'Perluasan fact bank semua kategori layak, batch 2',
+    highlights: [
+      'Fact bank naik dari 317 menjadi 525 fakta bersumber: lagu wajib dan penciptanya, penulis novel, sila Pancasila, hari besar nasional, pendiri kerajaan, tahun peristiwa, rumus kimia, lapisan atmosfer, planet dan satelit, kata baku, sinonim/antonim, peribahasa, dan makanan khas daerah.',
+      'Relasi parser baru menjaga arah pertanyaan; pendiri yang dipersengketakan dan satelit planet tanpa satelit alami abstain ke jalur lama.',
+      'Routing DeepSeek V4 Flash AUTO dan tampilan tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.27',
     date: '24 Desember 2026',
