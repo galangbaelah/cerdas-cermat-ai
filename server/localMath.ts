@@ -983,6 +983,61 @@ function solveSequencesAndSeries(text: string): MathResult | null {
 }
 
 // ============================================================================
+// 3b. POLYNOMIAL DERIVATIVE EVALUATION (strict grammar, abstain otherwise)
+// ============================================================================
+function solvePolynomialDerivative(text: string): MathResult | null {
+  const normalized = text
+    .replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (m) => "^" + [...m].map((ch) => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(ch)).join(""))
+    .replace(/⁻/g, "-")
+    .replace(/(\d),(\d)/g, "$1.$2")
+    .replace(/[−–]/g, "-");
+  const def = normalized.match(/\b([fghp])\s*\(\s*x\s*\)\s*=\s*([^;?]+)/i);
+  if (!def) return null;
+  const fnName = def[1].toLowerCase();
+  let expr = def[2]
+    .replace(/\s+(?:pada|dengan|untuk|jika|berapa(?:kah)?|tentukan|hitung(?:lah)?|nilai|maka)\b.*$/i, "")
+    .replace(/[.,]\s*$/, "")
+    .trim();
+  // A trailing clause after a comma is not part of the polynomial.
+  expr = expr.split(",")[0].trim();
+
+  const prime = normalized.match(new RegExp(`\\b${fnName}\\s*['’]\\s*\\(\\s*(-?\\d+(?:\\.\\d+)?)\\s*\\)`, "i"));
+  const atX = normalized.match(/\bturunan\b[^?]*?\bx\s*=\s*(-?\d+(?:\.\d+)?)/i)
+    || normalized.match(/\bx\s*=\s*(-?\d+(?:\.\d+)?)[^?]*?\bturunan\b/i);
+  if (!prime && !atX) return null;
+  const x = parseFloat((prime ?? atX)![1]);
+  if (!Number.isFinite(x)) return null;
+
+  const compact = expr.replace(/\s+/g, "").replace(/\*\*/g, "^");
+  if (!compact || /[^0-9.xX+\-*^]/.test(compact)) return null;
+  const terms = compact.match(/[+-]?[^+-]+/g);
+  if (!terms || terms.join("") !== compact) return null;
+
+  let derivative = 0;
+  for (const term of terms) {
+    const m = term.match(/^([+-]?(?:\d+(?:\.\d+)?)?)(?:\*?[xX](?:\^(\d+))?)?$/);
+    if (!m || m[0] !== term) return null;
+    const hasX = /[xX]/.test(term);
+    if (!hasX && !/\d/.test(m[1])) return null;
+    const coefficient = m[1] === "" || m[1] === "+" ? 1 : m[1] === "-" ? -1 : parseFloat(m[1]);
+    const degree = hasX ? (m[2] ? parseInt(m[2], 10) : 1) : 0;
+    if (!Number.isFinite(coefficient) || degree > 6) return null;
+    if (degree > 0) derivative += coefficient * degree * Math.pow(x, degree - 1);
+  }
+
+  const rounded = Math.round(derivative * 1e10) / 1e10;
+  const formatted = String(rounded).replace(".", ",");
+  return {
+    answer: formatted,
+    category: "MATEMATIKA",
+    confidence: 1,
+    explanation: `Turunan polinomial ${fnName}(x) = ${expr} dievaluasi pada x = ${String(x).replace(".", ",")} menghasilkan ${formatted}.`,
+    engine: "LOCAL",
+    latencyMs: 0,
+  };
+}
+
+// ============================================================================
 // 4. FUNCTION EVALUATION & VARIABLE SUBSTITUTION (f(x) & Variable Assignment)
 // ============================================================================
 function solveFunctionAndSubstitution(text: string): MathResult | null {
@@ -5429,62 +5484,57 @@ function solveChemistryPh(raw: string): MathResult | null {
     return null;
   }
 
-  // Detect whether the question asks for pH, pOH, or concentration (NOT pH!)
-  const questionClause = (() => {
-    const m = lower.match(/(?:berapa(?:kah)?|tentukan|hitung(?:lah)?|carilah|nilai)[^.?]*\??\s*$/);
-    if (m) return m[0];
-    const parts = lower.split(/[.?!]/).map((p) => p.trim()).filter(Boolean);
-    return parts[parts.length - 1] || lower;
-  })();
+  // pH + pOH = 14 only holds at 25 °C (pKw = 14). An explicit other
+  // temperature must escalate instead of silently using 14.
+  for (const m of lower.matchAll(/(-?\d+(?:[.,]\d+)?)\s*(?:°\s*c\b|derajat(?:\s+celsius)?\b)/g)) {
+    if (Math.abs(parseFloat(m[1].replace(",", ".")) - 25) > 1e-9) return null;
+  }
 
-  const asksConcentration =
-    /\b(?:konsentrasi|molaritas|molar)\b/.test(questionClause) &&
-    !/\b(?:berapa(?:kah)?\s+(?:nilai\s+)?(?:ph|poh)|(?:nilai\s+)?(?:ph|poh)(?:-nya|\s+larutan|\s+tersebut)?\s+(?:adalah|sebesar)?\s*(?:berapa|\?|$))\b/.test(questionClause);
-  if (asksConcentration) return null;
+  // Concentration as the requested target is not a pH/pOH value question.
+  if (/\b(?:berapa(?:kah)?|tentukan|hitung(?:lah)?|carilah)\s+(?:nilai\s+)?(?:konsentrasi|molaritas)\b/.test(lower)) return null;
 
-  const asksPoh = /\bpoh\b/.test(questionClause) && !/\bph\b/.test(questionClause);
-  const asksPh = /\bph\b/.test(questionClause);
+  // Known-vs-asked detection: the token followed by a value is known; the
+  // other token is asked. This is wording-order independent ("pH itu
+  // berapa?" and "berapakah nilai pH?" are the same target), and the copula
+  // is optional ("memiliki pOH 4", "pOH-nya 5").
+  const known = new Map<string, { value: number; raw: string }>();
+  for (const m of lower.matchAll(/\b(ph|poh)(?:-nya)?(?:\s+(?:suatu\s+)?larutan)?(?:\s+(?:tersebut|itu))?\s*(?:=|adalah|sebesar|senilai)?\s*(\d+(?:[.,]\d+)?)\b/g)) {
+    // A value immediately followed by °C is a temperature, not pH/pOH.
+    const after = lower.slice((m.index ?? 0) + m[0].length);
+    if (/^\s*(?:°\s*c\b|derajat\b)/.test(after)) continue;
+    const value = parseFloat(m[2].replace(",", "."));
+    if (Number.isFinite(value) && value >= 0 && value <= 14) known.set(m[1], { value, raw: m[2] });
+  }
+  if (known.size > 1) return null; // Both stated: ambiguous/overdetermined here.
+
+  const hasIonContext = /\[\s*(?:h\+|oh-)\s*\]|\bion\s+(?:h\+|oh-|hidrogen|hidroksida)\b|\bkonsentrasi\b/.test(lower);
+  let asksPh = false;
+  let asksPoh = false;
+  if (known.has("poh") && /\bph\b/.test(lower)) asksPh = true;
+  else if (known.has("ph") && /\bpoh\b/.test(lower)) asksPoh = true;
+  else if (known.size === 0) {
+    // Concentration questions name only the asked token.
+    asksPh = /\bph\b/.test(lower) && !/\bpoh\b/.test(lower);
+    asksPoh = /\bpoh\b/.test(lower) && !/\bph\b/.test(lower);
+  }
   if (!asksPh && !asksPoh) return null;
 
-  // Case 1: direct pH <-> pOH conversion ("Jika pOH larutan = 3, berapa pH-nya?")
-  if (asksPh && !/\[\s*(?:h\+|oh-)\s*\]|\bion\s+(?:h\+|oh-|hidrogen|hidroksida)\b|\bkonsentrasi\b/.test(lower)) {
-    const pohMatch = lower.match(/\bpoh\b(?:\s+larutan|\s+tersebut|\s+suatu\s+larutan)?\s*(?:=|adalah|sebesar|senilai)\s*(\d+(?:[.,]\d+)?)\b/);
-    if (pohMatch) {
-      const poh = parseFloat(pohMatch[1].replace(",", "."));
-      if (Number.isFinite(poh) && poh >= 0 && poh <= 14) {
-        const ph = Math.round((14 - poh) * 1000) / 1000;
-        const formatted = String(ph).replace(".", ",");
-        return {
-          answer: formatted,
-          category: "KIMIA",
-          confidence: 1,
-          explanation: `pH = 14 - pOH = 14 - ${pohMatch[1]} = ${formatted}.`,
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
-      }
-    }
-    return null;
+  // Case 1: direct pH <-> pOH conversion.
+  if (!hasIonContext && known.size === 1) {
+    const [knownName, knownValue] = [...known.entries()][0];
+    const askedName = asksPh ? "pH" : "pOH";
+    const result = Math.round((14 - knownValue.value) * 1000) / 1000;
+    const formatted = String(result).replace(".", ",");
+    return {
+      answer: formatted,
+      category: "KIMIA",
+      confidence: 1,
+      explanation: `${askedName} = 14 - ${knownName === "ph" ? "pH" : "pOH"} = 14 - ${knownValue.raw} = ${formatted}.`,
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
   }
-  if (asksPoh && !/\[\s*(?:h\+|oh-)\s*\]|\bion\s+(?:h\+|oh-|hidrogen|hidroksida)\b|\bkonsentrasi\b/.test(lower)) {
-    const phMatch = lower.match(/\bph\b(?:\s+larutan|\s+tersebut|\s+suatu\s+larutan)?\s*(?:=|adalah|sebesar|senilai)\s*(\d+(?:[.,]\d+)?)\b/);
-    if (phMatch) {
-      const ph = parseFloat(phMatch[1].replace(",", "."));
-      if (Number.isFinite(ph) && ph >= 0 && ph <= 14) {
-        const poh = Math.round((14 - ph) * 1000) / 1000;
-        const formatted = String(poh).replace(".", ",");
-        return {
-          answer: formatted,
-          category: "KIMIA",
-          confidence: 1,
-          explanation: `pOH = 14 - pH = 14 - ${phMatch[1]} = ${formatted}.`,
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
-      }
-    }
-    return null;
-  }
+  if (!hasIonContext) return null;
 
   // Case 2: concentration of [H+] or [OH-] -> exact power of 10
   const hasHPlus = /\[\s*h\+\s*\]|\bion\s+(?:h\+(?=$|[\s,.;:?!)])|hidrogen\b)|\bh\+\s*(?:=|adalah|sebesar|senilai)\b/.test(lower);
@@ -5664,7 +5714,9 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   // 1b. Letter Sequences / Deret Huruf TPA (A, C, E, G atau B, E, H, K)
   if (!res) res = solveLetterSequences(targetQuestion);
 
-  // 2. Algebraic Function & Variable Substitution (f(x), jika x=..., y=...)
+  // 2. Polynomial derivative first (strict grammar), then algebraic
+  // function & variable substitution (f(x), jika x=..., y=...).
+  if (!res) res = solvePolynomialDerivative(targetQuestion);
   if (!res) res = solveFunctionAndSubstitution(targetQuestion);
 
   // 3. Scale & Ratio (Skala peta, perbandingan)

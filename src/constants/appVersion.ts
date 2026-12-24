@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.20';
+export const APP_VERSION_NUMBER = '1.4.21';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.21',
+    date: '24 Desember 2026',
+    title: 'Solver lokal turunan, pH/pOH, dan organel ATP',
+    highlights: [
+      'Turunan polinomial kini dihitung deterministik lokal dan dievaluasi pada titik yang ditanya; bentuk di luar polinomial tetap dieskalasi.',
+      'Konversi pH/pOH mengenali nilai yang diketahui dan target yang ditanya tanpa bergantung posisi kata berapa, dan abstain pada suhu selain 25°C.',
+      'Organel pembentukan ATP dikenali sebagai Mitokondria, sedangkan konteks fotosintesis tetap Kloroplas.',
+    ],
+  },
   {
     version: 'v1.4.20',
     date: '24 Desember 2026',

@@ -4010,6 +4010,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     clean.includes("ribosom") ||
     clean.includes("lisosom") ||
     clean.includes("respirasi sel") ||
+    clean.includes("atp") ||
     clean.includes("sintesis protein") ||
     clean.includes("tempat fotosintesis") ||
     clean.includes("klorofil")
@@ -4056,7 +4057,10 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       };
     }
 
-    if (clean.includes("respirasi sel") || clean.includes("penghasil energi") || clean.includes("powerhouse")) {
+    const atpProduction = /\b(?:pembentukan|penghasil|menghasilkan|produksi|sintesis)\s+(?:sebagian\s+besar\s+)?atp\b/.test(clean)
+      || /\batp\b[^?]*\brespirasi\s+seluler\b/.test(clean);
+    if (!clean.includes("fotosintesis") && !clean.includes("kloroplas")
+      && (clean.includes("respirasi sel") || clean.includes("penghasil energi") || clean.includes("powerhouse") || atpProduction)) {
       return {
         answer: "Mitokondria",
         category: "BIOLOGI",
