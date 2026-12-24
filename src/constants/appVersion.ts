@@ -5,13 +5,13 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.31';
+export const APP_VERSION_NUMBER = '1.4.32';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.4.31',
+    version: 'v1.4.32',
     date: '24 Desember 2026',
     title: 'Perluasan fact bank semua kategori layak, batch 5',
     highlights: [

@@ -14,10 +14,10 @@ const check = (n: string, got: unknown, want: unknown) => {
 };
 const ans = (q: string) => solveLocalGeneralKnowledge(q)?.answer ?? null;
 
-check("versi 1.4.31", APP_VERSION_NUMBER, "1.4.31");
-check("cache server .38", ENGINE_CACHE_VERSION, "20261215.55");
-check("cache client .38", CLIENT_ENGINE_CACHE_VERSION, "20261215.55");
-check("package 1.4.31", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.31");
+check("versi 1.4.32", APP_VERSION_NUMBER, "1.4.32");
+check("cache server .38", ENGINE_CACHE_VERSION, "20261215.56");
+check("cache client .38", CLIENT_ENGINE_CACHE_VERSION, "20261215.56");
+check("package 1.4.32", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.32");
 
 // Peristiwa bernama vs tahun berdiri organisasi: jangan tertukar
 check("perang bubat", ans("Perang Bubat antara Majapahit dan Sunda terjadi pada tahun berapa?"), "1357");

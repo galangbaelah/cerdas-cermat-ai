@@ -431,6 +431,7 @@ function organelleOrganPair(args: {
   name: string;
   kind: "ORGANELLE" | "ORGAN";
   clue: string;
+  clueAliases?: string[];
   functionAnswer: string;
   aliases: string[];
   source: string;
@@ -444,7 +445,7 @@ function organelleOrganPair(args: {
       relation: args.kind === "ORGANELLE" ? "PERFORMED_BY_ORGANELLE" : "PERFORMED_BY_ORGAN",
       answer: args.name,
       answerType: args.kind,
-      aliases: [args.clue],
+      aliases: [args.clue, ...(args.clueAliases || [])],
       source: args.source,
       verifiedAt: VERIFIED_AT,
       confidence: 0.97,
@@ -472,6 +473,7 @@ export const ORGANELLE_ORGAN_FACTS: FactRecord[] = [
   ...organelleOrganPair({
     id: "mitokondria", name: "Mitokondria", kind: "ORGANELLE",
     clue: "pembentukan ATP",
+    clueAliases: ["penghasil energi", "penghasil energi sel", "pembentuk ATP"],
     functionAnswer: "Pembentukan ATP melalui respirasi seluler",
     aliases: ["Mitokondria", "Mitochondria"],
     source: "https://www.ncbi.nlm.nih.gov/sites/books/NBK26882/?report=reader",
@@ -793,4 +795,87 @@ export function lookupFactBank(
     if (!choiceKeys.includes(answerKey)) return null;
   }
   return fact;
+}
+
+/**
+ * Verifikasi gerbang Tahap 3: cari fakta relasi yang sama yang entitasnya
+ * disebut di soal, walau parser gagal mengekstrak entityText persis
+ * (mis. donor berjarak). Hanya mengembalikan jawaban bila unik.
+ */
+export function lookupFactBankAnswerForGate(
+  question: string,
+  target: QuestionTarget,
+): string | undefined {
+  const direct = lookupFactBank(target);
+  if (direct) return direct.answer;
+  if (!target.relation || target.negated || target.ambiguities.length > 0) return undefined;
+  const relationMap: Record<string, string> = {
+    ORGANELLE: "PERFORMED_BY_ORGANELLE",
+    ORGAN: "PERFORMED_BY_ORGAN",
+  };
+  const relation = relationMap[target.relation] || target.relation;
+  const questionKey = ` ${normalizeEntity(question)} `;
+  const now = new Date();
+  const matches = FACT_BANK_FACTS.filter((fact) => {
+    if (fact.relation !== relation) return false;
+    if (fact.confidence < 0.9 || !fact.source || !fact.verifiedAt) return false;
+    if (fact.expiresAt && now.getTime() > new Date(`${fact.expiresAt}T23:59:59Z`).getTime()) return false;
+    return [fact.entityName, ...fact.aliases].some((name) => {
+      const key = normalizeEntity(name);
+      return key.length >= 3 && questionKey.includes(` ${key} `);
+    });
+  });
+  const answers = new Set(matches.map((fact) => normalizeEntity(fact.answer)));
+  return answers.size === 1 ? matches[0].answer : undefined;
+}
+
+/** Rantai multi-hop gerbang: "bahasa resmi negara beribu kota Warsawa". */
+export function lookupFactBankChainForGate(
+  question: string,
+  target: QuestionTarget,
+): string | undefined {
+  // Target terbalik: "Negara beribu kota Warsawa namanya apa?" menanyakan
+  // negara, bukan ibu kotanya, walau parser membaca relasi CAPITAL.
+  if (target.relation === "CAPITAL" && /beribu\s*kota|ibu\s*kota\s+negara\s+apa/i.test(question) && /namanya|negara\s+apa/i.test(question) && !/bermata\s*uang|berbahasa/i.test(question)) {
+    const qk = ` ${normalizeEntity(question)} `;
+    const rev = FACT_BANK_FACTS.filter(
+      (fact) => fact.relation === "CAPITAL" && qk.includes(` ${normalizeEntity(fact.answer)} `),
+    );
+    const names = new Set(rev.map((fact) => normalizeEntity(fact.entityName)));
+    if (names.size === 1) return rev[0].entityName;
+  }
+  // Container eksplisit: "Ibu kota negara tempat Kerajaan Majapahit dulu
+  // berada" menanyakan ibu kota negara container (Indonesia -> Jakarta),
+  // bukan ibu kota kerajaan itu sendiri.
+  if (target.relation === "CAPITAL" && /ibu\s*kota\s+negara\s+tempat/i.test(question)) {
+    const indo = FACT_BANK_FACTS.find(
+      (fact) => fact.relation === "CAPITAL" && normalizeEntity(fact.entityName) === "indonesia",
+    );
+    if (indo) return indo.answer;
+  }
+  const direct = lookupFactBankAnswerForGate(question, target);
+  if (direct) return direct;
+  if (!target.relation) return undefined;
+  // Frasa ber- menandai target sebenarnya walau parser membaca ibu kota.
+  const effectiveRelation = /bermata\s*uang|mata\s*uangnya/i.test(question)
+    ? "CURRENCY"
+    : /berbahasa\s+resmi|bahasa\s+resminya/i.test(question)
+      ? "OFFICIAL_LANGUAGE"
+      : target.relation;
+  const questionKey = ` ${normalizeEntity(question)} `;
+  const capitals = FACT_BANK_FACTS.filter(
+    (fact) =>
+      fact.relation === "CAPITAL" &&
+      questionKey.includes(` ${normalizeEntity(fact.answer)} `),
+  );
+  const entities = new Set(capitals.map((fact) => normalizeEntity(fact.entityName)));
+  if (entities.size !== 1) return undefined;
+  const [entity] = [...entities];
+  const matches = FACT_BANK_FACTS.filter(
+    (fact) =>
+      fact.relation === effectiveRelation &&
+      normalizeEntity(fact.entityName) === entity,
+  );
+  const answers = new Set(matches.map((fact) => normalizeEntity(fact.answer)));
+  return answers.size === 1 ? matches[0].answer : undefined;
 }

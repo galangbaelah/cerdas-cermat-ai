@@ -93,7 +93,16 @@ import {
   recordQuestionTargetShadow,
   setQuestionTargetShadowEnabled,
 } from "./questionTargetShadow";
-import { lookupFactBank } from "./factBank";
+import { lookupFactBank, lookupFactBankAnswerForGate, lookupFactBankChainForGate } from "./factBank";
+import { evaluateLocalAnswerGate } from "../shared/questionTargetGate";
+import {
+  classifyFallbackReason,
+  getTargetGateMetrics,
+  recordFallbackReason,
+  recordTargetGateDecision,
+  recordTokenLedger,
+} from "./questionTargetGateMetrics";
+export { getTargetGateMetrics };
 
 export {
   clearQuestionTargetShadowMetrics,
@@ -640,6 +649,14 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
   } catch {
     // Aggregate shadow metrics are best-effort and must not alter answers.
   }
+  try {
+    recordTokenLedger({
+      billedTokens: (result as { billedTokens?: number }).billedTokens,
+      promptTokens: (result as { promptTokens?: number }).promptTokens,
+      completionTokens: (result as { completionTokens?: number }).completionTokens,
+      reasoningTokens: (result as { reasoningTokens?: number }).reasoningTokens,
+    });
+  } catch { /* ledger metadata best-effort */ }
   return result;
 }
 
@@ -1058,6 +1075,39 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     signal,
   } = options;
   const startTime = Date.now();
+
+  // Tahap 3 gerbang wajib: setiap return lokal/cache di bawah melewati
+  // gateLocalResult. Ditolak = tidak ditampilkan, cache dibersihkan, dan
+  // alur lanjut mengalir ke solver/eskalasi berikutnya.
+  const gateLocalResult = (result: EngineAnswerResult): boolean => {
+    if (result.engine !== "LOCAL" && !result.cached) return true;
+    const gateStart = performance.now();
+    try {
+      const target = parseQuestionTarget(result.question || question);
+      const decision = evaluateLocalAnswerGate({
+        question: result.question || question,
+        target,
+        answer: result.answer,
+        modelUsed: result.modelUsed,
+        cached: result.cached,
+        expectedAnswer: lookupFactBankChainForGate(result.question || question, target),
+      });
+      recordTargetGateDecision({
+        allowed: decision.allowed,
+        reason: decision.reason,
+        relation: target.relation,
+        latencyMs: performance.now() - gateStart,
+      });
+      if (!decision.allowed) {
+        invalidateSemanticCache(result.question || question, selectedMode);
+        console.warn(`[TARGET GATE] Local answer rejected (${decision.reason}); escalating.`);
+      }
+      return decision.allowed;
+    } catch {
+      return true;
+    }
+  };
+
   const rawCleanQuestion = question.trim();
   const selectedMode = (mode || "AUTO").toUpperCase();
   const isSpecializedAiMode =
@@ -1091,7 +1141,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         gapReason: "Diselesaikan via chat challenge detector.",
       };
       console.log(`[ENGINE: CHAT CHALLENGE] Extracted target text deterministically (${latencyMs}ms): "${finalResult.answer}"`);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
     }
   }
 
@@ -1118,7 +1168,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       gapReason: "Teks acak atau tidak bermakna.",
     };
     console.log(`[ENGINE: GIBBERISH GUARD] Detected random gibberish (${latencyMs}ms): "${finalResult.answer}"`);
-    return finalResult;
+    if (gateLocalResult(finalResult)) return finalResult;
   }
 
   // 0b. CONSERVATIVE INPUT NORMALIZATION (Checkpoint #46 Requirement 2)
@@ -1165,7 +1215,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       gapReason: "Memerlukan konteks tambahan untuk mengidentifikasi entitas rujukan.",
     };
     console.log(`[ENGINE: CONTEXT GUARD] Unresolved anaphor detected (${latencyMs}ms): "${finalResult.answer}"`);
-    return finalResult;
+    if (gateLocalResult(finalResult)) return finalResult;
   }
 
   const followUp =
@@ -1194,7 +1244,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       gapReason: "Memerlukan konteks tambahan untuk mengidentifikasi entitas rujukan.",
     };
     console.log(`[ENGINE: CONTEXT GUARD] Unresolved anaphor detected (${latencyMs}ms): "${finalResult.answer}"`);
-    return finalResult;
+    if (gateLocalResult(finalResult)) return finalResult;
   }
   if (followUp.isFollowUp && (followUp as any).directAnswer) {
     const latencyMs = Date.now() - startTime;
@@ -1216,7 +1266,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       gapReason: "Diselesaikan via konteks percakapan lokal.",
     };
     console.log(`[ENGINE: CONTEXT ORDINAL] Resolved direct list item (${latencyMs}ms): "${finalResult.answer}"`);
-    return finalResult;
+    if (gateLocalResult(finalResult)) return finalResult;
   }
   const cleanQuestion = followUp.resolvedQuestion;
   const hasContextDependency = Boolean(followUp.isFollowUp);
@@ -1245,7 +1295,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       const { trapWarning, isTrapQuestion, ...rest } = cachedResult as any;
       return rest;
     }
-    return cachedResult;
+    if (gateLocalResult(cachedResult)) return cachedResult;
   }
 
   const isFreshnessCached = Boolean(!image && cleanQuestion && isFreshnessQuery(cleanQuestion));
@@ -1261,7 +1311,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     if (persistedHit) {
       if (timingBag) timingBag.stages.cacheMs = roundStageMs(performance.now() - tAfterNorm);
       console.log(`[LEARNED SEMANTIC CACHE HIT] Served persistent answer (${Date.now() - startTime}ms): "${cleanQuestion.slice(0, 40)}"`);
-      return persistedHit;
+      if (gateLocalResult(persistedHit)) return persistedHit;
     }
   }
 
@@ -1334,7 +1384,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           gapReason: "Diselesaikan via fact bank terstruktur.",
         };
         setInCache(cacheKey, finalResult);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
     } catch (error) {
       // Fact bank is an abstaining fast path; failures fall through to legacy.
@@ -1366,7 +1416,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       };
       console.log(`[ENGINE: BOOLEAN LITERAL] Preserved deterministic literal (${latencyMs}ms): ${finalResult.answer}`);
       setInCache(cacheKey, finalResult);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
     }
   }
 
@@ -1393,7 +1443,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         gapReason: "Pertanyaan hanya menyebutkan pilihan tanpa proposisi atau premis logika.",
       };
       setInCache(cacheKey, finalResult);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
     }
   }
 
@@ -1421,7 +1471,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       };
       console.log(`[ENGINE: CHAT CHALLENGE] Extracted target text deterministically (${latencyMs}ms): "${finalResult.answer}"`);
       setInCache(cacheKey, finalResult);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
     }
   }
 
@@ -1451,7 +1501,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           gapReason: "Diselesaikan via chat challenge detector.",
         };
         setInCache(cacheKey, finalResult);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
     }
   }
@@ -1494,7 +1544,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           };
           console.log(`[ENGINE: AMBIGUITY GUARD] Premise mismatch detected (${latencyMs}ms): "${finalResult.answer}"`);
           setInCache(cacheKey, finalResult);
-          return finalResult;
+          if (gateLocalResult(finalResult)) return finalResult;
         }
       }
 
@@ -1523,7 +1573,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: AMBIGUITY GUARD] Ambiguity detected (${latencyMs}ms): "${finalResult.answer}"`);
         setInCache(cacheKey, finalResult);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
 
       if (ambiguityCheck.status === "CLEAR" && ambiguityCheck.resolvedAnswer) {
@@ -1547,7 +1597,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: AMBIGUITY GUARD] Contextual sense resolved (${latencyMs}ms): "${finalResult.answer}"`);
         setInCache(cacheKey, finalResult);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
     }
   }
@@ -1589,7 +1639,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: ANSWERABILITY GUARD] ${ansEval.status} detected (${latencyMs}ms): "${finalResult.answer}"`);
         setInCache(cacheKey, finalResult);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
     }
   }
@@ -1626,7 +1676,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     };
     console.log(`[ENGINE: REASONING] Resolved formal logic (${latencyMs}ms): "${finalResult.answer}"`);
     setInCache(cacheKey, finalResult);
-    return finalResult;
+    if (gateLocalResult(finalResult)) return finalResult;
   }
 
   // 2c. TRAP DEFENSE CHECK (0ms Deterministic Defense against semantic & trick questions)
@@ -1673,7 +1723,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           };
           console.log(`[ENGINE: TRAP DEFENSE] Defended trap with option format (${latencyMs}ms): ${finalResult.answer}`);
           cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-          return finalResult;
+          if (gateLocalResult(finalResult)) return finalResult;
         }
         // If options are present but trap answer did NOT match any option,
         // DO NOT return bare trap answer; fall through to Option Structure resolution.
@@ -1700,7 +1750,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: TRAP DEFENSE] Defended trap deterministically (${latencyMs}ms): ${finalResult.answer}`);
         setInCache(cacheKey, finalResult);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
     }
   }
@@ -1729,7 +1779,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       };
       console.log(`[ENGINE: UNCERTAINTY GUARD] Detected unknown/insufficient knowledge (${latencyMs}ms): "${finalResult.answer}"`);
       setInCache(cacheKey, finalResult);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
     }
   }
 
@@ -1760,7 +1810,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         gapReason: "Peristiwa masa depan belum berlangsung atau belum ditentukan.",
       };
       console.log(`[ENGINE: TEMPORAL GUARD] Future unresolved event detected (${latencyMs}ms): Returning TIDAK PASTI`);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
     }
   }
 
@@ -1788,7 +1838,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       };
       console.log(`[ENGINE: TEMPORAL] Solved Indonesian timezone deterministically (${latencyMs}ms): ${finalResult.answer}`);
       cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
     }
   }
 
@@ -1820,7 +1870,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         parsedQuestion: parsedQuestion || undefined,
       };
       cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
     }
   }
 
@@ -1874,7 +1924,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: FAST MATH] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
         cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
     } else if (
       optStructFast.choiceType !== "MULTIPLE_CHOICE" &&
@@ -1904,7 +1954,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       };
       console.log(`[ENGINE: FAST OPTION MATH] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
       cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
     }
   }
 
@@ -1972,7 +2022,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: DEEP REASONING] Solved via ${deepResult.engine} (${latencyMs}ms): "${finalResult.answer}"`);
         cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
     }
   }
@@ -2036,7 +2086,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: RELATIONAL TARGET] Solved multi-hop relational deterministically (${latencyMs}ms): "${finalResult.answer}"`);
         cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
     }
   }
@@ -2074,7 +2124,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: LOCAL OPTION] Solved option structure deterministically (${latencyMs}ms): ${finalResult.answer}`);
         cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
 
       // 2e.2 0ms Local Math with Options. Negation/membership MCQ is NOT a
@@ -2108,7 +2158,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: LOCAL OPTION MATH] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
         cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
 
       // 2e.3 0ms Local Semantic Translation with Options (preserves option formatting e.g. "B. Paint")
@@ -2153,7 +2203,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           };
           console.log(`[ENGINE: LOCAL OPTION TRANSLATION] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
           cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-          return finalResult;
+          if (gateLocalResult(finalResult)) return finalResult;
         }
       }
 
@@ -2195,7 +2245,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           };
           console.log(`[ENGINE: LOCAL OPTION RIDDLE] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
           cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-          return finalResult;
+          if (gateLocalResult(finalResult)) return finalResult;
         }
       }
     } else {
@@ -2223,7 +2273,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: TEMPORAL FACT] Resolved factual answer (${latencyMs}ms): "${finalResult.answer}"`);
         cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
 
       // 2g. DIRECT FACT: SEMANTIC TRANSLATION RESOLVER (0ms deterministic sense-aware translation)
@@ -2250,7 +2300,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: SEMANTIC TRANSLATION] Resolved answer (${latencyMs}ms): "${finalResult.answer}" (ambiguous=${Boolean(transFact.ambiguous)})`);
         cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
 
       // 2h. DIRECT FACT: RIDDLE RESOLVER (0ms deterministic riddle solver)
@@ -2277,7 +2327,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         };
         console.log(`[ENGINE: RIDDLE] Resolved riddle answer (${latencyMs}ms): "${finalResult.answer}"`);
         cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-        return finalResult;
+        if (gateLocalResult(finalResult)) return finalResult;
       }
 
       // 2i. DIRECT FACT: LOCAL KNOWLEDGE RESOLVER (0ms deterministic knowledge lookup)
@@ -2314,7 +2364,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           };
           console.log(`[ENGINE: DIRECT KNOWLEDGE] Solved deterministically (${latencyMs}ms): "${finalResult.answer}"`);
           cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-          return finalResult;
+          if (gateLocalResult(finalResult)) return finalResult;
         }
       }
 
@@ -2348,7 +2398,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           };
           console.log(`[ENGINE: INSTANT BANK] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
           cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-          return finalResult;
+          if (gateLocalResult(finalResult)) return finalResult;
         }
 
         const smartSolverHit = solveSmartLocalSolvers(cleanQuestion);
@@ -2379,7 +2429,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           };
           console.log(`[ENGINE: SMART SOLVER] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
           cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-          return finalResult;
+          if (gateLocalResult(finalResult)) return finalResult;
         }
 
         const advancedMathHit = solveAdvancedLocalMath(cleanQuestion);
@@ -2409,7 +2459,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           };
           console.log(`[ENGINE: ADVANCED MATH] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
           cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-          return finalResult;
+          if (gateLocalResult(finalResult)) return finalResult;
         }
       }
     }
@@ -2463,7 +2513,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       };
       console.log(`[ENGINE: LOCAL ${localMathResult.category === "MATEMATIKA" ? "MATH" : "DETERMINISTIC"}] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
       cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
     } else if (localMathResult) {
       console.warn(`[INTENT VALIDATOR] Rejected local math answer "${localMathResult.answer}" for "${cleanQuestion.slice(0, 40)}" due to intent mismatch. Delegating to LLM.`);
     }
@@ -2520,7 +2570,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       };
       console.log(`[ENGINE: LOCAL KNOWLEDGE] Solved deterministically (${latencyMs}ms): ${finalResult.answer}`);
       cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
-      return finalResult;
+      if (gateLocalResult(finalResult)) return finalResult;
       }
     } else if (localKnowledgeResult) {
       console.warn(`[INTENT VALIDATOR] Rejected local knowledge answer "${localKnowledgeResult.answer}" for "${cleanQuestion.slice(0, 40)}" due to intent mismatch. Delegating to LLM.`);
@@ -3288,6 +3338,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             errorType: dsResult.httpStatus === 429 ? "RATE_LIMIT" : dsResult.error,
             isSimulated: simulateGroqError || simulateApiFailure,
           });
+          recordFallbackReason({ from: "DEEPSEEK", to: "GROQ", reason: classifyFallbackReason(dsResult.error || "empty_response") });
           console.warn(`[SMART ROUTER] DeepSeek returned empty/error (${dsResult.error}). Falling back to GROQ...`);
         } catch (dsErr: any) {
           recordProviderOutcome({
@@ -3297,6 +3348,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             errorType: dsErr?.message || "DEEPSEEK_EXCEPTION",
             isSimulated: simulateGroqError || simulateApiFailure,
           });
+          recordFallbackReason({ from: "DEEPSEEK", to: "GROQ", reason: classifyFallbackReason(dsErr) });
           console.warn(`[SMART ROUTER] DeepSeek failed (${dsErr?.message}). Falling back to GROQ...`);
         }
       }
@@ -3585,6 +3637,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           errorType: groqErr?.message || "GROQ_FAILURE",
           isSimulated: simulateGroqError || simulateApiFailure,
         });
+        recordFallbackReason({ from: "GROQ", to: "GEMINI", reason: classifyFallbackReason(groqErr) });
         console.warn(`[AUTO ROUTER] Groq failed (${groqErr?.message}). Falling back to GEMINI for text question...`);
         fallbackUsed = true;
         fallbackFrom = "GROQ";

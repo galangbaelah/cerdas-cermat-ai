@@ -19,6 +19,8 @@ import { solveEnglishQuick } from './englishQuickSolver';
 import { lookupCustomKnowledge } from './customKnowledgeStore';
 import { enforceRequestedTargetUnit, convertUnitValue } from './questionTargetGuard';
 import { stripIrrelevantMisconception } from './trapWarningGuard';
+import { parseQuestionTarget } from '../../shared/questionTargetParser';
+import { evaluateLocalAnswerGate } from '../../shared/questionTargetGate';
 
 import {
   CLIENT_ENGINE_CACHE_VERSION,
@@ -178,7 +180,7 @@ export interface InstantSolveHit {
  * Attempts to solve a text question instantaneously (0-2 ms) directly in the browser.
  * Returns null if the question should go to the backend cascade (LOCAL -> DEEPSEEK/GROQ/GEMINI).
  */
-export function tryInstantClientSolve(question: string, mode: QuizMode): InstantSolveHit | null {
+function tryInstantClientSolveUngated(question: string, mode: QuizMode): InstantSolveHit | null {
   const rawTrimmed = (question || '').trim();
   if (!rawTrimmed) return null;
 
@@ -604,4 +606,36 @@ function matchMathAnswerToOptions(
   }
 
   return null;
+}
+
+/**
+ * Tahap 3: semua hit instant client wajib lolos gerbang parser target bersama.
+ * Kelas berisiko yang tidak bisa diverifikasi di client (tanpa fact bank)
+ * diabstain ke server, bukan dijawab dari bank/cache client.
+ */
+export function tryInstantClientSolve(question: string, mode: QuizMode): InstantSolveHit | null {
+  const hit = tryInstantClientSolveUngated(question, mode);
+  if (!hit) return null;
+  try {
+    const target = parseQuestionTarget(question);
+    const decision = evaluateLocalAnswerGate({
+      question,
+      target,
+      answer: hit.answer,
+      modelUsed: hit.modelUsed,
+      cached: hit.cached,
+    });
+    if (!decision.allowed) return null;
+    const riskyRelation = target.relation !== null && [
+      'CAPITAL', 'CURRENCY', 'OFFICIAL_LANGUAGE', 'GIFTED_BY', 'GIFT_RECIPIENT',
+      'DYNASTY', 'PERFORMED_BY_ORGANELLE', 'PERFORMED_BY_ORGAN',
+      'CURRENT_OFFICE_HOLDER', 'PRICE', 'LATEST_WINNER',
+    ].includes(target.relation);
+    const unverifiedModel = /instant-knowledge-bank|instant-riddle-bank/.test(hit.modelUsed) || hit.cached;
+    const userOwned = /learned-correction|personal-kisikisi/.test(hit.modelUsed);
+    if (riskyRelation && unverifiedModel && !userOwned) return null;
+  } catch {
+    return null;
+  }
+  return hit;
 }
