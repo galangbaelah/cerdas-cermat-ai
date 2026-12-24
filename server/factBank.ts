@@ -1,11 +1,14 @@
 /**
- * Structured fact bank (architecture stage 2 pilot).
+ * Structured fact bank (architecture stage 2, expanded before stage 3).
  *
- * Pilot category: historical Indonesian polities, CAPITAL relation only.
- * A fact may answer locally only when the stage-1 target parser is confident,
- * the relation owner is the entity itself, the entity alias matches exactly,
- * and the record is sourced, verified, and not expired. Everything else
- * abstains so the legacy local bank / external routing decides.
+ * Categories: historical Indonesian polities (CAPITAL) and famous landmarks
+ * (GIFTED_BY / GIFT_RECIPIENT / LOCATED_IN / DYNASTY) — the classes proven to
+ * swap relation owner in false-positive benchmarks. A fact may answer locally
+ * only when the stage-1 target parser is confident, the relation owner matches
+ * the relation, the entity alias matches exactly, and the record is sourced,
+ * verified, and not expired. Everything else abstains so the legacy local
+ * bank / external routing decides. This is not the stage-3 mandatory gate:
+ * legacy local answers outside the fact bank are untouched.
  */
 
 import type { QuestionTarget } from "../shared/questionTargetParser";
@@ -99,6 +102,266 @@ export const HISTORICAL_POLITY_FACTS: FactRecord[] = [
     temporalScope: "historical",
     notes: "Archaeological remains of Banten Lama: Surasowan made capital of Banten.",
   },
+  {
+    entityId: "demak",
+    entityName: "Kesultanan Demak",
+    entityType: "HISTORICAL_POLITY",
+    relation: "CAPITAL",
+    answer: "Bintoro",
+    answerType: "CITY",
+    aliases: ["Demak", "Kerajaan Demak"],
+    source: "https://en.wikipedia.org/wiki/Demak_Sultanate",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.93,
+    temporalScope: "historical",
+    notes: "Wikipedia fallback (no better open source found): capital Bintara/Bintoro, Demak; later moved to Prawata/Pajang, dated wording abstains.",
+  },
+  {
+    entityId: "aceh-darussalam",
+    entityName: "Kesultanan Aceh Darussalam",
+    entityType: "HISTORICAL_POLITY",
+    relation: "CAPITAL",
+    answer: "Banda Aceh",
+    answerType: "CITY",
+    aliases: ["Aceh Darussalam", "Kesultanan Aceh"],
+    source: "https://kesbangpol.bandaacehkota.go.id/2022/04/22/sejarah-kota-banda-aceh/",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.95,
+    temporalScope: "historical",
+    notes: "Pemerintah Kota Banda Aceh: Banda Aceh was capital of Kesultanan Aceh Darussalam (Kutaraja).",
+  },
+  {
+    entityId: "gowa",
+    entityName: "Kerajaan Gowa",
+    entityType: "HISTORICAL_POLITY",
+    relation: "CAPITAL",
+    answer: "Somba Opu",
+    answerType: "CITY",
+    aliases: ["Gowa", "Kesultanan Gowa", "Gowa-Tallo"],
+    source: "https://ejournal.brin.go.id/berkalaarkeologi/article/download/5184/3809",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.94,
+    temporalScope: "historical",
+    notes: "Berkala Arkeologi/BRIN: capital moved to Somba Opu for strategic reasons; earlier Tamalate, dated wording abstains.",
+  },
+  {
+    entityId: "tarumanagara",
+    entityName: "Kerajaan Tarumanagara",
+    entityType: "HISTORICAL_POLITY",
+    relation: "CAPITAL",
+    answer: "Sundapura",
+    answerType: "CITY",
+    aliases: ["Tarumanagara", "Tarumanegara", "Kerajaan Tarumanegara", "Taruma"],
+    source: "https://en.wikipedia.org/wiki/Tarumanagara",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.92,
+    temporalScope: "historical",
+    notes: "Wikipedia fallback: capital Sundapura between modern North Jakarta and Bekasi.",
+  },
+  {
+    entityId: "siak-sri-indrapura",
+    entityName: "Kesultanan Siak Sri Indrapura",
+    entityType: "HISTORICAL_POLITY",
+    relation: "CAPITAL",
+    answer: "Siak Sri Indrapura",
+    answerType: "CITY",
+    aliases: ["Siak Sri Indrapura", "Siak Sri Inderapura", "Kesultanan Siak"],
+    source: "https://dipersip.riau.go.id/post/istana-siak",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.94,
+    temporalScope: "historical",
+    notes: "Dinas Perpustakaan dan Kearsipan Riau: centre moved several times and finally settled at Siak Sri Indrapura; dated wording abstains.",
+  },
+  {
+    entityId: "palembang-darussalam",
+    entityName: "Kesultanan Palembang Darussalam",
+    entityType: "HISTORICAL_POLITY",
+    relation: "CAPITAL",
+    answer: "Palembang",
+    answerType: "CITY",
+    aliases: ["Palembang Darussalam", "Kesultanan Palembang"],
+    source: "https://repositori.kemendikdasmen.go.id/26725/1/FRAGMEN%20PERADABAN%20PALEMBANG%20TEMPO%20DOELOE.pdf",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.94,
+    temporalScope: "historical",
+    notes: "Balai Arkeologi Palembang booklet (Kemendikdasmen repositori): capital of Kesultanan Palembang Darussalam on the Musi.",
+  },
+  {
+    entityId: "singasari",
+    entityName: "Kerajaan Singasari",
+    entityType: "HISTORICAL_POLITY",
+    relation: "CAPITAL",
+    answer: "Kutaraja",
+    answerType: "CITY",
+    aliases: ["Singasari", "Singhasari", "Singosari", "Tumapel", "Kerajaan Tumapel"],
+    source: "https://id.wikipedia.org/wiki/Singhasari",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.92,
+    temporalScope: "historical",
+    notes: "Wikipedia fallback: Tumapel capital first named Kutaraja, renamed Singhasari in 1254; dated wording abstains.",
+  },
+];
+
+export const LANDMARK_FACTS: FactRecord[] = [
+  {
+    entityId: "statue-of-liberty",
+    entityName: "Patung Liberty",
+    entityType: "LANDMARK",
+    relation: "GIFTED_BY",
+    answer: "Prancis",
+    answerType: "COUNTRY",
+    aliases: ["Statue of Liberty"],
+    source: "https://www.nps.gov/npnh/learn/news/fact-sheet-stli.htm",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.99,
+    temporalScope: "historical",
+    notes: "U.S. National Park Service: gift of friendship from the people of France to the people of the United States.",
+  },
+  {
+    entityId: "statue-of-liberty",
+    entityName: "Patung Liberty",
+    entityType: "LANDMARK",
+    relation: "GIFT_RECIPIENT",
+    answer: "Amerika Serikat",
+    answerType: "COUNTRY",
+    aliases: ["Statue of Liberty"],
+    source: "https://www.nps.gov/npnh/learn/news/fact-sheet-stli.htm",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.99,
+    temporalScope: "historical",
+    notes: "U.S. National Park Service: gift from the people of France to the people of the United States.",
+  },
+  {
+    entityId: "statue-of-liberty",
+    entityName: "Patung Liberty",
+    entityType: "LANDMARK",
+    relation: "LOCATED_IN",
+    answer: "Amerika Serikat",
+    answerType: "COUNTRY",
+    aliases: ["Statue of Liberty"],
+    source: "https://www.nps.gov/articles/000/statue-of-liberty-tour.htm",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.99,
+    temporalScope: "static",
+    notes: "U.S. National Park Service: located in New York Harbor.",
+  },
+  {
+    entityId: "eiffel-tower",
+    entityName: "Menara Eiffel",
+    entityType: "LANDMARK",
+    relation: "LOCATED_IN",
+    answer: "Prancis",
+    answerType: "COUNTRY",
+    aliases: ["Eiffel Tower"],
+    source: "https://www.britannica.com/topic/Eiffel-Tower-Paris-France",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.99,
+    temporalScope: "static",
+    notes: "Encyclopaedia Britannica: wrought-iron structure in Paris, France.",
+  },
+  {
+    entityId: "taj-mahal",
+    entityName: "Taj Mahal",
+    entityType: "LANDMARK",
+    relation: "LOCATED_IN",
+    answer: "India",
+    answerType: "COUNTRY",
+    aliases: ["Taj Mahal"],
+    source: "https://whc.unesco.org/document/216413",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.99,
+    temporalScope: "static",
+    notes: "UNESCO: Taj Mahal in Agra District, Uttar Pradesh, India.",
+  },
+  {
+    entityId: "taj-mahal",
+    entityName: "Taj Mahal",
+    entityType: "LANDMARK",
+    relation: "DYNASTY",
+    answer: "Mughal",
+    answerType: "DYNASTY",
+    aliases: ["Taj Mahal"],
+    source: "https://whc.unesco.org/document/216413",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.98,
+    temporalScope: "historical",
+    notes: "UNESCO: built by Mughal Emperor Shah Jahan.",
+  },
+  {
+    entityId: "borobudur",
+    entityName: "Candi Borobudur",
+    entityType: "LANDMARK",
+    relation: "LOCATED_IN",
+    answer: "Indonesia",
+    answerType: "COUNTRY",
+    aliases: ["Borobudur"],
+    source: "https://whc.unesco.org/document/217008",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.99,
+    temporalScope: "static",
+    notes: "UNESCO: Borobudur Temple Compounds in Central Java, Indonesia.",
+  },
+  {
+    entityId: "angkor-wat",
+    entityName: "Angkor Wat",
+    entityType: "LANDMARK",
+    relation: "LOCATED_IN",
+    answer: "Kamboja",
+    answerType: "COUNTRY",
+    aliases: ["Angkor"],
+    source: "https://whc.unesco.org/document/217095",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.99,
+    temporalScope: "static",
+    notes: "UNESCO: Angkor in Cambodia's northern province of Siem Reap, including Angkor Wat.",
+  },
+  {
+    entityId: "colosseum",
+    entityName: "Colosseum",
+    entityType: "LANDMARK",
+    relation: "LOCATED_IN",
+    answer: "Italia",
+    answerType: "COUNTRY",
+    aliases: ["Koloseum", "Colosseo"],
+    source: "https://whc.unesco.org/en/documents/184164/",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.98,
+    temporalScope: "static",
+    notes: "UNESCO: Colosseum, Historic Centre of Rome (Italy).",
+  },
+  {
+    entityId: "great-wall",
+    entityName: "Tembok Besar",
+    entityType: "LANDMARK",
+    relation: "LOCATED_IN",
+    answer: "Tiongkok",
+    answerType: "COUNTRY",
+    aliases: ["Tembok Besar Tiongkok", "Tembok Raksasa", "Great Wall"],
+    source: "https://whc.unesco.org/en/list/438",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.99,
+    temporalScope: "static",
+    notes: "UNESCO: Great Wall on the northern border of China.",
+  },
+  {
+    entityId: "pyramids-of-giza",
+    entityName: "Piramida Giza",
+    entityType: "LANDMARK",
+    relation: "LOCATED_IN",
+    answer: "Mesir",
+    answerType: "COUNTRY",
+    aliases: ["Piramida Agung Giza", "Pyramids of Giza"],
+    source: "https://whc.unesco.org/en/list/86",
+    verifiedAt: VERIFIED_AT,
+    confidence: 0.99,
+    temporalScope: "static",
+    notes: "UNESCO: Pyramid Fields from Giza to Dahshur, Egypt.",
+  },
+];
+
+export const FACT_BANK_FACTS: FactRecord[] = [
+  ...HISTORICAL_POLITY_FACTS,
+  ...LANDMARK_FACTS,
 ];
 
 export function validateFactRecords(records: FactRecord[]): string[] {
@@ -155,7 +418,16 @@ export function lookupFactBank(
   target: QuestionTarget,
   options: FactBankLookupOptions = {},
 ): FactRecord | null {
-  if (!target.relation || target.relationOwner !== "entity") return null;
+  if (!target.relation) return null;
+  // Donor/recipient relations are owned by the donor/recipient side of the
+  // gift, while the stored entity is the landmark itself. Every other
+  // relation must be owned by the entity; container-country capitals and
+  // donor attributes never resolve through the fact bank.
+  const ownerMatches =
+    target.relationOwner === "entity" ||
+    (target.relation === "GIFTED_BY" && target.relationOwner === "donor") ||
+    (target.relation === "GIFT_RECIPIENT" && target.relationOwner === "recipient");
+  if (!ownerMatches) return null;
   if (target.negated || target.ambiguities.length > 0) return null;
   if (target.confidence < 0.9) return null;
   // Dated/live wording can make a historical capital wrong for that time.
@@ -166,7 +438,7 @@ export function lookupFactBank(
   const entityKey = normalizeEntity(target.entityText);
   if (!entityKey) return null;
 
-  const records = options.records ?? HISTORICAL_POLITY_FACTS;
+  const records = options.records ?? FACT_BANK_FACTS;
   const now = options.now ?? new Date();
   const matches = records.filter((fact) => {
     if (fact.relation !== target.relation) return false;

@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parseQuestionTarget } from "../shared/questionTargetParser";
+import {
+  FACT_BANK_FACTS,
+  HISTORICAL_POLITY_FACTS,
+  LANDMARK_FACTS,
+  lookupFactBank,
+  validateFactRecords,
+} from "./factBank";
+import { clearCache, processCerdasCermatQuery } from "./aiEngine";
+
+const lookup = (q: string, context?: { previousEntityText?: string }) =>
+  lookupFactBank(parseQuestionTarget(q, context));
+
+test("expanded fact bank schema stays auditable", () => {
+  assert.deepEqual(validateFactRecords(FACT_BANK_FACTS), []);
+  assert.ok(HISTORICAL_POLITY_FACTS.length >= 12, "polity category expanded");
+  assert.ok(LANDMARK_FACTS.length >= 11, "landmark category added");
+  assert.equal(FACT_BANK_FACTS.length, HISTORICAL_POLITY_FACTS.length + LANDMARK_FACTS.length);
+  for (const fact of FACT_BANK_FACTS) {
+    assert.match(fact.source, /^https:\/\//, fact.entityId);
+    assert.equal(fact.verifiedAt, "2026-12-24", fact.entityId);
+    assert.ok(fact.confidence >= 0.9 && fact.confidence <= 1, fact.entityId);
+    assert.ok(fact.aliases.length >= 1, fact.entityId);
+  }
+});
+
+test("expanded polity capitals answer only exact entity + CAPITAL", () => {
+  const hits: Array<[string, string]> = [
+    ["Apa ibu kota Kesultanan Demak?", "Bintoro"],
+    ["Kesultanan Aceh Darussalam beribu kota di mana?", "Banda Aceh"],
+    ["Apa ibu kota Kerajaan Gowa?", "Somba Opu"],
+    ["Apa ibu kota Kerajaan Tarumanagara?", "Sundapura"],
+    ["Apa ibu kota Kerajaan Tarumanegara?", "Sundapura"],
+    ["Kesultanan Siak Sri Indrapura beribu kota di mana?", "Siak Sri Indrapura"],
+    ["Apa ibu kota Kesultanan Palembang Darussalam?", "Palembang"],
+    ["Apa ibu kota Kerajaan Singasari?", "Kutaraja"],
+    ["Apa ibu kota Kerajaan Singhasari?", "Kutaraja"],
+  ];
+  for (const [q, answer] of hits) assert.equal(lookup(q)?.answer, answer, q);
+
+  const abstains = [
+    "Apa mata uang Kesultanan Demak?",
+    "Apa bahasa resmi Kesultanan Aceh Darussalam?",
+    "Siapa pendiri Kerajaan Gowa?",
+    "Ibu kota negara tempat Kesultanan Demak dulu berada adalah?",
+    "Apa ibu kota Kerajaan Demak Baru?",
+    "Apa ibu kota Kerajaan Mataram Kuno?",
+    "Berikut ini yang bukan ibu kota Kesultanan Demak adalah? A. Bintoro B. Daha C. Trowulan D. Palembang",
+    "Apa ibu kota Kesultanan Demak pada tahun 1546?",
+    "Apa ibu kota Kesultanan Demak saat ini?",
+    "Apa ibu kota Kesultanan Demak? A. Daha B. Trowulan C. Surasowan D. Jakarta",
+  ];
+  for (const q of abstains) assert.equal(lookup(q), null, q);
+
+  assert.equal(
+    lookup("Apa ibu kota Kesultanan Demak? A. Daha B. Bintoro C. Trowulan D. Jakarta")?.answer,
+    "Bintoro",
+  );
+  assert.equal(
+    lookup("Apa ibu kota kerajaan itu?", { previousEntityText: "Kerajaan Gowa" })?.answer,
+    "Somba Opu",
+  );
+  assert.equal(lookup("Apa ibu kota kerajaan itu?"), null);
+});
+
+test("landmark donor recipient location and dynasty do not swap", () => {
+  const hits: Array<[string, string]> = [
+    ["Patung Liberty merupakan hadiah untuk Amerika Serikat dari negara apa?", "Prancis"],
+    ["Patung Liberty dihadiahkan kepada negara mana?", "Amerika Serikat"],
+    ["Di negara mana Patung Liberty berada?", "Amerika Serikat"],
+    ["Di negara mana Menara Eiffel berada?", "Prancis"],
+    ["Taj Mahal berada di negara mana?", "India"],
+    ["Taj Mahal merupakan peninggalan Dinasti apa?", "Mughal"],
+    ["Di negara mana Candi Borobudur berada?", "Indonesia"],
+    ["Di negara mana Angkor Wat berada?", "Kamboja"],
+    ["Di negara mana Colosseum berada?", "Italia"],
+    ["Di negara mana Koloseum berada?", "Italia"],
+    ["Di negara mana Tembok Besar berada?", "Tiongkok"],
+    ["Di negara mana Piramida Giza berada?", "Mesir"],
+  ];
+  for (const [q, answer] of hits) assert.equal(lookup(q)?.answer, answer, q);
+
+  const abstains = [
+    // No donor fact stored for these landmarks: never answer their location.
+    "Menara Eiffel merupakan hadiah dari negara apa?",
+    "Taj Mahal dihadiahkan kepada negara mana?",
+    "Patung Liberty merupakan peninggalan Dinasti apa?",
+    "Di negara mana Candi Borobudur Baru berada?",
+    "Di negara mana Menara Pisa berada?",
+    "Berikut ini yang bukan negara tempat Menara Eiffel berada adalah? A. Prancis B. Italia C. Spanyol D. Jerman",
+    "Di negara mana Menara Eiffel berada saat ini?",
+    "Di negara mana Menara Eiffel berada? A. Italia B. Spanyol C. Jerman D. Belanda",
+  ];
+  for (const q of abstains) assert.equal(lookup(q), null, q);
+
+  assert.equal(
+    lookup("Di negara mana Menara Eiffel berada? A. Italia B. Prancis C. Spanyol D. Jerman")?.answer,
+    "Prancis",
+  );
+});
+
+test("engine uses expanded fact bank and keeps legacy parity outside it", async () => {
+  const cases: Array<[string, string, string?]> = [
+    ["Apa ibu kota Kesultanan Demak?", "Bintoro", "local-fact-bank-engine"],
+    ["Patung Liberty merupakan hadiah untuk Amerika Serikat dari negara apa?", "Prancis", "local-fact-bank-engine"],
+    ["Di negara mana Menara Eiffel berada?", "Prancis", "local-fact-bank-engine"],
+    ["Apa ibu kota Jepang?", "Tokyo"],
+    ["Ibu kota negara tempat Kerajaan Majapahit dulu berada adalah?", "Jakarta"],
+    ["Apa mata uang Kerajaan Majapahit?", "TIDAK PASTI"],
+  ];
+  try {
+    for (const [question, answer, modelUsed] of cases) {
+      clearCache();
+      const result = await processCerdasCermatQuery({ question, mode: "LOKAL KETAT" });
+      assert.equal(result.answer, answer, question);
+      if (modelUsed) assert.equal(result.modelUsed, modelUsed, question);
+    }
+  } finally {
+    clearCache();
+  }
+});

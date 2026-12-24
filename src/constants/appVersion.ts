@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.24';
+export const APP_VERSION_NUMBER = '1.4.25';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.25',
+    date: '24 Desember 2026',
+    title: 'Perluasan fact bank: kerajaan historis dan landmark donor/lokasi',
+    highlights: [
+      'Fact bank kerajaan/polity historis Indonesia diperluas dari 5 menjadi 12 fakta ibu kota bersumber (BRIN, Kemdikbud, pemerintah daerah, dan Wikipedia yang ditandai bila belum ada sumber lebih baik).',
+      'Kategori landmark baru: 11 fakta pemberi/penerima hadiah, negara lokasi, dan dinasti landmark terkenal dari NPS, UNESCO, dan Britannica, agar relasi donor, penerima, dan lokasi tidak tertukar.',
+      'Fact bank tetap hanya menjawab bila parser target yakin dan relasi/pemiliknya cocok persis; negasi, temporal, pilihan tanpa jawaban, dan entitas tak dikenal abstain ke jalur lama. Routing DeepSeek V4 Flash AUTO dan tampilan tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.24',
     date: '24 Desember 2026',
