@@ -42,6 +42,7 @@ const STRICT_ALLOWED_MODELS = new Set([
   "local-deep-reasoning-engine",
   "local-unified-knowledge",
   "local-temporal-engine",
+  "local-fact-bank-engine",
   "local-answerability-engine",
   "local-context-guard",
   "local-gibberish-guard",

@@ -93,6 +93,7 @@ import {
   recordQuestionTargetShadow,
   setQuestionTargetShadowEnabled,
 } from "./questionTargetShadow";
+import { lookupFactBank } from "./factBank";
 
 export {
   clearQuestionTargetShadowMetrics,
@@ -1283,6 +1284,45 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
   if (existingInflight) {
     console.log(`[AI ENGINE] Joining inflight request for: "${cleanQuestion.slice(0, 40)}"`);
     return await existingInflight;
+  }
+
+  // 2a.0 STRUCTURED FACT BANK PILOT (architecture stage 2): historical
+  // polities, CAPITAL only. Answers only on exact entity+relation from the
+  // stage-1 target parser; otherwise abstains to the legacy path below.
+  if (!image && !isSpecializedAiMode && cleanQuestion) {
+    try {
+      const previousEntityText =
+        sessionCtx?.activeEntity?.name ||
+        sessionCtx?.activeLocation?.name ||
+        sessionCtx?.activeOrganization?.name ||
+        sessionCtx?.activeCreation?.name;
+      const fact = lookupFactBank(parseQuestionTarget(cleanQuestion, { previousEntityText }));
+      if (fact) {
+        const latencyMs = Date.now() - startTime;
+        const finalResult: EngineAnswerResult = {
+          answer: fact.answer,
+          category: "SEJARAH",
+          confidence: 100,
+          explanation: `Fakta terstruktur ${fact.entityName} (${fact.relation}), terverifikasi ${fact.verifiedAt}.`,
+          mode: selectedMode,
+          detectedType: "FACT_BANK",
+          question: cleanQuestion,
+          latencyMs,
+          timestamp: new Date().toISOString(),
+          modelUsed: "local-fact-bank-engine",
+          engine: "LOCAL",
+          fallbackUsed: false,
+          cached: false,
+          knowledgeGapStatus: "SOLVED_LOCALLY",
+          gapReason: "Diselesaikan via fact bank terstruktur pilot.",
+        };
+        setInCache(cacheKey, finalResult);
+        return finalResult;
+      }
+    } catch (error) {
+      // Fact bank is an abstaining fast path; failures fall through to legacy.
+      console.warn("[FACT BANK] lookup_failed", error instanceof Error ? error.name : "unknown");
+    }
   }
 
   // 2a. BOOLEAN LITERAL FAST-PATH (0ms Deterministic Preservation - X9)

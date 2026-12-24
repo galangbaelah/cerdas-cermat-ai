@@ -131,7 +131,7 @@ export function parseQuestionTarget(
   const ambiguities: string[] = [];
 
   const hasFollowUpPronoun = /\b(?:itu|tersebut|nya|tadi)\b/.test(q) &&
-    /\b(?:negara|kota|bahasa|mata uang|ibu kota|presiden|raja|gunung|sungai|danau|pulau|provinsi)(?:nya|\s+(?:itu|tersebut|tadi))\b/.test(q);
+    /\b(?:negara|kerajaan|kesultanan|kota|bahasa|mata uang|ibu kota|presiden|raja|gunung|sungai|danau|pulau|provinsi)(?:nya|\s+(?:itu|tersebut|tadi))\b/.test(q);
   const isFollowUp = hasFollowUpPronoun || /^lalu\b/.test(q);
   const baseKind: QuestionTargetKind = choices ? "choice" : isFollowUp ? "follow_up" : "fact";
 
@@ -255,7 +255,7 @@ export function parseQuestionTarget(
   }
 
   // --- Possessive attributes and explicit country container. ---
-  const attribute = q.match(/\b(ibu kota|ibukota|mata uang|bahasa resmi|bahasa nasional)\b/);
+  const attribute = q.match(/\b(beribu\s*kota|ibu kota|ibukota|bermata\s*uang|mata uang|berbahasa\s+resmi|bahasa resmi|bahasa nasional)\b/);
   if (attribute) {
     const relationByAttribute: Record<string, { relation: string; answerType: string }> = {
       "ibu kota": { relation: "CAPITAL", answerType: "CITY" },
@@ -264,7 +264,8 @@ export function parseQuestionTarget(
       "bahasa resmi": { relation: "OFFICIAL_LANGUAGE", answerType: "LANGUAGE" },
       "bahasa nasional": { relation: "OFFICIAL_LANGUAGE", answerType: "LANGUAGE" },
     };
-    const mapped = relationByAttribute[attribute[1]];
+    const attributeKey = attribute[1].replace(/^ber(?=ibu|mata|bahasa)/, "").replace(/\s+/g, " ");
+    const mapped = relationByAttribute[attributeKey];
     const container = stem.match(/\bnegara\s+(?:tempat|asal)\s+(.+?)(?:\s+dulu)?\s+berada\b/i);
     if (container && mapped.relation === "CAPITAL") {
       return make({
@@ -281,6 +282,11 @@ export function parseQuestionTarget(
       entityAfter(stem, /\bnegara\s+bermata\s*uang\s+(.+?)(?:\s+adalah|\?|$)/i);
     const possessiveEntity =
       followUpEntity ??
+      // "X beribu kota di mana?" — the entity precedes the ber- attribute;
+      // the text after it is the question word, not the entity.
+      (/^ber/.test(attribute[1])
+        ? entityBefore(stem, /^(.+?)\s+(?:beribu\s*kota|bermata\s*uang|berbahasa\s+resmi)\b/i)
+        : undefined) ??
       entityAfter(stem, new RegExp(`\\b${attribute[1].replace(" ", "\\s+")}(?:nya)?\\s+(.+?)(?:\\s+terletak\\b|\\s+adalah\\b|\\?|$)`, "i")) ??
       entityBefore(stem, /^(.+?)\s+(?:beribu\s*kota|bermata\s*uang|berbahasa\s+resmi)\b/i);
     const entityText = identifierEntity ?? possessiveEntity ?? capitalizedEntity(stem);

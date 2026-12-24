@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.23';
+export const APP_VERSION_NUMBER = '1.4.24';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.24',
+    date: '24 Desember 2026',
+    title: 'Arsitektur tahap 2: fact bank terstruktur pilot kerajaan historis',
+    highlights: [
+      'Fact bank pilot satu kategori: ibu kota kerajaan/polity historis Indonesia sebagai data entitas+relasi dengan sumber, tanggal verifikasi, dan confidence.',
+      'Fact bank hanya menjawab bila parser target yakin, entitas cocok persis, relasi pemiliknya entitas itu sendiri, dan fakta belum kedaluwarsa; selain itu abstain ke jalur lama.',
+      'Parser target kini mengenali bentuk beribu kota/bermata uang/berbahasa resmi dan follow-up kerajaan itu; routing DeepSeek V4 Flash AUTO dan tampilan tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.23',
     date: '24 Desember 2026',

@@ -81,9 +81,9 @@ async function main() {
 
   // Version + cache sync
   check("cache client=server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
-  check("cache .22", ENGINE_CACHE_VERSION, "20261215.47");
-  check("package 1.4.2", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.23");
-  check("appVersion 1.4.2", readFileSync("src/constants/appVersion.ts", "utf8").includes("APP_VERSION_NUMBER = '1.4.23'"), true);
+  check("cache .22", ENGINE_CACHE_VERSION, "20261215.48");
+  check("package 1.4.2", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.24");
+  check("appVersion 1.4.2", readFileSync("src/constants/appVersion.ts", "utf8").includes("APP_VERSION_NUMBER = '1.4.24'"), true);
 
   console.log(`round17: ${pass} PASS, ${fail} FAIL`);
   if (fail) process.exit(1);
