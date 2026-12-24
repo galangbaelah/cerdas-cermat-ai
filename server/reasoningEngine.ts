@@ -642,6 +642,21 @@ export function evaluatePremiseVsRealWorld(question: string): {
 // 4b. FACTUAL BOOLEAN INTERROGATIVE EVALUATION (Patch #22)
 // ============================================================================
 
+/**
+ * Konteks premis/kuantor (v1.4.35): soal yang jawabannya ditentukan premis
+ * yang diberikan, bukan fakta dunia nyata. Boolean faktual substring tidak
+ * boleh menembak di konteks ini (akar R42-04/R42-05 lolos live v1.4.34).
+ */
+export function hasPremiseContext(question: string): boolean {
+  const q = question.toLowerCase();
+  return (
+    /\b(?:menurut|dari|berdasarkan)\s+(?:premis|soal|teks|cerita|informasi\s+di\s+atas)\b/i.test(q) ||
+    /\b(?:tidak\s+semua|sebagian|beberapa|kebanyakan)\b/i.test(q) ||
+    /^\s*jika\s+semua\b/i.test(q) ||
+    /\bsemua\s+\w+(?:\s+\w+)?\s+(?:bisa|adalah|merupakan|termasuk)\b[^?]*\badalah\b/i.test(q)
+  );
+}
+
 export function evaluateFactualBoolean(question: string): {
   isBoolean: boolean;
   answer?: "YA" | "TIDAK";
@@ -654,6 +669,20 @@ export function evaluateFactualBoolean(question: string): {
     return null;
   }
 
+  // Pagar A (v1.4.35): abstain konteks premis/kuantor partikular dan
+  // pertanyaan ternegasi — polaritas/targetnya tidak dibaca aturan substring.
+  if (hasPremiseContext(q)) return null;
+  const questionClause = q.slice(Math.max(q.lastIndexOf("apakah"), q.lastIndexOf("benarkah")));
+  if (/\b(apakah|benarkah)\b[^?]*\b(tidak|bukan|belum)\b/i.test(questionClause)) return null;
+
+  // Syarat target kelas eksplisit untuk taksonomi:
+  // "apakah <entitas> (adalah|termasuk|merupakan)? (jenis|golongan|kelas)? <kelas>"
+  const isClassTarget = (entity: string, cls: string) =>
+    new RegExp(
+      `\\b(?:apakah|benarkah)\\s+(?:${entity})\\s+(?:(?:adalah|termasuk|merupakan)\\s+)?(?:(?:jenis|golongan|kelas)\\s+)?(?:${cls})\\b`,
+      "i",
+    ).test(q);
+
   // Not a boolean if question is querying an entity (e.g. "Kota apakah...", "Hewan apakah...", "apakah nama/ibu kota...")
   if (
     /\b(?:kota|hewan|zat|benda|negara|organ|pulau|tokoh|pahlawan|planet|bahasa|mata\s+uang|benua|senyawa|unsur|satuan|gunung|danau|sungai)\s+apakah\b/i.test(q) ||
@@ -663,15 +692,15 @@ export function evaluateFactualBoolean(question: string): {
   }
 
   // 1. Biology & Taxonomy
-  if (/\bpaus\b/i.test(q)) {
-    if (/\bmamalia\b/i.test(q)) {
+  {
+    if (isClassTarget("paus", "mamalia")) {
       return {
         isBoolean: true,
         answer: "YA",
         explanation: "Paus adalah mamalia laut (ordo Cetacea), bernapas dengan paru-paru dan melahirkan anak.",
       };
     }
-    if (/\bikan\b/i.test(q)) {
+    if (isClassTarget("paus", "ikan")) {
       return {
         isBoolean: true,
         answer: "TIDAK",
@@ -680,15 +709,15 @@ export function evaluateFactualBoolean(question: string): {
     }
   }
 
-  if (/\bhiu\b/i.test(q)) {
-    if (/\bmamalia\b/i.test(q)) {
+  {
+    if (isClassTarget("hiu", "mamalia")) {
       return {
         isBoolean: true,
         answer: "TIDAK",
         explanation: "Hiu bukan mamalia melainkan ikan bertulang rawan (kelas Chondrichthyes) yang bernapas dengan insang.",
       };
     }
-    if (/\bikan\b/i.test(q)) {
+    if (isClassTarget("hiu", "ikan")) {
       return {
         isBoolean: true,
         answer: "YA",
@@ -697,7 +726,7 @@ export function evaluateFactualBoolean(question: string): {
     }
   }
 
-  if (/\blumba-?lumba\b/i.test(q) && /\bmamalia\b/i.test(q)) {
+  if (isClassTarget("lumba-?lumba", "mamalia")) {
     return {
       isBoolean: true,
       answer: "YA",
@@ -705,15 +734,15 @@ export function evaluateFactualBoolean(question: string): {
     };
   }
 
-  if (/\bkelelawar\b/i.test(q)) {
-    if (/\bmamalia\b/i.test(q)) {
+  {
+    if (isClassTarget("kelelawar", "mamalia")) {
       return {
         isBoolean: true,
         answer: "YA",
         explanation: "Kelelawar adalah satu-satunya ordo mamalia (Chiroptera) yang mampu terbang secara sejati.",
       };
     }
-    if (/\bburung\b/i.test(q)) {
+    if (isClassTarget("kelelawar", "burung")) {
       return {
         isBoolean: true,
         answer: "TIDAK",
@@ -722,7 +751,7 @@ export function evaluateFactualBoolean(question: string): {
     }
   }
 
-  if (/\bpenguin|pinguin\b/i.test(q) && /\bburung\b/i.test(q)) {
+  if (isClassTarget("penguin|pinguin", "burung")) {
     return {
       isBoolean: true,
       answer: "YA",
@@ -730,7 +759,7 @@ export function evaluateFactualBoolean(question: string): {
     };
   }
 
-  if (/\blaba-?laba\b/i.test(q) && /\bserangga\b/i.test(q)) {
+  if (isClassTarget("laba-?laba", "serangga")) {
     return {
       isBoolean: true,
       answer: "TIDAK",
@@ -926,8 +955,28 @@ export function analyzeReasoning(input: ReasoningInput | string): ReasoningResul
     };
   }
 
+  // 1a.1 Premise vs real-world dinilai SEBELUM boolean faktual (v1.4.35 B):
+  // konteks premis yang abstain tidak boleh jatuh ke boolean faktual substring.
+  const premiseVsReal = evaluatePremiseVsRealWorld(cleanQ);
+  if (premiseVsReal.isPremiseBound && premiseVsReal.premiseAnswer) {
+    reasoningSignals.push("EXPLICIT_PREMISE_BOUND");
+    return {
+      status: "CLEAR",
+      intent: "LOGIC",
+      target: targetInfo.target,
+      constraints,
+      assumptions: ["Answer strictly follows stated premise rather than real-world fact"],
+      conflicts,
+      reasoningSignals,
+      resolvedAnswer: premiseVsReal.premiseAnswer,
+      confidence: 100,
+      reason: premiseVsReal.explanation,
+    };
+  }
+  const premiseBound = premiseVsReal.isPremiseBound || hasPremiseContext(cleanQ);
+
   // 1a.2 Check Factual Boolean Interrogative (PATCH #22: Rule 4 Boolean Target)
-  const factBool = evaluateFactualBoolean(cleanQ);
+  const factBool = premiseBound ? null : evaluateFactualBoolean(cleanQ);
   if (factBool && factBool.answer) {
     reasoningSignals.push("FACTUAL_BOOLEAN_EVALUATION");
     return {
@@ -975,24 +1024,6 @@ export function analyzeReasoning(input: ReasoningInput | string): ReasoningResul
       resolvedAnswer: tzResult.answer,
       confidence: 100,
       reason: tzResult.explanation,
-    };
-  }
-
-  // 2. Check Premise vs Real-World Explicit Guard
-  const premiseVsReal = evaluatePremiseVsRealWorld(cleanQ);
-  if (premiseVsReal.isPremiseBound && premiseVsReal.premiseAnswer) {
-    reasoningSignals.push("EXPLICIT_PREMISE_BOUND");
-    return {
-      status: "CLEAR",
-      intent: "LOGIC",
-      target: targetInfo.target,
-      constraints,
-      assumptions: ["Answer strictly follows stated premise rather than real-world fact"],
-      conflicts,
-      reasoningSignals,
-      resolvedAnswer: premiseVsReal.premiseAnswer,
-      confidence: 100,
-      reason: premiseVsReal.explanation,
     };
   }
 
