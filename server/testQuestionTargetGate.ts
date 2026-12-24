@@ -42,9 +42,12 @@ test("gerbang menerima jawaban lokal benar fact bank dan deterministik", () => {
     ["Berapa hasil 25% dari 800?", "200", "instant-advanced-math"],
     ["Turunan 3x²+2x pada x=2 berapa?", "14", "local-derivative-solver"],
     ["Apa ibu kota Jepang?", "Tokyo"],
-    ["Siapa presiden pertama Indonesia?", "Soekarno"],
   ];
   for (const [q, a, m] of right) assert.equal(gate(q, a, m).allowed, true, q);
+  // v1.4.37: FIRST_OFFICE_HOLDER berisiko; tanpa fact bank/kontrak
+  // dieskalasi (sibling entitas baru tidak boleh dijawab Soekarno).
+  assert.equal(gate("Siapa presiden pertama Indonesia?", "Soekarno").allowed, false);
+  assert.equal(gate("Siapa presiden pertama negara Zarnia?", "Soekarno").allowed, false);
 });
 
 test("ambigu, negasi, temporal live, follow-up tanpa jangkar dieskalasi", () => {

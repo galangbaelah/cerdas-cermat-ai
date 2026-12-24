@@ -48,17 +48,22 @@ export interface EngineRegistryEntry {
  * kelas berisiko (gerbang fail-closed).
  */
 export const ENGINE_REGISTRY: EngineRegistryEntry[] = [
-  { pattern: /learned-correction|personal-kisikisi|user-correction/, id: "user-owned", risk: "user_owned", order: 0, testOwner: "testRound5Fix20261214" },
-  { pattern: /fact-bank/, id: "local-fact-bank-engine", risk: "fact_bank", order: 10, testOwner: "testFactBankAllCategories" },
-  { pattern: /deterministic|advanced-math|word-math|browser-local|smart-solver|derivative|turunan|timezone|calendar|roman|cipher|anagram|english|fast-typing|gibberish|math/, id: "deterministic-solvers", risk: "deterministic", order: 20, testOwner: "testLocalAnswerTargets" },
-  { pattern: /reasoning/, id: "local-reasoning-engine", risk: "substring_bank", order: 30, testOwner: "testFactualBooleanGuardV1435" },
-  { pattern: /trap/, id: "local-trap-engine", risk: "substring_bank", order: 40, testOwner: "testSolverContractV1436" },
-  { pattern: /temporal/, id: "local-temporal-engine", risk: "temporal", order: 50, testOwner: "testSolverContractV1436" },
-  { pattern: /ambiguity|answerability|context|negation|membership|guard|uncertainty|follow-?up/, id: "guard-engines", risk: "guard", order: 60, testOwner: "testSolverContractV1436" },
-  { pattern: /deep-reasoning|knowledge-graph|graph/, id: "local-deep-reasoning-engine", risk: "graph", order: 70, testOwner: "testLocalAnswerTargets" },
-  { pattern: /general-knowledge|unified-knowledge|knowledge/, id: "local-general-knowledge", risk: "substring_bank", order: 80, testOwner: "testSolverContractV1436" },
-  { pattern: /instant-knowledge-bank|instant-riddle-bank|riddle/, id: "instant-banks", risk: "substring_bank", order: 90, testOwner: "testQuestionTargetGate" },
-  { pattern: /cache|learned/, id: "cache", risk: "cache", order: 100, testOwner: "testCacheMigration" },
+  { pattern: /learned-correction|personal-kisikisi|user-correction/, id: "user-owned", risk: "user_owned", order: 0, testOwner: "testAutoFullPathV1437" },
+  { pattern: /fact-bank/, id: "local-fact-bank-engine", risk: "fact_bank", order: 10, testOwner: "testAutoFullPathV1437" },
+  { pattern: /deterministic|advanced-math|word-math|browser-local|smart-solver|derivative|turunan|timezone|calendar|roman|cipher|anagram|english|fast-typing|gibberish|math/, id: "deterministic-solvers", risk: "deterministic", order: 20, testOwner: "testAutoFullPathV1437" },
+  { pattern: /reasoning/, id: "local-reasoning-engine", risk: "substring_bank", order: 30, testOwner: "testAutoFullPathV1437" },
+  { pattern: /trap/, id: "local-trap-engine", risk: "substring_bank", order: 40, testOwner: "testAutoFullPathV1437" },
+  { pattern: /temporal/, id: "local-temporal-engine", risk: "temporal", order: 50, testOwner: "testAutoFullPathV1437" },
+  { pattern: /ambiguity|answerability|context|negation|membership|guard|uncertainty|follow-?up/, id: "guard-engines", risk: "guard", order: 60, testOwner: "testAutoFullPathV1437" },
+  { pattern: /deep-reasoning|knowledge-graph|graph/, id: "local-deep-reasoning-engine", risk: "graph", order: 70, testOwner: "testAutoFullPathV1437" },
+  { pattern: /general-knowledge|unified-knowledge|knowledge/, id: "local-general-knowledge", risk: "substring_bank", order: 80, testOwner: "testAutoFullPathV1437" },
+  { pattern: /instant-knowledge-bank|instant-riddle-bank|riddle/, id: "instant-banks", risk: "substring_bank", order: 90, testOwner: "testAutoFullPathV1437" },
+  { pattern: /boolean-literal/, id: "local-boolean-literal-engine", risk: "guard", order: 65, testOwner: "testAutoFullPathV1437" },
+  { pattern: /option/, id: "local-option-engine", risk: "deterministic", order: 25, testOwner: "testAutoFullPathV1437" },
+  { pattern: /relational/, id: "local-relational-engine", risk: "graph", order: 75, testOwner: "testAutoFullPathV1437" },
+  { pattern: /semantic-translation|translation/, id: "local-semantic-translation", risk: "substring_bank", order: 85, testOwner: "testAutoFullPathV1437" },
+  { pattern: /only-gate|strict-gate/, id: "escalation-gates", risk: "guard", order: 110, testOwner: "testAutoFullPathV1437" },
+  { pattern: /cache|learned|instant-cache/, id: "cache", risk: "cache", order: 100, testOwner: "testAutoFullPathV1437" },
 ];
 
 export function lookupEngine(modelUsed: string | undefined): EngineRegistryEntry | undefined {

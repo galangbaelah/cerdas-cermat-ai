@@ -34,7 +34,7 @@ const RISKY_RELATIONS = new Set([
   "GIFT_RECIPIENT", "LOCATED_IN", "LOCATED_IN_PROVINCE", "DYNASTY",
   "PH", "POH", "CONCENTRATION_H", "CONCENTRATION_OH",
   "PERFORMED_BY_ORGANELLE", "PERFORMED_BY_ORGAN", "ORGANELLE", "ORGAN", "FUNCTION",
-  "CURRENT_OFFICE_HOLDER", "PRICE", "LATEST_WINNER",
+  "CURRENT_OFFICE_HOLDER", "FIRST_OFFICE_HOLDER", "PRICE", "LATEST_WINNER",
 ]);
 
 const RISKY_KEYWORDS =
@@ -97,7 +97,7 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
     return reject("unread_relative_qualifier");
   }
   // Abstain/guard dan koreksi milik pengguna sendiri bukan jawaban faktual lokal.
-  if (/tidak\s+pasti|tidak\s+dapat\s+ditentukan|ambigu/i.test(answer)) return allow("abstain");
+  if (/tidak\s+pasti|tidak\s+dapat\s+ditentukan|ambigu/i.test(answer) || /^belum ada$/i.test(answer.trim())) return allow("abstain");
   if (USER_OWNED_MODEL.test(model)) return allow("user_owned");
 
   // Guard bentuk jawaban (v1.4.34): YA/TIDAK/BENAR/SALAH hanya sah untuk

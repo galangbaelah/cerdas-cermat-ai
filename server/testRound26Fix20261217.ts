@@ -19,11 +19,11 @@ const dr = (q: string) => processDeepReasoningGraph(q)?.answer ?? null;
 const math = (q: string) => solveLocalMath(q)?.answer ?? null;
 
 console.log("1. Versi/cache sinkron v1.4.36 / .30, tema Sugarbloom utuh:");
-check("APP_VERSION_NUMBER", APP_VERSION_NUMBER, "1.4.36");
+check("APP_VERSION_NUMBER", APP_VERSION_NUMBER, "1.4.37");
 check("cache client=server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
-check("cache .30", ENGINE_CACHE_VERSION, "20261215.60");
+check("cache .30", ENGINE_CACHE_VERSION, "20261215.61");
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-check("package version", pkg.version, "1.4.36");
+check("package version", pkg.version, "1.4.37");
 check("script round26", typeof pkg.scripts["test:round26-fix"], "string");
 check("local-all memuat round26", pkg.scripts["test:local-all"].includes("test:round26-fix"), true);
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
