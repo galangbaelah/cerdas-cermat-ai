@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.33';
+export const APP_VERSION_NUMBER = '1.4.34';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '25 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.34',
+    date: '25 Desember 2026',
+    title: 'Guard bentuk jawaban boolean silogisme premis',
+    highlights: [
+      'Soal premis target predikat ("bisa apa", "kesimpulan apa"), kuantor partikular ("tidak semua", "sebagian"), dan pertanyaan ternegasi tidak lagi dijawab YA polos oleh solver lokal; bentuk boolean eksplisit ("apakah...?") tetap dijawab menurut premis.',
+      'Gerbang wajib jawaban lokal client+server menolak jawaban YA/TIDAK/BENAR/SALAH untuk pertanyaan non-boolean dan mengeskalasikannya; cache jawaban salah bentuk dibersihkan.',
+      'Routing DeepSeek V4 Flash AUTO, fact bank, tampilan, dan PIN tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.33',
     date: '25 Desember 2026',

@@ -608,7 +608,25 @@ export function evaluatePremiseVsRealWorld(question: string): {
     /menurut\s+(?:premis|soal|teks|cerita)|berdasarkan\s+(?:premis|informasi\s+di\s+atas|soal)/i.test(norm);
 
   if (isExplicitPremiseQuery) {
-    if (norm.includes("semua burung bisa terbang") && norm.includes("penguin") && norm.includes("bisa terbang")) {
+    // Guard bentuk (v1.4.34): jawaban YA hanya sah untuk pertanyaan boolean
+    // eksplisit. Target predikat ("bisa apa", "kesimpulan apa"), kuantor
+    // partikular ("tidak semua", "sebagian"), dan pertanyaan ternegasi
+    // ("apakah ... tidak ...") abstain/eskalasi, bukan YA polos.
+    const isBooleanQuestion = /\b(apakah|benarkah)\b/i.test(norm);
+    const isNonBooleanTarget =
+      /\b(bisa apa|kesimpulan apa|apa kesimpulan|siapa|berapa|kapan|di mana|mengapa|bagaimana)\b/i.test(norm);
+    const hasParticularQuantifier = /\b(tidak semua|sebagian|beberapa|kebanyakan)\b/i.test(norm);
+    const questionClause = norm.slice(Math.max(norm.lastIndexOf("apakah"), norm.lastIndexOf("benarkah")));
+    const isNegatedQuestion = /\b(apakah|benarkah)\b[^?]*\b(tidak|bukan|belum)\b/i.test(questionClause);
+    if (
+      isBooleanQuestion &&
+      !isNonBooleanTarget &&
+      !hasParticularQuantifier &&
+      !isNegatedQuestion &&
+      norm.includes("semua burung bisa terbang") &&
+      norm.includes("penguin") &&
+      norm.includes("bisa terbang")
+    ) {
       return {
         isPremiseBound: true,
         premiseAnswer: "YA",
