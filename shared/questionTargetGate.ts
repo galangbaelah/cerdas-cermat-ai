@@ -162,6 +162,39 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   if (multiTarget && !verified) {
     return reject("ambiguous_multi_target");
   }
+  // v1.4.40: kuantor dua entitas / minta dua-plural tidak boleh dijawab
+  // satu entitas first-match. Jawaban sah wajib mendaftar keduanya
+  // (dan/semikolon/garis miring); fact bank satu entitas tidak membuktikan
+  // entitas kedua, jadi verified tunggal tidak cukup.
+  const answerListsMultiple = /;|\bdan\b|\s\/\s/i.test(answer);
+  const pluralRequest =
+    /\b(?:sebutkan|tuliskan|sebut)\b[^?]*\b(?:dua|tiga|empat|lima|[2-9])\b/i.test(question) ||
+    /\b(?:dua|tiga|empat|lima)\s+(?:hewan|bahasa|negara|kota|unsur|planet|yang|contoh|nama|tokoh|provinsi|pulau|organ|alat|lagu|benda|benua|sungai|gunung)\b/i.test(question) ||
+    /\b(?:siapa|apa|mana|hewan apa|negara apa|kota apa)\s+saja\b/i.test(question);
+  if (pluralRequest && !answerListsMultiple && !booleanAnswerVerified) {
+    return reject("plural_request_single_answer");
+  }
+  const twoEntityRelation =
+    /\b(?:ibu\s*kota|mata\s*uang|bahasa\s+resmi|penemu|pencipta|simbol\s+kimia|benua|dinasti)\b[^?]*\bdan\b/i.test(question) &&
+    !/\batau\b/i.test(question);
+  if (twoEntityRelation && !answerListsMultiple && !booleanAnswerVerified && !deterministicRelation) {
+    return reject("two_entity_single_answer");
+  }
+  // v1.4.40: blok negasi spesifik substring mengasumsikan opsi MCQ yang
+  // tidak terbaca. Tanpa penanda opsi (atau/kecuali/selain/di antara/
+  // berikut) jawaban negasi tunggal adalah tebakan entitas; abstain.
+  const negationOptionMarker =
+    /\b(?:atau|kecuali|selain|di\s+antara|berikut|pilihan)\b/i.test(question) ||
+    /\b[A-E][.)]\s+\S/.test(question);
+  if (
+    target.negated &&
+    !negationOptionMarker &&
+    !contractVerified &&
+    !booleanAnswerVerified &&
+    !deterministicRelation
+  ) {
+    return reject("negation_options_unread");
+  }
   if (
     target.ambiguities.length > 0 &&
     !verified &&

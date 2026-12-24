@@ -5,18 +5,18 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.39';
+export const APP_VERSION_NUMBER = '1.4.40';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '25 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.4.39',
+    version: 'v1.4.40',
     date: '25 Desember 2026',
-    title: 'Gerbang benua/komposit: transkontinental abstain',
+    title: 'Pagar negasi/penemu/kuantor dua entitas',
     highlights: [
-      'Relasi CONTINENT_OF dan OFFICE_HOLDER_AT masuk gerbang berisiko client+server: negara transkontinental yang fact bank sengaja lewati (Rusia/Turki/Mesir/Kazakhstan) kini abstain/eskalasi, bukan dijawab satu benua. Negara satu benua sah fact bank tetap dijawab lokal.',
-      'Komposit legacy disamakan fact bank: ibu kota Papua Pegunungan Wamena, ibu kota Indonesia Jakarta. Routing DeepSeek V4 Flash AUTO, tampilan, dan PIN tidak diubah.',
+      'Soal negasi tanpa opsi terbaca, permintaan dua/plural, dan relasi dua entitas tidak lagi dijawab satu entitas substring/first-match; jawaban lokal wajib mendaftar keduanya atau dieskalasi.',
+      'Kunci generik penemu tidak menangkap entitas berkualifikasi baru (vaksin COVID-19, lampu LED, pesawat jet, mobil listrik); penemu eksplisit sah tetap dijawab lokal. Routing DeepSeek V4 Flash AUTO, tampilan, dan PIN tidak diubah.',
     ],
   },
   {

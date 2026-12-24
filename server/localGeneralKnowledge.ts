@@ -5959,6 +5959,31 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       }
       const keyRe = new RegExp(`(?:^|[^a-z0-9])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`, "i");
       if (keyRe.test(clean)) {
+        // v1.4.40: kunci generik tidak menangkap entitas berkualifikasi
+        // baru ("vaksin COVID-19" bukan Jenner, "lampu LED" bukan Edison).
+        // Kata isi tepat sesudah kunci yang bukan kualifikasi sah kunci
+        // itu berarti target lain; abstain/eskalasi.
+        const afterKey = clean.slice(clean.toLowerCase().indexOf(key) + key.length);
+        const nextWord = afterKey.match(/^\s+([a-z0-9][a-z0-9-]*)/i)?.[1]?.toLowerCase();
+        const allowedQualifier: Record<string, string[]> = {
+          lampu: ["pijar", "listrik"],
+          pesawat: ["terbang", "bermotor"],
+          vaksin: ["cacar"],
+          mobil: ["bensin", "bertenaga"],
+          antibiotik: ["penisilin"],
+          gravitasi: ["universal"],
+        };
+        const stopwords = new Set([
+          "adalah", "ialah", "itu", "ini", "pertama", "yang", "di", "pada",
+          "tahun", "bernama", "tersebut", "dan", "atau", "oleh", "dari",
+        ]);
+        if (
+          nextWord &&
+          !stopwords.has(nextWord) &&
+          !(allowedQualifier[key] || []).includes(nextWord)
+        ) {
+          continue;
+        }
         const asksForYear = /\b(?:pada\s+tahun\s+berapa|tahun\s+berapa|kapan)\b/i.test(clean);
         if (asksForYear) {
           // Verify no conflicting inventor/person name is embedded in the year question
