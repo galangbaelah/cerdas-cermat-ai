@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.19';
+export const APP_VERSION_NUMBER = '1.4.20';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '21 Desember 2026';
+export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.20',
+    date: '24 Desember 2026',
+    title: 'Data cache runtime keluar dari repo dan contoh model diperbarui',
+    highlights: [
+      'Cache jawaban hasil belajar kini murni data runtime lokal dan tidak lagi ikut ter-commit ke repo.',
+      'Contoh konfigurasi BangunWeb diselaraskan ke deepseek-v4-flash, model cepat yang memang menjadi prioritas mode AUTO.',
+      'Versi aplikasi dan cache mesin client/server dinaikkan sinkron agar jawaban cache lama tidak disajikan lagi.',
+    ],
+  },
   {
     version: 'v1.4.19',
     date: '21 Desember 2026',
