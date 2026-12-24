@@ -538,6 +538,13 @@ export function extractMathExpression(raw: string): string | null {
     return null;
   }
 
+  // Chemistry concentration/pH/pOH questions must NEVER lift raw powers like
+  // "10^-2" and return "1/100" instead of the target pH/pOH value. This
+  // mirrors the server guard; the server chemistry solver owns the answer.
+  if (/\b(?:pH|pOH)\b/i.test(raw) || /\bkonsentrasi\s+ion\b/i.test(raw) || /\[\s*(?:H\+|OH[-–−])\s*\]/i.test(raw)) {
+    return null;
+  }
+
   const algebraicProbe = raw
     .replace(/(\d|\))\s*[xX]\s*(?=\d|\()/g, "$1 * ")
     .replace(/(\d|\))\s+[xX]\s+(?=-\d)/g, "$1 * ")

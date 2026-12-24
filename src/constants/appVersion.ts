@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.21';
+export const APP_VERSION_NUMBER = '1.4.22';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.22',
+    date: '24 Desember 2026',
+    title: 'Pencegahan false-positive lokal: pH, pemberi hadiah, atribut possessive',
+    highlights: [
+      'Soal pH/pOH konsentrasi tidak lagi dijawab pecahan pangkat oleh solver browser; spesies H+/OH- telanjang dihitung solver kimia server, sedangkan koefisien, penyangga, suhu selain 25°C, dan target konsentrasi tetap dieskalasi.',
+      'Pertanyaan pemberi hadiah mengenali target donor meski frasa penerima memisahkan kata hadiah dan dari; donor tak dikenal abstain, bukan menjawab lokasi landmark.',
+      'Atribut possessive ibu kota/mata uang/bahasa resmi entitas bukan negara tidak lagi meminjam atribut negara modern tempatnya berada tanpa bingkai negara yang eksplisit.',
+    ],
+  },
   {
     version: 'v1.4.21',
     date: '24 Desember 2026',

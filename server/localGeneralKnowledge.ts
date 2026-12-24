@@ -5786,7 +5786,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     clean.includes("penerus") ||
     clean.includes("antibiotik") ||
     clean.includes("obat") ||
-    /\b(?:hadiah|dihadiahkan|menghadiahkan|pemberi|memberikan|penerima|menerima|sumbangan|disumbangkan|menyumbangkan|hibah|dihibahkan|donatur|arsitek|perancang|dirancang|bahan|terbuat|makna|simbol)\b/i.test(clean) ||
+    /\b(?:hadiah|dihadiahkan|menghadiahkan|pemberi|pemberian|memberikan|diberikan|berasal\s+dari|penerima|menerima|sumbangan|disumbangkan|menyumbangkan|hibah|dihibahkan|donatur|arsitek|perancang|dirancang|bahan|terbuat|makna|simbol)\b/i.test(clean) ||
     /\b(?:kapan|tahun\s+berapa|siapa|ditemukan|dibangun|diresmikan|tinggi(?:nya)?|ketinggian|luas(?:nya)?|panjang(?:nya)?|berat(?:nya)?|usia|umur|sejarah|mengapa|kenapa|fungsi|jumlah|berapa)\b/i.test(clean);
 
   if (

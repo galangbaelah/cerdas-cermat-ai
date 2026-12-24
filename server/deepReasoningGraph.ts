@@ -2909,7 +2909,8 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
 
   let startEntity = findStartingEntity(question, universalIR);
   const donorTarget = asksForDonor(question);
-  if (donorTarget && !startEntity?.relations?.GIFTED_BY) {
+  const giftContext = /\b(?:hadiah|dihadiahkan|menghadiahkan|pemberi|hibah|sumbangan)\b/.test(norm);
+  if (giftContext && !startEntity?.relations?.GIFTED_BY) {
     const qLower = question.toLowerCase();
     const donorCandidate =
       (universalIR?.entities || [])
@@ -2924,18 +2925,77 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
   }
   if (!startEntity) return null;
 
+  // Possessive attribute guard: "ibu kota/mata uang/bahasa resmi X" asks for
+  // X's own attribute. Traversing LOCATED_IN to the modern country answers a
+  // different owner (Majapahit -> Indonesia -> Jakarta/Rupiah) with full
+  // confidence. Only an explicit country-container frame ("ibu kota negara
+  // tempat X berada", "mata uang negara asal X") may traverse; an
+  // organization with its own relation may answer directly.
+  const possessiveTarget = /\b(?:ibu\s*kota|ibukota)\b/.test(norm)
+    ? "CAPITAL"
+    : /\bmata\s+uang\b/.test(norm)
+      ? "CURRENCY"
+      : /\bbahasa\s+(?:resmi|nasional)\b/.test(norm)
+        ? "LANGUAGE"
+        : null;
+  const countryContainerFrame =
+    /\b(?:ibu\s*kota|ibukota|mata\s+uang|bahasa\s+(?:resmi|nasional))\s+(?:dari\s+)?negara\b/.test(norm) ||
+    /\bnegara\s+(?:tempat|asal|beribu\s*kota|bermata\s+uang|berbahasa)\b/.test(norm) ||
+    /\bdari\s+negara\b/.test(norm);
+  if (
+    possessiveTarget &&
+    startEntity.type !== "COUNTRY" &&
+    !countryContainerFrame &&
+    !(startEntity.type === "ORGANIZATION" && startEntity.relations?.[possessiveTarget])
+  ) {
+    return null;
+  }
+
   // Head-target relation path first when the question identifies the country
   // indirectly ("negara beribu kota X") or asks island/continent/language/
   // currency/leader: the IR answerType can still be CITY from the identifier
   // phrase, and leaf traversal would answer the identifier city (v1.2.2).
   const dynastyTarget = asksForDynasty(question);
-  const headRelPath = donorTarget
-    ? (startEntity?.relations?.GIFTED_BY ? ["GIFTED_BY"] : [])
+  const donorAttribute = donorTarget
+    ? /\b(?:ibu\s*kota|ibukota)\b/.test(norm)
+      ? "CAPITAL"
+      : /\bbenua\b/.test(norm)
+        ? "CONTINENT"
+        : /\bbahasa\s+(?:resmi|nasional)\b/.test(norm)
+          ? "LANGUAGE"
+          : /\bmata\s+uang\b/.test(norm)
+            ? "CURRENCY"
+            : /\bpresiden\b/.test(norm)
+              ? "PRESIDENT"
+              : null
+    : null;
+  const donorCountry = donorTarget && startEntity?.relations?.GIFTED_BY
+    ? ENTITY_GRAPH[startEntity.relations.GIFTED_BY]
+    : null;
+  const recipientTarget =
+    giftContext &&
+    !donorTarget &&
+    (/\b(?:dihadiahkan|diberikan|disumbangkan|dihibahkan)\s+(?:kepada|untuk|bagi)\s+(?:negara\s+)?(?:mana|manakah|apa|siapa)\b/.test(norm) ||
+      /\bnegara\s+(?:mana|manakah|apa)\s+yang\s+menerima\b/.test(norm) ||
+      /\b(?:hadiah|hibah|sumbangan|pemberian)\s+dari\s+[^?]{1,50}?\s+(?:untuk|bagi|kepada)\s+(?:negara\s+)?(?:mana|manakah|apa|siapa)\b/.test(norm));
+  const headRelPath = recipientTarget
+    ? startEntity?.relations?.LOCATED_IN
+      ? ["LOCATED_IN"]
+      : []
+    : donorTarget
+    ? !startEntity?.relations?.GIFTED_BY
+      ? []
+      : donorAttribute
+        ? donorCountry?.relations?.[donorAttribute]
+          ? ["GIFTED_BY", donorAttribute]
+          : []
+        : ["GIFTED_BY"]
     : dynastyTarget
       ? ["DYNASTY"]
       : detectTargetRelationPath(question, startEntity);
   if (donorTarget && headRelPath.length === 0) return null;
   const hasHeadTarget =
+    recipientTarget ||
     donorTarget ||
     dynastyTarget ||
     /\b(?:bahasa\s+(?:resmi|nasional|apa)|mata\s+uang|benua\s+(?:apa|mana)|pulau\s+(?:apa|mana)|(?:siapa|siapakah)\s+(?:nama\s+)?(?:presiden|perdana\s+menteri|raja|kaisar|kepala\s+negara|pemimpin))\b/i.test(question);

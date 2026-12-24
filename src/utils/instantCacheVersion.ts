@@ -14,7 +14,7 @@
  * to apply. Versioning the storage key, every entry, and every entry key
  * makes answers cached by a previous deployment unreadable.
  */
-export const CLIENT_ENGINE_CACHE_VERSION = "20261215.45";
+export const CLIENT_ENGINE_CACHE_VERSION = "20261215.46";
 
 export const INSTANT_CACHE_STORAGE_KEY = `cerdas_cermat_instant_cache_v3_${CLIENT_ENGINE_CACHE_VERSION}`;
 

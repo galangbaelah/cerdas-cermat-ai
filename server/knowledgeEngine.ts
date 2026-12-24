@@ -27,7 +27,7 @@ import {
 } from "./localGeneralKnowledge";
 
 import { extractMultipleChoice, solveNationalAndWorldAcronyms } from "./localMath";
-import { normalizeQuizLinguisticNoise, detectOptionStructure, solveLocalOptions, isWhApakahQuery } from "./quizUtils";
+import { asksForDonor, normalizeQuizLinguisticNoise, detectOptionStructure, solveLocalOptions, isWhApakahQuery } from "./quizUtils";
 export { isWhApakahQuery };
 import { safeReverseGraphemes } from "./chatChallengeDetector";
 
@@ -225,11 +225,8 @@ export function isIntentCompatible(rawQuestion: string, answer: string, category
   }
 
   // Rule 5d.0b: Question asks for gift giver/donor, must NOT answer the recipient explicitly named after "kepada"
-  const asksDonorNotRecipient =
-    /\b(?:hadiah\s+dari|dihadiahkan\s+oleh|menghadiahkan|pemberi\s+hadiah|negara\s+pemberi|memberikan\s+hadiah|diberikan\s+oleh|disumbangkan\s+oleh|menyumbangkan|donatur|hibah\s+dari|dihibahkan\s+oleh)\b/i.test(q) &&
-    !/\b(?:menerima\s+hadiah|penerima\s+hadiah|dihadiahkan\s+kepada\s+(?:negara\s+)?(?:mana|manakah|apa|siapa))\b/i.test(q);
-  if (asksDonorNotRecipient) {
-    const recipientMatch = q.match(/\bkepada\s+(?:negara\s+)?([a-z][a-z\s]{1,30}?)(?=[?.!,]|$|\s+(?:pada|sebagai|untuk|tahun|di|dalam|saat))/i);
+  if (asksForDonor(rawQuestion)) {
+    const recipientMatch = q.match(/\b(?:kepada|untuk|bagi)\s+(?:negara\s+)?([a-z][a-z\s]{1,30}?)(?=[?.!,]|$|\s+(?:dari|oleh|pada|sebagai|tahun|di|dalam|saat|yang)\b)/i);
     if (recipientMatch) {
       const rec = recipientMatch[1].trim().toLowerCase();
       const recAliases = rec === "as" || rec === "usa" ? ["amerika serikat", "amerika", "as", "usa"] : [rec];

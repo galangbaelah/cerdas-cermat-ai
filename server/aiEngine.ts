@@ -44,6 +44,7 @@ import {
   deteksi_multiple_question,
   ekstrak_huruf_multiple,
   extractRequestedCardinality,
+  asksForDonor,
 } from "./quizUtils";
 import {
   classifyTemporal,
@@ -1800,7 +1801,9 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
 
       // Validate deepResult with Phase 4 Entity-Type Validator
       const deepValidation = validateAndTransformAnswer(cleanQuestion, deepResult.answer, deepResult.category);
-      if (!deepValidation.isValid) {
+      if (asksForDonor(cleanQuestion) && !isIntentCompatible(cleanQuestion, deepResult.answer, deepResult.category)) {
+        shouldReturnDeep = false;
+      } else if (!deepValidation.isValid) {
         shouldReturnDeep = false;
       } else if (deepValidation.transformedAnswer && deepValidation.transformedAnswer !== deepResult.answer) {
         formattedAnswer = deepValidation.transformedAnswer;
