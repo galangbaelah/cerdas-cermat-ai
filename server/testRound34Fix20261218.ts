@@ -1,5 +1,5 @@
 // Round34: jawaban anagram eksternal wajib multiset huruf persis kata asal
-// dan beda kata. Akar live v1.4.26: anagram "melati" lolos ke DeepSeek lalu
+// dan beda kata. Akar live v1.4.27: anagram "melati" lolos ke DeepSeek lalu
 // dijawab "timah" (huruf tidak sama). Validator menolak -> abstain.
 import { readFileSync } from "fs";
 import { extractAnagramSource, validateAnagramAnswer } from "./anagramValidator";
@@ -16,11 +16,11 @@ function check(name: string, actual: unknown, expected: unknown) {
 const valid = (q: string, a: string) => validateAnagramAnswer(q, a).valid;
 const applicable = (q: string, a: string) => validateAnagramAnswer(q, a).applicable;
 
-// Versi/cache sinkron v1.4.26 / .36
-check("versi 1.4.26", APP_VERSION_NUMBER, "1.4.26");
-check("cache server .36", ENGINE_CACHE_VERSION, "20261215.50");
-check("cache client .36", CLIENT_ENGINE_CACHE_VERSION, "20261215.50");
-check("package 1.4.26", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.26");
+// Versi/cache sinkron v1.4.27 / .36
+check("versi 1.4.27", APP_VERSION_NUMBER, "1.4.27");
+check("cache server .36", ENGINE_CACHE_VERSION, "20261215.51");
+check("cache client .36", CLIENT_ENGINE_CACHE_VERSION, "20261215.51");
+check("package 1.4.27", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.27");
 
 // Ekstraksi kata asal (variasi redaksi)
 check("sumber melati", extractAnagramSource("Kata apa anagram dari melati yang berarti logam?"), "melati");

@@ -337,6 +337,80 @@ export function parseQuestionTarget(
     return make({ entityType: "ORGAN", relation: "ORGAN", relationOwner: "entity", answerType: "ORGAN", confidence: 0.95 });
   }
 
+  // --- Fact-bank expansion relations (v1.4.27): each direction distinct. ---
+  // Inventor: invention -> person. The reverse (person -> invention) is not
+  // a fact-bank relation because one person may have many inventions.
+  const inventorEntity =
+    entityAfter(stem, /\bsiapa(?:kah)?\s+(?:yang\s+)?(?:menemukan|menciptakan|menemu)\s+(.+?)(?:\?|$)/i) ??
+    entityAfter(stem, /\bpenemu\s+(.+?)(?:\s+adalah|\s+ialah|\?|$)/i) ??
+    entityBefore(stem, /^(.+?)\s+(?:ditemukan|diciptakan|ditemu)\s+oleh\s+siapa/i);
+  if (inventorEntity && /\b(?:penemu|menemukan|menciptakan|ditemukan|diciptakan)\b/.test(q)) {
+    return make({ entityText: inventorEntity, entityType: "INVENTION", relation: "INVENTED_BY", relationOwner: "entity", answerType: "PERSON", confidence: 0.95 });
+  }
+
+  // Traditional instrument origin: instrument -> region/province. Asking for
+  // a country abstains here (gamelan is not a country-origin fact).
+  if (/\balat\s+musik\b/.test(q) || /\bberasal\s+dari\s+(?:daerah|provinsi)\s+mana\b/.test(q)) {
+    const instrumentEntity =
+      entityAfter(stem, /\balat\s+musik\s+(?:tradisional\s+)?(.+?)\s+berasal\s+dari\b/i) ??
+      entityBefore(stem, /^(.+?)\s+(?:adalah\s+)?alat\s+musik\s+tradisional\s+dari\b/i) ??
+      entityBefore(stem, /^(.+?)\s+berasal\s+dari\s+(?:daerah|provinsi)\s+mana\b/i);
+    if (instrumentEntity && /\b(?:daerah|provinsi)\s+mana\b/.test(q)) {
+      return make({ entityText: instrumentEntity, entityType: "MUSICAL_INSTRUMENT", relation: "INSTRUMENT_ORIGIN", relationOwner: "entity", answerType: "REGION", confidence: 0.95 });
+    }
+    if (instrumentEntity) {
+      ambiguities.push("instrument_origin_scope");
+      return make({ entityText: instrumentEntity, entityType: "MUSICAL_INSTRUMENT", answerType: "REGION", confidence: 0.45 });
+    }
+  }
+
+  // Regional culture: region -> traditional house / dance / weapon.
+  const cultureKind = q.match(/\b(rumah\s+adat|tarian\s+(?:tradisional|khas|daerah)|senjata\s+(?:tradisional|khas|daerah))\b/);
+  if (cultureKind) {
+    const regionEntity =
+      entityAfter(stem, new RegExp(`\\b${cultureKind[1].replace(/\s+/g, "\\s+")}\\s+(?:dari\\s+|khas\\s+)?(.+?)(?:\\s+adalah|\\s+ialah|\\s+disebut|\\?|$)`, "i"));
+    if (regionEntity) {
+      const mapped = cultureKind[1].startsWith("rumah")
+        ? { relation: "TRADITIONAL_HOUSE_OF", answerType: "HOUSE" }
+        : cultureKind[1].startsWith("tarian")
+          ? { relation: "DANCE_OF_REGION", answerType: "DANCE" }
+          : { relation: "WEAPON_OF_REGION", answerType: "WEAPON" };
+      return make({ entityText: regionEntity, entityType: "REGION", relation: mapped.relation, relationOwner: "entity", answerType: mapped.answerType, confidence: 0.92 });
+    }
+  }
+
+  // Elements both directions; symbol case is significant (Fe vs fe).
+  const symbolEntity =
+    stem.match(/\bunsur\s+dengan\s+(?:simbol|lambang)\s+([A-Z][a-z]?)\b/i)?.[1] ??
+    stem.match(/\b(?:simbol|lambang)\s+([A-Z][a-z]?)\s+(?:adalah\s+)?unsur\s+apa\b/i)?.[1];
+  if (symbolEntity) {
+    return make({ entityText: symbolEntity, entityType: "ELEMENT_SYMBOL", relation: "ELEMENT_NAME", relationOwner: "entity", answerType: "ELEMENT", confidence: 0.95 });
+  }
+  const elementEntity =
+    entityAfter(stem, /\b(?:simbol|lambang)\s+(?:kimia\s+|unsur\s+)?(.+?)(?:\s+adalah|\s+ialah|\?|$)/i);
+  if (elementEntity && /\b(?:simbol|lambang)\b/.test(q) && /\b(?:unsur|kimia)\b/.test(q)) {
+    return make({ entityText: elementEntity, entityType: "ELEMENT", relation: "ELEMENT_SYMBOL", relationOwner: "entity", answerType: "SYMBOL", confidence: 0.95 });
+  }
+
+  // SI units: quantity -> unit.
+  const siEntity =
+    entityAfter(stem, /\bsatuan\s+(?:si|internasional)\s+(?:untuk\s+|dari\s+)?(.+?)(?:\s+adalah|\s+ialah|\?|$)/i);
+  if (siEntity) {
+    return make({ entityText: siEntity, entityType: "QUANTITY", relation: "SI_UNIT", relationOwner: "entity", answerType: "UNIT", confidence: 0.95 });
+  }
+
+  // Geography in a single province: river/mountain/lake -> province.
+  // Country location stays LOCATED_IN below; cross-border features have no
+  // fact-bank record, so they abstain there instead of guessing.
+  if (/\bprovinsi\s+mana\b/.test(q)) {
+    const geoEntity =
+      entityBefore(stem, /^(.+?)\s+(?:terletak|berada)\s+di\s+provinsi\s+mana\b/i) ??
+      entityAfter(stem, /\bdi\s+provinsi\s+mana\s+(.+?)(?:\s+terletak|\s+berada|\?|$)/i);
+    if (geoEntity) {
+      return make({ entityText: geoEntity, relation: "LOCATED_IN_PROVINCE", relationOwner: "entity", answerType: "PROVINCE", confidence: 0.95 });
+    }
+  }
+
   // --- Possessive attributes and explicit country container. ---
   const attribute = q.match(/\b(beribu\s*kota|ibu kota|ibukota|bermata\s*uang|mata uang|berbahasa\s+resmi|bahasa resmi|bahasa nasional)\b/);
   if (attribute) {
@@ -370,7 +444,7 @@ export function parseQuestionTarget(
       (/^ber/.test(attribute[1])
         ? entityBefore(stem, /^(.+?)\s+(?:beribu\s*kota|bermata\s*uang|berbahasa\s+resmi)\b/i)
         : undefined) ??
-      entityAfter(stem, new RegExp(`\\b${attribute[1].replace(" ", "\\s+")}(?:nya)?\\s+(.+?)(?:\\s+terletak\\b|\\s+adalah\\b|\\?|$)`, "i")) ??
+      entityAfter(stem, new RegExp(`\\b${attribute[1].replace(" ", "\\s+")}(?:nya)?\\s+(.+?)(?:\\s+terletak\\b|\\s+adalah\\b|\\s+di\\s+mana\\b|\\?|$)`, "i")) ??
       entityBefore(stem, /^(.+?)\s+(?:beribu\s*kota|bermata\s*uang|berbahasa\s+resmi)\b/i);
     const entityText = identifierEntity ?? possessiveEntity ?? capitalizedEntity(stem);
     const confidence = ambiguities.includes("follow_up_unanchored") ? 0.45 : 0.92;

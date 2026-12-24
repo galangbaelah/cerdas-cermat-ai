@@ -14,6 +14,20 @@
  */
 
 import type { QuestionTarget } from "../shared/questionTargetParser";
+import { PROVINCE_FACTS, COUNTRY_EXPANSION_FACTS } from "./factBankProvincesCountries";
+import { INVENTOR_FACTS, INSTRUMENT_FACTS, REGIONAL_CULTURE_FACTS } from "./factBankCulture";
+import { ELEMENT_FACTS, SI_UNIT_FACTS, GEOGRAPHY_FACTS } from "./factBankScienceGeo";
+
+export {
+  PROVINCE_FACTS,
+  COUNTRY_EXPANSION_FACTS,
+  INVENTOR_FACTS,
+  INSTRUMENT_FACTS,
+  REGIONAL_CULTURE_FACTS,
+  ELEMENT_FACTS,
+  SI_UNIT_FACTS,
+  GEOGRAPHY_FACTS,
+};
 
 export interface FactRecord {
   entityId: string;
@@ -571,6 +585,14 @@ export const FACT_BANK_FACTS: FactRecord[] = [
   ...LANDMARK_FACTS,
   ...ORGANELLE_ORGAN_FACTS,
   ...COUNTRY_FACTS,
+  ...PROVINCE_FACTS,
+  ...COUNTRY_EXPANSION_FACTS,
+  ...INVENTOR_FACTS,
+  ...INSTRUMENT_FACTS,
+  ...REGIONAL_CULTURE_FACTS,
+  ...ELEMENT_FACTS,
+  ...SI_UNIT_FACTS,
+  ...GEOGRAPHY_FACTS,
 ];
 
 export function validateFactRecords(records: FactRecord[]): string[] {
@@ -615,7 +637,6 @@ function normalizeEntity(text: string | undefined): string {
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
-    .replace(/^(?:kerajaan|kesultanan|kemaharajaan)\s+/, "");
 }
 
 export interface FactBankLookupOptions {
@@ -648,7 +669,7 @@ export function lookupFactBank(
 
   const records = options.records ?? FACT_BANK_FACTS;
   const now = options.now ?? new Date();
-  const matches = records.filter((fact) => {
+  const eligible = records.filter((fact) => {
     if (fact.relation !== target.relation) return false;
     if (target.answerType && fact.answerType !== target.answerType) return false;
     if (fact.confidence < 0.9) return false;
@@ -657,9 +678,24 @@ export function lookupFactBank(
     if (fact.expiresAt && now.getTime() > new Date(`${fact.expiresAt}T23:59:59Z`).getTime()) {
       return false;
     }
-    const names = [fact.entityName, ...fact.aliases].map(normalizeEntity);
-    return names.includes(entityKey);
+    return true;
   });
+  // Exact entity match first (Kesultanan Banten != Provinsi Banten). Only
+  // when nothing matches exactly may a kerajaan/kesultanan prefix be dropped,
+  // and only when that leaves exactly one candidate.
+  let matches = eligible.filter((fact) =>
+    [fact.entityName, ...fact.aliases].map(normalizeEntity).includes(entityKey),
+  );
+  if (matches.length === 0) {
+    const strippedKey = entityKey.replace(/^(?:kerajaan|kesultanan|kemaharajaan)\s+/, "");
+    if (strippedKey !== entityKey) {
+      matches = eligible.filter((fact) =>
+        [fact.entityName, ...fact.aliases]
+          .map((name) => normalizeEntity(name).replace(/^(?:kerajaan|kesultanan|kemaharajaan)\s+/, ""))
+          .includes(strippedKey),
+      );
+    }
+  }
 
   if (matches.length !== 1) return null;
   const fact = matches[0];
