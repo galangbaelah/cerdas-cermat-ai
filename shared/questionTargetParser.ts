@@ -644,18 +644,18 @@ export function parseQuestionTarget(
       confidence: 0.9,
     });
   }
-  if (/\bjuara\b/.test(q) && /\bterakhir\b/.test(q)) {
+  if (/\bjuara\b/.test(q) && /\b(?:terakhir|terbaru|terkini)\b/.test(q)) {
     return make({ relation: "LATEST_WINNER", relationOwner: "entity", answerType: "UNKNOWN", confidence: 0.88 });
   }
-  const office = /\b(?:presiden|wakil presiden|kapolri|menteri|perdana menteri|gubernur|raja|sultan)\b/.test(q);
-  if (office && /\bsiapa\b/.test(q)) {
+  const office = /\b(?:presiden|wakil presiden|wapres|kapolri|menteri|perdana menteri|gubernur|raja|sultan)\b/.test(q);
+  if (office && /\b(?:siapa|siapakah)\b/.test(q)) {
     if (/\bpertama\b/.test(q)) {
       return make({ relation: "FIRST_OFFICE_HOLDER", relationOwner: "entity", answerType: "PERSON", confidence: 0.92 });
     }
     if (temporal?.freshness === "dated") {
       return make({ relation: "OFFICE_HOLDER_AT", relationOwner: "entity", answerType: "PERSON", confidence: 0.92 });
     }
-    if (temporal?.freshness === "live" || /\b(?:menjabat|sekarang|saat ini)\b/.test(q)) {
+    if (temporal?.freshness === "live" || /\b(?:menjabat|sekarang|saat ini|kini|terbaru|terkini|dipegang|dijabat)\b/.test(q)) {
       return make({
         relation: "CURRENT_OFFICE_HOLDER",
         relationOwner: "entity",

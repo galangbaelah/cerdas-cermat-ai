@@ -64,6 +64,14 @@ export interface KnownEventRecord {
   explanationHost?: string;
   explanationSchedule?: string;
   category: string;
+  /** Provenance wajib (v1.4.38): event tanpa source tidak boleh dijawab lokal. */
+  source: string;
+  /**
+   * Batas "juara terbaru" sah: sesudah tanggal ini edisi berikutnya sudah
+   * selesai/dianggap lewat, registry tidak lagi lengkap -> abstain.
+   * Event bertahun eksplisit tetap historis dan tidak kena batas ini.
+   */
+  latestValidUntil?: string;
 }
 
 export interface TemporalFactualResult {
@@ -241,6 +249,8 @@ export const KNOWN_EVENTS: KnownEventRecord[] = [
     explanationHost: "Piala Dunia FIFA 2026 diselenggarakan bersama oleh tiga negara: Amerika Serikat, Kanada, dan Meksiko.",
     explanationSchedule: "Piala Dunia FIFA 2026 dijadwalkan berlangsung dari 11 Juni hingga 19 Juli 2026.",
     category: "OLAHRAGA & EVENT DUNIA",
+    source: "Final Piala Dunia FIFA 2026 (19 Juli 2026)",
+    latestValidUntil: "2030-07-18",
   },
   {
     id: "piala-dunia-2022",
@@ -262,6 +272,8 @@ export const KNOWN_EVENTS: KnownEventRecord[] = [
     explanationHost: "Piala Dunia FIFA 2022 diselenggarakan di Qatar.",
     explanationSchedule: "Piala Dunia FIFA 2022 berlangsung dari 20 November sampai 18 Desember 2022.",
     category: "OLAHRAGA & SEJARAH",
+    source: "Final Piala Dunia FIFA 2022 Qatar (18 Desember 2022)",
+    latestValidUntil: "2026-07-18",
   },
   {
     id: "piala-dunia-wanita-2023",
@@ -283,6 +295,8 @@ export const KNOWN_EVENTS: KnownEventRecord[] = [
     explanationHost: "Piala Dunia Wanita FIFA 2023 diselenggarakan di Australia dan Selandia Baru.",
     explanationSchedule: "Piala Dunia Wanita FIFA 2023 berlangsung dari 20 Juli sampai 20 Agustus 2023.",
     category: "OLAHRAGA & SEJARAH",
+    source: "Final Piala Dunia Wanita FIFA 2023 (20 Agustus 2023)",
+    latestValidUntil: "2027-06-30",
   },
   {
     id: "liga-champions-2024",
@@ -298,8 +312,10 @@ export const KNOWN_EVENTS: KnownEventRecord[] = [
     host: "London, Inggris (Stadion Wembley)",
     winner: "Real Madrid",
     winnerAliases: ["Real Madrid"],
-    explanationWinner: "Juara terbaru Liga Champions UEFA (edisi 2023/2024) adalah Real Madrid setelah mengalahkan Borussia Dortmund di Stadion Wembley.",
+    explanationWinner: "Juara Liga Champions UEFA edisi 2023/2024 adalah Real Madrid setelah mengalahkan Borussia Dortmund di Stadion Wembley.",
     category: "OLAHRAGA",
+    source: "Final Liga Champions UEFA 2023/2024 Wembley (1 Juni 2024)",
+    latestValidUntil: "2025-05-30",
   },
   {
     id: "olimpiade-2024",
@@ -316,6 +332,7 @@ export const KNOWN_EVENTS: KnownEventRecord[] = [
     host: "Paris, Prancis",
     schedule: "26 Juli – 11 Agustus 2024",
     category: "OLAHRAGA & SEJARAH",
+    source: "Olimpiade Paris 2024 (26 Juli-11 Agustus 2024)",
   },
   {
     id: "olimpiade-2028",
@@ -335,6 +352,7 @@ export const KNOWN_EVENTS: KnownEventRecord[] = [
     explanationHost: "Olimpiade Musim Panas 2028 (Games of the XXXIV Olympiad) dijadwalkan diselenggarakan di Los Angeles, California, Amerika Serikat.",
     explanationSchedule: "Olimpiade Los Angeles 2028 dijadwalkan berlangsung pada tanggal 14 hingga 30 Juli 2028.",
     category: "OLAHRAGA & EVENT DUNIA",
+    source: "Penetapan tuan rumah Olimpiade Los Angeles 2028 (IOC)",
   },
   {
     id: "piala-dunia-2030",
@@ -352,6 +370,7 @@ export const KNOWN_EVENTS: KnownEventRecord[] = [
     explanationHost: "Piala Dunia FIFA 2030 akan diselenggarakan utama di Spanyol, Portugal, dan Maroko (dengan 3 laga pembuka di Uruguay, Argentina, dan Paraguay).",
     explanationSchedule: "Piala Dunia FIFA 2030 dijadwalkan berlangsung pada Juni – Juli 2030.",
     category: "OLAHRAGA & EVENT DUNIA",
+    source: "Penetapan tuan rumah Piala Dunia FIFA 2030 (FIFA)",
   },
   {
     id: "pemilu-indonesia-2024",
@@ -369,6 +388,8 @@ export const KNOWN_EVENTS: KnownEventRecord[] = [
     winnerAliases: ["Prabowo Subianto", "Prabowo-Gibran", "Prabowo Subianto dan Gibran Rakabuming Raka"],
     explanationWinner: "Pemenang Pemilu Presiden Republik Indonesia 2024 adalah Prabowo Subianto.",
     category: "SEJARAH INDONESIA",
+    source: "Penetapan hasil Pemilu Presiden RI 2024 (KPU, 20 Maret 2024)",
+    latestValidUntil: "2029-02-01",
   },
 ];
 
@@ -874,6 +895,17 @@ export function resolveTemporalFact(
 
     // If asking for winner / champion
     if (isOutcomeOrWinnerQuery) {
+      // v1.4.38: tanpa tahun eksplisit, winner hanya sah dalam jendela
+      // latestValidUntil; sesudah itu abstain (bukan juara edisi lama).
+      const explicitYear = extractYears(rawQuestion).length > 0;
+      if (
+        !explicitYear &&
+        matchedEvent.winner &&
+        (!matchedEvent.latestValidUntil ||
+          refDate.getTime() > new Date(`${matchedEvent.latestValidUntil}T23:59:59Z`).getTime())
+      ) {
+        return null;
+      }
       if (!isConcluded || !matchedEvent.winner) {
         // Event has not concluded yet on refDate!
         return null;
@@ -942,6 +974,14 @@ export function resolveTemporalFact(
 
       if (completedEditions.length > 0) {
         const latestEvent = completedEditions[0];
+        // v1.4.38: registry basi tidak boleh menjawab "terbaru" selamanya.
+        if (
+          !latestEvent.source ||
+          !latestEvent.latestValidUntil ||
+          refDate.getTime() > new Date(`${latestEvent.latestValidUntil}T23:59:59Z`).getTime()
+        ) {
+          return null;
+        }
         const baseAnswer = latestEvent.winner!;
         const aliases = [baseAnswer, ...(latestEvent.winnerAliases || [])];
         const formattedAnswer = matchOptionIfAvailable(baseAnswer, aliases, optionsMap);
@@ -968,68 +1008,10 @@ export function resolveTemporalFact(
     return datedOfficialHit;
   }
 
-  // Legacy fallback: Vice President & President of Indonesia (Current)
-  if (
-    /\b(wakil presiden|wapres)\b/i.test(q) &&
-    !/\bpresiden\s+dan\s+wakil\b/i.test(q) &&
-    /\b(saat ini|sekarang|kini|hari ini|terbaru|terkini|dijabat|dipegang|menjabat)\b/i.test(q) &&
-    !q.includes("pertama") && !q.includes("bukan")
-  ) {
-    const baseAnswer = "Gibran Rakabuming Raka";
-    const aliases = ["Gibran Rakabuming Raka", "Gibran"];
-    const formattedAnswer = matchOptionIfAvailable(baseAnswer, aliases, optionsMap);
-    return {
-      answer: formattedAnswer,
-      explanation: "Wakil Presiden Republik Indonesia saat ini adalah Gibran Rakabuming Raka.",
-      category: "PEMERINTAHAN INDONESIA",
-      confidence: 1.0,
-    };
-  }
-
-  if (
-    /\b(siapa presiden (?:indonesia|ri)|presiden (?:indonesia|ri))\b/i.test(q) &&
-    !/\b(wakil presiden|wapres)\b/i.test(q) &&
-    /\b(saat ini|sekarang|kini|hari ini|terbaru|terkini)\b/i.test(q) &&
-    !q.includes("pertama") && !q.includes("kedua") && !q.includes("bukan")
-  ) {
-    const baseAnswer = "Prabowo Subianto";
-    const aliases = ["Prabowo Subianto", "Prabowo"];
-    const formattedAnswer = matchOptionIfAvailable(baseAnswer, aliases, optionsMap);
-    return {
-      answer: formattedAnswer,
-      explanation: "Presiden Republik Indonesia saat ini adalah Prabowo Subianto yang dilantik pada 20 Oktober 2024 untuk masa jabatan 2024-2029.",
-      category: "PEMERINTAHAN INDONESIA",
-      confidence: 1.0,
-    };
-  }
-
-  // Latest Windows OS
-  if (/\b(versi terbaru windows|versi windows terbaru|apa versi terbaru windows)\b/i.test(q)) {
-    const baseAnswer = "Windows 11";
-    const aliases = ["Windows 11", "Win 11"];
-    const formattedAnswer = matchOptionIfAvailable(baseAnswer, aliases, optionsMap);
-    return {
-      answer: formattedAnswer,
-      explanation: "Versi sistem operasi desktop terbaru dari Microsoft saat ini adalah Windows 11.",
-      category: "TEKNOLOGI",
-      confidence: 1.0,
-    };
-  }
-
-  // Latest OpenAI Model / World #1 ATP / Bitcoin price: yield to live Search/AI so stale 2024 hardcodes are never returned.
-
-  // Prime Minister of the UK (Current)
-  if (/\b(perdana menteri inggris|pm inggris|prime minister uk)\b/i.test(q) && /\b(saat ini|sekarang|kini|terbaru)\b/i.test(q)) {
-    const baseAnswer = "Keir Starmer";
-    const aliases = ["Keir Starmer", "Sir Keir Starmer"];
-    const formattedAnswer = matchOptionIfAvailable(baseAnswer, aliases, optionsMap);
-    return {
-      answer: formattedAnswer,
-      explanation: "Perdana Menteri Inggris (Britania Raya) saat ini adalah Sir Keir Starmer dari Partai Buruh, yang menjabat sejak Juli 2024.",
-      category: "TOKOH DUNIA & POLITIK",
-      confidence: 1.0,
-    };
-  }
+  // v1.4.38: legacy fallback pejabat/Windows tanpa expiry DIHAPUS.
+  // Presiden/Wapres/PM Inggris hanya dari DATED_STATE_OFFICIALS bersumber
+  // berjendela di atas; "versi terbaru Windows" tanpa record bertanggal
+  // abstain/eskalasi, tidak dijawab confidence 1.0 selamanya.
 
   // Ballon d'Or (explicit 2024 only; "terbaru"/"terakhir" yields to live search/AI)
   if (/\bballon\s*(?:d\s*['’]?\s*or|dor)\b/i.test(q) && /\b2024\b/i.test(q)) {
@@ -1085,8 +1067,10 @@ export const DATED_STATE_OFFICIALS: DatedOfficeholderRecord[] = [
     roleMatchers: [
       /\b(?:wakil\s+presiden|wapres)\s+(?:republik\s+)?(?:indonesia|ri)\b/i,
       /^(?:siapa|siapakah)\s+(?:yang\s+(?:sedang\s+)?menjabat\s+(?:sebagai\s+)?)?(?:wakil\s+presiden|wapres)\b/i,
+      // v1.4.38: redaksi "Wapres saat ini siapa?" tetap dalam jendela dated.
+      /\b(?:wakil\s+presiden|wapres)\b[^?]*\b(?:saat\s+ini|sekarang|kini)\b/i,
     ],
-    excludeMatchers: [/\bpresiden\s+dan\s+wakil\b/i],
+    excludeMatchers: [/\bpresiden\s+dan\s+wakil\b/i, /\b(?:amerika|as|inggris|prancis|jerman|rusia|tiongkok|china)\b/i],
     holder: "Gibran Rakabuming Raka",
     aliases: ["Gibran Rakabuming Raka", "Gibran"],
     startedAt: "2024-10-20",

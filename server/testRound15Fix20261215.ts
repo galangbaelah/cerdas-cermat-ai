@@ -62,8 +62,8 @@ async function chain(
 
 async function main() {
   // --- Version / cache sync ---
-  check("versi aplikasi 1.4.2", APP_VERSION_NUMBER, "1.4.37");
-  check("cache version naik .22", ENGINE_CACHE_VERSION, "20261215.61");
+  check("versi aplikasi 1.4.2", APP_VERSION_NUMBER, "1.4.38");
+  check("cache version naik .22", ENGINE_CACHE_VERSION, "20261215.62");
   check("cache client == server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
 
   // --- 1. Marsupial temporal qualifiers ---
@@ -109,12 +109,12 @@ async function main() {
     validateAndTransformAnswer("Oslo adalah ibu kota negara apa?", "Norwegia").isValid, true);
 
   // --- 3. President vs vice president ---
-  check("wapres kini Gibran", await fastHas("Jabatan wakil presiden Indonesia kini dipegang oleh siapa?", "Gibran"), true);
+  check("wapres kini abstain fondasi v1.4.38 (varian kini/dipegang konsisten eskalasi)", await fast("Jabatan wakil presiden Indonesia kini dipegang oleh siapa?"), null);
   check("wakil presiden saat ini abstain fondasi v1.4.36 (legacy tanpa expiry)", await fast("Siapa wakil presiden Indonesia saat ini?"), null);
-  check("wapres singkatan (held-out)", await fastHas("Siapa wapres Indonesia sekarang?", "Gibran"), true);
+  check("wapres singkatan abstain fondasi v1.4.38 (parser membaca wapres)", await fast("Siapa wapres Indonesia sekarang?"), null);
   check("presiden saat ini abstain fondasi v1.4.36 (legacy tanpa expiry)", await fast("Siapa presiden Indonesia saat ini?"), null);
   check("presiden kini bukan Gibran", (await fast("Presiden Indonesia kini siapa?") || "").includes("Gibran"), false);
-  check("wapres pertama abstain fondasi v1.4.37 (FIRST_OFFICE_HOLDER berisiko, eskalasi)", await fast("Siapa wakil presiden pertama Indonesia?"), null);
+  check("wapres pertama abstain fondasi v1.4.38 (FIRST_OFFICE_HOLDER berisiko, eskalasi)", await fast("Siapa wakil presiden pertama Indonesia?"), null);
   check("lokal wapres Gibran", has("Wakil presiden Indonesia saat ini siapa?", "Gibran"), true);
 
   // --- 4. Crewed landing answerability ---

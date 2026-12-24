@@ -16,8 +16,8 @@ const check = (n: string, got: unknown, want: unknown) => {
   if (JSON.stringify(got) === JSON.stringify(want)) pass++;
   else { fail++; console.log("FAIL", n, "got", got, "want", want); }
 };
-check("cache .32 server", ENGINE_CACHE_VERSION, "20261215.61");
-check("cache .32 client", CLIENT_ENGINE_CACHE_VERSION, "20261215.61");
+check("cache .32 server", ENGINE_CACHE_VERSION, "20261215.62");
+check("cache .32 client", CLIENT_ENGINE_CACHE_VERSION, "20261215.62");
 
 const wm = (q: string) => solveBrowserWordMath(q)?.answer ?? null;
 // Kuadrat: reproduksi + variasi held-out (angka, target, redaksi)

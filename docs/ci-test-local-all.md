@@ -1,6 +1,6 @@
 # CI: jalankan test:local-all (langkah manual Galang)
 
-Status v1.4.37: workflow `.github/workflows/ci.yml` baru menjalankan
+Status v1.4.38: workflow `.github/workflows/ci.yml` baru menjalankan
 lint + build, **belum** test. Integrasi GitHub Muse tidak bisa
 mengubah file workflow, jadi langkah ini manual oleh Galang (sekali
 saja). Selama belum dipasang, CI hijau **bukan** bukti test hijau.
@@ -29,4 +29,4 @@ Hasil urutan step: Checkout → Setup Bun → Install Dependencies →
    di CI — laporkan, jangan hapus step-nya demi hijau.
 
 Catatan: `test:local-all` tidak memanggil BangunWeb/provider dan
-tidak butuh secret; harness AUTO v1.4.37 memakai localOnly.
+tidak butuh secret; harness AUTO v1.4.38 memakai localOnly.

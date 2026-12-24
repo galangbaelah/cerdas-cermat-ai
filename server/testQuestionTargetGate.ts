@@ -44,7 +44,7 @@ test("gerbang menerima jawaban lokal benar fact bank dan deterministik", () => {
     ["Apa ibu kota Jepang?", "Tokyo"],
   ];
   for (const [q, a, m] of right) assert.equal(gate(q, a, m).allowed, true, q);
-  // v1.4.37: FIRST_OFFICE_HOLDER berisiko; tanpa fact bank/kontrak
+  // v1.4.38: FIRST_OFFICE_HOLDER berisiko; tanpa fact bank/kontrak
   // dieskalasi (sibling entitas baru tidak boleh dijawab Soekarno).
   assert.equal(gate("Siapa presiden pertama Indonesia?", "Soekarno").allowed, false);
   assert.equal(gate("Siapa presiden pertama negara Zarnia?", "Soekarno").allowed, false);
