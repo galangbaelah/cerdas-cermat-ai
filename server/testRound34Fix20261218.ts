@@ -17,10 +17,10 @@ const valid = (q: string, a: string) => validateAnagramAnswer(q, a).valid;
 const applicable = (q: string, a: string) => validateAnagramAnswer(q, a).applicable;
 
 // Versi/cache sinkron v1.4.36 / .36
-check("versi 1.4.36", APP_VERSION_NUMBER, "1.4.36");
-check("cache server .36", ENGINE_CACHE_VERSION, "20261215.60");
-check("cache client .36", CLIENT_ENGINE_CACHE_VERSION, "20261215.60");
-check("package 1.4.36", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.36");
+check("versi 1.4.36", APP_VERSION_NUMBER, "1.4.37");
+check("cache server .36", ENGINE_CACHE_VERSION, "20261215.61");
+check("cache client .36", CLIENT_ENGINE_CACHE_VERSION, "20261215.61");
+check("package 1.4.36", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.37");
 
 // Ekstraksi kata asal (variasi redaksi)
 check("sumber melati", extractAnagramSource("Kata apa anagram dari melati yang berarti logam?"), "melati");

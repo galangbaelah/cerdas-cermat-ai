@@ -82,7 +82,7 @@ const PROVINSI_IBUKOTA: Record<string, string> = {
 };
 
 // 2. Negara, Ibukota & Mata Uang
-const NEGARA_INFO: Record<string, { ibukota: string; mataUang: string; benua: string[] }> = {
+const NEGARA_INFO: Record<string, { ibukota: string; mataUang?: string; benua: string[] }> = {
   // ASEAN
   "indonesia": { ibukota: "Jakarta (IKN Nusantara)", mataUang: "Rupiah (IDR)", benua: ["asia"] },
   "malaysia": { ibukota: "Kuala Lumpur", mataUang: "Ringgit (MYR)", benua: ["asia"] },
@@ -208,7 +208,7 @@ const NEGARA_INFO: Record<string, { ibukota: string; mataUang: string; benua: st
   "tanzania": { ibukota: "Dodoma", mataUang: "Shilling Tanzania (TZS)", benua: ["afrika"] },
   "angola": { ibukota: "Luanda", mataUang: "Kwanza (AOA)", benua: ["afrika"] },
   "zambia": { ibukota: "Lusaka", mataUang: "Kwacha Zambia (ZMW)", benua: ["afrika"] },
-  "zimbabwe": { ibukota: "Harare", mataUang: "Dolar Zimbabwe (ZWL)", benua: ["afrika"] },
+  "zimbabwe": { ibukota: "Harare", benua: ["afrika"] }, // mata uang transisi ZiG: abstain, selaras fact bank
   "madagaskar": { ibukota: "Antananarivo", mataUang: "Ariary (MGA)", benua: ["afrika"] },
 };
 
