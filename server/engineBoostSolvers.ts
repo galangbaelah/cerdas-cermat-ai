@@ -861,6 +861,24 @@ export function validateAnswerTarget(question: string, answer: string): boolean 
   }
   // Asked "tahun berapa", answer carries no 4-digit year.
   if (/\btahun\s+berapa\b/.test(q) && !/\b(1\d{3}|20\d{2})\b/.test(a)) return false;
+
+  // Asked pH / pOH value (not concentration/molarity/ratio), got a bare fraction or scientific power.
+  const asksPhValue =
+    /\b(?:nilai\s+)?p(?:h|oh)\b/i.test(q) &&
+    !/\b(?:konsentrasi|molaritas|molar|rasio|perbandingan)\s+(?:ion|h\+|oh[-–−]|larutan|asam|basa)\b/i.test(q) &&
+    !/\b(?:berapa|berapakah|tentukan|hitung)\s+(?:konsentrasi|molaritas)\b/i.test(q);
+  if (asksPhValue && (isBareRatioOrFraction || /^10\s*\^\s*-?\d+$/i.test(a) || /\b\d+(?:[.,]\d+)?\s*[x×*]\s*10\s*\^/i.test(a))) {
+    return false;
+  }
+
+  // Asked for a gas/molecule/compound (not an atmospheric layer), got a layer name.
+  const asksGasNotLayer =
+    /\b(?:gas|molekul|senyawa|zat)\s+(?:apa|apakah|mana|manakah|yang|utama|pembentuk|penyerap)\b/i.test(q) &&
+    !/\b(?:lapisan\s+(?:atmosfer\s+)?(?:apa|apakah|mana|manakah)|(?:pada|di)\s+lapisan\s+(?:apa|apakah|mana|manakah))\b/i.test(q);
+  if (asksGasNotLayer && /\b(?:troposfer|stratosfer|mesosfer|termosfer|ionosfer|eksosfer|atmosfer)\b/i.test(a)) {
+    return false;
+  }
+
   return true;
 }
 

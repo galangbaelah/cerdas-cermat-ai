@@ -962,16 +962,21 @@ export async function queryBangunWebDeepSeek(
       let rawContent = "";
       let data: any = null;
 
-      if (useStreaming && response.body) {
+      const contentTypeHeader = (response.headers.get("content-type") || "").toLowerCase();
+      const isEventStreamResponse =
+        !contentTypeHeader || contentTypeHeader.includes("event-stream");
+
+      if (useStreaming && isEventStreamResponse && response.body) {
         const reader = response.body.getReader();
         const decoder = new TextDecoder("utf-8");
         let sseBuffer = "";
         let lastEmitted = "";
         let streamModel = config.model;
         let streamUsage: any = undefined;
+        let sawDone = false;
 
         try {
-          while (true) {
+          while (!sawDone) {
             const { value, done } = await reader.read();
             if (done) break;
             sseBuffer += decoder.decode(value, { stream: true });
@@ -983,7 +988,11 @@ export async function queryBangunWebDeepSeek(
               const trimmedLine = line.trim();
               if (!trimmedLine.startsWith("data:")) continue;
               const payload = trimmedLine.slice(5).trim();
-              if (!payload || payload === "[DONE]") continue;
+              if (!payload) continue;
+              if (payload === "[DONE]") {
+                sawDone = true;
+                break;
+              }
               try {
                 const parsedChunk = JSON.parse(payload);
                 if (typeof parsedChunk?.model === "string" && parsedChunk.model.trim()) {
@@ -1009,10 +1018,39 @@ export async function queryBangunWebDeepSeek(
                 // Ignore partial/malformed SSE chunk
               }
             }
+            if (!sawDone) {
+              const tail = sseBuffer.trim();
+              if (tail === "data: [DONE]" || tail === "data:[DONE]") {
+                sawDone = true;
+                sseBuffer = "";
+              }
+            }
+          }
+          // If server sent plain JSON without SSE framing despite empty/ambiguous content-type
+          const leftover = sseBuffer.trim();
+          if (!rawContent && leftover.startsWith("{") && leftover.endsWith("}")) {
+            try {
+              const fallbackJson = JSON.parse(leftover);
+              if (typeof fallbackJson?.model === "string" && fallbackJson.model.trim()) {
+                streamModel = fallbackJson.model.trim();
+              }
+              if (fallbackJson?.usage) {
+                streamUsage = fallbackJson.usage;
+              }
+              const fallbackContent = fallbackJson?.choices?.[0]?.message?.content;
+              if (typeof fallbackContent === "string") {
+                rawContent = fallbackContent;
+              }
+            } catch {
+              // Ignore invalid leftover JSON
+            }
           }
         } finally {
           clearTimeout(timer);
           options.signal?.removeEventListener("abort", onExternalAbort);
+          if (sawDone) {
+            void reader.cancel().catch(() => {});
+          }
         }
 
         data = {

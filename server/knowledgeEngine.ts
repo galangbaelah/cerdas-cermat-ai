@@ -172,6 +172,26 @@ export function isIntentCompatible(rawQuestion: string, answer: string, category
     if (category === "KULINER" || a.match(/\b(karedok|rendang|gudeg|rawon|pempek|soto|sate|ayam)\b/i)) {
       return false;
     }
+    const asksSingleInstrumentNotEnsemble =
+      /\b(?:alat\s+musik|instrumen)\b/i.test(q) &&
+      !/\b(?:ansambel|sekumpulan|seperangkat|gabungan|kumpulan)\b/i.test(q) &&
+      /\b(?:berbentuk|berupa|terdiri\s+dari|bilah|pencon|pencu|dawai|senar|tabung|membran)\b/i.test(q) &&
+      !/\b(?:bonang.*saron|saron.*bonang)\b/i.test(q);
+    if (asksSingleInstrumentNotEnsemble && /^gamelan$/i.test(a.trim())) {
+      return false;
+    }
+    const describesBilah = /\b(?:bilah(?:-bilah)?|lempeng(?:an)?)\b/i.test(q) && !/\b(?:pencon|pencu|periuk|mangkuk|ceret|dua\s+baris)\b/i.test(q);
+    if (describesBilah && /\b(?:bonang|kenong|kempul|gong|kendang|gendang|rebab|suling)\b/i.test(a)) {
+      return false;
+    }
+    const describesPencon = /\b(?:pencon|pencu|periuk|mangkuk\s+logam|ceret|berderet\s+dua\s+baris)\b/i.test(q) && !/\bbilah\b/i.test(q);
+    if (describesPencon && /\b(?:saron|demung|peking|gender|slenthem|gambang|kendang|gendang|rebab|suling)\b/i.test(a)) {
+      return false;
+    }
+    const describesWoodBars = /\bbilah(?:-bilah)?\s+kayu\b/i.test(q) && !/\b(?:logam|perunggu|kuningan|besi)\b/i.test(q);
+    if (describesWoodBars && /\b(?:saron|demung|peking|gender|slenthem|bonang|kenong|gong)\b/i.test(a)) {
+      return false;
+    }
   }
 
   // Rule 5d: Question asks for RELIGION / CORAK ("hindu apa budha", "bercorak apa", "agama apa")
@@ -181,10 +201,41 @@ export function isIntentCompatible(rawQuestion: string, answer: string, category
     }
   }
 
-  // Rule 5d: Question asks for CHEMICAL FORMULA / MOLECULE
-  if (/\b(?:rumus\s+kimia|rumus|molekul|senyawa|unsur)\b/i.test(q)) {
-    if (a.match(/\b(troposfer|stratosfer|mesosfer|termosfer|eksosfer|atmosfer)\b/i)) {
+  // Rule 5d: Question asks for CHEMICAL FORMULA / MOLECULE / GAS (not atmospheric layer)
+  const asksLayerTarget =
+    /\b(?:lapisan\s+(?:atmosfer\s+)?(?:apa|apakah|mana|manakah|tempat|berikut)|(?:pada|di)\s+lapisan\s+(?:apa|apakah|mana|manakah))\b/i.test(q) ||
+    /\b(?:berada|terdapat|terletak)\s+(?:pada|di)\s+lapisan\s+(?:apa|apakah|mana|manakah)\b/i.test(q);
+  const asksGasSubstance =
+    /\b(?:gas|molekul|senyawa|zat|unsur)\s+(?:apa|apakah|mana|manakah|yang|di\s+(?:lapisan\s+)?(?:stratosfer|atmosfer))\b/i.test(q) ||
+    /\b(?:tersusun|terdiri)\s+(?:dari|atas)\s+(?:gas|molekul|senyawa|zat|unsur)\b/i.test(q) ||
+    /\bgas\s+(?:ozon|rumah\s+kaca)\b/i.test(q);
+  if (/\b(?:rumus\s+kimia|rumus|molekul|senyawa|unsur)\b/i.test(q) || (asksGasSubstance && !asksLayerTarget)) {
+    if (a.match(/\b(troposfer|stratosfer|mesosfer|termosfer|ionosfer|eksosfer|atmosfer)\b/i)) {
       return false;
+    }
+  }
+
+  // Rule 5d.0: Question asks for pH / pOH value (not concentration)
+  const asksPhValue =
+    /\b(?:nilai\s+)?p(?:h|oh)\b/i.test(q) &&
+    !/\b(?:berapa|berapakah|tentukan|hitung)\s+(?:konsentrasi|molaritas)\b/i.test(q) &&
+    !/\bkonsentrasi\s+(?:ion|h\+|oh[-–−])\s+(?:adalah|sebesar)?\s*(?:berapa|\?)/i.test(q);
+  if (asksPhValue && (/^-?\d+\s*[:/]\s*\d+$/.test(a.trim()) || /^10\s*\^\s*-?\d+$/i.test(a.trim()) || /\b\d+(?:[.,]\d+)?\s*[x×*]\s*10\s*\^/i.test(a.trim()))) {
+    return false;
+  }
+
+  // Rule 5d.0b: Question asks for gift giver/donor, must NOT answer the recipient explicitly named after "kepada"
+  const asksDonorNotRecipient =
+    /\b(?:hadiah\s+dari|dihadiahkan\s+oleh|menghadiahkan|pemberi\s+hadiah|negara\s+pemberi|memberikan\s+hadiah|diberikan\s+oleh|disumbangkan\s+oleh|menyumbangkan|donatur|hibah\s+dari|dihibahkan\s+oleh)\b/i.test(q) &&
+    !/\b(?:menerima\s+hadiah|penerima\s+hadiah|dihadiahkan\s+kepada\s+(?:negara\s+)?(?:mana|manakah|apa|siapa))\b/i.test(q);
+  if (asksDonorNotRecipient) {
+    const recipientMatch = q.match(/\bkepada\s+(?:negara\s+)?([a-z][a-z\s]{1,30}?)(?=[?.!,]|$|\s+(?:pada|sebagai|untuk|tahun|di|dalam|saat))/i);
+    if (recipientMatch) {
+      const rec = recipientMatch[1].trim().toLowerCase();
+      const recAliases = rec === "as" || rec === "usa" ? ["amerika serikat", "amerika", "as", "usa"] : [rec];
+      if (recAliases.some((alias) => alias.length >= 2 && a.toLowerCase().includes(alias))) {
+        return false;
+      }
     }
   }
 

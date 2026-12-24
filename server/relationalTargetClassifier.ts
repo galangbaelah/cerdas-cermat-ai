@@ -1330,7 +1330,7 @@ export function solveRelationalTarget(question: string): RelationalTargetResult 
   // Multi-hop attribute or non-location query guard: questions seeking currency, capital, language, president,
   // civilization, dynasty, builder, architect, year, religion, or physical dimensions must NOT collapse to location.
   if (
-    /\b(mata\s+uang|ibukota|ibu\s+kota|bahasa|presiden|siapa|pemenang|tuan\s+rumah|peradaban|kerajaan|kekaisaran|kesultanan|dinasti|wangsa|bangsa|suku|arsitek|perancang|pembangun|pendiri|pencipta|kapan|tahun\s+berapa|abad|tinggi(?:nya)?|panjang(?:nya)?|luas(?:nya)?|agama|kepercayaan|julukan|wali\s+kota|gubernur|bupati|fungs[iy]|tujuan)\b/i.test(
+    /\b(mata\s+uang|ibukota|ibu\s+kota|bahasa|presiden|siapa|pemenang|tuan\s+rumah|peradaban|kerajaan|kekaisaran|kesultanan|dinasti|wangsa|bangsa|suku|arsitek|perancang|pembangun|pendiri|pencipta|pemberi|penerima|hadiah|dihadiahkan|menghadiahkan|donatur|hibah|dihibahkan|disumbangkan|menyumbangkan|kapan|tahun\s+berapa|abad|tinggi(?:nya)?|panjang(?:nya)?|luas(?:nya)?|agama|kepercayaan|julukan|wali\s+kota|gubernur|bupati|fungs[iy]|tujuan)\b/i.test(
       q
     )
   ) {

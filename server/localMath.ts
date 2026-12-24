@@ -472,6 +472,11 @@ export function extractMathExpression(raw: string): string | null {
       && !/^\s*[\d\s\+\-\*\/×÷\(\)\.\,=\?]+$/.test(raw)) {
     return null;
   }
+  // Chemistry concentration/pH/pOH questions must NEVER lift raw powers like
+  // "10^-4" and return "1/10000" instead of the target pH/pOH value.
+  if (/\b(?:pH|pOH)\b/i.test(raw) || /\bkonsentrasi\s+ion\b/i.test(raw) || /\[\s*(?:H\+|OH[-–−])\s*\]/i.test(raw)) {
+    return null;
+  }
 
   // Pre-convert multiplication 'x'/'X' and strip trailing empty "=" / "= ?" / "= berapa?"
   // so pure arithmetic like "250 x 9 - 228 + 4 =" is never mistaken for an algebraic equation
@@ -5392,6 +5397,170 @@ export function solveBooleanEquality(rawQuestion: string): MathResult | null {
   };
 }
 
+/**
+ * Deterministic exact chemistry pH / pOH solver.
+ * Handles exact powers of 10 (10^-n, 10^(-n), 10⁻ⁿ, 1 × 10^-n, 0,0001) for
+ * [H+] / [OH-] and pH + pOH = 14. Abstains (returns null -> escalates to
+ * DeepSeek) on non-integer log coefficients, weak acids/bases, buffers,
+ * dilutions, mixtures, polyprotic acids/bases, or concentration targets.
+ */
+function normalizeUnicodeSuperscriptMinus(s: string): string {
+  const supMap: Record<string, string> = {
+    "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4",
+    "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
+    "⁻": "-", "−": "-", "–": "-", "⁺": "+",
+  };
+  return s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻−–⁺]/g, (ch) => supMap[ch] ?? ch);
+}
+
+function solveChemistryPh(raw: string): MathResult | null {
+  const norm = normalizeUnicodeSuperscriptMinus(raw)
+    .replace(/\u00a0/g, " ")
+    .replace(/10\s*([−–-]\s*\d{1,2})(?=\s*(?:M|mol\b|[,.;:?!)]|$))/gi, "10^$1")
+    .trim();
+  const lower = norm.toLowerCase();
+  if (!/\b(?:ph|poh)\b/.test(lower)) return null;
+
+  // Abstain on complex acid-base problems that require multi-step chemistry
+  if (
+    /\b(?:asam\s+lemah|basa\s+lemah|ka\s*=|kb\s*=|pka|pkb|derajat\s+ionisasi|penyangga|buffer|hidrolisis|titrasi|pengenceran|diencerkan|dicampur|campuran|netralisasi|mol\s+zat|massa|gram|valensi|h2so4|h3po4|ba\(oh\)2|ca\(oh\)2|mg\(oh\)2|al\(oh\)3|nh3|nh4oh|ch3cooh)\b/.test(lower) ||
+    /\b\d+(?:[.,]\d+)?\s*(?:ml|cm3|dm3|liter)\b/i.test(lower)
+  ) {
+    return null;
+  }
+
+  // Detect whether the question asks for pH, pOH, or concentration (NOT pH!)
+  const questionClause = (() => {
+    const m = lower.match(/(?:berapa(?:kah)?|tentukan|hitung(?:lah)?|carilah|nilai)[^.?]*\??\s*$/);
+    if (m) return m[0];
+    const parts = lower.split(/[.?!]/).map((p) => p.trim()).filter(Boolean);
+    return parts[parts.length - 1] || lower;
+  })();
+
+  const asksConcentration =
+    /\b(?:konsentrasi|molaritas|molar)\b/.test(questionClause) &&
+    !/\b(?:berapa(?:kah)?\s+(?:nilai\s+)?(?:ph|poh)|(?:nilai\s+)?(?:ph|poh)(?:-nya|\s+larutan|\s+tersebut)?\s+(?:adalah|sebesar)?\s*(?:berapa|\?|$))\b/.test(questionClause);
+  if (asksConcentration) return null;
+
+  const asksPoh = /\bpoh\b/.test(questionClause) && !/\bph\b/.test(questionClause);
+  const asksPh = /\bph\b/.test(questionClause);
+  if (!asksPh && !asksPoh) return null;
+
+  // Case 1: direct pH <-> pOH conversion ("Jika pOH larutan = 3, berapa pH-nya?")
+  if (asksPh && !/\[\s*(?:h\+|oh-)\s*\]|\bion\s+(?:h\+|oh-|hidrogen|hidroksida)\b|\bkonsentrasi\b/.test(lower)) {
+    const pohMatch = lower.match(/\bpoh\b(?:\s+larutan|\s+tersebut|\s+suatu\s+larutan)?\s*(?:=|adalah|sebesar|senilai)\s*(\d+(?:[.,]\d+)?)\b/);
+    if (pohMatch) {
+      const poh = parseFloat(pohMatch[1].replace(",", "."));
+      if (Number.isFinite(poh) && poh >= 0 && poh <= 14) {
+        const ph = Math.round((14 - poh) * 1000) / 1000;
+        const formatted = String(ph).replace(".", ",");
+        return {
+          answer: formatted,
+          category: "KIMIA",
+          confidence: 1,
+          explanation: `pH = 14 - pOH = 14 - ${pohMatch[1]} = ${formatted}.`,
+          engine: "LOCAL",
+          latencyMs: 0,
+        };
+      }
+    }
+    return null;
+  }
+  if (asksPoh && !/\[\s*(?:h\+|oh-)\s*\]|\bion\s+(?:h\+|oh-|hidrogen|hidroksida)\b|\bkonsentrasi\b/.test(lower)) {
+    const phMatch = lower.match(/\bph\b(?:\s+larutan|\s+tersebut|\s+suatu\s+larutan)?\s*(?:=|adalah|sebesar|senilai)\s*(\d+(?:[.,]\d+)?)\b/);
+    if (phMatch) {
+      const ph = parseFloat(phMatch[1].replace(",", "."));
+      if (Number.isFinite(ph) && ph >= 0 && ph <= 14) {
+        const poh = Math.round((14 - ph) * 1000) / 1000;
+        const formatted = String(poh).replace(".", ",");
+        return {
+          answer: formatted,
+          category: "KIMIA",
+          confidence: 1,
+          explanation: `pOH = 14 - pH = 14 - ${phMatch[1]} = ${formatted}.`,
+          engine: "LOCAL",
+          latencyMs: 0,
+        };
+      }
+    }
+    return null;
+  }
+
+  // Case 2: concentration of [H+] or [OH-] -> exact power of 10
+  const hasHPlus = /\[\s*h\+\s*\]|\bion\s+(?:h\+(?=$|[\s,.;:?!)])|hidrogen\b)|\bh\+\s*(?:=|adalah|sebesar|senilai)\b/.test(lower);
+  const hasOHMinus = /\[\s*oh-\s*\]|\bion\s+(?:oh-(?=$|[\s,.;:?!)])|hidroksida\b)|\boh-\s*(?:=|adalah|sebesar|senilai)\b/.test(lower);
+  if (hasHPlus === hasOHMinus) return null; // Neither or ambiguous both
+
+  // Check scientific notation: optional coefficient × 10^(-n)
+  const sciMatch = lower.match(/(?:(\d+(?:[.,]\d+)?)\s*[x×*·]\s*)?10\s*\^\s*\(?\s*(-?\d+)\s*\)?/);
+  const decMatch = !sciMatch ? lower.match(/\b(0[.,]0*1)\b/) : null;
+
+  let exponent: number | null = null;
+  if (sciMatch) {
+    if (sciMatch[1]) {
+      const coeff = parseFloat(sciMatch[1].replace(",", "."));
+      if (!Number.isFinite(coeff) || Math.abs(coeff - 1) > 1e-9) {
+        // Non-unit coefficient (e.g. 2 × 10^-4 -> 4 - log 2): escalate to DeepSeek
+        return null;
+      }
+    }
+    const exp = parseInt(sciMatch[2], 10);
+    if (!Number.isInteger(exp) || exp > 0 || exp < -14) return null;
+    exponent = -exp;
+  } else if (decMatch) {
+    const decimals = decMatch[1].split(/[.,]/)[1] || "";
+    if (!/^0*1$/.test(decimals) || decimals.length > 14) return null;
+    exponent = decimals.length;
+  } else {
+    return null;
+  }
+
+  if (exponent === null || exponent < 0 || exponent > 14) return null;
+
+  if (hasHPlus) {
+    if (asksPh) {
+      return {
+        answer: String(exponent),
+        category: "KIMIA",
+        confidence: 1,
+        explanation: `pH = -log[H+] = -log(10^-${exponent}) = ${exponent}.`,
+        engine: "LOCAL",
+        latencyMs: 0,
+      };
+    }
+    const poh = 14 - exponent;
+    return {
+      answer: String(poh),
+      category: "KIMIA",
+      confidence: 1,
+      explanation: `pH = -log[H+] = ${exponent}, sehingga pOH = 14 - ${exponent} = ${poh}.`,
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
+  }
+
+  // hasOHMinus
+  if (asksPoh) {
+    return {
+      answer: String(exponent),
+      category: "KIMIA",
+      confidence: 1,
+      explanation: `pOH = -log[OH-] = -log(10^-${exponent}) = ${exponent}.`,
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
+  }
+  const ph = 14 - exponent;
+  return {
+    answer: String(ph),
+    category: "KIMIA",
+    confidence: 1,
+    explanation: `pOH = -log[OH-] = ${exponent}, sehingga pH = 14 - ${exponent} = ${ph}.`,
+    engine: "LOCAL",
+    latencyMs: 0,
+  };
+}
+
 export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   if (!rawQuestion || typeof rawQuestion !== "string") return null;
 
@@ -5513,6 +5682,11 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   // Must run BEFORE extractMathExpression so partial sub-strings like "2 + 10" are never hijacked.
   if (!res) res = solveSequentialNumberPuzzle(targetQuestion);
 
+  // 4d. Chemistry exact pH / pOH solver (handles [H+], [OH-], and pH + pOH = 14).
+  // Strictly handles exact powers of 10 (10^-n or 0,0001) and escalates weak
+  // acids/bases, buffers, dilutions, non-integer logs, or concentration targets.
+  if (!res) res = solveChemistryPh(targetQuestion);
+
   // 5. Core Arithmetic, Fractions, Roots, Factorials in Expressions (-1x8!, 5! + 3!, 2,5 + 3,5)
   if (!res) {
     const expr = extractMathExpression(targetQuestion);
@@ -5520,8 +5694,39 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
       try {
         const frac = evaluateArithmeticToFraction(expr);
         if (frac !== null) {
-          const formatted = frac.toString();
-          const isFraction = frac.den !== 1n;
+          const wantsDecimal = /\b(?:desimal|decimal|koma)\b/i.test(rawQuestion);
+          const wantsFraction = /\bpecahan(?:\s+(?:biasa|campuran|sederhana))?\b/i.test(rawQuestion);
+          const exprHasDecimal = /\d+\.\d+/.test(expr);
+          const exprHasSlashFraction = /\d+\s*\/\s*\d+/.test(expr);
+          const preferDecimal =
+            frac.den !== 1n &&
+            (wantsDecimal || (!wantsFraction && exprHasDecimal && !exprHasSlashFraction));
+
+          let formatted = frac.toString();
+          let isFraction = frac.den !== 1n;
+          if (preferDecimal) {
+            let d = frac.den;
+            let twos = 0;
+            let fives = 0;
+            while (d % 2n === 0n) { d /= 2n; twos++; }
+            while (d % 5n === 0n) { d /= 5n; fives++; }
+            const scale = Math.max(twos, fives);
+            if (d === 1n && scale <= 12) {
+              const neg = frac.num < 0n;
+              const absNum = neg ? -frac.num : frac.num;
+              const scaled = absNum * (2n ** BigInt(scale - twos)) * (5n ** BigInt(scale - fives));
+              const digits = scaled.toString().padStart(scale + 1, "0");
+              const intPart = digits.slice(0, digits.length - scale);
+              const fracPart = digits.slice(digits.length - scale).replace(/0+$/, "");
+              formatted = `${neg ? "-" : ""}${intPart}${fracPart ? `.${fracPart}` : ""}`;
+              isFraction = false;
+            } else if (wantsDecimal) {
+              const rounded = Math.round(frac.toNumber() * 1e6) / 1e6;
+              formatted = Number.isFinite(rounded) ? rounded.toString() : frac.toString();
+              isFraction = false;
+            }
+          }
+
           res = {
             answer: formatted,
             category: "MATEMATIKA",
@@ -5664,7 +5869,10 @@ export function solveLocalMath(rawQuestion: string): MathResult | null {
   if (!res) return null;
 
   if (Object.keys(options).length > 0) {
-    const cleanAnswer = res.answer.trim().toLowerCase();
+    if (res.selectedOption && options[res.selectedOption]) {
+      return res;
+    }
+    const cleanAnswer = res.answer.trim().toLowerCase().replace(/^[a-h]\.\s*/, "");
     let optionMatched = false;
     for (const [optKey, optVal] of Object.entries(options)) {
       const cleanOpt = optVal.trim().toLowerCase();

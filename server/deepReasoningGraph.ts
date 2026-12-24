@@ -12,7 +12,7 @@
  * 6. Unknown / Insufficient Knowledge Detection (Returns "TIDAK PASTI" for unrecorded/unknowable trivia)
  */
 
-import { asksForDynasty, detectOptionStructure, binaryGateRejects } from "./quizUtils";
+import { asksForDonor, asksForDynasty, detectOptionStructure, binaryGateRejects } from "./quizUtils";
 import { solveBinaryCountryAreaComparison } from "./countryAreaBank";
 import { UniversalQuestionIR, UniversalAnswerType, HopMetadata } from "./types/universalQuestionIR";
 import { canonicalizeLexicalAnswer } from "./entityResolver";
@@ -97,7 +97,7 @@ export const ENTITY_GRAPH: Record<string, DeepEntity> = {
     aliases: ["patung liberty", "statue of liberty", "liberty statue"],
     type: "LANDMARK",
     attributes: { height_m: 93, built_year: 1886 },
-    relations: { LOCATED_IN: "amerika_serikat", CITY: "New York", CONTINENT: "amerika_utara", ARCHITECT: "Frédéric Auguste Bartholdi" },
+    relations: { LOCATED_IN: "amerika_serikat", CITY: "New York", CONTINENT: "amerika_utara", ARCHITECT: "Frédéric Auguste Bartholdi", GIFTED_BY: "prancis" },
   },
   "gedung_putih": {
     id: "gedung_putih",
@@ -2147,6 +2147,13 @@ function detectTargetRelationPath(q: string, startEntity?: DeepEntity | null): s
     /\b(?:ibu\s*kota|ibukota|mata\s+uang|bahasa\s+(?:resmi|nasional))\b/.test(norm) ||
     asksContinentTarget;
 
+  // 0.0. Donor / gift-giver target ("hadiah dari negara mana", "menghadiahkan ... kepada X",
+  // "pemberi hadiah ...") must NEVER collapse to LOCATED_IN (recipient/location).
+  // Recipient questions ("menerima hadiah", "dihadiahkan kepada negara mana") stay location queries.
+  if (asksForDonor(norm)) {
+    return startEntity?.relations?.GIFTED_BY ? ["GIFTED_BY"] : [];
+  }
+
   // 0a. Temporal, measurement, or explanatory questions without explicit geo target must NOT collapse to CITY/LOCATED_IN
   const asksTemporalMeasureOrReason =
     /\b(?:kapan|tanggal\s+berapa|tahun\s+berapa|pada\s+tahun|abad\s+(?:ke\s*)?berapa|berapa\s+(?:lama|tahun|tinggi|panjang|luas|berat|jumlah|banyak|usia|umur)|tinggi(?:nya)?|panjang(?:nya)?|luas(?:nya)?|fungsi|tujuan|mengapa|kenapa|bagaimana|julukan|makna|arti)\b/.test(
@@ -2413,8 +2420,9 @@ export function resolveUntilTargetType(
     if (!nextRel) {
       // a. Landmark / City -> Country (if query asks for country context or intermediate step, but NOT builder/architect/civilization queries)
       const isBuilderOrCivNonGeo =
-        /\b(?:peradaban|dinasti|wangsa|kekaisaran|kesultanan|arsitek|perancang|pembangun|pendiri|pencipta)\b/.test(norm) &&
-        !/\b(?:di\s+negara\s+mana|negara\s+mana|negara\s+apa|di\s+kota\s+mana|kota\s+mana|ibu\s*kota|ibukota|benua|mata\s+uang)\b/.test(norm);
+        asksForDonor(norm) ||
+        (/\b(?:peradaban|dinasti|wangsa|kekaisaran|kesultanan|arsitek|perancang|pembangun|pendiri|pencipta)\b/.test(norm) &&
+        !/\b(?:di\s+negara\s+mana|negara\s+mana|negara\s+apa|di\s+kota\s+mana|kota\s+mana|ibu\s*kota|ibukota|benua|mata\s+uang)\b/.test(norm));
       if (
         !isBuilderOrCivNonGeo &&
         current.type !== "COUNTRY" &&
@@ -2766,7 +2774,10 @@ export function resolveUntilTargetType(
         else if (current.relations?.PROVINCE) nextRel = "PROVINCE";
         else if (current.relations?.CAPITAL_OF) nextRel = "CAPITAL_OF";
       } else if (targetType === "COUNTRY" || /\b(?:negara)\b/.test(norm)) {
-        if (current.relations?.LOCATED_IN) nextRel = "LOCATED_IN";
+        if (asksForDonor(norm)) {
+          if (current.relations?.GIFTED_BY) nextRel = "GIFTED_BY";
+          else return null;
+        } else if (current.relations?.LOCATED_IN) nextRel = "LOCATED_IN";
         else if (current.relations?.COUNTRY) nextRel = "COUNTRY";
       } else if (targetType === "LANGUAGE" || /\b(?:bahasa)\b/.test(norm)) {
         if (current.relations?.LANGUAGE) nextRel = "LANGUAGE";
@@ -2896,7 +2907,21 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
     return null;
   }
 
-  const startEntity = findStartingEntity(question, universalIR);
+  let startEntity = findStartingEntity(question, universalIR);
+  const donorTarget = asksForDonor(question);
+  if (donorTarget && !startEntity?.relations?.GIFTED_BY) {
+    const qLower = question.toLowerCase();
+    const donorCandidate =
+      (universalIR?.entities || [])
+        .map((e) => ENTITY_GRAPH[e.canonicalId])
+        .find((node) => node?.relations?.GIFTED_BY) ||
+      Object.values(ENTITY_GRAPH).find(
+        (node) => node?.relations?.GIFTED_BY && node.aliases.some((alias) => qLower.includes(alias.toLowerCase()))
+      );
+    if (donorCandidate) {
+      startEntity = donorCandidate;
+    }
+  }
   if (!startEntity) return null;
 
   // Head-target relation path first when the question identifies the country
@@ -2904,8 +2929,14 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
   // currency/leader: the IR answerType can still be CITY from the identifier
   // phrase, and leaf traversal would answer the identifier city (v1.2.2).
   const dynastyTarget = asksForDynasty(question);
-  const headRelPath = dynastyTarget ? ["DYNASTY"] : detectTargetRelationPath(question, startEntity);
+  const headRelPath = donorTarget
+    ? (startEntity?.relations?.GIFTED_BY ? ["GIFTED_BY"] : [])
+    : dynastyTarget
+      ? ["DYNASTY"]
+      : detectTargetRelationPath(question, startEntity);
+  if (donorTarget && headRelPath.length === 0) return null;
   const hasHeadTarget =
+    donorTarget ||
     dynastyTarget ||
     /\b(?:bahasa\s+(?:resmi|nasional|apa)|mata\s+uang|benua\s+(?:apa|mana)|pulau\s+(?:apa|mana)|(?:siapa|siapakah)\s+(?:nama\s+)?(?:presiden|perdana\s+menteri|raja|kaisar|kepala\s+negara|pemimpin))\b/i.test(question);
   const relPath = hasHeadTarget && headRelPath.length > 0 ? headRelPath : null;
@@ -3006,7 +3037,7 @@ export function resolveMultiHopGraph(question: string, universalIR?: UniversalQu
   const nonPersonRelations = new Set(["CONTINENT", "LOCATED_IN", "CAPITAL", "CITY", "KABUPATEN", "REGION", "PROVINCE", "CURRENCY", "LANGUAGE", "ISLAND"]);
   const continentLiteralSet = new Set(["asia", "eropa", "afrika", "australia", "amerika utara", "amerika selatan", "antartika"]);
 
-  if (isWhoPersonQuery) {
+  if (isWhoPersonQuery && lastRel !== "GIFTED_BY") {
     const curType = typeof current !== "string" ? String(current.type || "").toUpperCase() : "";
     if (
       nonPersonRelations.has(lastRel) ||
@@ -5208,7 +5239,7 @@ export function processDeepReasoningGraph(question: string, universalIR?: Univer
     if (borderResult) return borderResult;
   }
   const graphResult = resolveMultiHopGraph(question, universalIR);
-  if (graphResult || asksForDynasty(question)) {
+  if (graphResult || asksForDynasty(question) || asksForDonor(question)) {
     return graphResult;
   }
 

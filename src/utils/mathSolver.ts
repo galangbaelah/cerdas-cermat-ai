@@ -1252,8 +1252,39 @@ export function solveMath(rawQuestion: string): MathSolverResult | null {
       try {
         const frac = evaluateArithmeticTokens(expr);
         if (frac !== null) {
-          const answer = frac.toString();
-          const isFraction = frac.den !== 1n;
+          const wantsDecimal = /\b(?:desimal|decimal|koma)\b/i.test(rawQuestion);
+          const wantsFraction = /\bpecahan(?:\s+(?:biasa|campuran|sederhana))?\b/i.test(rawQuestion);
+          const exprHasDecimal = /\d+\.\d+/.test(expr);
+          const exprHasSlashFraction = /\d+\s*\/\s*\d+/.test(expr);
+          const preferDecimal =
+            frac.den !== 1n &&
+            (wantsDecimal || (!wantsFraction && exprHasDecimal && !exprHasSlashFraction));
+
+          let answer = frac.toString();
+          let isFraction = frac.den !== 1n;
+          if (preferDecimal) {
+            let d = frac.den;
+            let twos = 0;
+            let fives = 0;
+            while (d % 2n === 0n) { d /= 2n; twos++; }
+            while (d % 5n === 0n) { d /= 5n; fives++; }
+            const scale = Math.max(twos, fives);
+            if (d === 1n && scale <= 12) {
+              const neg = frac.num < 0n;
+              const absNum = neg ? -frac.num : frac.num;
+              const scaled = absNum * (2n ** BigInt(scale - twos)) * (5n ** BigInt(scale - fives));
+              const digits = scaled.toString().padStart(scale + 1, "0");
+              const intPart = digits.slice(0, digits.length - scale);
+              const fracPart = digits.slice(digits.length - scale).replace(/0+$/, "");
+              answer = `${neg ? "-" : ""}${intPart}${fracPart ? `.${fracPart}` : ""}`;
+              isFraction = false;
+            } else if (wantsDecimal) {
+              const rounded = Math.round(frac.toNumber() * 1e6) / 1e6;
+              answer = Number.isFinite(rounded) ? rounded.toString() : frac.toString();
+              isFraction = false;
+            }
+          }
+
           res = {
             answer,
             category: "MATEMATIKA",

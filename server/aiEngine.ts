@@ -2831,7 +2831,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     // SMART DIFFICULTY ROUTER (DeepSeek-first since 2026-12-15):
     // All external AUTO questions go to DeepSeek V4 Flash first (50/50, 1.91s avg,
     // 940 tok in the 50-question A/B vs v4.1); Groq is fallback on failure/timeout.
-    // Simple tier timeout is capped at 3.5s so the Groq fallback stays fast.
+    // Simple tier timeout is capped at 4.2s (when Groq fallback is healthy) so DeepSeek finishes cleanly while keeping fast fallback headroom.
     const hasOptionsInQuery = hasOptionsCached;
     const difficulty = classifyQuestionDifficulty(cleanQuestion, selectedMode, hasOptionsInQuery, Boolean(image));
 
@@ -2939,8 +2939,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       const groqReadyFallback = !simulateGroqError && isGroqAvailable() && isProviderHealthy("GROQ");
       const dsCapMs =
         difficulty.tier === "SMART_COMPLEX"
-          ? groqReadyFallback ? 4800 : 6000
-          : groqReadyFallback ? 2800 : 3800;
+          ? groqReadyFallback ? 5200 : 6200
+          : groqReadyFallback ? 4200 : 5200;
       const remainingForDeepSeek = Math.min(dsCapMs, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
       if (remainingForDeepSeek > 1200) {
         let dsCallStart = Date.now();

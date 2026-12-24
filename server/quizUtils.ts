@@ -20,6 +20,21 @@ export function asksForOrganelle(question: string): boolean {
   if (/\b(?:organ|kelenjar|hormon)\s+(?:apa(?:kah)?|mana(?:kah)?)\b/i.test(question)) return false;
   return /\b(?:organel|bagian\s+(?:dari\s+)?sel)\b/i.test(question);
 }
+export function asksForDonor(question: string): boolean {
+  const q = question.toLowerCase();
+  // Recipient questions ("menerima hadiah", "penerima hadiah", "dihadiahkan kepada negara mana")
+  // ask for the recipient/location, NOT the giver/donor.
+  if (
+    /\b(?:menerima\s+hadiah|penerima\s+(?:hadiah|hibah|sumbangan)|diberikan\s+kepada\s+(?:negara\s+)?(?:mana|manakah|apa|siapa)|dihadiahkan\s+kepada\s+(?:negara\s+)?(?:mana|manakah|apa|siapa)|disumbangkan\s+kepada\s+(?:negara\s+)?(?:mana|manakah|apa|siapa))\b/i.test(
+      q
+    )
+  ) {
+    return false;
+  }
+  return /\b(?:hadiah\s+dari|dihadiahkan\s+oleh|menghadiahkan|pemberi\s+hadiah|negara\s+pemberi|siapa\s+pemberi|pemberi(?:nya)?|memberikan\s+(?:hadiah|patung|monumen|hibah|sumbangan)|diberikan\s+oleh|disumbangkan\s+oleh|menyumbangkan|donatur|hibah\s+dari|dihibahkan\s+oleh)\b/i.test(
+    q
+  );
+}
 export interface ParsedOption {
   letter: string;
   text: string;

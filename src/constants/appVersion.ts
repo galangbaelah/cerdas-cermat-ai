@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.18';
+export const APP_VERSION_NUMBER = '1.4.19';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '21 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.19',
+    date: '21 Desember 2026',
+    title: 'Ketepatan target pH, gamelan, pemberi hadiah, dan gas ozon',
+    highlights: [
+      'Soal pH/pOH kini dihitung eksak dari pangkat 10 atau pH+pOH=14 dan menolak pecahan konsentrasi mentah seperti 1/10000.',
+      'Instrumen gamelan dibedakan berdasarkan ciri bentuk, bahan, resonator, dan cara main; soal ambigu dieskalasi ke DeepSeek.',
+      'Pertanyaan pemberi hadiah memprioritaskan relasi pemberi (mis. Patung Liberty dari Prancis) dan tidak jatuh ke lokasi/penerima; pertanyaan gas dibedakan dari lapisan atmosfer.',
+    ],
+  },
   {
     version: 'v1.4.18',
     date: '21 Desember 2026',

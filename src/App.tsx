@@ -1835,17 +1835,26 @@ export default function App() {
       return false;
     };
 
-    const tryAutoReadOnFocus = async (sourceDoc?: Document) => {
+    let retryTimer: number | null = null;
+    const tryAutoReadOnFocus = async (sourceDoc?: Document, allowRetry = false) => {
       if (isErrorPanelOpen || isLoading || isSubmittingRef.current) return;
       if (activeTab !== 'console' && !miniMode) return;
       if (isRecentAppClipboardActivity(2000)) return;
 
+      const targetDoc = sourceDoc || getPreferredClipboardDoc();
+      if (!targetDoc.hasFocus()) {
+        if (allowRetry && retryTimer === null) {
+          retryTimer = window.setTimeout(() => {
+            retryTimer = null;
+            void tryAutoReadOnFocus(targetDoc, false);
+          }, 120);
+        }
+        return;
+      }
+
       const now = Date.now();
       if (now - lastFocusCheckAtRef.current < 400) return;
       lastFocusCheckAtRef.current = now;
-
-      const targetDoc = sourceDoc || getPreferredClipboardDoc();
-      if (!targetDoc.hasFocus()) return;
 
       const win = targetDoc.defaultView || window;
       const clip = win.navigator?.clipboard || navigator.clipboard;
@@ -1853,6 +1862,7 @@ export default function App() {
 
       try {
         const rawClip = (await clip.readText()).trim();
+        setFocusClipboardError((prev) => (prev ? null : prev));
         if (!rawClip || rawClip.length < 3 || rawClip.length > 4000) return;
         if (/^https?:\/\/\S+$/i.test(rawClip)) return; // Skip bare copied URLs
 
@@ -1880,24 +1890,28 @@ export default function App() {
         lastProcessedClipboardRef.current = rawClip;
         setQuestion(finalText);
         handleSubmitRef.current(finalText);
-      } catch {
-        // Silently ignore transient focus/permission misses while switching windows
+      } catch (err: any) {
+        if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError') {
+          setFocusClipboardError(
+            'Izin baca clipboard otomatis diblokir browser. Izinkan Clipboard di ikon gembok address bar lalu aktifkan ulang Auto-Baca.'
+          );
+        }
       }
     };
 
     const onMainFocus = () => {
-      void tryAutoReadOnFocus(document);
+      void tryAutoReadOnFocus(document, true);
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void tryAutoReadOnFocus(document);
+        void tryAutoReadOnFocus(document, true);
       }
     };
 
     const pipWin = pipState?.win && !pipState.win.closed ? pipState.win : null;
     const onPipFocus = () => {
       if (pipWin) {
-        void tryAutoReadOnFocus(pipWin.document);
+        void tryAutoReadOnFocus(pipWin.document, true);
       }
     };
 
@@ -1906,6 +1920,7 @@ export default function App() {
     pipWin?.addEventListener('focus', onPipFocus);
 
     return () => {
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
       window.removeEventListener('focus', onMainFocus);
       document.removeEventListener('visibilitychange', onVisibility);
       pipWin?.removeEventListener('focus', onPipFocus);

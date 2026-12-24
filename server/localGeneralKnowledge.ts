@@ -695,6 +695,245 @@ const ATMOSFER_BUMI: Record<string, { nama: string; urutan: string; ketinggian: 
   },
 };
 
+// 11b. Instrumen Gamelan (dibedakan berdasarkan ciri bentuk, bahan, resonator, & cara main)
+interface GamelanInstrumentSpec {
+  name: string;
+  aliases: RegExp;
+  positive: Array<[RegExp, number]>;
+  contradict: RegExp[];
+  minScore: number;
+  explanation: string;
+}
+
+const GAMELAN_INSTRUMENTS: GamelanInstrumentSpec[] = [
+  {
+    name: "Saron",
+    aliases: /\bsaron\b/i,
+    positive: [
+      [/\bbilah(?:-bilah)?\b/i, 2],
+      [/\b(?:logam|perunggu|kuningan|besi)\b/i, 2],
+      [/\b(?:rancakan|kotak\s+kayu|pangkon)\b/i, 2],
+      [/\b(?:dipukul|pemukul|tabuh)\b/i, 1],
+      [/\b(?:melodi\s+pokok|balungan)\b/i, 2],
+      [/\b(?:sedang|barung)\b/i, 1],
+    ],
+    contradict: [
+      /\b(?:pencon|pencu|periuk|mangkuk|ceret|dua\s+baris|berderet\s+dua)\b/i,
+      /\bbilah(?:-bilah)?\s+kayu\b/i,
+      /\b(?:tabung\s+resonator|resonator\s+bambu|digantung\s+tali)\b/i,
+      /\b(?:ditepak|membran|kulit|digesek|ditiup|dipetik|berdawai|bersenar|senar|dawai)\b/i,
+      /\b(?:ukuran\s+besar|bilah(?:\s+(?:logam|perunggu|kuningan|besi))?\s+besar|paling\s+besar|terbesar|oktaf\s+rendah|beroktaf\s+rendah|nada\s+rendah|bernada\s+rendah|paling\s+rendah)\b/i,
+      /\b(?:ukuran\s+kecil|bilah(?:\s+(?:logam|perunggu|kuningan|besi))?\s+kecil|paling\s+kecil|terkecil|oktaf\s+tinggi|beroktaf\s+tinggi|nada\s+tinggi|bernada\s+tinggi|paling\s+tinggi)\b/i,
+    ],
+    minScore: 4,
+    explanation: "Saron adalah instrumen gamelan balungan berupa bilah-bilah logam/perunggu yang diletakkan di atas rancakan kayu dan dimainkan dengan dipukul menggunakan tabuh kayu.",
+  },
+  {
+    name: "Demung",
+    aliases: /\bdemung\b/i,
+    positive: [
+      [/\bbilah(?:-bilah)?\b/i, 2],
+      [/\b(?:logam|perunggu|kuningan|besi)\b/i, 2],
+      [/\b(?:rancakan|kotak\s+kayu|pangkon)\b/i, 1],
+      [/\b(?:ukuran\s+besar|bilah(?:\s+(?:logam|perunggu|kuningan|besi))?\s+besar|paling\s+besar|terbesar|oktaf\s+rendah|beroktaf\s+rendah|nada\s+rendah|bernada\s+rendah|paling\s+rendah)\b/i, 3],
+      [/\b(?:balungan|dipukul)\b/i, 1],
+    ],
+    contradict: [
+      /\b(?:pencon|pencu|periuk|mangkuk|ceret|dua\s+baris)\b/i,
+      /\bbilah(?:-bilah)?\s+kayu\b/i,
+      /\b(?:tabung\s+resonator|digantung|ditepak|membran|kulit|digesek|ditiup|dipetik|dawai|senar)\b/i,
+      /\b(?:ukuran\s+kecil|bilah(?:\s+(?:logam|perunggu|kuningan|besi))?\s+kecil|oktaf\s+tinggi|beroktaf\s+tinggi|nada\s+tinggi|bernada\s+tinggi|paling\s+tinggi)\b/i,
+    ],
+    minScore: 6,
+    explanation: "Demung adalah anggota keluarga saron berbilah logam paling besar dengan nada paling rendah (satu oktaf di bawah saron barung).",
+  },
+  {
+    name: "Peking",
+    aliases: /\b(?:peking|saron\s+panerus)\b/i,
+    positive: [
+      [/\bbilah(?:-bilah)?\b/i, 2],
+      [/\b(?:logam|perunggu|kuningan|besi)\b/i, 2],
+      [/\b(?:rancakan|kotak\s+kayu|pangkon)\b/i, 1],
+      [/\b(?:ukuran\s+kecil|bilah(?:\s+(?:logam|perunggu|kuningan|besi))?\s+kecil|paling\s+kecil|terkecil|oktaf\s+tinggi|beroktaf\s+tinggi|nada\s+tinggi|bernada\s+tinggi|paling\s+tinggi|pemukul\s+tanduk)\b/i, 3],
+      [/\b(?:balungan|dipukul)\b/i, 1],
+    ],
+    contradict: [
+      /\b(?:pencon|pencu|periuk|mangkuk|ceret|dua\s+baris)\b/i,
+      /\bbilah(?:-bilah)?\s+kayu\b/i,
+      /\b(?:tabung\s+resonator|digantung|ditepak|membran|kulit|digesek|ditiup|dipetik|dawai|senar)\b/i,
+      /\b(?:ukuran\s+besar|bilah(?:\s+(?:logam|perunggu|kuningan|besi))?\s+besar|oktaf\s+rendah|beroktaf\s+rendah|nada\s+rendah|bernada\s+rendah|paling\s+rendah)\b/i,
+    ],
+    minScore: 6,
+    explanation: "Peking (saron panerus) adalah anggota keluarga saron berbilah logam paling kecil dengan nada paling tinggi.",
+  },
+  {
+    name: "Bonang",
+    aliases: /\bbonang\b/i,
+    positive: [
+      [/\b(?:pencon|pencu|periuk|ceret|mangkuk\s+logam)\b/i, 3],
+      [/\b(?:kecil|berderet|dua\s+baris|dua\s+deret|plangkan)\b/i, 2],
+      [/\b(?:dua\s+pemukul|pemukul\s+berlilit|tabuh\s+berlilit|dipukul)\b/i, 1],
+    ],
+    contradict: [
+      /\bbilah(?:-bilah)?\b/i,
+      /\b(?:digantung\s+vertikal|paling\s+besar|terbesar|bergaung)\b/i,
+      /\b(?:ditepak|membran|kulit|digesek|ditiup|dipetik|dawai|senar|tabung\s+resonator)\b/i,
+    ],
+    minScore: 5,
+    explanation: "Bonang adalah instrumen gamelan berupa pencon-pencon logam kecil (mirip periuk/gong kecil) yang tersusun berderet dua baris dan dipukul dengan dua pemukul berlilit tali.",
+  },
+  {
+    name: "Slenthem",
+    aliases: /\bslenthem\b/i,
+    positive: [
+      [/\bbilah(?:-bilah)?\b/i, 2],
+      [/\b(?:logam|perunggu|tipis|lebar)\b/i, 1],
+      [/\b(?:tabung\s+resonator|bumbung|silinder\s+resonator|resonator\s+bambu)\b/i, 3],
+      [/\b(?:nada\s+rendah|paling\s+rendah|dengung|balungan|gender\s+panembung)\b/i, 2],
+    ],
+    contradict: [
+      /\b(?:pencon|pencu|periuk|mangkuk|ceret|dua\s+baris)\b/i,
+      /\bbilah(?:-bilah)?\s+kayu\b/i,
+      /\b(?:ditepak|membran|kulit|digesek|ditiup|dipetik|dawai|senar)\b/i,
+    ],
+    minScore: 6,
+    explanation: "Slenthem adalah instrumen gamelan berbilah logam tipis yang digantung di atas tabung resonator dan menghasilkan nada rendah yang berdengung.",
+  },
+  {
+    name: "Gender",
+    aliases: /\bgender\b/i,
+    positive: [
+      [/\bbilah(?:-bilah)?\b/i, 2],
+      [/\b(?:logam|perunggu|tipis)\b/i, 1],
+      [/\b(?:tabung\s+resonator|bumbung|resonator\s+bambu)\b/i, 3],
+      [/\b(?:digantung|tali|senar|dua\s+tabuh|tabuh\s+bundar)\b/i, 2],
+    ],
+    contradict: [
+      /\b(?:pencon|pencu|periuk|mangkuk|ceret|dua\s+baris)\b/i,
+      /\bbilah(?:-bilah)?\s+kayu\b/i,
+      /\b(?:ditepak|membran|kulit|digesek|ditiup|dipetik|nada\s+paling\s+rendah|balungan)\b/i,
+    ],
+    minScore: 6,
+    explanation: "Gender adalah instrumen gamelan berupa bilah-bilah logam tipis yang digantung dengan tali di atas tabung resonator bambu/seng dan dimainkan dengan dua tabuh bundar.",
+  },
+  {
+    name: "Gambang",
+    aliases: /\bgambang\b/i,
+    positive: [
+      [/\bbilah(?:-bilah)?\s+kayu\b/i, 4],
+      [/\b(?:gerobogan|kotak\s+kayu|kayu\s+jati)\b/i, 2],
+      [/\b(?:dipukul|dua\s+tabuh|dua\s+pemukul)\b/i, 1],
+    ],
+    contradict: [
+      /\b(?:logam|perunggu|kuningan|besi|pencon|pencu|periuk|tabung\s+resonator)\b/i,
+      /\b(?:ditepak|membran|kulit|digesek|ditiup|dipetik|dawai|senar)\b/i,
+    ],
+    minScore: 4,
+    explanation: "Gambang adalah instrumen gamelan berbilah kayu yang disusun di atas kotak kayu (gerobogan) dan dimainkan dengan dua pemukul.",
+  },
+  {
+    name: "Gong",
+    aliases: /\bgong(?:\s+ageng)?\b/i,
+    positive: [
+      [/\b(?:pencon|pencu|bundar\s+besar|gong)\b/i, 2],
+      [/\b(?:paling\s+besar|terbesar|besar)\b/i, 2],
+      [/\b(?:digantung|vertikal)\b/i, 2],
+      [/\b(?:bergaung|dalam|rendah|akhir\s+kalimat|penutup)\b/i, 2],
+    ],
+    contradict: [
+      /\b(?:bilah(?:-bilah)?|dua\s+baris|berderet|lebih\s+kecil\s+dari\s+gong|kecil)\b/i,
+      /\b(?:ditepak|membran|kulit|digesek|ditiup|dipetik|dawai|senar|tabung\s+resonator)\b/i,
+    ],
+    minScore: 5,
+    explanation: "Gong (gong ageng) adalah instrumen gamelan berbentuk pencon logam paling besar yang digantung vertikal dan menghasilkan bunyi rendah bergaung sebagai penutup gending.",
+  },
+  {
+    name: "Kendang",
+    aliases: /\b(?:kendang|gendang)\b/i,
+    positive: [
+      [/\b(?:membran|kulit|tabung\s+kayu\s+berongga)\b/i, 3],
+      [/\b(?:ditepak|telapak\s+tangan|tangan)\b/i, 2],
+      [/\b(?:pengatur\s+tempo|mengatur\s+tempo|irama|pemimpin\s+irama)\b/i, 3],
+    ],
+    contradict: [
+      /\b(?:bilah(?:-bilah)?|pencon|pencu|logam|perunggu|kuningan|digesek|ditiup|dipetik|dawai|senar)\b/i,
+    ],
+    minScore: 4,
+    explanation: "Kendang adalah instrumen gamelan bermembran kulit yang dimainkan dengan ditepak menggunakan tangan untuk mengatur tempo dan irama.",
+  },
+  {
+    name: "Rebab",
+    aliases: /\brebab\b/i,
+    positive: [
+      [/\b(?:digesek|gesek)\b/i, 4],
+      [/\b(?:dawai|berdawai|senar|bersenar|dua\s+dawai|dua\s+senar)\b/i, 3],
+    ],
+    contradict: [
+      /\b(?:bilah(?:-bilah)?|pencon|pencu|dipukul|ditepak|ditiup|dipetik|membran|kulit)\b/i,
+    ],
+    minScore: 5,
+    explanation: "Rebab adalah instrumen gamelan berdawai dua yang dimainkan dengan cara digesek.",
+  },
+  {
+    name: "Suling",
+    aliases: /\bsuling\b/i,
+    positive: [
+      [/\b(?:ditiup|tiup)\b/i, 4],
+      [/\b(?:bambu|berlubang)\b/i, 2],
+    ],
+    contradict: [
+      /\b(?:bilah(?:-bilah)?|pencon|pencu|dipukul|ditepak|digesek|dipetik|dawai|senar|logam|perunggu|kulit)\b/i,
+    ],
+    minScore: 5,
+    explanation: "Suling adalah instrumen gamelan tiup dari bambu berlubang yang dimainkan dengan cara ditiup.",
+  },
+  {
+    name: "Siter",
+    aliases: /\b(?:siter|celempung)\b/i,
+    positive: [
+      [/\b(?:dipetik|petik)\b/i, 4],
+      [/\b(?:dawai|berdawai|senar|bersenar|kawat)\b/i, 3],
+    ],
+    contradict: [
+      /\b(?:bilah(?:-bilah)?|pencon|pencu|dipukul|ditepak|digesek|ditiup|kulit|membran)\b/i,
+    ],
+    minScore: 5,
+    explanation: "Siter/celempung adalah instrumen gamelan berdawai yang dimainkan dengan cara dipetik.",
+  },
+];
+
+function solveGamelanInstrumentByTraits(
+  clean: string,
+  options?: Record<string, string>
+): MathResult | null {
+  const hasOptions = Boolean(options && Object.keys(options).length > 0);
+  const scored: Array<{ spec: GamelanInstrumentSpec; score: number }> = [];
+
+  for (const spec of GAMELAN_INSTRUMENTS) {
+    // When MCQ options are present, restrict scoring to instruments offered as options
+    if (hasOptions) {
+      const presentInOptions = Object.values(options!).some((v) => spec.aliases.test(v));
+      if (!presentInOptions) continue;
+    }
+    if (spec.contradict.some((re) => re.test(clean))) continue;
+    let score = 0;
+    for (const [re, weight] of spec.positive) {
+      if (re.test(clean)) score += weight;
+    }
+    if (score >= spec.minScore) {
+      scored.push({ spec, score });
+    }
+  }
+
+  if (scored.length === 0) return null;
+  scored.sort((a, b) => b.score - a.score);
+  // Require a strictly unique winner; if tied, abstain and escalate to DeepSeek
+  if (scored.length > 1 && scored[0].score === scored[1].score) return null;
+
+  const winner = scored[0].spec;
+  return formatOptionAnswer(winner.name, winner.explanation, "BUDAYA / SENI MUSIK", options);
+}
+
 // 12. Pasangan Kata Baku EBI (KBBI)
 const KATA_BAKU_EBI: Record<string, { baku: string; tidakBaku: string }> = {
   "apotik": { baku: "Apotek", tidakBaku: "Apotik" },
@@ -4102,7 +4341,42 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
 
   // 18. LAPISAN ATMOSFER BUMI
   // Contoh: "Lapisan atmosfer tempat terjadinya gejala cuaca seperti hujan dan angin adalah...", "Lapisan ozon terdapat pada lapisan...", "Tempat meteor habis terbakar..."
+  // Target guard: distinguish the ATMOSPHERIC LAYER from a GAS/SUBSTANCE/ELEMENT/FORMULA/EFFECT inside that layer.
+  const asksLayerExplicitly =
+    /\b(?:lapisan\s+(?:atmosfer\s+)?(?:apa|apakah|mana|manakah|tempat|berikut)|(?:pada|di)\s+lapisan\s+(?:apa|apakah|mana|manakah)|lapisan\s+(?:ke-?\d|pertama|kedua|ketiga|keempat|kelima|terbawah|terluar|paling\s+bawah|paling\s+luar))\b/.test(clean) ||
+    /\b(?:berada|terdapat|terletak)\s+(?:pada|di)\s+lapisan\s+(?:apa|apakah|mana|manakah)\b/.test(clean) ||
+    /\blapisan\s+atmosfer\b/.test(clean);
+  const asksGasOrSubstance =
+    /\b(?:gas|molekul|senyawa|zat|unsur|atom|rumus|kimia)\s+(?:apa|apakah|mana|manakah|yang|di\s+(?:lapisan\s+)?(?:stratosfer|atmosfer)|pembentuk|penyerap)\b/.test(clean) ||
+    /\b(?:tersusun|terdiri)\s+(?:dari|atas)\s+(?:gas|molekul|senyawa|zat|unsur|atom)\b/.test(clean) ||
+    /\b(?:tersusun|terdiri)\s+(?:dari|atas)\s+apa\b/.test(clean) ||
+    /\bgas\s+(?:ozon|utama|rumah\s+kaca)\b/.test(clean) ||
+    /\b(?:apa\s+nama\s+gas|nama\s+gas)\b/.test(clean);
+  const asksNonLayerAttr =
+    /\b(?:fungsi|manfaat|peran|dampak|akibat|penyebab|penipisan|lubang|kerusakan|cfc|klorofluorokarbon|suhu|ketinggian|tebal|berapa\s+km|apa\s+itu|pengertian|definisi)\b/.test(clean);
+
+  // Target is specifically the UV-absorbing gas in the stratosphere (not the layer name, and not element/formula/CFC)
   if (
+    asksGasOrSubstance &&
+    !asksLayerExplicitly &&
+    !asksNonLayerAttr &&
+    !/\b(?:unsur|atom|rumus|kimia|cfc|klorofluorokarbon|terbanyak|paling\s+banyak|persentase|persen|rumah\s+kaca)\b/.test(clean) &&
+    (clean.includes("ozon") || clean.includes("ultraviolet") || /\buv\b/.test(clean)) &&
+    (clean.includes("stratosfer") || clean.includes("atmosfer") || clean.includes("lapisan ozon")) &&
+    !/\b(?:bukan|kecuali|selain)\b/.test(clean)
+  ) {
+    return formatOptionAnswer(
+      "Ozon",
+      "Gas di lapisan stratosfer yang berperan menyerap sebagian besar radiasi sinar ultraviolet (UV) dari Matahari adalah ozon (O₃).",
+      "KIMIA / SAINS",
+      options
+    );
+  }
+
+  if (
+    !(asksGasOrSubstance && !asksLayerExplicitly) &&
+    !(asksNonLayerAttr && !/\blapisan\s+(?:atmosfer\s+)?(?:apa|apakah|mana|manakah|tempat)\b/.test(clean)) &&
+    !/\b(?:rumus|kimia|unsur|atom|cfc|klorofluorokarbon|lubang\s+ozon|penipisan\s+ozon|kerusakan\s+ozon)\b/.test(clean) &&
     (clean.includes("atmosfer") || clean.includes("lapisan bumi") || clean.includes("ozon") || clean.includes("meteor") || clean.includes("aurora") || (clean.includes("lapisan") && clean.includes("satelit") && !clean.includes("negara") && !clean.includes("sputnik"))) &&
     !clean.includes("negara") && !clean.includes("sputnik") && !clean.includes("satelit alami") && !clean.includes("planet")
   ) {
@@ -5508,6 +5782,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     clean.includes("penerus") ||
     clean.includes("antibiotik") ||
     clean.includes("obat") ||
+    /\b(?:hadiah|dihadiahkan|menghadiahkan|pemberi|memberikan|penerima|menerima|sumbangan|disumbangkan|menyumbangkan|hibah|dihibahkan|donatur|arsitek|perancang|dirancang|bahan|terbuat|makna|simbol)\b/i.test(clean) ||
     /\b(?:kapan|tahun\s+berapa|siapa|ditemukan|dibangun|diresmikan|tinggi(?:nya)?|ketinggian|luas(?:nya)?|panjang(?:nya)?|berat(?:nya)?|usia|umur|sejarah|mengapa|kenapa|fungsi|jumlah|berapa)\b/i.test(clean);
 
   if (
@@ -5951,6 +6226,18 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
       "BUDAYA",
       options
     );
+  }
+
+  // Trait-based Gamelan instrument disambiguator (shape + playing method + material/resonator).
+  // Refuses ensemble queries, negations, origin-region queries, and tied/ambiguous clues
+  // so uncertain questions escalate to DeepSeek rather than confusing sibling instruments.
+  if (
+    /\bgamelan\b/i.test(clean) &&
+    !/\b(?:bukan|kecuali|selain|ansambel|sekumpulan|seperangkat|asal(?:nya)?|daerah|provinsi|unesco|tahun)\b/i.test(clean) &&
+    !/\b(?:bonang\s*,\s*saron|saron\s*,\s*bonang|bonang.*gong.*saron|saron.*bonang.*gong)\b/i.test(clean)
+  ) {
+    const gamelanHit = solveGamelanInstrumentByTraits(clean, options);
+    if (gamelanHit) return gamelanHit;
   }
 
   if (clean.includes("sql") && (clean.includes("mengambil data") || clean.includes("perintah"))) {

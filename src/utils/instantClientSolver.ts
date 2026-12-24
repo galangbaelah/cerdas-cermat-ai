@@ -15,6 +15,7 @@ import { solveInstantRiddleBank } from './knowledge/riddleAndTrickBank';
 import { solveBrowserWordMath } from './browserWordMath';
 import { solveAdvancedLocalMath } from './advancedLocalMath';
 import { solveSmartLocalSolvers } from './smartLocalSolvers';
+import { solveEnglishQuick } from './englishQuickSolver';
 import { lookupCustomKnowledge } from './customKnowledgeStore';
 import { enforceRequestedTargetUnit, convertUnitValue } from './questionTargetGuard';
 import { stripIrrelevantMisconception } from './trapWarningGuard';
@@ -489,6 +490,40 @@ function matchMathAnswerToOptions(
     hasDisqualifyingKeyword;
 
   if (!skipDeterministicMath) {
+    // 1b. Instant Browser English Quiz Solver (V1/V2/V3, plurals, comparatives/superlatives, core antonyms/synonyms)
+    const englishHit = solveEnglishQuick(mathTarget);
+    if (englishHit && englishHit.answer) {
+      if (hasMcOptions) {
+        const targetLower = englishHit.answer.toLowerCase().trim();
+        const exactOpt = Object.entries(mcOptions).find(
+          ([, v]) => v.toLowerCase().trim() === targetLower
+        );
+        if (exactOpt) {
+          return {
+            answer: `${exactOpt[0]}. ${exactOpt[1]}`,
+            explanation: `${englishHit.explanation} (Opsi ${exactOpt[0]})`,
+            category: englishHit.category,
+            detectedType: 'PILIHAN GANDA',
+            confidence: 99,
+            engine: 'LOCAL',
+            modelUsed: 'instant-english-solver',
+            cached: false,
+          };
+        }
+      } else {
+        return finalizeLocalHit({
+          answer: englishHit.answer,
+          explanation: englishHit.explanation,
+          category: englishHit.category,
+          detectedType: englishHit.category,
+          confidence: 99,
+          engine: 'LOCAL',
+          modelUsed: 'instant-english-solver',
+          cached: false,
+        });
+      }
+    }
+
     // 2. Deterministic Anti-Fail Solvers (#13-#17: Units/Roman, Calendar, Number Sequences, Ciphers/Radix, Anagrams)
     const smartHit = solveSmartLocalSolvers(mathTarget);
     if (smartHit && smartHit.answer) {
