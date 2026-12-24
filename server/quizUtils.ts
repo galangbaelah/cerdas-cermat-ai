@@ -22,17 +22,27 @@ export function asksForOrganelle(question: string): boolean {
 }
 export function asksForDonor(question: string): boolean {
   const q = question.toLowerCase();
-  // Recipient questions ("menerima hadiah", "penerima hadiah", "dihadiahkan kepada negara mana")
-  // ask for the recipient/location, NOT the giver/donor.
+  // Target first: an explicitly asked recipient wins over donor wording
+  // elsewhere in the sentence ("hadiah dari Prancis untuk negara apa?").
   if (
-    /\b(?:menerima\s+hadiah|penerima\s+(?:hadiah|hibah|sumbangan)|diberikan\s+kepada\s+(?:negara\s+)?(?:mana|manakah|apa|siapa)|dihadiahkan\s+kepada\s+(?:negara\s+)?(?:mana|manakah|apa|siapa)|disumbangkan\s+kepada\s+(?:negara\s+)?(?:mana|manakah|apa|siapa))\b/i.test(
-      q
-    )
+    /\b(?:dihadiahkan|diberikan|disumbangkan|dihibahkan)\s+(?:kepada|untuk|bagi)\s+(?:negara\s+)?(?:mana|manakah|apa|siapa)\b/.test(q) ||
+    /\bnegara\s+(?:mana|manakah|apa)\s+yang\s+menerima\b/.test(q) ||
+    /\bpenerima\s+(?:hadiah|hibah|sumbangan)\b[^?]{0,40}\b(?:siapa|negara\s+(?:mana|apa))\b/.test(q) ||
+    /\b(?:hadiah|hibah|sumbangan|pemberian)\s+dari\s+[^?]{1,50}?\s+(?:untuk|bagi|kepada)\s+(?:negara\s+)?(?:mana|manakah|apa|siapa)\b/.test(q)
   ) {
     return false;
   }
-  return /\b(?:hadiah\s+dari|dihadiahkan\s+oleh|menghadiahkan|pemberi\s+hadiah|negara\s+pemberi|siapa\s+pemberi|pemberi(?:nya)?|memberikan\s+(?:hadiah|patung|monumen|hibah|sumbangan)|diberikan\s+oleh|disumbangkan\s+oleh|menyumbangkan|donatur|hibah\s+dari|dihibahkan\s+oleh)\b/i.test(
-    q
+  // Plain negation is not a donor target ("bukan hadiah dari negara apa?").
+  if (/\b(?:bukan|bukanlah)\s+(?:merupakan\s+)?(?:hadiah|hibah|sumbangan|pemberian)\s+dari\b/.test(q)) {
+    return false;
+  }
+  return (
+    /\b(?:hadiah\s+dari|dihadiahkan\s+oleh|menghadiahkan|pemberi\s+hadiah|negara\s+pemberi|siapa\s+pemberi|pemberi(?:nya)?|memberikan\s+(?:hadiah|patung|monumen|hibah|sumbangan)|diberikan\s+oleh|disumbangkan\s+oleh|menyumbangkan|donatur|hibah\s+dari|dihibahkan\s+oleh)\b/.test(q) ||
+    // Bounded-distance forms: recipient phrase sits between gift and source
+    // ("hadiah untuk Amerika Serikat dari negara apa?").
+    /\b(?:hadiah|hibah|sumbangan|pemberian)\b[^?]{0,80}?\b(?:berasal\s+)?dari\s+(?:negara\s+)?(?:apa|mana|manakah|siapa)\b/.test(q) ||
+    /\b(?:dihadiahkan|diberikan|disumbangkan|dihibahkan)\b[^?]{0,80}?\boleh\s+(?:negara\s+)?(?:apa|mana|manakah|siapa)\b/.test(q) ||
+    /\bmenerima\b[^?]{0,80}?\b(?:hadiah|hibah|sumbangan)\b[^?]{0,80}?\bdari\s+(?:negara\s+)?(?:apa|mana|manakah|siapa)\b/.test(q)
   );
 }
 export interface ParsedOption {

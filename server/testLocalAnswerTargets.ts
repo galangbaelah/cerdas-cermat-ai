@@ -6,7 +6,8 @@ import { solveLocalGeneralKnowledge } from "./localGeneralKnowledge";
 import { solveLocalMath } from "./localMath";
 import { solveRelationalTarget } from "./relationalTargetClassifier";
 import { validateAnswerTarget } from "./engineBoostSolvers";
-import { detectOptionStructure, solveLocalOptions } from "./quizUtils";
+import { asksForDonor, detectOptionStructure, solveLocalOptions } from "./quizUtils";
+import { solveMath as solveClientMath } from "../src/utils/mathSolver";
 import { parseUniversalQuestionIR } from "./universalQuestionParser";
 const graph=(q:string)=>processDeepReasoningGraph(q,parseUniversalQuestionIR(q))?.answer;
 function optionAnswer(q:string){const {options,choiceType,requestedCardinality}=detectOptionStructure(q);assert.equal(options.size,4);return solveLocalOptions(q,options,choiceType,requestedCardinality)?.answer;}
@@ -138,4 +139,106 @@ test("ATP organelle wording and photosynthesis trap",()=>{
   assert.equal(solveLocalGeneralKnowledge("Organel tempat produksi ATP melalui respirasi seluler adalah?")?.answer,"Mitokondria");
   assert.equal(solveLocalGeneralKnowledge("Organel tempat pembentukan ATP pada fotosintesis adalah?")?.answer,"Kloroplas");
   assert.equal(solveLocalGeneralKnowledge("Molekul ATP tersusun dari komponen apa?"),null);
+});
+
+
+// 6. v1.4.22 held-out false-positive guards: client/server pH parity,
+// donor target-first, and possessive graph attributes.
+test("pH concentration client guard and bare species server solver",()=>{
+  for(const q of [
+    "Larutan dengan konsentrasi OH- 10^-2 M pada 25°C, pH-nya berapa?",
+    "Konsentrasi H+ suatu larutan 10^-6 M pada 25°C, pOH larutan itu berapa?",
+    "Jika [H+] = 10^-7 M, pOH larutan itu berapa?",
+    "Konsentrasi OH- 10^-2 M pada suhu 30°C, pH-nya berapa?",
+  ]) assert.equal(solveClientMath(q),null,q);
+
+  assert.equal(solveLocalMath("Larutan dengan konsentrasi OH- 10^-2 M pada 25°C, pH-nya berapa?")?.answer,"12");
+  assert.equal(solveLocalMath("Konsentrasi H+ suatu larutan 10^-6 M pada 25°C, pOH larutan itu berapa?")?.answer,"8");
+  assert.equal(solveLocalMath("Konsentrasi hidroksida suatu larutan 10^-3 M, pH-nya berapa?")?.answer,"11");
+  assert.equal(solveLocalMath("Konsentrasi hidrogen suatu larutan 10^-5 M, pOH-nya berapa?")?.answer,"9");
+  assert.equal(solveLocalMath("Jika OH- sebesar 0,01 M, pH larutan itu berapa?")?.answer,"12");
+  assert.equal(solveLocalMath("Jika H+ sebesar 0,000001 M, pH larutan itu berapa?")?.answer,"6");
+  assert.equal(solveLocalMath("Konsentrasi OH- 10⁻² M, pH-nya berapa?")?.answer,"12");
+  assert.equal(solveLocalMath("Konsentrasi OH- 10^-2 M, pH-nya berapa? A. 2 B. 7 C. 12 D. 14")?.answer,"C. 12");
+
+  // Abstain gates stay shut.
+  assert.equal(solveLocalMath("Konsentrasi OH- 2 × 10^-2 M, pH-nya berapa?"),null);
+  assert.equal(solveLocalMath("Konsentrasi OH- 10^-2 M dalam larutan penyangga, pH-nya berapa?"),null);
+  assert.equal(solveLocalMath("Konsentrasi OH- 10^-2 M pada suhu 30°C, pH-nya berapa?"),null);
+  assert.equal(solveLocalMath("Jika pH larutan 4, berapa konsentrasi H+ larutan itu?"),null);
+  assert.equal(solveLocalMath("pOH larutan 2 dan konsentrasi OH- 10^-5 M, pH-nya berapa?"),null);
+  assert.equal(solveLocalMath("Konsentrasi H+ dan OH- masing-masing 10^-4 M, pH-nya berapa?"),null);
+
+  // Pure arithmetic is not chemistry and must keep evaluating the power.
+  assert.equal(solveClientMath("Nilai 10^-6 adalah?")?.answer,"1/1000000");
+});
+
+test("donor target-first wording, recipient contrast, unknown donor abstain",()=>{
+  for(const q of [
+    "Patung Liberty merupakan hadiah untuk Amerika Serikat dari negara apa?",
+    "Patung Liberty merupakan hadiah bagi Amerika Serikat yang berasal dari negara apa?",
+    "Patung Liberty dihadiahkan untuk Amerika Serikat oleh negara apa?",
+    "Patung Liberty diberikan kepada Amerika Serikat oleh negara mana?",
+    "Amerika Serikat menerima hadiah Patung Liberty dari negara apa?",
+  ]) {
+    assert.equal(asksForDonor(q),true,q);
+    assert.equal(graph(q),"Prancis",q);
+  }
+  assert.equal(isIntentCompatible("Patung Liberty merupakan hadiah untuk Amerika Serikat dari negara apa?","Amerika Serikat","GEOGRAFI"),false);
+  assert.equal(isIntentCompatible("Patung Liberty merupakan hadiah untuk Amerika Serikat dari negara apa?","Prancis","GEOGRAFI"),true);
+
+  // Recipient/location target wins even when a donor is named.
+  for(const q of [
+    "Negara mana yang menerima hadiah Patung Liberty?",
+    "Patung Liberty dihadiahkan kepada negara mana?",
+    "Patung Liberty merupakan hadiah dari Prancis untuk negara apa?",
+    "Di negara mana Patung Liberty berada?",
+  ]) {
+    assert.equal(asksForDonor(q),false,q);
+    assert.equal(graph(q),"Amerika Serikat",q);
+  }
+
+  // Unknown donor: no local layer may substitute the landmark location.
+  for(const q of [
+    "Menara Eiffel merupakan hadiah untuk Jepang dari negara apa?",
+    "Taj Mahal dihadiahkan untuk Jepang oleh negara apa?",
+  ]) {
+    assert.equal(graph(q),undefined,q);
+    assert.equal(solveLocalGeneralKnowledge(q),null,q);
+    assert.equal(solveUnifiedKnowledge(q),null,q);
+  }
+
+  // Attribute of the donor country is not the donor country itself.
+  for(const q of [
+    "Di benua apa negara pemberi hadiah Patung Liberty berada?",
+    "Bahasa resmi negara pemberi hadiah Patung Liberty adalah?",
+    "Mata uang negara pemberi hadiah Patung Liberty adalah?",
+    "Siapa presiden negara pemberi hadiah Patung Liberty?",
+  ]) assert.notEqual(graph(q),"Prancis",q);
+
+  assert.equal(graph("Ibu kota negara pemberi hadiah Patung Liberty adalah?"),"Paris");
+  assert.equal(asksForDonor("Patung Liberty bukan hadiah dari negara apa?"),false);
+  assert.equal(graph("Patung Liberty bukan hadiah dari negara apa?"),undefined);
+});
+
+test("possessive graph attributes abstain without country frame",()=>{
+  for(const q of [
+    "Ibu kota Kerajaan Majapahit terletak di daerah yang sekarang dikenal sebagai apa?",
+    "Apa ibu kota Kerajaan Majapahit?",
+    "Apa ibu kota Kerajaan Mataram Kuno?",
+    "Apa ibu kota Soekarno?",
+  ]) assert.notEqual(graph(q),"Jakarta",q);
+  assert.notEqual(graph("Apa mata uang Kerajaan Majapahit?"),"Rupiah");
+  assert.notEqual(graph("Apa bahasa resmi Kerajaan Majapahit?"),"Bahasa Indonesia");
+
+  const mcq="Apa ibu kota Kerajaan Majapahit? A. Jakarta B. Yogyakarta C. Trowulan D. Surabaya";
+  assert.notEqual(graph(mcq),"Jakarta");
+  assert.notEqual(solveLocalGeneralKnowledge(mcq)?.answer,"A. Jakarta");
+  assert.notEqual(solveLocalGeneralKnowledge(mcq)?.answer,"B. Yogyakarta");
+
+  // Explicit country-container framing and direct country attributes remain.
+  assert.equal(graph("Ibu kota negara tempat Majapahit dulu berada adalah?"),"Jakarta");
+  assert.equal(graph("Apa ibu kota Indonesia?"),"Jakarta");
+  assert.equal(graph("Majapahit dulu berada di negara apa?"),"Indonesia");
+  assert.equal(graph("Majapahit berada di benua apa?"),"Asia");
 });

@@ -5507,7 +5507,9 @@ function solveChemistryPh(raw: string): MathResult | null {
   }
   if (known.size > 1) return null; // Both stated: ambiguous/overdetermined here.
 
-  const hasIonContext = /\[\s*(?:h\+|oh-)\s*\]|\bion\s+(?:h\+|oh-|hidrogen|hidroksida)\b|\bkonsentrasi\b/.test(lower);
+  const hasIonContext =
+    /\[\s*(?:h\+|oh-)\s*\]|\bion\s+(?:h\+|oh-|hidrogen|hidroksida)\b|\bkonsentrasi\b/.test(lower) ||
+    /\b(?:h\+|oh-|hidrogen|hidroksida)\s*(?:=|adalah|sebesar|senilai)\b/.test(lower);
   let asksPh = false;
   let asksPoh = false;
   if (known.has("poh") && /\bph\b/.test(lower)) asksPh = true;
@@ -5536,9 +5538,21 @@ function solveChemistryPh(raw: string): MathResult | null {
   }
   if (!hasIonContext) return null;
 
-  // Case 2: concentration of [H+] or [OH-] -> exact power of 10
-  const hasHPlus = /\[\s*h\+\s*\]|\bion\s+(?:h\+(?=$|[\s,.;:?!)])|hidrogen\b)|\bh\+\s*(?:=|adalah|sebesar|senilai)\b/.test(lower);
-  const hasOHMinus = /\[\s*oh-\s*\]|\bion\s+(?:oh-(?=$|[\s,.;:?!)])|hidroksida\b)|\boh-\s*(?:=|adalah|sebesar|senilai)\b/.test(lower);
+  // Case 2: concentration of [H+] or [OH-] -> exact power of 10.
+  // Bare species count only with concentration/value proximity, so a
+  // reaction equation that merely mentions H+/OH- cannot hijack the solver.
+  const speciesValue = String.raw`(?:\s*(?:=|adalah|sebesar|senilai)\s*|\s+)(?:10\s*\^|0[.,]0*1\b)`;
+  const hasHPlus =
+    /\[\s*h\+\s*\]|\bion\s+(?:h\+(?=$|[\s,.;:?!)])|hidrogen\b)/.test(lower) ||
+    new RegExp(String.raw`\bkonsentrasi\b[^?]{0,40}\b(?:h\+(?=$|[\s,.;:?!)])|hidrogen\b)`).test(lower) ||
+    new RegExp(String.raw`\b(?:h\+|hidrogen\b)${speciesValue}`).test(lower);
+  const hasOHMinus =
+    /\[\s*oh-\s*\]|\bion\s+(?:oh-(?=$|[\s,.;:?!)])|hidroksida\b)/.test(lower) ||
+    new RegExp(String.raw`\bkonsentrasi\b[^?]{0,40}\b(?:oh-(?=$|[\s,.;:?!)])|hidroksida\b)`).test(lower) ||
+    new RegExp(String.raw`\b(?:oh-|hidroksida\b)${speciesValue}`).test(lower);
+  // A stated pH/pOH plus a stated concentration is overdetermined here;
+  // ignoring either value can silently answer from inconsistent data.
+  if (known.size === 1 && /(?:10\s*\^\s*\(?\s*-?\d+|\b0[.,]0*1\b)/.test(lower)) return null;
   if (hasHPlus === hasOHMinus) return null; // Neither or ambiguous both
 
   // Check scientific notation: optional coefficient × 10^(-n)
