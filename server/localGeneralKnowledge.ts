@@ -77,14 +77,14 @@ const PROVINSI_IBUKOTA: Record<string, string> = {
   "papua barat": "Manokwari",
   "papua selatan": "Merauke",
   "papua tengah": "Nabire",
-  "papua pegunungan": "Jayawijaya (Wamena)",
+  "papua pegunungan": "Wamena",
   "papua barat daya": "Sorong",
 };
 
 // 2. Negara, Ibukota & Mata Uang
 const NEGARA_INFO: Record<string, { ibukota: string; mataUang?: string; benua: string[] }> = {
   // ASEAN
-  "indonesia": { ibukota: "Jakarta (IKN Nusantara)", mataUang: "Rupiah (IDR)", benua: ["asia"] },
+  "indonesia": { ibukota: "Jakarta", mataUang: "Rupiah (IDR)", benua: ["asia"] },
   "malaysia": { ibukota: "Kuala Lumpur", mataUang: "Ringgit (MYR)", benua: ["asia"] },
   "singapura": { ibukota: "Singapura", mataUang: "Dolar Singapura (SGD)", benua: ["asia"] },
   "thailand": { ibukota: "Bangkok", mataUang: "Baht (THB)", benua: ["asia"] },
