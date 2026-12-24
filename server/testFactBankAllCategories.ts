@@ -45,7 +45,7 @@ test("countries expansion: capital/currency/language separated", () => {
   assert.equal(answer("Mata uang Jepang adalah?"), "Yen");
   // Japan official language is de facto: must abstain, never false certainty.
   assert.equal(answer("Bahasa resmi Jepang adalah?"), null);
-  assert.equal(answer("Ibu kota Korea Utara adalah?"), null); // not yet in fact bank: abstain, legacy decides
+  assert.equal(answer("Ibu kota Korea Utara adalah?"), "Pyongyang"); // added batch 3
   assert.equal(answer("Ibu kota negara beribu kota Paris adalah?"), null);
 });
 

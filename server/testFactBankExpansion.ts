@@ -25,6 +25,12 @@ import {
   ANTONYM_FACTS,
   PROVERB_FACTS,
   DISH_FACTS,
+  CITY_PROVINCE_FACTS,
+  COUNTRY_EXPANSION2_FACTS,
+  CONTINENT_FACTS,
+  ELEMENT_EXPANSION_FACTS,
+  ANIMAL_DIET_FACTS,
+  PLANT_FUNCTION_FACTS,
   FACT_BANK_FACTS,
   HISTORICAL_POLITY_FACTS,
   LANDMARK_FACTS,
@@ -68,7 +74,13 @@ test("expanded fact bank schema stays auditable", () => {
       SYNONYM_FACTS.length +
       ANTONYM_FACTS.length +
       PROVERB_FACTS.length +
-      DISH_FACTS.length,
+      DISH_FACTS.length +
+      CITY_PROVINCE_FACTS.length +
+      COUNTRY_EXPANSION2_FACTS.length +
+      CONTINENT_FACTS.length +
+      ELEMENT_EXPANSION_FACTS.length +
+      ANIMAL_DIET_FACTS.length +
+      PLANT_FUNCTION_FACTS.length,
   );
   for (const fact of FACT_BANK_FACTS) {
     assert.match(fact.source, /^https:\/\//, fact.entityId);
