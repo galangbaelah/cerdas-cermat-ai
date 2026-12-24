@@ -85,7 +85,7 @@ const PROVINSI_IBUKOTA: Record<string, string> = {
   'papua barat': 'Manokwari',
   'papua selatan': 'Merauke',
   'papua tengah': 'Nabire',
-  'papua pegunungan': 'Jayawijaya (Wamena)',
+  'papua pegunungan': 'Wamena',
   'papua barat daya': 'Sorong',
 };
 

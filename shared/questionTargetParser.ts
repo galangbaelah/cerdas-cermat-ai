@@ -518,9 +518,10 @@ export function parseQuestionTarget(
   }
 
   // --- Fact-bank batch 3 relations. ---
-  if (/\bbenua\s+(?:apa|mana)\b/.test(q)) {
+  if (/\bbenua\s+(?:apa|mana)\b/.test(q) || /\bdua\s+benua\b/.test(q)) {
     const entityText =
       entityAfter(stem, /\bnegara\s+(.+?)\s+(?:terletak|berada)\s+di\s+benua\b/i) ??
+      entityAfter(stem, /\bdua\s+benua\s+tempat\s+(?:negara\s+)?(.+?)\s+berada\b/i) ??
       entityBefore(stem, /^(.+?)\s+(?:terletak|berada)\s+di\s+benua\b/i);
     if (entityText) {
       return make({ entityText, entityType: "COUNTRY", relation: "CONTINENT_OF", relationOwner: "entity", answerType: "CONTINENT", confidence: 0.95 });
