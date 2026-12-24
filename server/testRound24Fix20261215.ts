@@ -58,11 +58,11 @@ const contrast = (a: string, b: string) =>
   (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 async function run() {
-  console.log("1. Versi & cache sinkron (1.4.3 / 20261215.58):");
-  check("cache server .27", ENGINE_CACHE_VERSION, "20261215.58");
-  check("cache client .27", CLIENT_ENGINE_CACHE_VERSION, "20261215.58");
-  check("package.json 1.4.3", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.34");
-  check("appVersion 1.4.3", APP_VERSION_NUMBER, "1.4.34");
+  console.log("1. Versi & cache sinkron (1.4.3 / 20261215.59):");
+  check("cache server .27", ENGINE_CACHE_VERSION, "20261215.59");
+  check("cache client .27", CLIENT_ENGINE_CACHE_VERSION, "20261215.59");
+  check("package.json 1.4.3", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.35");
+  check("appVersion 1.4.3", APP_VERSION_NUMBER, "1.4.35");
   const appVerSrc = readFileSync("src/constants/appVersion.ts", "utf8");
   check(
     "changelog v1.4.3 teratas",

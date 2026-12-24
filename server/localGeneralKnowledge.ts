@@ -1846,7 +1846,8 @@ const HISTORICAL_TIMELINE: TimelineEntry[] = [
   { label: "Liga Arab", aliases: ["liga arab"], start: 1945, end: null, active: true, kind: "org" },
   { label: "Perang Bubat", aliases: ["perang bubat"], start: 1357, end: 1357, kind: "event" },
   { label: "Perang Diponegoro (Perang Jawa)", aliases: ["perang diponegoro", "perang jawa"], start: 1825, end: 1830, kind: "event" },
-  { label: "Perang Padri", aliases: ["perang padri"], start: 1803, end: 1837, kind: "event" },
+  { label: "Perang Padri", aliases: ["perang padri"], start: 1803, end: 1838, kind: "event" },
+  { label: "Tuanku Imam Bonjol ditangkap", aliases: ["imam bonjol ditangkap", "benteng bonjol jatuh"], start: 1837, end: 1837, kind: "event" },
   { label: "Tanam Paksa (Cultuurstelsel)", aliases: ["tanam paksa", "cultuurstelsel"], start: 1830, end: 1870, kind: "event" },
   { label: "Sumpah Pemuda", aliases: ["sumpah pemuda"], start: 1928, end: 1928, kind: "event" },
   { label: "Perang Dunia I", aliases: ["perang dunia i", "perang dunia 1", "perang dunia pertama"], start: 1914, end: 1918, kind: "event" },
@@ -1865,7 +1866,7 @@ function solveHistoricalTimeline(clean: string, options?: Record<string, string>
   const asksDuration = /\bberapa\s+(?:tahun|lama)\b/.test(clean) && /\b(?:berdiri|berkuasa|berlangsung|bertahan|ada)\b/.test(clean);
   if (!asksYear && !asksDuration) return null;
   const startVerb = /\b(?:didirikan|berdiri|dibentuk|terbentuk|diresmikan|dimulai|mulai|pecah|terjadi|diproklamasikan|dikumandangkan|dikeluarkan|dibangun)\b/.test(clean);
-  const endVerb = /\b(?:dibubarkan|bubar|runtuh|berakhir|selesai|jatuh|tumbang|dihapuskan|terpecah|bubarannya|dirobohkan|roboh)\b/.test(clean);
+  const endVerb = /\b(?:dibubarkan|bubar|runtuh|berakhir|selesai|jatuh|tumbang|dihapuskan|terpecah|bubarannya|dirobohkan|roboh|ditangkap)\b/.test(clean);
   if (!startVerb && !endVerb && !asksDuration) return null;
   // Negasi / pilihan pengecualian bukan soal tahun langsung: eskalasi.
   if (/\b(?:bukan|tidak|kecuali|selain)\b/.test(clean)) return "ESCALATE";

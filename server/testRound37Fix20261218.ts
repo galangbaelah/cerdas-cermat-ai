@@ -13,14 +13,14 @@ const check = (n: string, got: unknown, want: unknown) => {
 };
 const ans = (q: string) => solveLocalGeneralKnowledge(q)?.answer ?? null;
 
-check("versi 1.4.34", APP_VERSION_NUMBER, "1.4.34");
-check("cache server .39", ENGINE_CACHE_VERSION, "20261215.58");
-check("cache client .39", CLIENT_ENGINE_CACHE_VERSION, "20261215.58");
-check("package 1.4.34", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.34");
+check("versi 1.4.35", APP_VERSION_NUMBER, "1.4.35");
+check("cache server .39", ENGINE_CACHE_VERSION, "20261215.59");
+check("cache client .39", CLIENT_ENGINE_CACHE_VERSION, "20261215.59");
+check("package 1.4.35", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.35");
 
 // Peristiwa bertanggal: tahun mulai konflik, bukan tahun campur tangan asing
 check("padri mulai", ans("Perang Padri di Sumatra Barat dimulai pada tahun berapa?"), "1803");
-check("padri berakhir", ans("Perang Padri berakhir pada tahun berapa?"), "1837");
+check("padri berakhir", ans("Perang Padri berakhir pada tahun berapa?"), "1838");
 check("diponegoro tetap", ans("Perang Diponegoro dimulai pada tahun berapa?"), "1825");
 
 // Presiden saat peristiwa bernama di tahun batas pergantian: peristiwa menentukan

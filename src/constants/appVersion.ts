@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.34';
+export const APP_VERSION_NUMBER = '1.4.35';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '25 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.35',
+    date: '25 Desember 2026',
+    title: 'Pagar boolean faktual konteks premis dan koreksi tahun Perang Padri',
+    highlights: [
+      'Boolean faktual lokal (taksonomi paus/hiu/kelelawar/penguin/laba-laba dan ibu kota) abstain pada konteks premis, kuantor partikular ("tidak semua", "sebagian"), dan pertanyaan ternegasi; taksonomi hanya dijawab bila target kelasnya eksplisit. Konteks premis dinilai sebelum boolean faktual.',
+      'Perang Padri berakhir dibetulkan 1837 menjadi 1838; tahun Tuanku Imam Bonjol ditangkap/Benteng Bonjol jatuh 1837 dibedakan sebagai target tersendiri.',
+      'Routing DeepSeek V4 Flash AUTO, fact bank, tampilan, dan PIN tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.34',
     date: '25 Desember 2026',
