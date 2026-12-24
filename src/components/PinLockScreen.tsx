@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Lock, ShieldCheck, Eye, EyeOff, Loader2, KeyRound } from 'lucide-react';
+import { ShieldCheck, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { APP_VERSION } from '../constants/appVersion';
+import { BrandLockup } from './BrandMark';
 
 interface PinLockScreenProps {
   onUnlocked: (token: string) => void;
@@ -140,7 +141,6 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       setPin('');
       setConfirmPin('');
       if (json.data.pinUpgradeRecommended) {
-        // Legacy short PIN still works, but warn before entering the app.
         setPendingToken(json.data.token);
         setNotice(
           'PIN Anda masih kurang dari 6 karakter sehingga lebih mudah ditebak. PIN lama tetap bisa dipakai, tetapi sangat disarankan menggantinya: atur APP_ACCESS_PIN baru (minimal 6 karakter) di secret hosting.'
@@ -156,32 +156,16 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text-strong)] flex flex-col items-center justify-center px-4 py-8 font-sans antialiased selection:bg-[var(--accent)] selection:text-white">
-      <div className="w-full max-w-[420px] rounded-3xl bg-[var(--surface)] border border-white/[0.07] p-6 sm:p-8 space-y-6">
-        {/* App Header */}
+    <div className="min-h-[100dvh] bg-[var(--bg)] text-[var(--text-strong)] flex flex-col items-center justify-center px-4 py-8 font-sans antialiased">
+      <div className="w-full max-w-[390px] rounded-2xl bg-[var(--surface)] border border-[var(--border)] p-6 sm:p-8 space-y-6">
         <div className="flex flex-col items-center text-center space-y-3">
-          <div className="w-16 h-16 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center p-2">
-            <img
-              src="/images/my-sugarbloom.png"
-              alt="My Sugarbloom"
-              className="w-full h-full object-contain"
-            />
-          </div>
-
+          <BrandLockup markSize={60} compact />
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]">
-              {isConfigured ? (
-                <Lock className="w-3.5 h-3.5" />
-              ) : (
-                <KeyRound className="w-3.5 h-3.5" />
-              )}
-              <span>Cerdas Cermat AI</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-strong)]">
+            <h1 className="text-base sm:text-lg font-bold tracking-tight text-[var(--text-strong)]">
               {statusLoading
                 ? 'Memeriksa Keamanan...'
                 : isConfigured
-                ? 'Akses Pribadi Terkunci'
+                ? 'Masukkan PIN untuk Membuka Arena'
                 : 'Buat PIN Pribadi Anda'}
             </h1>
             <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed">
@@ -190,9 +174,9 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                 : pendingToken
                 ? 'Login berhasil. Ada satu peringatan keamanan sebelum masuk.'
                 : isConfigured
-                ? 'Masukkan PIN pribadi Anda untuk membuka konsol AI dan menjawab soal.'
+                ? 'Akses pribadi diverifikasi langsung di server.'
                 : setupAllowed
-                ? 'Atur PIN rahasia pertama kali agar hanya Anda yang dapat menggunakan aplikasi ini setelah dipublish.'
+                ? 'Atur PIN rahasia pertama kali agar hanya Anda yang dapat menggunakan aplikasi ini.'
                 : 'PIN belum terdaftar dan pembuatan PIN lewat aplikasi dimatikan di production.'}
             </p>
           </div>
@@ -204,13 +188,13 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
           </div>
         ) : statusError ? (
           <div className="space-y-4">
-            <div className="rounded-xl bg-amber-500/12 border border-amber-500/35 px-3.5 py-3 text-xs text-amber-200 leading-relaxed text-center">
+            <div className="rounded-xl bg-[var(--status-warn-bg)] border border-[var(--status-warn-border)] px-3.5 py-3 text-xs text-[var(--status-warn-fg)] leading-relaxed text-center">
               {statusError}
             </div>
             <button
               type="button"
               onClick={() => void loadAuthStatus()}
-              className="w-full h-11 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full min-h-[48px] rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] font-extrabold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <span>Coba Lagi</span>
             </button>
@@ -218,14 +202,14 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         ) : pendingToken ? (
           <div className="space-y-4">
             {notice && (
-              <div className="rounded-xl bg-amber-500/12 border border-amber-500/35 px-3.5 py-3 text-xs text-amber-200 leading-relaxed">
+              <div className="rounded-xl bg-[var(--status-warn-bg)] border border-[var(--status-warn-border)] px-3.5 py-3 text-xs text-[var(--status-warn-fg)] leading-relaxed">
                 {notice}
               </div>
             )}
             <button
               type="button"
               onClick={() => onUnlocked(pendingToken)}
-              className="w-full h-11 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full min-h-[48px] rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] font-extrabold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>Mengerti, Lanjut Masuk</span>
@@ -233,14 +217,14 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
           </div>
         ) : !isConfigured && !setupAllowed ? (
           <div className="space-y-4">
-            <div className="rounded-xl bg-amber-500/12 border border-amber-500/35 px-3.5 py-3 text-xs text-amber-200 leading-relaxed">
+            <div className="rounded-xl bg-[var(--status-warn-bg)] border border-[var(--status-warn-border)] px-3.5 py-3 text-xs text-[var(--status-warn-fg)] leading-relaxed">
               {error ||
                 'Demi keamanan, PIN pertama tidak bisa dibuat dari halaman ini saat aplikasi sudah dipublish. Pemilik aplikasi: atur APP_ACCESS_PIN (minimal 6 karakter) di secret hosting, atau aktifkan ALLOW_PIN_SETUP=true sementara, buat PIN, lalu matikan lagi.'}
             </div>
             <button
               type="button"
               onClick={() => void loadAuthStatus()}
-              className="w-full h-11 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full min-h-[48px] rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] font-extrabold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <span>Coba Lagi</span>
             </button>
@@ -248,14 +232,14 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {notice && (
-              <div className="rounded-xl bg-[var(--accent)]/10 border border-[var(--accent)]/35 px-3.5 py-2.5 text-xs text-[var(--text-2)] leading-snug">
+              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs text-[var(--text)] leading-snug">
                 {notice}
               </div>
             )}
             <div className="space-y-1.5">
               <label
                 htmlFor="pin-access-input"
-                className="block text-xs font-medium text-[var(--muted)]"
+                className="block text-xs font-semibold text-[var(--muted)]"
               >
                 {isConfigured ? 'PIN Akses' : 'Buat PIN Baru (minimal 6 karakter)'}
               </label>
@@ -274,7 +258,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                   disabled={submitting || cooldownSec > 0}
                   placeholder="Masukkan PIN..."
                   maxLength={64}
-                  className="w-full min-h-[48px] rounded-xl bg-[var(--bg)] border border-[var(--border)] focus:border-[var(--accent)] px-4 py-3 pr-12 text-base tracking-widest text-[var(--text-strong)] placeholder:text-[var(--muted)] placeholder:tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-colors"
+                  className="w-full min-h-[48px] rounded-xl bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--accent)] px-4 py-3 pr-12 text-base font-mono tracking-widest text-[var(--text-strong)] placeholder:text-[var(--muted)] placeholder:tracking-normal placeholder:font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-colors"
                 />
                 <button
                   type="button"
@@ -292,7 +276,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               <div className="space-y-1.5">
                 <label
                   htmlFor="pin-confirm-input"
-                  className="block text-xs font-medium text-[var(--muted)]"
+                  className="block text-xs font-semibold text-[var(--muted)]"
                 >
                   Konfirmasi PIN Baru
                 </label>
@@ -309,7 +293,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                   disabled={submitting}
                   placeholder="Ulangi PIN yang sama..."
                   maxLength={64}
-                  className="w-full min-h-[48px] rounded-xl bg-[var(--bg)] border border-[var(--border)] focus:border-[var(--accent)] px-4 py-3 text-base tracking-widest text-[var(--text-strong)] placeholder:text-[var(--muted)] placeholder:tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-colors"
+                  className="w-full min-h-[48px] rounded-xl bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--accent)] px-4 py-3 text-base font-mono tracking-widest text-[var(--text-strong)] placeholder:text-[var(--muted)] placeholder:tracking-normal placeholder:font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-colors"
                 />
               </div>
             )}
@@ -317,11 +301,12 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             {error && (
               <div
                 id="pin-auth-error"
-                className="rounded-xl bg-rose-500/12 border border-rose-500/35 px-3.5 py-2.5 text-xs text-rose-200 leading-snug"
+                role="alert"
+                className="rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] px-3.5 py-2.5 text-xs text-[var(--status-danger-fg)] leading-snug"
               >
                 {error}
                 {cooldownSec > 0 && (
-                  <span className="block mt-1 font-mono text-xs text-rose-300">
+                  <span className="block mt-1 font-mono tabular-nums font-semibold">
                     Coba lagi dalam {cooldownSec} detik
                   </span>
                 )}
@@ -332,7 +317,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               id="btn-unlock-pin"
               type="submit"
               disabled={submitting || cooldownSec > 0 || pin.trim().length < (isConfigured ? 1 : 6)}
-              className="w-full h-11 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full min-h-[48px] rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-[var(--accent-fg)] font-extrabold text-sm tracking-wide inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               {submitting ? (
                 <>
@@ -342,16 +327,13 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               ) : (
                 <>
                   <ShieldCheck className="w-4 h-4" />
-                  <span>{isConfigured ? 'Buka Kunci' : 'Simpan PIN & Masuk'}</span>
+                  <span>{isConfigured ? 'MASUK' : 'SIMPAN PIN & MASUK'}</span>
                 </>
               )}
             </button>
 
-            <div className="pt-3 border-t border-[var(--border)] text-xs text-[var(--muted)] text-center leading-relaxed space-y-1">
-              <p>Diverifikasi di server.</p>
-              <p className="font-mono text-xs text-[var(--muted)]/80">
-                Cerdas Cermat AI · {APP_VERSION}
-              </p>
+            <div className="pt-3 border-t border-[var(--border)] text-xs text-[var(--muted)] text-center font-mono">
+              {APP_VERSION} · Diverifikasi server
             </div>
           </form>
         )}

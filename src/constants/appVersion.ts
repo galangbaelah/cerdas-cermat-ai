@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.32';
+export const APP_VERSION_NUMBER = '1.4.33';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '24 Desember 2026';
+export const APP_RELEASE_DATE = '25 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.33',
+    date: '25 Desember 2026',
+    title: 'Rombak tampilan Panggung Tengah Plus',
+    highlights: [
+      'Identitas My Sugarbloom diganti: bentuk Panggung Tengah Plus dengan soal di atas, strip konteks sebelumnya, jawaban raksasa selalu di tengah, chip follow-up kontekstual, titik soal terakhir, drawer riwayat overlay, popover mode, dan input di bawah; anatomi mobile dan desktop sama.',
+      'Tema utama Obsidian dengan Kertas sebagai alternatif; jawaban pendek mobile diperbesar, drawer dan popover tidak lagi kepotong atau menutup jawaban, teks streaming dibungkus di tengah.',
+      'Mesin jawaban, routing DeepSeek V4 Flash AUTO, fact bank, parser target, gerbang wajib, dan PIN tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.32',
     date: '24 Desember 2026',

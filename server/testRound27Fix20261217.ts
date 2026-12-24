@@ -17,16 +17,16 @@ function check(name: string, actual: unknown, expected: unknown) {
 }
 const gk = (q: string) => solveLocalGeneralKnowledge(q)?.answer ?? null;
 
-console.log("1. Versi/cache sinkron v1.4.32 / .30, tema Sugarbloom utuh:");
-check("APP_VERSION_NUMBER", APP_VERSION_NUMBER, "1.4.32");
+console.log("1. Versi/cache sinkron v1.4.33 / .30, tema Sugarbloom utuh:");
+check("APP_VERSION_NUMBER", APP_VERSION_NUMBER, "1.4.33");
 check("cache client=server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
-check("cache .30", ENGINE_CACHE_VERSION, "20261215.56");
+check("cache .30", ENGINE_CACHE_VERSION, "20261215.57");
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-check("package version", pkg.version, "1.4.32");
+check("package version", pkg.version, "1.4.33");
 check("script round27", typeof pkg.scripts["test:round27-fix"], "string");
 check("local-all memuat round27", pkg.scripts["test:local-all"].includes("test:round27-fix"), true);
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-check("tema Sugarbloom tetap", index.includes("#110B14") || index.toLowerCase().includes("sugarbloom"), true);
+check("tema 4 warna A+ aktif", index.includes("#0D1015") && index.includes('data-theme="kertas"'), true);
 
 console.log("2. Organisasi kolonial (target bubar vs berdiri):");
 check("VOC bubar", gk("VOC dibubarkan pada tahun berapa?"), "1799");

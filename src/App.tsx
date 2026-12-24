@@ -29,6 +29,7 @@ import { captureSingleScreenFrame } from './utils/screenCapture';
 import { cleanDiscordPaste } from './utils/discordCleaner';
 import { openDocumentPipWindow } from './utils/pipHelper';
 import { PinLockScreen } from './components/PinLockScreen';
+import { AppThemeId, getSavedTheme, applyThemeToDocument } from './components/BrandMark';
 import { authFetch, setAuthToken, clearAuthToken, onAuthUnauthorized } from './utils/authSession';
 
 const STORAGE_KEY = 'cerdas_cermat_ai_history_v1';
@@ -86,8 +87,12 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [quotaError, setQuotaError] = useState<QuotaErrorState | null>(null);
   const [activeTab, setActiveTab] = useState<'console' | 'rumus' | 'bank'>('console');
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
+  const [theme, setTheme] = useState<AppThemeId>(() => getSavedTheme());
+  const handleSelectTheme = (nextTheme: AppThemeId) => {
+    setTheme(nextTheme);
+    applyThemeToDocument(nextTheme);
+  };
   const [isErrorPanelOpen, setIsErrorPanelOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [errorCount, setErrorCount] = useState(0);
@@ -2161,13 +2166,11 @@ export default function App() {
   }
 
   return (
-    <div className="h-[100dvh] bg-[var(--bg)] text-[var(--text)] flex font-sans antialiased selection:bg-[var(--accent)]/40 selection:text-white overflow-hidden">
-      {/* ChatGPT-style Left History & Navigation Sidebar */}
+    <div className="h-[100dvh] bg-[var(--bg)] text-[var(--text)] flex flex-col font-sans antialiased selection:bg-[var(--accent)]/30 selection:text-[var(--text-strong)] overflow-hidden">
+      {/* Overlay History & Navigation Drawer (never shifts centered stage) */}
       <ChatSidebar
         isOpen={isSidebarOpen}
-        isMobileOpen={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
-        onCollapseDesktop={() => setIsSidebarOpen(false)}
+        onClose={() => setIsSidebarOpen(false)}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onNewChat={handleNewChat}
@@ -2181,11 +2184,16 @@ export default function App() {
         onOpenErrorPanel={() => setIsErrorPanelOpen(true)}
         deepSeekOnlyMode={deepSeekOnlyMode}
         onToggleDeepSeekOnly={handleToggleDeepSeekOnly}
+        miniMode={miniMode}
+        onToggleMiniMode={handleToggleMiniMode}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        theme={theme}
+        onSelectTheme={handleSelectTheme}
         disabled={isLoading}
         onLockApp={handleLockApp}
       />
 
-      {/* Right Main ChatGPT Workspace Column */}
+      {/* Main A+ Panggung Tengah Plus Workspace */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <DashboardHeader
           stats={stats}
@@ -2198,39 +2206,36 @@ export default function App() {
           onSelectTab={setActiveTab}
           disabled={isLoading}
           deepSeekOnlyMode={deepSeekOnlyMode}
-          miniMode={miniMode}
-          onToggleMiniMode={handleToggleMiniMode}
-          onLockApp={handleLockApp}
+          duelMode={duelMode}
+          onToggleDuelMode={handleToggleDuelMode}
+          autoVerifyDeepSeek={autoVerifyDeepSeek}
+          onToggleAutoVerifyDeepSeek={handleToggleAutoVerifyDeepSeek}
+          historyCount={(deepSeekOnlyMode ? deepSeekHistory : history).length}
+          theme={theme}
+          onSelectTheme={handleSelectTheme}
           isSidebarOpen={isSidebarOpen}
-          onToggleSidebar={() => {
-            if (window.innerWidth < 1024) {
-              setIsMobileSidebarOpen((prev) => !prev);
-            } else {
-              setIsSidebarOpen((prev) => !prev);
-            }
-          }}
+          onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
           onNewChat={handleNewChat}
-          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         />
 
         {/* Isolated DeepSeek Only Banner */}
         {deepSeekOnlyMode && (
           <div
             id="deepseek-only-mode-banner"
-            className="bg-[var(--surface)] border-b border-[var(--border)] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
+            className="bg-[var(--surface)] border-b border-[var(--border)] px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
           >
             <div className="flex flex-wrap items-center gap-2 text-[var(--text)]">
-              <span className="font-semibold text-[var(--accent-text)]">DeepSeek Only Live Test Mode</span>
-              <span aria-hidden="true" className="text-white/20">·</span>
-              <span className="text-[var(--muted)]">
-                Provider: <strong className="text-[var(--text)]">DEEPSEEK V4 FLASH</strong> (tanpa LOCAL, GROQ, GEMINI, atau cache)
+              <span className="font-bold text-[var(--accent-text)]">DeepSeek Only Live Test Mode</span>
+              <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
+              <span className="text-[var(--muted-2)]">
+                Provider: <strong className="text-[var(--text-strong)]">DEEPSEEK V4 FLASH</strong> (tanpa LOCAL, GROQ, GEMINI, atau cache)
               </span>
             </div>
             <button
               type="button"
               disabled={isLoading}
               onClick={handleToggleDeepSeekOnly}
-              className="inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text)] border border-[var(--border)] font-medium text-xs transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center min-h-[44px] px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text-strong)] border border-[var(--border)] font-semibold text-xs transition-colors cursor-pointer shrink-0"
             >
               Nonaktifkan
             </button>
@@ -2239,11 +2244,57 @@ export default function App() {
 
         {activeTab === 'console' ? (
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            {/* Top-Docked Quiz Input Deck */}
+            {/* Center Stage: Giant Answer Always Centered */}
+            <main
+              ref={resultRef}
+              id="section-answer-result"
+              aria-label="Panggung Jawaban Cerdas Cermat AI"
+              className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col"
+            >
+              <ChatThread
+                messages={threadMessages}
+                activeResult={currentResult}
+                recentHistory={deepSeekOnlyMode ? deepSeekHistory : history}
+                mode={mode}
+                onSelectMode={(newMode) => {
+                  setMode(newMode);
+                  if (quotaError) setQuotaError(null);
+                }}
+                onUseSampleQuestion={(sample) => {
+                  setQuestion(sample);
+                  window.setTimeout(() => {
+                    (document.getElementById('question-textarea') as HTMLTextAreaElement | null)?.focus();
+                  }, 20);
+                }}
+                onSubmitFollowUp={(followUpPrompt) => {
+                  setQuestion(followUpPrompt);
+                  void handleSubmit(followUpPrompt);
+                }}
+                onSelectResult={handleSelectHistoryItem}
+                onOpenHistoryDrawer={() => setIsSidebarOpen(true)}
+                onEnableVerify={() => {
+                  if (!autoVerifyDeepSeek) handleToggleAutoVerifyDeepSeek();
+                }}
+                isLoading={isLoading}
+                liveElapsedMs={liveElapsedMs}
+                streamingPreview={streamingPreview}
+                requestTiming={requestTiming}
+                onCancelRequest={handleCancelRequest}
+                deepSeekOnlyMode={deepSeekOnlyMode}
+                quotaError={quotaError}
+                clipboardStatus={clipboardStatus}
+                discordCopyFormat={discordCopyFormat}
+                onToggleTag={handleToggleTag}
+                onSelectDuelCandidate={handleSelectDuelCandidate}
+                onErrorReported={fetchErrorCount}
+              />
+            </main>
+
+            {/* Bottom-Docked Quiz Input Bar */}
             <section
               id="section-question-input"
               aria-label="Input Pertanyaan"
-              className="shrink-0 bg-[var(--bg)] border-b border-[var(--border)] pt-2"
+              className="shrink-0 bg-[var(--bg)] border-t border-[var(--border)]"
             >
               <QuestionInput
                 question={question}
@@ -2285,41 +2336,6 @@ export default function App() {
                 instantPreview={instantPreview}
               />
             </section>
-
-            {/* Scrollable Spotlight Answer Stage & Compact Round Feed */}
-            <main
-              ref={resultRef}
-              id="section-answer-result"
-              aria-label="Papan Jawaban Cerdas Cermat AI"
-              className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col pb-[env(safe-area-inset-bottom)]"
-            >
-              <ChatThread
-                messages={threadMessages}
-                mode={mode}
-                onSelectMode={(newMode) => {
-                  setMode(newMode);
-                  if (quotaError) setQuotaError(null);
-                }}
-                onUseSampleQuestion={(sample) => {
-                  setQuestion(sample);
-                  window.setTimeout(() => {
-                    (document.getElementById('question-textarea') as HTMLTextAreaElement | null)?.focus();
-                  }, 20);
-                }}
-                isLoading={isLoading}
-                liveElapsedMs={liveElapsedMs}
-                streamingPreview={streamingPreview}
-                requestTiming={requestTiming}
-                onCancelRequest={handleCancelRequest}
-                deepSeekOnlyMode={deepSeekOnlyMode}
-                quotaError={quotaError}
-                clipboardStatus={clipboardStatus}
-                discordCopyFormat={discordCopyFormat}
-                onToggleTag={handleToggleTag}
-                onSelectDuelCandidate={handleSelectDuelCandidate}
-                onErrorReported={fetchErrorCount}
-              />
-            </main>
           </div>
         ) : (
           <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -2385,7 +2401,7 @@ export default function App() {
       <OfflineIndicator />
       <Toaster
         position="bottom-right"
-        theme="dark"
+        theme={theme === 'kertas' ? 'light' : 'dark'}
         toastOptions={{
           style: {
             background: 'var(--surface-2)',
