@@ -1286,9 +1286,10 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     return await existingInflight;
   }
 
-  // 2a.0 STRUCTURED FACT BANK PILOT (architecture stage 2): historical
-  // polities, CAPITAL only. Answers only on exact entity+relation from the
-  // stage-1 target parser; otherwise abstains to the legacy path below.
+  // 2a.0 STRUCTURED FACT BANK (architecture stage 2, expanded): polities,
+  // landmarks, organelle/organ function, bounded countries. Answers only on
+  // exact entity+relation from the stage-1 target parser; otherwise
+  // abstains to the legacy path below.
   if (!image && !isSpecializedAiMode && cleanQuestion) {
     try {
       const previousEntityText =
@@ -1301,7 +1302,13 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         const latencyMs = Date.now() - startTime;
         const finalResult: EngineAnswerResult = {
           answer: fact.answer,
-          category: "SEJARAH",
+          category:
+            fact.entityType === "ORGANELLE" || fact.entityType === "ORGAN" ||
+            fact.entityType === "CELL_FUNCTION" || fact.entityType === "BODY_FUNCTION"
+              ? "BIOLOGI"
+              : fact.entityType === "COUNTRY"
+                ? "GEOGRAFI"
+                : "SEJARAH",
           confidence: 100,
           explanation: `Fakta terstruktur ${fact.entityName} (${fact.relation}), terverifikasi ${fact.verifiedAt}.`,
           mode: selectedMode,
@@ -1314,7 +1321,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           fallbackUsed: false,
           cached: false,
           knowledgeGapStatus: "SOLVED_LOCALLY",
-          gapReason: "Diselesaikan via fact bank terstruktur pilot.",
+          gapReason: "Diselesaikan via fact bank terstruktur.",
         };
         setInCache(cacheKey, finalResult);
         return finalResult;

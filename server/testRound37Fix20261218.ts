@@ -13,10 +13,10 @@ const check = (n: string, got: unknown, want: unknown) => {
 };
 const ans = (q: string) => solveLocalGeneralKnowledge(q)?.answer ?? null;
 
-check("versi 1.4.25", APP_VERSION_NUMBER, "1.4.25");
-check("cache server .39", ENGINE_CACHE_VERSION, "20261215.49");
-check("cache client .39", CLIENT_ENGINE_CACHE_VERSION, "20261215.49");
-check("package 1.4.25", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.25");
+check("versi 1.4.26", APP_VERSION_NUMBER, "1.4.26");
+check("cache server .39", ENGINE_CACHE_VERSION, "20261215.50");
+check("cache client .39", CLIENT_ENGINE_CACHE_VERSION, "20261215.50");
+check("package 1.4.26", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.26");
 
 // Peristiwa bertanggal: tahun mulai konflik, bukan tahun campur tangan asing
 check("padri mulai", ans("Perang Padri di Sumatra Barat dimulai pada tahun berapa?"), "1803");

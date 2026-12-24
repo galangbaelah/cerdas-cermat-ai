@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseQuestionTarget } from "../shared/questionTargetParser";
 import {
+  COUNTRY_FACTS,
   FACT_BANK_FACTS,
   HISTORICAL_POLITY_FACTS,
   LANDMARK_FACTS,
+  ORGANELLE_ORGAN_FACTS,
   lookupFactBank,
   validateFactRecords,
 } from "./factBank";
@@ -17,7 +19,13 @@ test("expanded fact bank schema stays auditable", () => {
   assert.deepEqual(validateFactRecords(FACT_BANK_FACTS), []);
   assert.ok(HISTORICAL_POLITY_FACTS.length >= 12, "polity category expanded");
   assert.ok(LANDMARK_FACTS.length >= 11, "landmark category added");
-  assert.equal(FACT_BANK_FACTS.length, HISTORICAL_POLITY_FACTS.length + LANDMARK_FACTS.length);
+  assert.equal(
+    FACT_BANK_FACTS.length,
+    HISTORICAL_POLITY_FACTS.length +
+      LANDMARK_FACTS.length +
+      ORGANELLE_ORGAN_FACTS.length +
+      COUNTRY_FACTS.length,
+  );
   for (const fact of FACT_BANK_FACTS) {
     assert.match(fact.source, /^https:\/\//, fact.entityId);
     assert.equal(fact.verifiedAt, "2026-12-24", fact.entityId);
