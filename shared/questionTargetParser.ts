@@ -58,6 +58,8 @@ function cleanEntity(raw: string | undefined): string | undefined {
   let text = normalizeSpaces(raw)
     .replace(/[?.!,;:]+$/g, "")
     .replace(/^(?:yang|adalah|merupakan|ialah)\s+/i, "")
+    .replace(/^(?:negara|resmi)\s+/i, "")
+    .replace(/^(?:negara|resmi)\s+/i, "")
     .replace(/\s+(?:adalah|merupakan|ialah|disebut|dinamakan)$/i, "")
     .trim();
   // Drop trailing temporal/container qualifiers that identify rather than name.
@@ -244,6 +246,87 @@ export function parseQuestionTarget(
       answerType: "DYNASTY",
       confidence: 0.95,
     });
+  }
+
+  // --- Organelle/organ function, both directions kept apart. ---
+  // Reverse clue (function -> organelle/organ) is a different relation from
+  // forward function (organelle/organ -> function); swapping them was a
+  // proven false-positive class, so the parser names them distinctly and
+  // only fires the reverse clue when the type word matches the clue.
+  const organelleClues: Array<[RegExp, string]> = [
+    [/\bfotosintesis\b/, "fotosintesis"],
+    [/\b(?:pembentukan|penghasil|menghasilkan|produksi|sintesis)\s+atp\b|\brespirasi\s+sel(?:uler)?\b/, "pembentukan ATP"],
+    [/\b(?:sintesis|pembentukan)\s+protein\b/, "sintesis protein"],
+    [/\b(?:memodifikasi|menyortir|mengemas)\b[^?]{0,60}\b(?:protein|lipid)\b/, "memodifikasi menyortir mengemas protein lipid"],
+    [/\bpencernaan\s+intrasel\b|\bmencerna\b[^?]{0,40}\bdalam\s+sel\b|\bdegradasi\s+makromolekul\b/, "pencernaan intrasel"],
+    [/\bmenyimpan\s+informasi\s+genetik\b|\bpusat\s+kendali\s+sel\b/, "menyimpan informasi genetik"],
+  ];
+  const organClues: Array<[RegExp, string]> = [
+    [/\bmemompa\s+darah\b/, "memompa darah"],
+    [/\bpertukaran\s+(?:gas|oksigen)\b/, "pertukaran oksigen dan karbon dioksida"],
+    [/\bmenyaring\s+darah\b[^?]{0,60}\burine\b|\bmembentuk\s+urine\b|\bfiltrasi\s+darah\b/, "menyaring darah dan membentuk urine"],
+    [/\b(?:menghasilkan|memproduksi|membuat)\s+empedu\b/, "menghasilkan empedu"],
+  ];
+  const asksFunction =
+    /^\s*(?:apa(?:kah)?\s+)?fungsi\b/.test(q) ||
+    /\bberfungsi\s+(?:untuk|sebagai)\s+apa\b/.test(q) ||
+    /\bfungsinya\s+(?:apa|adalah\s+apa)\b/.test(q);
+  if (!asksFunction) {
+    const hasOrganelleWord = /\borganel\b|\bbagian\s+sel\b|\bstruktur\s+sel\b/.test(q);
+    const hasOrganWord = /\borgan\b/.test(q);
+    let organelleHits = organelleClues.filter(([pattern]) => pattern.test(q)).map(([, name]) => name);
+    // ATP made by photosynthesis belongs to the chloroplast clue, not mitochondria.
+    if (organelleHits.includes("fotosintesis")) {
+      organelleHits = organelleHits.filter((name) => name !== "pembentukan ATP");
+    }
+    const organHits = organClues.filter(([pattern]) => pattern.test(q)).map(([, name]) => name);
+    if (organelleHits.length > 0 && hasOrganelleWord && !hasOrganWord) {
+      if (organelleHits.length > 1) ambiguities.push("multiple_function_clues");
+      return make({
+        entityText: organelleHits[0],
+        entityType: "CELL_FUNCTION",
+        relation: "PERFORMED_BY_ORGANELLE",
+        relationOwner: "entity",
+        answerType: "ORGANELLE",
+        confidence: organelleHits.length > 1 ? 0.45 : 0.95,
+      });
+    }
+    if (organHits.length > 0 && hasOrganWord && !hasOrganelleWord) {
+      if (organHits.length > 1) ambiguities.push("multiple_function_clues");
+      return make({
+        entityText: organHits[0],
+        entityType: "BODY_FUNCTION",
+        relation: "PERFORMED_BY_ORGAN",
+        relationOwner: "entity",
+        answerType: "ORGAN",
+        confidence: organHits.length > 1 ? 0.45 : 0.95,
+      });
+    }
+    // Photosynthesis also has an organ-level answer (daun); an organ word
+    // with only that clue falls through to the generic organ target.
+    const organelleMismatch =
+      organelleHits.length > 0 && hasOrganWord &&
+      !(organelleHits.length === 1 && organelleHits[0] === "fotosintesis");
+    if (organelleMismatch || (organHits.length > 0 && hasOrganelleWord)) {
+      // Type word contradicts the clue: abstain instead of swapping organ/organel.
+      ambiguities.push("organelle_organ_mismatch");
+      return make({ answerType: hasOrganWord ? "ORGAN" : "ORGANELLE", confidence: 0.45 });
+    }
+  } else {
+    const forward =
+      q.match(/^\s*(?:apa(?:kah)?\s+)?fungsi\s+(?:utama\s+)?(?:dari\s+)?(?:organel\s+|organ\s+)?(.+?)(?:\s+adalah|\s+ialah|\?|$)/) ??
+      q.match(/^(.+?)\s+berfungsi\s+(?:untuk|sebagai)\s+apa\b/) ??
+      q.match(/^(.+?)\s+fungsinya\s+(?:apa|adalah\s+apa)\b/);
+    const entityText = cleanEntity(forward?.[1]?.replace(/^(?:organel|organ)\s+/, ""));
+    if (entityText) {
+      return make({
+        entityText,
+        relation: "FUNCTION",
+        relationOwner: "entity",
+        answerType: "FUNCTION",
+        confidence: 0.92,
+      });
+    }
   }
 
   // --- Organelle vs organ (word boundary keeps organel out of organ). ---

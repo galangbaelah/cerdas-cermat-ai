@@ -21,10 +21,10 @@ const ans = (q: string) => processDeepReasoningGraph(q, parseUniversalQuestionIR
 const local = (q: string) => solveLocalGeneralKnowledge(q)?.answer ?? null;
 const ikn = (q: string) => resolveDatedOfficialStatusMilestone(q)?.answer ?? null;
 
-check("versi 1.4.25", APP_VERSION_NUMBER, "1.4.25");
-check("cache server .41", ENGINE_CACHE_VERSION, "20261215.49");
-check("cache client .41", CLIENT_ENGINE_CACHE_VERSION, "20261215.49");
-check("package 1.4.25", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.25");
+check("versi 1.4.26", APP_VERSION_NUMBER, "1.4.26");
+check("cache server .41", ENGINE_CACHE_VERSION, "20261215.50");
+check("cache client .41", CLIENT_ENGINE_CACHE_VERSION, "20261215.50");
+check("package 1.4.26", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.26");
 
 // IKN: variasi kata kerja status -> Belum ada
 check("ikn berfungsi", ikn("Apakah Ibu Kota Nusantara sudah berfungsi sebagai ibu kota negara Indonesia?"), "Belum ada");

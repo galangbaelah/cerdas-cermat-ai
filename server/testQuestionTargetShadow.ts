@@ -52,8 +52,8 @@ const cases: Case[] = [
   { q: "Diketahui f(x)=3x²+2x, berapakah nilai f(2)?", relation: "FUNCTION_VALUE", answerType: "NUMBER" },
   { q: "Berapakah nilai g'(-1) untuk g(x)=2x³-3x²+5?", relation: "DERIVATIVE_AT", answerType: "NUMBER" },
   // Organelle vs organ, dynasty vs country/location.
-  { q: "Organel tempat utama pembentukan ATP disebut apa?", relation: "ORGANELLE", answerType: "ORGANELLE" },
-  { q: "Organel tempat fotosintesis berlangsung adalah?", relation: "ORGANELLE", answerType: "ORGANELLE" },
+  { q: "Organel tempat utama pembentukan ATP disebut apa?", relation: "PERFORMED_BY_ORGANELLE", answerType: "ORGANELLE" },
+  { q: "Organel tempat fotosintesis berlangsung adalah?", relation: "PERFORMED_BY_ORGANELLE", answerType: "ORGANELLE" },
   { q: "Organ tumbuhan tempat fotosintesis berlangsung adalah?", relation: "ORGAN", answerType: "ORGAN" },
   { q: "Organ yang menghasilkan insulin adalah?", relation: "ORGAN", answerType: "ORGAN" },
   { q: "Dinasti apa yang membangun bangunan contoh di India?", relation: "DYNASTY", answerType: "DYNASTY" },
@@ -62,7 +62,7 @@ const cases: Case[] = [
   // Negation and choices.
   { q: "Berikut ini yang bukan logam alkali adalah? A. Litium B. Natrium C. Kalsium D. Kalium", relation: "MEMBER_OF", negated: true },
   { q: "Kecuali satu, semua berikut adalah organel. Manakah pengecualiannya? A. Ribosom B. Lisosom C. Hati D. Vakuola", negated: true },
-  { q: "Organel penghasil ATP adalah? A. Ribosom B. Mitokondria C. Lisosom D. Vakuola", relation: "ORGANELLE", answerType: "ORGANELLE" },
+  { q: "Organel penghasil ATP adalah? A. Ribosom B. Mitokondria C. Lisosom D. Vakuola", relation: "PERFORMED_BY_ORGANELLE", answerType: "ORGANELLE" },
   { q: "Apa ibu kota Kanada? A. Toronto B. Ottawa C. Vancouver D. Montreal", relation: "CAPITAL", answerType: "CITY" },
   // Temporal.
   { q: "Siapa presiden Indonesia saat ini?", relation: "CURRENT_OFFICE_HOLDER", answerType: "PERSON", freshness: "live" },

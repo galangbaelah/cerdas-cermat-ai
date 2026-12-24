@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.25';
+export const APP_VERSION_NUMBER = '1.4.26';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.26',
+    date: '24 Desember 2026',
+    title: 'Perluasan fact bank: organel/organ dan negara',
+    highlights: [
+      'Kategori organel/organ baru: 20 fakta fungsi dua arah yang dipisah relasinya (clue fungsi menuju organel/organ, dan organel/organ menuju fungsinya) dari NCBI Bookshelf, NHLBI, dan NIDDK, agar organel dan organ tidak tertukar.',
+      'Kategori negara baru: 24 fakta ibu kota, mata uang, dan bahasa resmi 8 negara dari Britannica, berstatus current dengan tanggal kedaluwarsa verifikasi ulang.',
+      'Fact bank total 67 fakta dan tetap hanya menjawab bila parser target yakin, relasi/pemilik cocok persis, tidak negasi, belum kedaluwarsa, dan pilihan memuat jawaban; selain itu abstain ke jalur lama. Routing DeepSeek V4 Flash AUTO dan tampilan tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.25',
     date: '24 Desember 2026',

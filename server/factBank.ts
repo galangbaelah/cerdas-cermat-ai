@@ -1,8 +1,10 @@
 /**
  * Structured fact bank (architecture stage 2, expanded before stage 3).
  *
- * Categories: historical Indonesian polities (CAPITAL) and famous landmarks
- * (GIFTED_BY / GIFT_RECIPIENT / LOCATED_IN / DYNASTY) — the classes proven to
+ * Categories: historical Indonesian polities (CAPITAL), famous landmarks
+ * (GIFTED_BY / GIFT_RECIPIENT / LOCATED_IN / DYNASTY), organelle/organ
+ * function both directions (PERFORMED_BY_* vs FUNCTION), and a bounded
+ * country set (CAPITAL / CURRENCY / OFFICIAL_LANGUAGE) — the classes proven to
  * swap relation owner in false-positive benchmarks. A fact may answer locally
  * only when the stage-1 target parser is confident, the relation owner matches
  * the relation, the entity alias matches exactly, and the record is sourced,
@@ -359,9 +361,216 @@ export const LANDMARK_FACTS: FactRecord[] = [
   },
 ];
 
+// Organelle/organ: reverse clue (function -> PERFORMED_BY_*) and forward
+// function (entity -> FUNCTION) are separate records so the two directions
+// can never answer each other. One main school-level function per entity.
+function organelleOrganPair(args: {
+  id: string;
+  name: string;
+  kind: "ORGANELLE" | "ORGAN";
+  clue: string;
+  functionAnswer: string;
+  aliases: string[];
+  source: string;
+  notes: string;
+}): FactRecord[] {
+  return [
+    {
+      entityId: `function-${args.id}`,
+      entityName: args.clue,
+      entityType: args.kind === "ORGANELLE" ? "CELL_FUNCTION" : "BODY_FUNCTION",
+      relation: args.kind === "ORGANELLE" ? "PERFORMED_BY_ORGANELLE" : "PERFORMED_BY_ORGAN",
+      answer: args.name,
+      answerType: args.kind,
+      aliases: [args.clue],
+      source: args.source,
+      verifiedAt: VERIFIED_AT,
+      confidence: 0.97,
+      temporalScope: "static",
+      notes: args.notes,
+    },
+    {
+      entityId: args.id,
+      entityName: args.name,
+      entityType: args.kind,
+      relation: "FUNCTION",
+      answer: args.functionAnswer,
+      answerType: "FUNCTION",
+      aliases: args.aliases,
+      source: args.source,
+      verifiedAt: VERIFIED_AT,
+      confidence: 0.97,
+      temporalScope: "static",
+      notes: args.notes,
+    },
+  ];
+}
+
+export const ORGANELLE_ORGAN_FACTS: FactRecord[] = [
+  ...organelleOrganPair({
+    id: "mitokondria", name: "Mitokondria", kind: "ORGANELLE",
+    clue: "pembentukan ATP",
+    functionAnswer: "Pembentukan ATP melalui respirasi seluler",
+    aliases: ["Mitokondria", "Mitochondria"],
+    source: "https://www.ncbi.nlm.nih.gov/sites/books/NBK26882/?report=reader",
+    notes: "NCBI Bookshelf (Molecular Biology of the Cell): mitochondria generate most cellular ATP by oxidative phosphorylation.",
+  }),
+  ...organelleOrganPair({
+    id: "kloroplas", name: "Kloroplas", kind: "ORGANELLE",
+    clue: "fotosintesis",
+    functionAnswer: "Fotosintesis",
+    aliases: ["Kloroplas", "Chloroplast"],
+    source: "https://www.ncbi.nlm.nih.gov/sites/books/NBK9905/",
+    notes: "NCBI Bookshelf: chloroplasts carry out photosynthesis, capturing light energy as ATP and NADPH.",
+  }),
+  ...organelleOrganPair({
+    id: "ribosom", name: "Ribosom", kind: "ORGANELLE",
+    clue: "sintesis protein",
+    functionAnswer: "Sintesis protein",
+    aliases: ["Ribosom", "Ribosome"],
+    source: "https://www.ncbi.nlm.nih.gov/books/NBK576370/",
+    notes: "NCBI Bookshelf/StatPearls: cytoplasmic ribosomes produce protein in the body.",
+  }),
+  ...organelleOrganPair({
+    id: "badan-golgi", name: "Badan Golgi", kind: "ORGANELLE",
+    clue: "memodifikasi menyortir mengemas protein lipid",
+    functionAnswer: "Memodifikasi, menyortir, dan mengemas protein dan lipid",
+    aliases: ["Badan Golgi", "Aparatus Golgi", "Kompleks Golgi", "Golgi"],
+    source: "https://www.ncbi.nlm.nih.gov/sites/books/NBK9838/",
+    notes: "NCBI Bookshelf (The Cell): Golgi apparatus processes and sorts proteins received from the ER for their destinations.",
+  }),
+  ...organelleOrganPair({
+    id: "lisosom", name: "Lisosom", kind: "ORGANELLE",
+    clue: "pencernaan intrasel",
+    functionAnswer: "Pencernaan intrasel",
+    aliases: ["Lisosom", "Lysosome"],
+    source: "https://www.ncbi.nlm.nih.gov/sites/books/n/glyco2/ch30/",
+    notes: "NCBI Bookshelf (Essentials of Glycobiology): lysosomes perform final degradation of cellular macromolecules.",
+  }),
+  ...organelleOrganPair({
+    id: "inti-sel", name: "Inti sel", kind: "ORGANELLE",
+    clue: "menyimpan informasi genetik",
+    functionAnswer: "Menyimpan informasi genetik",
+    aliases: ["Inti sel", "Nukleus", "Nucleus"],
+    source: "https://www.ncbi.nlm.nih.gov/books/NBK217797/",
+    notes: "NCBI Bookshelf: the nucleus stores, replicates, and expresses the genes; it contains the cell DNA.",
+  }),
+  ...organelleOrganPair({
+    id: "jantung", name: "Jantung", kind: "ORGAN",
+    clue: "memompa darah",
+    functionAnswer: "Memompa darah ke seluruh tubuh",
+    aliases: ["Jantung", "Heart"],
+    source: "https://www.nhlbi.nih.gov/health/heart/heart-beats",
+    notes: "NHLBI/NIH: heartbeat is the contraction of the heart to pump blood to the lungs and the rest of the body.",
+  }),
+  ...organelleOrganPair({
+    id: "paru-paru", name: "Paru-paru", kind: "ORGAN",
+    clue: "pertukaran oksigen dan karbon dioksida",
+    functionAnswer: "Pertukaran oksigen dan karbon dioksida",
+    aliases: ["Paru-paru", "Paru paru", "Lungs"],
+    source: "https://www.nhlbi.nih.gov/health/lungs/breathing-benefits",
+    notes: "NHLBI/NIH: oxygen passes from alveoli into capillaries while carbon dioxide trades places back into the alveoli.",
+  }),
+  ...organelleOrganPair({
+    id: "ginjal", name: "Ginjal", kind: "ORGAN",
+    clue: "menyaring darah dan membentuk urine",
+    functionAnswer: "Menyaring darah dan membentuk urine",
+    aliases: ["Ginjal", "Kidney", "Kidneys"],
+    source: "https://www.niddk.nih.gov/health-information/kidney-disease/kidneys-how-they-work",
+    notes: "NIDDK/NIH: kidneys filter blood and make urine to remove waste and extra fluid.",
+  }),
+  ...organelleOrganPair({
+    id: "hati", name: "Hati", kind: "ORGAN",
+    clue: "menghasilkan empedu",
+    functionAnswer: "Menghasilkan empedu",
+    aliases: ["Hati", "Liver"],
+    source: "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works",
+    notes: "NIDDK/NIH: the liver makes bile, a digestive juice that helps digest fats and some vitamins.",
+  }),
+];
+
+// Countries: bounded set with one strong source each (Britannica quick
+// facts: capital / official language / monetary unit). Current-scope with
+// an expiry so the records must be re-verified instead of going stale.
+// Japan is deliberately absent: its official-language status is de facto,
+// so answering it as OFFICIAL_LANGUAGE would be a false certainty.
+function countryFacts(args: {
+  id: string;
+  name: string;
+  aliases: string[];
+  capital: string;
+  currency: string;
+  language: string;
+  source: string;
+}): FactRecord[] {
+  const base = {
+    entityId: args.id,
+    entityName: args.name,
+    entityType: "COUNTRY",
+    aliases: args.aliases,
+    source: args.source,
+    verifiedAt: VERIFIED_AT,
+    expiresAt: "2027-12-24",
+    confidence: 0.97,
+    temporalScope: "current",
+    notes: "Encyclopaedia Britannica quick facts: capital, official language, monetary unit; re-verify before expiry.",
+  };
+  return [
+    { ...base, relation: "CAPITAL", answer: args.capital, answerType: "CITY" },
+    { ...base, relation: "CURRENCY", answer: args.currency, answerType: "CURRENCY" },
+    { ...base, relation: "OFFICIAL_LANGUAGE", answer: args.language, answerType: "LANGUAGE" },
+  ];
+}
+
+export const COUNTRY_FACTS: FactRecord[] = [
+  ...countryFacts({
+    id: "prancis", name: "Prancis", aliases: ["Prancis", "France"],
+    capital: "Paris", currency: "Euro", language: "Bahasa Prancis",
+    source: "https://www.britannica.com/summary/France",
+  }),
+  ...countryFacts({
+    id: "jerman", name: "Jerman", aliases: ["Jerman", "Germany"],
+    capital: "Berlin", currency: "Euro", language: "Bahasa Jerman",
+    source: "https://www.britannica.com/facts/Germany",
+  }),
+  ...countryFacts({
+    id: "brasil", name: "Brasil", aliases: ["Brasil", "Brazil"],
+    capital: "Brasília", currency: "Real Brasil", language: "Bahasa Portugis",
+    source: "https://www.britannica.com/summary/Brazil",
+  }),
+  ...countryFacts({
+    id: "spanyol", name: "Spanyol", aliases: ["Spanyol", "Spain"],
+    capital: "Madrid", currency: "Euro", language: "Bahasa Spanyol",
+    source: "https://www.britannica.com/summary/Spain",
+  }),
+  ...countryFacts({
+    id: "korea-selatan", name: "Korea Selatan",
+    aliases: ["Korea Selatan", "South Korea", "Republik Korea"],
+    capital: "Seoul", currency: "Won Korea Selatan", language: "Bahasa Korea",
+    source: "https://www.britannica.com/summary/South-Korea",
+  }),
+  ...countryFacts({
+    id: "thailand", name: "Thailand", aliases: ["Thailand"],
+    capital: "Bangkok", currency: "Baht Thailand", language: "Bahasa Thai",
+    source: "https://www.britannica.com/place/Thailand",
+  }),
+  ...countryFacts({
+    id: "vietnam", name: "Vietnam", aliases: ["Vietnam", "Viet Nam"],
+    capital: "Hanoi", currency: "Dong Vietnam", language: "Bahasa Vietnam",
+    source: "https://www.britannica.com/summary/Vietnam",
+  }),
+  ...countryFacts({
+    id: "mesir", name: "Mesir", aliases: ["Mesir", "Egypt"],
+    capital: "Kairo", currency: "Pound Mesir", language: "Bahasa Arab",
+    source: "https://www.britannica.com/summary/Egypt",
+  }),
+];
+
 export const FACT_BANK_FACTS: FactRecord[] = [
   ...HISTORICAL_POLITY_FACTS,
   ...LANDMARK_FACTS,
+  ...ORGANELLE_ORGAN_FACTS,
+  ...COUNTRY_FACTS,
 ];
 
 export function validateFactRecords(records: FactRecord[]): string[] {
@@ -430,10 +639,9 @@ export function lookupFactBank(
   if (!ownerMatches) return null;
   if (target.negated || target.ambiguities.length > 0) return null;
   if (target.confidence < 0.9) return null;
-  // Dated/live wording can make a historical capital wrong for that time.
-  if (target.temporal?.freshness === "dated" || target.temporal?.freshness === "live") {
-    return null;
-  }
+  // Dated wording can make any stored fact wrong for that time. Live wording
+  // may only be answered by current-scope facts that have not expired.
+  if (target.temporal?.freshness === "dated") return null;
 
   const entityKey = normalizeEntity(target.entityText);
   if (!entityKey) return null;
@@ -445,6 +653,7 @@ export function lookupFactBank(
     if (target.answerType && fact.answerType !== target.answerType) return false;
     if (fact.confidence < 0.9) return false;
     if (!fact.source || !fact.verifiedAt) return false;
+    if (target.temporal?.freshness === "live" && fact.temporalScope !== "current") return false;
     if (fact.expiresAt && now.getTime() > new Date(`${fact.expiresAt}T23:59:59Z`).getTime()) {
       return false;
     }
