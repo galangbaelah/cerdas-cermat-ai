@@ -85,6 +85,20 @@ import {
   getBangunWebTokensForRequest,
 } from "./bangunWebEngine";
 import { classifyQuestionDifficulty } from "./smartDifficultyRouter";
+import { parseQuestionTarget } from "../shared/questionTargetParser";
+import {
+  clearQuestionTargetShadowMetrics,
+  getQuestionTargetShadowMetrics,
+  isQuestionTargetShadowEnabled,
+  recordQuestionTargetShadow,
+  setQuestionTargetShadowEnabled,
+} from "./questionTargetShadow";
+
+export {
+  clearQuestionTargetShadowMetrics,
+  getQuestionTargetShadowMetrics,
+  setQuestionTargetShadowEnabled,
+};
 import { solveInstantKnowledgeBank } from "../src/utils/instantKnowledgeBank";
 import { solveSmartLocalSolvers } from "../src/utils/smartLocalSolvers";
 import { solveAdvancedLocalMath } from "../src/utils/advancedLocalMath";
@@ -585,6 +599,52 @@ export async function tryLocalCerdasCermatFast(
  * single-request JSON, quota detection, and multi-model fallback.
  */
 export async function processCerdasCermatQuery(options: ProcessQueryOptions): Promise<EngineAnswerResult> {
+  const question = (options.question || "").trim();
+  if (!question || options.image || !isQuestionTargetShadowEnabled()) {
+    return processCerdasCermatQueryWithoutTargetShadow(options);
+  }
+
+  // Architecture stage 1: parse the target in shadow mode only. The parsed
+  // target is compared as aggregate metadata after the legacy path answers;
+  // it must not influence routing, solvers, validators, cache, or the answer.
+  const session = options.sessionId ? getSessionContext(options.sessionId) : null;
+  const previousEntityText =
+    session?.activeEntity?.name ||
+    session?.activeLocation?.name ||
+    session?.activeOrganization?.name ||
+    session?.activeCreation?.name;
+  const parserStarted = performance.now();
+  let target: ReturnType<typeof parseQuestionTarget> | null = null;
+  try {
+    target = parseQuestionTarget(question, { previousEntityText });
+  } catch {
+    // Shadow instrumentation must never break answering. A parser failure is
+    // represented as an unknown target in aggregate metadata, without text.
+    target = {
+      rawKind: "unknown",
+      negated: false,
+      knowns: [],
+      confidence: 0,
+      ambiguities: ["parser_error"],
+    };
+  }
+  const parserLatencyMs = performance.now() - parserStarted;
+  const result = await processCerdasCermatQueryWithoutTargetShadow(options);
+  try {
+    recordQuestionTargetShadow(
+      target,
+      { engine: result.engine, confidence: result.confidence, cached: result.cached },
+      parserLatencyMs,
+    );
+  } catch {
+    // Aggregate shadow metrics are best-effort and must not alter answers.
+  }
+  return result;
+}
+
+async function processCerdasCermatQueryWithoutTargetShadow(
+  options: ProcessQueryOptions,
+): Promise<EngineAnswerResult> {
   // LOKAL KETAT: deterministic/curated local solvers only. No escalation,
   // no verify, zero external calls; uncertainty is TIDAK PASTI. AUTO and
   // every other mode keep the existing escalation behaviour unchanged.

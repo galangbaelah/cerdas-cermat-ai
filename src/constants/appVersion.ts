@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.22';
+export const APP_VERSION_NUMBER = '1.4.23';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.23',
+    date: '24 Desember 2026',
+    title: 'Arsitektur tahap 1: parser target tunggal shadow mode',
+    highlights: [
+      'Parser target bersama mengenali entitas, relasi, tipe jawaban, negasi, temporal, pilihan, dan ambiguitas untuk kelas donor/penerima, possessive, pH/pOH, turunan, organel/organ, dan dinasti.',
+      'Parser berjalan shadow di server: hanya metadata agregat relasi/engine/confidence/latensi yang dicatat, tanpa isi soal atau jawaban, dan jawaban jalur lama tidak diubah.',
+      'Versi aplikasi dan cache mesin client/server dinaikkan sinkron; routing DeepSeek V4 Flash AUTO dan tampilan tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.22',
     date: '24 Desember 2026',
