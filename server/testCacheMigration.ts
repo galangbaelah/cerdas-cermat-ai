@@ -8,7 +8,7 @@ import { ENGINE_CACHE_VERSION } from "./learnedCache";
 test("version cache sync", () => {
   assert.equal(JSON.parse(readFileSync("package.json", "utf8")).version, APP_VERSION_NUMBER);
   assert.equal(CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
-  assert.equal(ENGINE_CACHE_VERSION, "20261215.53");
+  assert.equal(ENGINE_CACHE_VERSION, "20261215.54");
 });
 
 test("runtime learned cache stays out of git and env example keeps fast model", () => {

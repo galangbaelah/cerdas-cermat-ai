@@ -31,6 +31,14 @@ import {
   ELEMENT_EXPANSION_FACTS,
   ANIMAL_DIET_FACTS,
   PLANT_FUNCTION_FACTS,
+  ELEMENT_FINAL_FACTS,
+  PLANET_ORDER_FACTS,
+  WORLD_GEOGRAPHY_FACTS,
+  TEAM_SIZE_FACTS,
+  GOVERNING_BODY_FACTS,
+  GAMELAN_FACTS,
+  REGIONAL_PHRASE_FACTS,
+  LANDMARK2_FACTS,
   FACT_BANK_FACTS,
   HISTORICAL_POLITY_FACTS,
   LANDMARK_FACTS,
@@ -81,7 +89,15 @@ test("organelle/organ + country fact bank schema stays auditable", () => {
       CONTINENT_FACTS.length +
       ELEMENT_EXPANSION_FACTS.length +
       ANIMAL_DIET_FACTS.length +
-      PLANT_FUNCTION_FACTS.length,
+      PLANT_FUNCTION_FACTS.length +
+      ELEMENT_FINAL_FACTS.length +
+      PLANET_ORDER_FACTS.length +
+      WORLD_GEOGRAPHY_FACTS.length +
+      TEAM_SIZE_FACTS.length +
+      GOVERNING_BODY_FACTS.length +
+      GAMELAN_FACTS.length +
+      REGIONAL_PHRASE_FACTS.length +
+      LANDMARK2_FACTS.length,
   );
   for (const fact of [...ORGANELLE_ORGAN_FACTS, ...COUNTRY_FACTS]) {
     assert.match(fact.source, /^https:\/\//, fact.entityId);

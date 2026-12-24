@@ -5,11 +5,20 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.29';
+export const APP_VERSION_NUMBER = '1.4.30';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.30',
+    date: '24 Desember 2026',
+    title: 'Perluasan fact bank semua kategori layak, batch 4',
+    highlights: [
+      'Fact bank naik dari 911 menjadi 1151 fakta bersumber: tabel periodik lengkap 118 unsur dua arah, urutan planet, geografi dunia, jumlah pemain dan induk organisasi olahraga, gamelan, frasa daerah, dan landmark tambahan.',
+      'Routing DeepSeek V4 Flash AUTO dan tampilan tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.29',
     date: '24 Desember 2026',

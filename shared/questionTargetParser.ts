@@ -516,6 +516,36 @@ export function parseQuestionTarget(
     }
   }
 
+  // --- Fact-bank batch 4 relations. ---
+  const planetOrderEntity = entityAfter(stem, /\burutan\s+planet\s+(.+?)\s+dari\s+matahari\b/i);
+  if (planetOrderEntity) {
+    return make({ entityText: planetOrderEntity, entityType: "PLANET", relation: "PLANET_ORDER", relationOwner: "entity", answerType: "NUMBER", confidence: 0.95 });
+  }
+  if (/\bjumlah\s+pemain\b/.test(q)) {
+    const entityText =
+      entityAfter(stem, /\bjumlah\s+pemain\s+(.+?)\s+dalam\s+satu\s+tim\b/i) ??
+      entityAfter(stem, /\bjumlah\s+pemain\s+(?:dalam\s+)?(?:permainan\s+)?(.+?)(?:\s+adalah|\?|$)/i);
+    if (entityText) {
+      return make({ entityText, entityType: "SPORT", relation: "TEAM_SIZE", relationOwner: "entity", answerType: "NUMBER", confidence: 0.95 });
+    }
+  }
+  const governingEntity = entityAfter(stem, /\binduk\s+organisasi\s+(.+?)\s+dunia\b/i);
+  if (governingEntity) {
+    return make({ entityText: governingEntity, entityType: "SPORT", relation: "GOVERNING_BODY", relationOwner: "entity", answerType: "ORGANIZATION", confidence: 0.95 });
+  }
+  if (/\barti\s+(?:kata|frasa)\b/.test(q)) {
+    const entityText = entityAfter(stem, /\barti\s+(?:kata|frasa)\s+(.+?)(?:\s+adalah|\?|$)/i);
+    if (entityText) {
+      return make({ entityText, entityType: "PHRASE", relation: "PHRASE_MEANING", relationOwner: "entity", answerType: "MEANING", confidence: 0.92 });
+    }
+  }
+  if (/\bnegara\s+mana\b/.test(q) && /\bterletak\b/.test(q)) {
+    const entityText = entityBefore(stem, /^(.+?)\s+terletak\s+di\s+negara\s+mana\b/i);
+    if (entityText) {
+      return make({ entityText, relation: "LOCATED_IN", relationOwner: "entity", answerType: "COUNTRY", confidence: 0.95 });
+    }
+  }
+
   // --- Possessive attributes and explicit country container. ---
   const attribute = q.match(/\b(beribu\s*kota|ibu kota|ibukota|bermata\s*uang|mata uang|berbahasa\s+resmi|bahasa resmi|bahasa nasional)\b/);
   if (attribute) {
