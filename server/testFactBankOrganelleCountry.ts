@@ -25,6 +25,12 @@ import {
   ANTONYM_FACTS,
   PROVERB_FACTS,
   DISH_FACTS,
+  CITY_PROVINCE_FACTS,
+  COUNTRY_EXPANSION2_FACTS,
+  CONTINENT_FACTS,
+  ELEMENT_EXPANSION_FACTS,
+  ANIMAL_DIET_FACTS,
+  PLANT_FUNCTION_FACTS,
   FACT_BANK_FACTS,
   HISTORICAL_POLITY_FACTS,
   LANDMARK_FACTS,
@@ -69,7 +75,13 @@ test("organelle/organ + country fact bank schema stays auditable", () => {
       SYNONYM_FACTS.length +
       ANTONYM_FACTS.length +
       PROVERB_FACTS.length +
-      DISH_FACTS.length,
+      DISH_FACTS.length +
+      CITY_PROVINCE_FACTS.length +
+      COUNTRY_EXPANSION2_FACTS.length +
+      CONTINENT_FACTS.length +
+      ELEMENT_EXPANSION_FACTS.length +
+      ANIMAL_DIET_FACTS.length +
+      PLANT_FUNCTION_FACTS.length,
   );
   for (const fact of [...ORGANELLE_ORGAN_FACTS, ...COUNTRY_FACTS]) {
     assert.match(fact.source, /^https:\/\//, fact.entityId);
@@ -181,7 +193,6 @@ test("country capital currency official language answer exact entity only", () =
   const abstains = [
     // Reverse identifier is a different relation: never answer the identifier.
     "Negara yang beribu kota Paris adalah?",
-    "Apa ibu kota Korea Utara?",
     "Apa bahasa resmi Jepang?",
     "Siapa presiden Prancis saat ini?",
     "Apa ibu kota Prancis pada tahun 1789?",

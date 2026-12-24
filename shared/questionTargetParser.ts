@@ -317,7 +317,7 @@ export function parseQuestionTarget(
       q.match(/^\s*(?:apa(?:kah)?\s+)?fungsi\s+(?:utama\s+)?(?:dari\s+)?(?:organel\s+|organ\s+)?(.+?)(?:\s+adalah|\s+ialah|\?|$)/) ??
       q.match(/^(.+?)\s+berfungsi\s+(?:untuk|sebagai)\s+apa\b/) ??
       q.match(/^(.+?)\s+fungsinya\s+(?:apa|adalah\s+apa)\b/);
-    const entityText = cleanEntity(forward?.[1]?.replace(/^(?:organel|organ)\s+/, ""));
+    const entityText = cleanEntity(forward?.[1]?.replace(/^(?:organel|organ)\s+/, "").replace(/\s+pada\s+tumbuhan$/i, " tumbuhan"));
     if (entityText && !/^(?:troposfer|stratosfer|mesosfer|termosfer|eksosfer)$/i.test(entityText)) {
       return make({
         entityText,
@@ -402,10 +402,10 @@ export function parseQuestionTarget(
   // Geography in a single province: river/mountain/lake -> province.
   // Country location stays LOCATED_IN below; cross-border features have no
   // fact-bank record, so they abstain there instead of guessing.
-  if (/\bprovinsi\s+mana\b/.test(q)) {
+  if (/\bprovinsi\s+(?:mana|apa)\b/.test(q)) {
     const geoEntity =
-      entityBefore(stem, /^(.+?)\s+(?:terletak|berada)\s+di\s+provinsi\s+mana\b/i) ??
-      entityAfter(stem, /\bdi\s+provinsi\s+mana\s+(.+?)(?:\s+terletak|\s+berada|\?|$)/i);
+      entityBefore(stem, /^(.+?)\s+(?:terletak|berada)\s+di\s+provinsi\s+(?:mana|apa)\b/i) ??
+      entityAfter(stem, /\bdi\s+provinsi\s+(?:mana|apa)\s+(.+?)(?:\s+terletak|\s+berada|\?|$)/i);
     if (geoEntity) {
       return make({ entityText: geoEntity, relation: "LOCATED_IN_PROVINCE", relationOwner: "entity", answerType: "PROVINCE", confidence: 0.95 });
     }
@@ -497,6 +497,22 @@ export function parseQuestionTarget(
       entityBefore(stem, /^(.+?)\s+berasal\s+dari\s+(?:daerah|provinsi)\s+mana\b/i);
     if (dishEntity && /\b(?:daerah|provinsi)\s+mana\b/.test(q)) {
       return make({ entityText: dishEntity, entityType: "DISH", relation: "DISH_ORIGIN", relationOwner: "entity", answerType: "REGION", confidence: 0.95 });
+    }
+  }
+
+  // --- Fact-bank batch 3 relations. ---
+  if (/\bbenua\s+(?:apa|mana)\b/.test(q)) {
+    const entityText =
+      entityAfter(stem, /\bnegara\s+(.+?)\s+(?:terletak|berada)\s+di\s+benua\b/i) ??
+      entityBefore(stem, /^(.+?)\s+(?:terletak|berada)\s+di\s+benua\b/i);
+    if (entityText) {
+      return make({ entityText, entityType: "COUNTRY", relation: "CONTINENT_OF", relationOwner: "entity", answerType: "CONTINENT", confidence: 0.95 });
+    }
+  }
+  if (/\b(?:herbivora|karnivora|omnivora|berdasarkan\s+makanannya|golongan\s+hewan)\b/.test(q) && /\btermasuk\b/.test(q)) {
+    const entityText = entityBefore(stem, /^(.+?)\s+termasuk\b/i);
+    if (entityText) {
+      return make({ entityText, entityType: "ANIMAL", relation: "ANIMAL_DIET", relationOwner: "entity", answerType: "DIET_GROUP", confidence: 0.92 });
     }
   }
 

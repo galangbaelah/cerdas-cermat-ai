@@ -14,10 +14,10 @@ const check = (n: string, got: unknown, want: unknown) => {
 };
 const wm = (q: string) => solveBrowserWordMath(q)?.answer ?? null;
 
-check("versi 1.4.28", APP_VERSION_NUMBER, "1.4.28");
-check("cache server .37", ENGINE_CACHE_VERSION, "20261215.52");
-check("cache client .37", CLIENT_ENGINE_CACHE_VERSION, "20261215.52");
-check("package 1.4.28", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.28");
+check("versi 1.4.29", APP_VERSION_NUMBER, "1.4.29");
+check("cache server .37", ENGINE_CACHE_VERSION, "20261215.53");
+check("cache client .37", CLIENT_ENGINE_CACHE_VERSION, "20261215.53");
+check("package 1.4.29", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.29");
 
 // Kuadrat target akar: positif/negatif/terbesar/terkecil, variasi angka+redaksi
 check("akar positif", wm("Akar positif dari persamaan x² − 5x − 14 = 0 adalah berapa?"), "7");
