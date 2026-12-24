@@ -5,18 +5,18 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.40';
+export const APP_VERSION_NUMBER = '1.4.41';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '25 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.4.40',
+    version: 'v1.4.41',
     date: '25 Desember 2026',
-    title: 'Pagar negasi/penemu/kuantor dua entitas',
+    title: 'Provenance bank legacy + trap/riddle satu sumber',
     highlights: [
-      'Soal negasi tanpa opsi terbaca, permintaan dua/plural, dan relasi dua entitas tidak lagi dijawab satu entitas substring/first-match; jawaban lokal wajib mendaftar keduanya atau dieskalasi.',
-      'Kunci generik penemu tidak menangkap entitas berkualifikasi baru (vaksin COVID-19, lampu LED, pesawat jet, mobil listrik); penemu eksplisit sah tetap dijawab lokal. Routing DeepSeek V4 Flash AUTO, tampilan, dan PIN tidak diubah.',
+      'Bank legacy tanpa provenance per fakta kini terdaftar jujur (sumber tidak dikarang, confidence dibatasi 90) dan klaim temporal saat ini/terbaru dari bank itu abstain/eskalasi sampai dimigrasi ke fact bank bersumber.',
+      'Trap detector client/server disatukan ke shared (banner jumlah gross/kodi kini benar di kedua sisi) dan KNOWN_RIDDLES jadi satu sumber bersama. Routing DeepSeek V4 Flash AUTO, tampilan, dan PIN tidak diubah.',
     ],
   },
   {

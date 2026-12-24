@@ -1,5 +1,6 @@
 import type { QuestionTarget } from "./questionTargetParser";
 import { lookupEngine, type SolverContract } from "./solverContract";
+import { isUnprovenancedTemporalClaim } from "./legacyProvenance";
 
 /**
  * Tahap 3 — gerbang wajib jawaban lokal.
@@ -162,7 +163,7 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   if (multiTarget && !verified) {
     return reject("ambiguous_multi_target");
   }
-  // v1.4.40: kuantor dua entitas / minta dua-plural tidak boleh dijawab
+  // v1.4.41: kuantor dua entitas / minta dua-plural tidak boleh dijawab
   // satu entitas first-match. Jawaban sah wajib mendaftar keduanya
   // (dan/semikolon/garis miring); fact bank satu entitas tidak membuktikan
   // entitas kedua, jadi verified tunggal tidak cukup.
@@ -180,7 +181,7 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   if (twoEntityRelation && !answerListsMultiple && !booleanAnswerVerified && !deterministicRelation) {
     return reject("two_entity_single_answer");
   }
-  // v1.4.40: blok negasi spesifik substring mengasumsikan opsi MCQ yang
+  // v1.4.41: blok negasi spesifik substring mengasumsikan opsi MCQ yang
   // tidak terbaca. Tanpa penanda opsi (atau/kecuali/selain/di antara/
   // berikut) jawaban negasi tunggal adalah tebakan entitas; abstain.
   const negationOptionMarker =
@@ -204,6 +205,19 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   }
   if (target.negated && risky && !verified && !deterministicRelation) {
     return reject("negated_risky_target");
+  }
+  // v1.4.41: klaim temporal volatile ("saat ini/terbaru/masih hidup")
+  // dari bank legacy tanpa provenance/expiry tidak sah confidence
+  // penuh selamanya (pohon tertinggi saat ini -> Hyperion 100).
+  // Fact bank bersumber (expectedAnswer) / kontrak persis tetap sah;
+  // pola trap/riddle bukan fakta dunia, dikecualikan di registry.
+  if (
+    isUnprovenancedTemporalClaim(question, model) &&
+    !input.expectedAnswer &&
+    !contractVerified &&
+    !booleanAnswerVerified
+  ) {
+    return reject("legacy_temporal_without_provenance");
   }
   const freshness = target.temporal?.freshness;
   if (
