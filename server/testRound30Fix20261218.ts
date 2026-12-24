@@ -6,7 +6,7 @@
  *   P0-3: Explicit intent routing (NEGATION, FRESH_FACT, ENTITY_TARGET) + institutional-role guards + 2-provider cap
  *   P0-4: Per-stage numeric latency profiler (zero Q/A content in logs) + bounded session map
  *   P0-5: BangunWeb token ledger audit fields (reasoning_effort, billingDeltaTokens, rawUsageKeys, 10-call reconciliation)
- *   Invariants: version 1.4.32, ENGINE_CACHE_VERSION 20261215.56, Sugarbloom theme & logo intact
+ *   Invariants: version 1.4.33, ENGINE_CACHE_VERSION 20261215.57, Sugarbloom theme & logo intact
  */
 
 import assert from "node:assert/strict";
@@ -525,14 +525,14 @@ async function run() {
   // ---------------------------------------------------------------------------
   // Invariants: version, cache version, Sugarbloom theme & logo
   // ---------------------------------------------------------------------------
-  await test("INV.1: Version 1.4.32, ENGINE_CACHE_VERSION 20261215.56, Sugarbloom logo & DOM IDs untouched", () => {
+  await test("INV.1: Version 1.4.33, ENGINE_CACHE_VERSION 20261215.57, BrandLockup logo & DOM IDs intact", () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
-    assert.equal(pkg.version, "1.4.32");
-    assert.equal(ENGINE_CACHE_VERSION, "20261215.56");
+    assert.equal(pkg.version, "1.4.33");
+    assert.equal(ENGINE_CACHE_VERSION, "20261215.57");
     const appSrc = fs.readFileSync(path.resolve("src/App.tsx"), "utf-8");
     const chatSrc = fs.readFileSync(path.resolve("src/components/ChatThread.tsx"), "utf-8");
-    assert.ok(fs.existsSync(path.resolve("public/images/my-sugarbloom.png")), "logo asset must exist");
-    assert.ok(chatSrc.includes("/images/my-sugarbloom.png"), "ChatThread must reference Sugarbloom logo");
+    assert.ok(fs.existsSync(path.resolve("src/components/BrandMark.tsx")), "BrandMark component must exist");
+    assert.ok(chatSrc.includes("BrandLockup"), "ChatThread must reference BrandLockup logo");
     assert.ok(appSrc.includes("main-answer-text") || chatSrc.includes("main-answer-text"), "main-answer-text DOM ID must exist");
     assert.ok(appSrc.includes("engine-badge") || chatSrc.includes("engine-badge"), "engine-badge DOM ID must exist");
   });

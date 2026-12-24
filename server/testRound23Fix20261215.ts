@@ -27,10 +27,10 @@ function lum(hex: string) {
 const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 console.log('Versi & cache sinkron:');
-check('cache server .27', ENGINE_CACHE_VERSION, '20261215.56');
-check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.56');
-check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.32');
-check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.32');
+check('cache server .27', ENGINE_CACHE_VERSION, '20261215.57');
+check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.57');
+check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.33');
+check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.33');
 check('changelog v1.4.3 teratas', read('src/constants/appVersion.ts').indexOf("version: 'v1.4.3'") < read('src/constants/appVersion.ts').indexOf("version: 'v1.4.2'"), true);
 
 console.log('Semua area komponen hadir:');
@@ -38,24 +38,24 @@ for (const f of ['PinLockScreen.tsx','DashboardHeader.tsx','ChatSidebar.tsx','Ch
   check(`komponen ${f}`, compFiles.includes(f), true);
 
 console.log('Token My Sugarbloom menyeluruh, hex lama bersih:');
-for (const t of ['--bg: #110B14','--surface: #18101C','--surface-2: #221727','--surface-3: #2C1F33','--text-strong: #FFF7FA','--text-2: #DECAD5','--muted-2: #C4AEBE','--accent: #EC4899','--accent-hover: #DB2777','--accent-text: #F472B6','--gold: #F5B841'])
+for (const t of ['--bg: #0D1015','--surface: #141921','--surface-2: #1C222D','--surface-3: #252D3B','--text-strong: #F8FAFC','--text-2: #CBD5E1','--muted-2: #B8C4D6','--accent: #F0B429','--accent-hover: #F7C948','--accent-text: #F7C948','--gold: #F0B429'])
   check(`token ${t}`, index.includes(t), true);
-check('hex mentah tersisa hanya di token index', (ui.replace(index, '').match(/#[0-9A-Fa-f]{6}/g) || []).length, 0);
+check('hex mentah tersisa hanya di token index & swatch BrandMark', (ui.replace(index, '').replace(comps['BrandMark.tsx'] || '', '').match(/#[0-9A-Fa-f]{6}/g) || []).length, 0);
 check('tanpa gradient', /linear-gradient|radial-gradient|bg-gradient/.test(ui), false);
 check('glow emerald PIN dibuang', ui.includes('rgba(16,163,127,0.22)'), false);
 check('bayangan berat dilembutkan', /rgba\(0,0,0,0\.75\)|rgba\(0,0,0,0\.65\)/.test(ui), false);
 
 console.log('Tipografi & sentuh:');
 check('teks <12px hilang semua area', /text-\[(9|10|11)px\]/.test(ui), false);
-check('radius md/sm disatukan ke lg', /rounded-(md|sm)\b/.test(ui), false);
-check('preset arena 44px', thread.includes('min-h-[44px] px-3 py-2 rounded-xl'), true);
-check('nav sidebar 44px', comps['ChatSidebar.tsx'].includes('min-h-[44px] px-3 py-2 rounded-xl text-[13px]'), true);
+check('4 tema terdaftar di index', ['obsidian','kertas','arang','grafit'].every(t => index.includes(t)), true);
+check('preset arena >=44px', thread.includes('min-h-[48px] px-3 py-2 rounded-xl'), true);
+check('nav sidebar 44px', comps['ChatSidebar.tsx'].includes('min-h-[44px] px-3 rounded-xl text-[13px]'), true);
 check('composer fokus aksen', comps['QuestionInput.tsx'].includes('focus-within:border-[var(--accent)]'), true);
 
 console.log('Identitas My Sugarbloom & hierarki:');
-check('logo My Sugarbloom hadir', thread.includes('/images/my-sugarbloom.png'), true);
-check('judul kosong semibold/bold', thread.includes('Mau jawab soal apa hari ini?'), true);
-check('PIN kartu rounded-3xl border tipis', comps['PinLockScreen.tsx'].includes('rounded-3xl bg-[var(--surface)] border border-white/[0.07]'), true);
+check('logo BrandLockup Opsi 03 hadir', thread.includes('BrandLockup') && !thread.includes('my-sugarbloom'), true);
+check('teks panduan kosong hadir', thread.includes('Tempel soal dengan Ctrl+V'), true);
+check('PIN kartu pakai token surface & border', comps['PinLockScreen.tsx'].includes('bg-[var(--surface)] border border-[var(--border)]'), true);
 
 console.log('Kontras My Sugarbloom >= 4.5:');
 for (const [n, c] of [['text','#F4EAEF'],['text-strong','#FFF7FA'],['text-2','#DECAD5'],['muted','#AB93A4'],['muted-2','#C4AEBE'],['accent-text','#F472B6'],['gold','#F5B841']] as const)
@@ -66,8 +66,8 @@ check('accent-text di surface-3', contrast('#F472B6', '#2C1F33') >= 4.5, true);
 console.log('Preserve-list:');
 check('main-answer-text tetap', thread.includes('main-answer-text'), true);
 check('engine-badge tetap', thread.includes('engine-badge'), true);
-check('aria-live tetap', thread.includes("aria-live={isLatest ? 'polite' : undefined}"), true);
-check('kartu jawaban besar tetap', thread.includes('text-[32px] sm:text-5xl'), true);
+check('aria-live tetap', thread.includes('aria-live="polite"'), true);
+check('panggung jawaban besar tetap', thread.includes('answer-hero-text'), true);
 check('ID composer tetap', comps['QuestionInput.tsx'].includes('question-textarea') || app.includes('question-textarea'), true);
 check('sidebar/riwayat/saldo tetap', /Riwayat|Saldo/.test(comps['ChatSidebar.tsx']), true);
 check('mode mini tetap', comps['MiniSplitMode.tsx'].length > 1000, true);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import {
   QuizMode,
@@ -27,8 +27,11 @@ import {
   Image as ImageIcon,
   Music,
   Award,
-  Trophy,
   History,
+  Cpu,
+  ArrowRight,
+  CornerDownRight,
+  ShieldCheck,
 } from 'lucide-react';
 import { speakText, stopSpeaking } from '../utils/audioAlerts';
 import { detectTrapQuestion } from '../utils/trapDetector';
@@ -44,12 +47,19 @@ import { authFetch } from '../utils/authSession';
 import { buildWrongAnswerChatReport, buildErrorChatReport } from '../utils/chatDiagnosticReport';
 import { saveLearnedCorrection } from '../utils/customKnowledgeStore';
 import { AI_SPECIALIZED_PRESETS } from '../constants/modePresets';
+import { BrandLockup } from './BrandMark';
 
 interface ChatThreadProps {
   messages: QuizResult[];
+  activeResult?: QuizResult | null;
+  recentHistory?: QuizResult[];
   mode: QuizMode;
   onSelectMode: (mode: QuizMode) => void;
   onUseSampleQuestion: (sample: string) => void;
+  onSubmitFollowUp?: (followUpPrompt: string) => void;
+  onSelectResult?: (item: QuizResult) => void;
+  onOpenHistoryDrawer?: () => void;
+  onEnableVerify?: () => void;
   isLoading: boolean;
   liveElapsedMs: number;
   streamingPreview: {
@@ -181,18 +191,6 @@ function formatTokenUsage(result: {
   if (result.tokenBreakdown?.models?.length) {
     titleParts.push(`Model: ${result.tokenBreakdown.models.join(', ')}`);
   }
-  if (
-    typeof result.tokenBreakdown?.bangunWebTokens === 'number' &&
-    result.tokenBreakdown.bangunWebTokens > 0
-  ) {
-    titleParts.push(`BangunWeb: ${result.tokenBreakdown.bangunWebTokens} tok`);
-  }
-  if (
-    typeof result.tokenBreakdown?.groqTokens === 'number' &&
-    result.tokenBreakdown.groqTokens > 0
-  ) {
-    titleParts.push(`Groq: ${result.tokenBreakdown.groqTokens} tok`);
-  }
 
   return {
     label: parts.join(' · '),
@@ -200,21 +198,97 @@ function formatTokenUsage(result: {
   };
 }
 
-interface RoundCardProps {
-  result: QuizResult;
-  roundNumber: number;
-  isLatest: boolean;
-  clipboardStatus: ClipboardOutputStatus;
-  discordCopyFormat: DiscordCopyFormat;
-  onToggleTag: (id: string, tag: 'favorite' | 'passed' | 'review') => void;
-  onSelectDuelCandidate: (resultId: string, candidate: DuelCandidate) => void;
-  onErrorReported: () => void;
+interface ParsedMcq {
+  stem: string;
+  options: Array<{ letter: string; text: string }>;
 }
 
-const RoundCard: React.FC<RoundCardProps> = ({
-  result,
-  roundNumber,
-  isLatest,
+/**
+ * Pure presentation helper: extracts vertical A-E options from a multiple-choice question
+ * without modifying any engine logic. Returns null if fewer than 2 sequential options exist.
+ */
+function parseMcqQuestion(raw: string): ParsedMcq | null {
+  if (!raw || raw.length < 12) return null;
+  const regex = /(?:^|\s)([A-E])[.)]\s+/g;
+  const matches: Array<{ letter: string; index: number; contentStart: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(raw)) !== null) {
+    matches.push({
+      letter: m[1],
+      index: m.index,
+      contentStart: m.index + m[0].length,
+    });
+  }
+  if (matches.length < 2) return null;
+  if (matches[0].letter !== 'A' || matches[1].letter !== 'B') return null;
+
+  const stem = raw.slice(0, matches[0].index).trim();
+  const options = matches.map((entry, idx) => {
+    const end = idx + 1 < matches.length ? matches[idx + 1].index : raw.length;
+    return {
+      letter: entry.letter,
+      text: raw.slice(entry.contentStart, end).trim(),
+    };
+  });
+
+  if (options.some((o) => !o.text)) return null;
+  return { stem: stem || raw, options };
+}
+
+function isOptionMatchedByAnswer(option: { letter: string; text: string }, answer: string): boolean {
+  const cleanAns = answer.trim();
+  if (!cleanAns) return false;
+  const letterPrefix = cleanAns.match(/^([A-E])(?:\b|[.)\s:-])/i);
+  if (letterPrefix && letterPrefix[1].toUpperCase() === option.letter) return true;
+  if (cleanAns.toLowerCase() === option.text.toLowerCase()) return true;
+  if (
+    option.text.length >= 3 &&
+    cleanAns.toLowerCase().includes(option.text.toLowerCase())
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function buildFollowUpSuggestions(result: QuizResult): Array<{ label: string; prompt: string }> {
+  const ans = (result.answer || '').trim();
+  const isUncertain =
+    !ans ||
+    /^tidak\s+(pasti|dapat\s+dipastikan)/i.test(ans);
+
+  if (isUncertain) {
+    return [
+      { label: 'Cari lebih detail', prompt: `Jelaskan kemungkinan jawaban untuk: ${result.question}` },
+      { label: 'Berikan konteks singkat', prompt: `Apa konteks utama dari soal ini: ${result.question}` },
+    ];
+  }
+
+  const shortAns = ans.length > 24 ? `${ans.slice(0, 24)}…` : ans;
+  return [
+    { label: `Kenapa ${shortAns}?`, prompt: `Kenapa jawabannya ${ans}? Jelaskan singkat 1 kalimat.` },
+    { label: `Fakta tentang ${shortAns}`, prompt: `Sebutkan 1 fakta singkat terkait ${ans}.` },
+    { label: 'Soal lanjutan', prompt: `Buat 1 soal lanjutan singkat terkait ${ans}, lalu jawab.` },
+  ];
+}
+
+export const ChatThread: React.FC<ChatThreadProps> = ({
+  messages,
+  activeResult,
+  recentHistory,
+  mode,
+  onSelectMode,
+  onUseSampleQuestion,
+  onSubmitFollowUp,
+  onSelectResult,
+  onOpenHistoryDrawer,
+  onEnableVerify,
+  isLoading,
+  liveElapsedMs,
+  streamingPreview,
+  requestTiming,
+  onCancelRequest,
+  deepSeekOnlyMode,
+  quotaError,
   clipboardStatus,
   discordCopyFormat,
   onToggleTag,
@@ -230,21 +304,75 @@ const RoundCard: React.FC<RoundCardProps> = ({
   const [expectedAnswerInput, setExpectedAnswerInput] = useState('');
   const [savingCorrection, setSavingCorrection] = useState(false);
   const [correctionSaved, setCorrectionSaved] = useState(false);
+  const [errorCopied, setErrorCopied] = useState(false);
+
+  const hasErrorState = Boolean(
+    quotaError ||
+      (requestTiming &&
+        (requestTiming.status === 'ERROR' ||
+          requestTiming.status === 'TIMEOUT' ||
+          requestTiming.status === 'CANCELLED'))
+  );
+
+  // Determine the displayed center-stage result
+  const displayedResult: QuizResult | null = useMemo(() => {
+    if (isLoading || hasErrorState) return null;
+    if (activeResult) return activeResult;
+    if (messages.length > 0) return messages[messages.length - 1];
+    return null;
+  }, [isLoading, hasErrorState, activeResult, messages]);
+
+  // Previous 1-line context strip item
+  const previousResult: QuizResult | null = useMemo(() => {
+    if (messages.length === 0) return null;
+    if (isLoading || hasErrorState) {
+      return messages[messages.length - 1] ?? null;
+    }
+    if (!displayedResult) return null;
+    const idx = messages.findIndex((m) => m.id === displayedResult.id);
+    if (idx > 0) return messages[idx - 1];
+    if (idx === -1 && messages.length > 0) return messages[messages.length - 1];
+    return null;
+  }, [messages, isLoading, hasErrorState, displayedResult]);
+
+  // 5 recent items for the bottom dots indicator
+  const recentFive: QuizResult[] = useMemo(() => {
+    const source =
+      messages.length > 0
+        ? (messages || []).slice(-5)
+        : (Array.isArray(recentHistory) ? recentHistory : []).slice(0, 5).reverse();
+    return source;
+  }, [messages, recentHistory]);
+
+  // Reset per-result UI states when active result changes
+  useEffect(() => {
+    setErrorReported(false);
+    setShowCorrectionBox(false);
+    setExpectedAnswerInput('');
+    setCorrectionSaved(false);
+    setChatReportCopied(false);
+    setIsSpeaking(false);
+    stopSpeaking();
+  }, [displayedResult?.id]);
 
   useEffect(() => {
-    if (isLatest && clipboardStatus === 'COPIED') {
+    if (displayedResult && clipboardStatus === 'COPIED') {
       setCopied(true);
       const timer = setTimeout(() => setCopied(false), 2000);
       return () => clearTimeout(timer);
     }
-  }, [isLatest, clipboardStatus, result.id]);
+  }, [clipboardStatus, displayedResult?.id]);
 
   const handleCopy = async () => {
-    if (!result.answer) return;
-    const validated = validateFinalOutput(result.answer, result.category);
+    if (!displayedResult?.answer) return;
+    const validated = validateFinalOutput(displayedResult.answer, displayedResult.category);
     if (!validated.isValid) return;
 
-    const formatted = formatAnswerForDiscord(validated.sanitizedAnswer, discordCopyFormat, result.category);
+    const formatted = formatAnswerForDiscord(
+      validated.sanitizedAnswer,
+      discordCopyFormat,
+      displayedResult.category
+    );
     const success = await safeCopyToClipboard(formatted);
     if (success) {
       setCopied(true);
@@ -254,18 +382,18 @@ const RoundCard: React.FC<RoundCardProps> = ({
   };
 
   const handleSpeak = () => {
-    if (!result.answer) return;
+    if (!displayedResult?.answer) return;
     if (isSpeaking) {
       stopSpeaking();
       setIsSpeaking(false);
       return;
     }
     setIsSpeaking(true);
-    speakText(result.answer, () => setIsSpeaking(false));
+    speakText(displayedResult.answer, () => setIsSpeaking(false));
   };
 
   const handleReportWrong = async () => {
-    if (reportingError) return;
+    if (!displayedResult || reportingError) return;
     setShowCorrectionBox(true);
     if (errorReported) return;
     setReportingError(true);
@@ -274,16 +402,16 @@ const RoundCard: React.FC<RoundCardProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          question: result.question,
-          aiAnswer: result.answer,
-          engine: result.engine,
-          model: result.modelUsed,
-          category: result.category,
-          parsedQuestion: result.parsedQuestion,
-          latencyMs: result.latencyMs,
+          question: displayedResult.question,
+          aiAnswer: displayedResult.answer,
+          engine: displayedResult.engine,
+          model: displayedResult.modelUsed,
+          category: displayedResult.category,
+          parsedQuestion: displayedResult.parsedQuestion,
+          latencyMs: displayedResult.latencyMs,
           metadata: {
-            mode: result.mode,
-            detectedType: result.detectedType,
+            mode: displayedResult.mode,
+            detectedType: displayedResult.detectedType,
           },
         }),
       });
@@ -297,8 +425,9 @@ const RoundCard: React.FC<RoundCardProps> = ({
   };
 
   const handleCopyChatReport = async (overrideExpected?: string) => {
+    if (!displayedResult) return;
     const report = buildWrongAnswerChatReport({
-      result,
+      result: displayedResult,
       expectedAnswer: overrideExpected ?? expectedAnswerInput,
     });
     const ok = await safeCopyToClipboard(report);
@@ -310,7 +439,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
 
   const handleSaveCorrectionAndCopy = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (savingCorrection) return;
+    if (!displayedResult || savingCorrection) return;
     const cleanExpected = expectedAnswerInput.trim();
     if (!cleanExpected) {
       await handleCopyChatReport('');
@@ -319,22 +448,22 @@ const RoundCard: React.FC<RoundCardProps> = ({
 
     setSavingCorrection(true);
     try {
-      saveLearnedCorrection(result.question, cleanExpected);
+      saveLearnedCorrection(displayedResult.question, cleanExpected);
       await authFetch('/api/cerdas-cermat/errors/report', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          question: result.question,
-          aiAnswer: result.answer,
+          question: displayedResult.question,
+          aiAnswer: displayedResult.answer,
           expectedAnswer: cleanExpected,
-          engine: result.engine,
-          model: result.modelUsed,
-          category: result.category,
-          parsedQuestion: result.parsedQuestion,
-          latencyMs: result.latencyMs,
+          engine: displayedResult.engine,
+          model: displayedResult.modelUsed,
+          category: displayedResult.category,
+          parsedQuestion: displayedResult.parsedQuestion,
+          latencyMs: displayedResult.latencyMs,
           metadata: {
-            mode: result.mode,
-            detectedType: result.detectedType,
+            mode: displayedResult.mode,
+            detectedType: displayedResult.detectedType,
           },
         }),
       }).catch(() => {});
@@ -346,612 +475,6 @@ const RoundCard: React.FC<RoundCardProps> = ({
       setSavingCorrection(false);
     }
   };
-
-  const totalMs = result.totalLatencyMs ?? result.latencyMs;
-  const isDeepSeek = result.engine === 'DEEPSEEK';
-  const engineLabel = isDeepSeek
-    ? result.providerDisplay || 'DEEPSEEK V4 FLASH'
-    : getProviderDisplayName(result.engine);
-  const sourceLabel = getExecutionSourceLabel(result.engine, result.cached, result.liveApi);
-  const tokenSummary = formatTokenUsage(result);
-  const hasDistinctExplanation =
-    Boolean(result.explanation && result.explanation.trim().length > 0) &&
-    result.explanation!.trim().toLowerCase() !== (result.answer || '').trim().toLowerCase();
-
-  const clientTrap = detectTrapQuestion(result.question);
-  const serverWarning = isTrapWarningRelevant(result.question, result.trapWarning)
-    ? result.trapWarning
-    : undefined;
-  const clientWarning =
-    clientTrap.isTrap &&
-    isTrapWarningRelevant(
-      result.question,
-      `${clientTrap.warningTitle || ''}: ${clientTrap.warningDetail || ''}`
-    )
-      ? clientTrap
-      : null;
-  const isTrap = Boolean(serverWarning) || Boolean(clientWarning);
-  const isFastTypingChallenge =
-    result.category === 'CHALLENGE KETIK CEPAT' || result.category === 'TEBAK KATA TERBALIK';
-
-  const consensusNote =
-    result.verificationStatus === 'VERIFYING'
-      ? 'Mengecek konsensus...'
-      : result.consensusStatus === 'AGREED' ||
-        (result.verificationStatus === 'VERIFIED' && !result.consensusStatus)
-      ? 'Konsensus 2 AI'
-      : result.consensusStatus === 'TIE_BROKEN'
-      ? `Juri 2-vs-1 (${result.judgeProvider || 'Ke-3'})`
-      : result.consensusStatus === 'SPLIT'
-      ? '2 AI berbeda'
-      : result.verificationStatus === 'CORRECTED'
-      ? 'Dikoreksi DeepSeek'
-      : null;
-
-  const formattedRound = String(roundNumber).padStart(2, '0');
-
-  return (
-    <article
-      id={isLatest ? 'answer-result-card' : undefined}
-      className={
-        isLatest
-          ? 'rounded-2xl bg-[var(--surface)] border border-[var(--border)] overflow-hidden'
-          : 'rounded-xl bg-[var(--surface)]/75 hover:bg-[var(--surface)] border border-[var(--border)]/80 transition-colors overflow-hidden'
-      }
-    >
-      {/* Question Header Strip (Full-width Arena Round Header) */}
-      <div
-        className={
-          isLatest
-            ? 'px-4 sm:px-5 py-3 bg-[var(--surface-2)]/70 border-b border-[var(--border)] flex flex-col gap-2'
-            : 'px-4 py-2.5 bg-[var(--surface-2)]/40 border-b border-[var(--border)]/70 flex flex-col gap-2'
-        }
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            <span
-              className={`font-mono text-xs font-bold tabular-nums px-2 py-0.5 rounded-lg shrink-0 mt-0.5 ${
-                isLatest
-                  ? 'bg-[var(--gold)]/15 text-[var(--gold)] border border-[var(--gold)]/30'
-                  : 'bg-[var(--surface-3)] text-[var(--muted-2)] border border-[var(--border)]'
-              }`}
-            >
-              #{formattedRound}
-            </span>
-            <p
-              className={`whitespace-pre-wrap break-words min-w-0 leading-relaxed ${
-                isLatest ? 'text-sm text-[var(--text)] font-medium' : 'text-xs sm:text-[13px] text-[var(--text-2)]'
-              }`}
-            >
-              {result.question}
-            </p>
-          </div>
-
-          <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--muted)] pt-0.5">
-            {formatPerformanceSeconds(totalMs)}
-          </span>
-        </div>
-
-        {result.imagePreview && (
-          <div className="pl-9">
-            <img
-              src={result.imagePreview}
-              alt="Gambar soal"
-              className="max-h-44 rounded-xl object-contain border border-[var(--border)] bg-[var(--bg)]"
-            />
-          </div>
-        )}
-      </div>
-
-      {/* Main Answer Stage */}
-      <div className={isLatest ? 'p-4 sm:p-6 space-y-4' : 'p-4 space-y-3'}>
-        {/* Contextual Alerts */}
-        {isFastTypingChallenge && (
-          <div
-            id={isLatest ? 'chat-challenge-alert' : undefined}
-            className="px-3.5 py-2 rounded-xl bg-[var(--accent)]/10 border border-[var(--accent)]/25 flex items-center gap-2 text-xs text-[var(--text)]"
-          >
-            <Zap className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-            <span>Tantangan ketik cepat terdeteksi — siap disalin.</span>
-          </div>
-        )}
-
-        {isTrap && (
-          <div
-            id={isLatest ? 'trap-question-alert' : undefined}
-            className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-200"
-          >
-            <ShieldAlert className="w-4 h-4 text-[var(--gold)] shrink-0 mt-0.5" />
-            <div>
-              <span className="font-semibold text-amber-300">
-                {serverWarning?.split(':')[0] || clientWarning?.warningTitle || 'Soal Jebakan Terdeteksi'}:
-              </span>{' '}
-              <span>
-                {serverWarning?.split(':').slice(1).join(':').trim() ||
-                  clientWarning?.warningDetail ||
-                  'Premis pertanyaan diperiksa untuk menghindari jebakan.'}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Spotlight Answer Box + Primary Copy CTA */}
-        <div
-          className={
-            isLatest
-              ? 'rounded-xl bg-[var(--surface-2)]/75 border border-[var(--border)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4'
-              : 'flex flex-col sm:flex-row sm:items-center justify-between gap-3'
-          }
-        >
-          <div className="min-w-0 flex-1 space-y-1.5">
-            {isLatest && (
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--accent-text)]">
-                <Trophy className="w-3.5 h-3.5 text-[var(--gold)] shrink-0" />
-                <span>Jawaban Spotlight</span>
-                <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
-                <span className="text-[var(--muted-2)] font-mono">{result.category}</span>
-              </div>
-            )}
-
-            <div
-              id={isLatest ? 'main-answer-text' : undefined}
-              aria-live={isLatest ? 'polite' : undefined}
-              aria-atomic={isLatest ? true : undefined}
-              className={
-                isLatest
-                  ? 'text-[32px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-[var(--text-strong)] break-words'
-                  : 'text-xl sm:text-2xl font-bold tracking-tight leading-[1.2] text-[var(--text)] break-words'
-              }
-            >
-              {result.answer && result.answer.trim().length > 0 ? (
-                result.answer
-              ) : (
-                <span className="inline-flex items-center gap-2 text-amber-300 text-xl sm:text-2xl font-bold">
-                  <AlertTriangle className="w-5 h-5 shrink-0" />
-                  Tidak Dapat Dipastikan
-                </span>
-              )}
-            </div>
-          </div>
-
-          {isLatest && result.answer && result.answer.trim().length > 0 && (
-            <button
-              id="btn-copy-answer"
-              type="button"
-              onClick={handleCopy}
-              className={`shrink-0 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
-                copied
-                  ? 'bg-[var(--accent)]/20 text-[var(--accent-text)] border border-[var(--accent)]/40'
-                  : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white shadow-sm shadow-black/30'
-              }`}
-              title="Salin jawaban"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-4 h-4 shrink-0" />
-                  <span>Tersalin</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4 shrink-0" />
-                  <span>Salin Jawaban</span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
-
-        {/* Optional Concise Explanation */}
-        {hasDistinctExplanation && (
-          <p className="text-[13px] text-[var(--muted-2)] leading-relaxed max-w-2xl">
-            {result.explanation}
-          </p>
-        )}
-
-        {/* Duel 2 AI Comparison Cards */}
-        {result.duelCandidates && result.duelCandidates.length >= 2 ? (
-          <div
-            id={isLatest ? 'duel-comparison-panel' : undefined}
-            className="pt-1 space-y-2.5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span
-                className={`inline-flex items-center gap-1.5 font-medium ${
-                  result.consensusStatus === 'AGREED'
-                    ? 'text-[var(--accent-text)]'
-                    : result.consensusStatus === 'TIE_BROKEN'
-                    ? 'text-[var(--text)]'
-                    : 'text-amber-300'
-                }`}
-              >
-                <Scale className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {result.consensusStatus === 'AGREED'
-                    ? '2 AI Sepakat · Jawaban sudah disalin otomatis'
-                    : result.consensusStatus === 'TIE_BROKEN'
-                    ? `Beda Pendapat · Juri ${result.judgeProvider || 'Ke-3'} memilih opsi di bawah`
-                    : '2 AI Beda Pendapat — Pilih 1 kandidat untuk langsung disalin'}
-                </span>
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {result.duelCandidates.map((cand) => {
-                const isSelected = result.selectedDuelCandidateId === cand.id;
-                const candLatencySec = (Math.max(0, cand.latencyMs) / 1000).toFixed(2);
-                return (
-                  <button
-                    key={cand.id}
-                    id={isLatest ? `duel-candidate-${cand.id}` : undefined}
-                    type="button"
-                    onClick={() => onSelectDuelCandidate(result.id, cand)}
-                    className={`text-left rounded-xl p-3 border transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
-                      isSelected
-                        ? 'bg-[var(--surface-2)] border-[var(--accent)]'
-                        : 'bg-[var(--surface-2)]/70 border-[var(--border)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted)]">
-                      <span className="font-semibold text-[var(--text)] truncate">
-                        {cand.providerDisplay}
-                        {cand.isJudgeWinner && (
-                          <span className="text-[var(--gold)] font-sans font-semibold"> · Pilihan Juri</span>
-                        )}
-                      </span>
-                      <span className="shrink-0">{candLatencySec}s</span>
-                    </div>
-
-                    <div className="text-base font-bold text-[var(--text-strong)] break-words leading-snug">
-                      {cand.answer}
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)] text-xs">
-                      <span className="text-[var(--muted)] truncate">
-                        {cand.agreed ? 'Kompak sama' : `Kandidat ${cand.id}`}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 font-medium whitespace-nowrap ${
-                          isSelected && isLatest && clipboardStatus === 'COPIED'
-                            ? 'text-[var(--accent-text)]'
-                            : 'text-[var(--text)]'
-                        }`}
-                      >
-                        {isSelected && isLatest && clipboardStatus === 'COPIED' ? (
-                          <>
-                            <Check className="w-3 h-3" />
-                            <span>Dipilih &amp; Disalin</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3 h-3" />
-                            <span>Pilih &amp; Salin</span>
-                          </>
-                        )}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <>
-            {result.alternativeAnswer && (
-              <div
-                id={isLatest ? 'consensus-comparison-strip' : undefined}
-                className="pt-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <Scale className="w-3.5 h-3.5 text-[var(--muted-2)]" />
-                  <span>
-                    Kandidat lain ({result.alternativeProvider || 'AI'}):{' '}
-                    <strong className="text-[var(--text)]">{result.alternativeAnswer}</strong>
-                  </span>
-                </span>
-                <div className="flex items-center gap-2">
-                  {result.judgeProvider && (
-                    <span className="text-[var(--gold)] font-medium">Juri: {result.judgeProvider}</span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const formatted = formatAnswerForDiscord(
-                        result.alternativeAnswer!,
-                        discordCopyFormat,
-                        result.category
-                      );
-                      void safeCopyToClipboard(formatted);
-                    }}
-                    className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-xs font-medium text-[var(--text)] cursor-pointer whitespace-nowrap"
-                  >
-                    <Copy className="w-3 h-3" />
-                    <span>Salin Alternatif</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {result.verificationStatus === 'CORRECTED' &&
-              result.previousFastAnswer &&
-              !result.alternativeAnswer && (
-                <p className="text-xs text-[var(--accent-text)]">
-                  Dikoreksi otomatis oleh DeepSeek V4 Flash (jawaban awal: &ldquo;{result.previousFastAnswer}&rdquo;)
-                </p>
-              )}
-          </>
-        )}
-
-        {/* Grounding Sources */}
-        {result.webSearchResults && result.webSearchResults.length > 0 && (
-          <div
-            id={isLatest ? 'answer-grounding-sources' : undefined}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted)]"
-          >
-            <span className="font-medium text-[var(--muted-2)]">
-              {result.searchEngineUsed === 'WIKIPEDIA'
-                ? 'Referensi Wikipedia:'
-                : result.searchEngineUsed === 'GOOGLE_SEARCH'
-                ? 'Referensi Google Search:'
-                : 'Referensi Web:'}
-            </span>
-            {result.webSearchResults.slice(0, 2).map((src, idx) => (
-              <a
-                key={`${src.url}-${idx}`}
-                href={src.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[var(--accent-text)] hover:underline truncate max-w-[260px]"
-                title={src.content}
-              >
-                <span className="truncate">{src.title}</span>
-                <ExternalLink className="w-3 h-3 shrink-0 text-[var(--muted)]" />
-              </a>
-            ))}
-          </div>
-        )}
-
-        {/* Action Bar */}
-        <div className="answer-action-row pt-1 border-t border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
-          <div className="flex flex-wrap items-center gap-1">
-            {(!isLatest || !result.answer || result.answer.trim().length === 0) && (
-              <button
-                id={isLatest ? 'btn-copy-answer' : undefined}
-                type="button"
-                onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
-                title="Salin jawaban"
-              >
-                {copied ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[var(--accent-text)]" />
-                    <span className="text-[var(--accent-text)]">Disalin</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Salin</span>
-                  </>
-                )}
-              </button>
-            )}
-
-            <button
-              id={isLatest ? 'btn-speak-answer' : undefined}
-              type="button"
-              onClick={handleSpeak}
-              className={`inline-flex items-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-                isSpeaking
-                  ? 'bg-[var(--accent)] text-white font-medium'
-                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
-              }`}
-              title={isSpeaking ? 'Hentikan suara' : 'Bacakan jawaban'}
-            >
-              {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-              <span>{isSpeaking ? 'Stop' : 'Suara'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onToggleTag(result.id, 'favorite')}
-              className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-                result.tag === 'favorite'
-                  ? 'bg-[var(--gold)]/15 text-[var(--gold)]'
-                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
-              }`}
-              title="Tandai Favorit"
-            >
-              <Star className={`w-3.5 h-3.5 ${result.tag === 'favorite' ? 'fill-current' : ''}`} />
-              <span className="hidden sm:inline">Favorit</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onToggleTag(result.id, 'passed')}
-              className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-                result.tag === 'passed'
-                  ? 'bg-[var(--accent)]/15 text-[var(--accent-text)]'
-                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
-              }`}
-              title="Tandai Lolos"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Lolos</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onToggleTag(result.id, 'review')}
-              className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-                result.tag === 'review'
-                  ? 'bg-rose-500/15 text-rose-300'
-                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
-              }`}
-              title="Tandai Review"
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Review</span>
-            </button>
-
-            <button
-              id={isLatest ? 'btn-report-wrong-answer' : undefined}
-              type="button"
-              onClick={handleReportWrong}
-              disabled={reportingError}
-              className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-                errorReported
-                  ? 'bg-rose-500/15 text-rose-300'
-                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-rose-300'
-              }`}
-              title="Laporkan jawaban salah & isi jawaban benar"
-            >
-              <span>{errorReported ? 'Tercatat Salah' : reportingError ? 'Mencatat...' : 'Salah?'}</span>
-            </button>
-
-            <button
-              id={isLatest ? 'btn-copy-chat-report' : undefined}
-              type="button"
-              onClick={() => void handleCopyChatReport()}
-              className={`inline-flex items-center gap-1 px-2.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors cursor-pointer ${
-                chatReportCopied
-                  ? 'text-[var(--accent-text)]'
-                  : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text)]'
-              }`}
-              title="Salin detail soal & jawaban ini ke clipboard"
-            >
-              {chatReportCopied ? <Check className="w-3.5 h-3.5" /> : <MessageSquareWarning className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{chatReportCopied ? 'Tersalin' : 'Salin Laporan'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Optional Quick Correction Form */}
-        {showCorrectionBox && (
-          <form
-            id={isLatest ? 'wrong-answer-correction-box' : undefined}
-            onSubmit={handleSaveCorrectionAndCopy}
-            className="rounded-xl bg-[var(--surface-2)] border border-[var(--border)] p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs"
-          >
-            <input
-              id={isLatest ? 'input-expected-answer' : undefined}
-              type="text"
-              value={expectedAnswerInput}
-              onChange={(e) => {
-                setExpectedAnswerInput(e.target.value);
-                if (correctionSaved) setCorrectionSaved(false);
-              }}
-              placeholder="Jawaban yang seharusnya (opsional)..."
-              className="flex-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] focus:border-[var(--accent)] px-2.5 py-1.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-            />
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                id={isLatest ? 'btn-save-correction-copy' : undefined}
-                type="submit"
-                disabled={savingCorrection}
-                className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {savingCorrection
-                  ? 'Menyimpan...'
-                  : correctionSaved
-                  ? 'Tersimpan'
-                  : expectedAnswerInput.trim()
-                  ? 'Simpan Koreksi (0ms)'
-                  : 'Salin ke Chat'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowCorrectionBox(false)}
-                className="min-h-[44px] px-3 py-2 rounded-lg hover:bg-[var(--surface-3)] text-xs text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
-              >
-                Tutup
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* Quiet Zero-Pill Inline Metadata Line */}
-        <div
-          id={isLatest ? 'answer-response-timer' : undefined}
-          className="text-[12px] font-mono tabular-nums text-[var(--muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5"
-        >
-          <span id={isLatest ? 'engine-badge' : undefined} title={result.modelUsed || engineLabel}>
-            {engineLabel}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span
-            id={isLatest ? 'answer-response-seconds' : undefined}
-            title={`Total ${Math.round(totalMs)} ms`}
-          >
-            {formatPerformanceSeconds(totalMs)}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>{result.category}</span>
-          {tokenSummary && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span
-                id={isLatest ? 'answer-token-usage' : undefined}
-                title={tokenSummary.title}
-              >
-                {tokenSummary.label}
-              </span>
-            </>
-          )}
-          <span aria-hidden="true">·</span>
-          <span className={result.cached ? 'text-[var(--gold)]' : 'text-[var(--text-2)]'}>
-            {result.cached ? 'CACHE' : sourceLabel === 'API' ? 'LIVE API' : sourceLabel}
-          </span>
-          {result.fallbackUsed && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="text-amber-300">FALLBACK</span>
-            </>
-          )}
-          {consensusNote && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className={result.verificationStatus === 'VERIFYING' ? 'text-[var(--text)]' : 'text-[var(--accent-text)]'}>
-                {consensusNote}
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-    </article>
-  );
-};
-
-export const ChatThread: React.FC<ChatThreadProps> = ({
-  messages,
-  mode,
-  onSelectMode,
-  onUseSampleQuestion,
-  isLoading,
-  liveElapsedMs,
-  streamingPreview,
-  requestTiming,
-  onCancelRequest,
-  deepSeekOnlyMode,
-  quotaError,
-  clipboardStatus,
-  discordCopyFormat,
-  onToggleTag,
-  onSelectDuelCandidate,
-  onErrorReported,
-}) => {
-  const topAnchorRef = useRef<HTMLDivElement>(null);
-  const [errorCopied, setErrorCopied] = useState(false);
-
-  const hasErrorState = Boolean(
-    quotaError ||
-      (requestTiming &&
-        (requestTiming.status === 'ERROR' ||
-          requestTiming.status === 'TIMEOUT' ||
-          requestTiming.status === 'CANCELLED'))
-  );
-
-  useEffect(() => {
-    topAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [messages.length, isLoading, quotaError?.message, requestTiming?.status]);
 
   const handleCopyErrorReport = async (kind: 'QUOTA' | 'API_ERROR' | 'TIMEOUT') => {
     const report = buildErrorChatReport({
@@ -971,370 +494,985 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
     }
   };
 
-  // EMPTY / ARENA START DECK STATE
-  if (messages.length === 0 && !isLoading && !hasErrorState) {
+  // =========================================================================
+  // 1. EMPTY HOME STATE (A+ Panggung Tengah Plus + BrandLockup Opsi 03)
+  // =========================================================================
+  if (!displayedResult && !isLoading && !hasErrorState) {
     const samples = WELCOME_SAMPLES[mode] || WELCOME_SAMPLES.AUTO;
     return (
       <div
         id="answer-result-empty"
-        className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-3 pb-6"
+        className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 flex flex-col items-center justify-center gap-6"
       >
-        <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col items-center text-center border-b border-[var(--border)] pb-3.5">
-            <div className="flex justify-center mb-2">
-              <img
-                id="brand-logo-mysugarbloom"
-                src="/images/my-sugarbloom.png"
-                alt="My Sugarbloom"
-                width={200}
-                height={133}
-                loading="eager"
-                decoding="async"
-                onError={(e) => {
-                  const img = e.currentTarget;
-                  if (img.dataset.fallbackApplied !== '1') {
-                    img.dataset.fallbackApplied = '1';
-                    img.src = '/assets/aistudio/image_8c1a78d7.png';
-                  }
-                }}
-                className="w-[155px] sm:w-[180px] md:w-[200px] max-w-[220px] h-auto object-contain select-none"
-              />
-            </div>
+        <div className="flex flex-col items-center text-center space-y-3">
+          <BrandLockup markSize={56} />
+          <p className="text-xs sm:text-sm text-[var(--muted-2)] max-w-md leading-relaxed">
+            {deepSeekOnlyMode
+              ? 'Mode pengujian langsung DeepSeek V4 Flash aktif tanpa cache.'
+              : 'Tempel soal dengan Ctrl+V, ketik di bawah, atau pilih contoh cepat.'}
+          </p>
+        </div>
 
-            <div className="space-y-1 max-w-lg mx-auto">
-              <div className="inline-flex items-center justify-center gap-2 text-xs font-semibold text-[var(--gold)]">
-                <Trophy className="w-3.5 h-3.5 shrink-0" />
-                <span>{deepSeekOnlyMode ? 'Mode Pengujian Langsung' : 'Meja Arena Cerdas Cermat'}</span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-balance text-[var(--text-strong)]">
-                {deepSeekOnlyMode ? 'DeepSeek V4 Flash Siap' : 'Mau jawab soal apa hari ini?'}
-              </h1>
-              <p className="text-xs text-[var(--muted)] leading-relaxed">
-                {deepSeekOnlyMode
-                  ? 'Semua soal dikirim langsung ke API DeepSeek tanpa cache.'
-                  : 'Tempel soal Discord dengan Ctrl+V, tekan / untuk ketik, atau Alt+M untuk Mode Mini.'}
-              </p>
-            </div>
-          </div>
-
-          {/* 3 Specialized Preset Cards */}
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-[var(--muted-2)]">
-              Preset Kategori Khusus
-            </div>
-            <div id="ai-preset-buttons-strip" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {AI_SPECIALIZED_PRESETS.map((preset) => {
-                const isActive = mode === preset.id;
-                const Icon =
-                  preset.id === 'SOAL GAMBAR'
-                    ? ImageIcon
-                    : preset.id === 'TEBAK LIRIK'
-                    ? Music
-                    : Award;
-                return (
-                  <button
-                    key={preset.id}
-                    id={`btn-preset-${preset.id.toLowerCase().replace(/\s+/g, '-')}`}
-                    type="button"
-                    onClick={() => onSelectMode(isActive ? 'AUTO' : preset.id)}
-                    aria-pressed={isActive}
-                    title={preset.description}
-                    className={`flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer min-w-0 ${
-                      isActive
-                        ? 'bg-[var(--accent)]/15 text-[var(--text-strong)] border-[var(--accent)]'
-                        : 'bg-[var(--surface-2)]/70 hover:bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-2)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    <div
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
-                        isActive
-                          ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
-                          : 'bg-[var(--surface)] text-[var(--gold)] border-[var(--border)]'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold truncate">{preset.label}</div>
-                      <div className="text-xs text-[var(--muted)] truncate">{preset.description}</div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Clickable Sample Questions (Numbered Grid) */}
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-[var(--muted-2)]">
-              Uji Cepat Contoh Soal ({mode})
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
-              {samples.slice(0, 4).map((sample, idx) => (
-                <button
-                  key={idx}
-                  id={`sample-question-${idx}`}
-                  type="button"
-                  onClick={() => onUseSampleQuestion(sample)}
-                  className="flex items-start gap-2.5 min-h-[44px] p-2.5 sm:p-3 rounded-xl bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--accent)]/50 text-xs sm:text-[13px] text-[var(--text-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer leading-snug text-left min-w-0"
+        {/* 3 Specialized Preset Chips */}
+        <div
+          id="ai-preset-buttons-strip"
+          className="w-full grid grid-cols-1 sm:grid-cols-3 gap-2"
+        >
+          {AI_SPECIALIZED_PRESETS.map((preset) => {
+            const isActive = mode === preset.id;
+            const Icon =
+              preset.id === 'SOAL GAMBAR'
+                ? ImageIcon
+                : preset.id === 'TEBAK LIRIK'
+                ? Music
+                : Award;
+            return (
+              <button
+                key={preset.id}
+                id={`btn-preset-${preset.id.toLowerCase().replace(/\s+/g, '-')}`}
+                type="button"
+                onClick={() => onSelectMode(isActive ? 'AUTO' : preset.id)}
+                aria-pressed={isActive}
+                title={preset.description}
+                className={`flex items-center gap-2.5 min-h-[48px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer min-w-0 ${
+                  isActive
+                    ? 'bg-[var(--accent-soft)] text-[var(--text-strong)] border-[var(--accent)]'
+                    : 'bg-[var(--surface)] hover:bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-2)] hover:text-[var(--text-strong)]'
+                }`}
+              >
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
+                    isActive
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-[var(--accent)]'
+                      : 'bg-[var(--surface-2)] text-[var(--accent-text)] border-[var(--border)]'
+                  }`}
                 >
-                  <span className="font-mono text-xs font-bold text-[var(--gold)] tabular-nums shrink-0 mt-0.5">
-                    0{idx + 1}
-                  </span>
-                  <span className="line-clamp-2 min-w-0">{sample}</span>
+                  <Icon className="w-4 h-4 shrink-0" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-[var(--text-strong)] truncate">
+                    {preset.label}
+                  </div>
+                  <div className="text-xs text-[var(--muted-2)] leading-snug">
+                    {preset.description}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 4 Sample Questions */}
+        <div className="w-full space-y-2">
+          <div className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--muted-2)] text-center sm:text-left">
+            Contoh Soal · {mode}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {samples.slice(0, 4).map((sample, idx) => (
+              <button
+                key={idx}
+                id={`sample-question-${idx}`}
+                type="button"
+                onClick={() => onUseSampleQuestion(sample)}
+                className="flex items-start gap-2.5 min-h-[48px] p-3 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--accent)]/60 text-xs sm:text-[13px] text-[var(--text)] hover:text-[var(--text-strong)] transition-colors cursor-pointer leading-snug text-left min-w-0"
+              >
+                <span className="font-mono text-xs font-bold text-[var(--accent-text)] tabular-nums shrink-0 mt-0.5">
+                  0{idx + 1}
+                </span>
+                <span className="line-clamp-2 min-w-0">{sample}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Recent 5 Dots + Riwayat if history already exists */}
+        {recentFive.length > 0 && (
+          <div className="pt-2 flex items-center justify-center gap-2">
+            <div className="flex items-center" role="navigation" aria-label="5 soal terakhir">
+              {recentFive.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectResult?.(item)}
+                  className="min-h-[44px] min-w-[44px] inline-flex flex-col items-center justify-center gap-0.5 rounded-full cursor-pointer group"
+                  title={`${item.question} → ${item.answer}`}
+                  aria-label={`Buka soal: ${(item?.question || '').slice(0, 40)}`}
+                >
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--border-strong)] group-hover:bg-[var(--accent)] transition-colors" />
                 </button>
               ))}
             </div>
+            {onOpenHistoryDrawer && (
+              <button
+                type="button"
+                onClick={onOpenHistoryDrawer}
+                className="min-h-[44px] px-3 inline-flex items-center gap-1.5 rounded-xl text-xs font-semibold text-[var(--muted-2)] hover:text-[var(--text-strong)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>Riwayat</span>
+              </button>
+            )}
           </div>
-        </div>
+        )}
       </div>
     );
   }
 
-  const latestResult =
-    !isLoading && !hasErrorState && messages.length > 0 ? messages[messages.length - 1] : null;
-  const previousResults = (
-    isLoading || hasErrorState ? [...messages] : messages.slice(0, -1)
-  )
-    .map((item, idx) => ({ item, roundNumber: idx + 1 }))
-    .reverse();
+  // =========================================================================
+  // Shared Derived Values for Active Result
+  // =========================================================================
+  const totalMs = displayedResult ? displayedResult.totalLatencyMs ?? displayedResult.latencyMs : 0;
+  const isDeepSeek = displayedResult?.engine === 'DEEPSEEK';
+  const engineLabel = displayedResult
+    ? isDeepSeek
+      ? displayedResult.providerDisplay || 'DEEPSEEK V4 FLASH'
+      : getProviderDisplayName(displayedResult.engine)
+    : '';
+  const sourceLabel = displayedResult
+    ? getExecutionSourceLabel(displayedResult.engine, displayedResult.cached, displayedResult.liveApi)
+    : '';
+  const isLocalSource = Boolean(
+    displayedResult && (displayedResult.cached || displayedResult.engine === 'LOCAL')
+  );
+  const tokenSummary = displayedResult ? formatTokenUsage(displayedResult) : null;
+  const hasDistinctExplanation = Boolean(
+    displayedResult?.explanation &&
+      displayedResult.explanation.trim().length > 0 &&
+      displayedResult.explanation.trim().toLowerCase() !==
+        (displayedResult.answer || '').trim().toLowerCase()
+  );
+
+  const isUncertainAnswer = Boolean(
+    displayedResult &&
+      (!displayedResult.answer ||
+        displayedResult.answer.trim().length === 0 ||
+        /^tidak\s+(pasti|dapat\s+dipastikan)/i.test(displayedResult.answer.trim()))
+  );
+
+  const parsedMcq = displayedResult ? parseMcqQuestion(displayedResult.question) : null;
+  const followUpSuggestions = displayedResult ? buildFollowUpSuggestions(displayedResult) : [];
+
+  const clientTrap = displayedResult ? detectTrapQuestion(displayedResult.question) : null;
+  const serverWarning =
+    displayedResult && isTrapWarningRelevant(displayedResult.question, displayedResult.trapWarning)
+      ? displayedResult.trapWarning
+      : undefined;
+  const clientWarning =
+    displayedResult &&
+    clientTrap?.isTrap &&
+    isTrapWarningRelevant(
+      displayedResult.question,
+      `${clientTrap.warningTitle || ''}: ${clientTrap.warningDetail || ''}`
+    )
+      ? clientTrap
+      : null;
+  const isTrap = Boolean(serverWarning) || Boolean(clientWarning);
+  const isFastTypingChallenge = Boolean(
+    displayedResult &&
+      (displayedResult.category === 'CHALLENGE KETIK CEPAT' ||
+        displayedResult.category === 'TEBAK KATA TERBALIK')
+  );
+
+  const consensusNote = displayedResult
+    ? displayedResult.verificationStatus === 'VERIFYING'
+      ? 'Mengecek konsensus…'
+      : displayedResult.consensusStatus === 'AGREED' ||
+        (displayedResult.verificationStatus === 'VERIFIED' && !displayedResult.consensusStatus)
+      ? 'Konsensus 2 AI'
+      : displayedResult.consensusStatus === 'TIE_BROKEN'
+      ? `Juri 2-vs-1 (${displayedResult.judgeProvider || 'Ke-3'})`
+      : displayedResult.consensusStatus === 'SPLIT'
+      ? '2 AI berbeda'
+      : displayedResult.verificationStatus === 'CORRECTED'
+      ? 'Dikoreksi DeepSeek'
+      : null
+    : null;
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 pb-10 space-y-6">
-      <div ref={topAnchorRef} />
+    <div className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-3 flex flex-col justify-between gap-4 min-h-full">
+      {/* TOP: 1-Line Dimmed Previous Context Strip (never clips previous answer) */}
+      <div className="shrink-0 min-h-[28px]">
+        {previousResult && (
+          <button
+            id="previous-context-strip"
+            type="button"
+            onClick={() => onSelectResult?.(previousResult)}
+            className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)]/70 hover:bg-[var(--surface)] border border-[var(--border)] flex items-center gap-2 text-xs text-[var(--muted-2)] hover:text-[var(--text)] transition-colors cursor-pointer text-left"
+            title={`Kembali ke soal sebelumnya: ${previousResult.question} → ${previousResult.answer}`}
+          >
+            <span className="font-mono text-xs uppercase tracking-wider text-[var(--muted)] shrink-0">
+              Sebelumnya
+            </span>
+            <span className="truncate min-w-0 flex-1">{previousResult.question}</span>
+            <ArrowRight className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" aria-hidden="true" />
+            <span className="font-semibold text-[var(--text-strong)] shrink-0 max-w-[42%] truncate">
+              {previousResult.answer || 'TIDAK PASTI'}
+            </span>
+          </button>
+        )}
+      </div>
 
-      {/* 1. PENDING / STREAMING SPOTLIGHT CARD */}
-      {isLoading && (
-        <section
-          id="answer-result-loading"
-          className="rounded-2xl bg-[var(--surface)] border border-[var(--accent)]/40 overflow-hidden"
-        >
-          {requestTiming?.question && (
-            <div className="px-4 sm:px-5 py-3 bg-[var(--surface-2)]/70 border-b border-[var(--border)] flex items-start gap-2.5">
-              <span className="font-mono text-xs font-bold tabular-nums px-2 py-0.5 rounded-lg bg-[var(--accent)]/15 text-[var(--accent-text)] border border-[var(--accent)]/30 shrink-0 mt-0.5">
-                LIVE
-              </span>
-              <p className="text-sm text-[var(--text)] font-medium whitespace-pre-wrap break-words leading-relaxed min-w-0">
+      {/* CENTER STAGE: Giant Answer Always Centered */}
+      <div className="flex-1 flex flex-col items-center justify-center text-center py-1 space-y-4">
+        {/* A. STREAMING / LOADING STAGE */}
+        {isLoading && (
+          <section
+            id="answer-result-loading"
+            aria-live="polite"
+            className="w-full flex flex-col items-center space-y-5"
+          >
+            {requestTiming?.question && (
+              <p className="text-sm sm:text-base font-medium text-[var(--muted-2)] max-w-2xl whitespace-pre-wrap break-words leading-relaxed">
                 {requestTiming.question}
               </p>
-            </div>
-          )}
-
-          <div className="p-4 sm:p-6 space-y-4">
-            <div className="flex items-start gap-3.5">
-              <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/15 border border-[var(--accent)]/30 flex items-center justify-center shrink-0 mt-0.5">
-                <Loader2 className="w-4 h-4 text-[var(--accent-text)] animate-spin" />
-              </div>
-
-              <div className="flex-1 min-w-0 space-y-3">
-                {streamingPreview?.answer ? (
-                  <div
-                    id="streaming-live-answer"
-                    className="text-[32px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-[var(--text-strong)] break-words"
-                  >
-                    {streamingPreview.answer}
-                    {!streamingPreview.complete && (
-                      <span className="inline-block w-1.5 h-7 ml-1.5 align-middle bg-[var(--accent)] rounded-full" />
-                    )}
-                  </div>
-                ) : (
-                  <div className="text-base sm:text-lg font-semibold text-[var(--text)]">
-                    {deepSeekOnlyMode
-                      ? 'Menunggu DeepSeek V4 Flash...'
-                      : requestTiming?.duelMode
-                      ? 'Mengadu Groq vs DeepSeek...'
-                      : 'Mencari jawaban tercepat...'}
-                  </div>
-                )}
-
-                <div
-                  id="answer-response-timer"
-                  className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-[var(--muted)]"
-                >
-                  <span>
-                    {streamingPreview?.providerDisplay ||
-                      streamingPreview?.engine ||
-                      (deepSeekOnlyMode
-                        ? 'DEEPSEEK V4 FLASH'
-                        : requestTiming?.duelMode
-                        ? 'GROQ vs DEEPSEEK'
-                        : 'MULTI-ENGINE')}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span id="live-timer-counter" className="inline-flex items-center gap-1 text-[var(--gold)] font-semibold">
-                    <Clock className="w-3 h-3" />
-                    {formatPerformanceSeconds(liveElapsedMs)}
-                  </span>
-                  <button
-                    id="btn-cancel-request"
-                    type="button"
-                    onClick={onCancelRequest}
-                    className="ml-1 inline-flex items-center min-h-[44px] px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 font-sans text-xs font-medium text-rose-300 transition-colors cursor-pointer"
-                  >
-                    Batalkan
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 2. QUOTA EXHAUSTED SPOTLIGHT */}
-      {!isLoading && quotaError && (
-        <section
-          id="answer-result-quota-error"
-          className="rounded-2xl bg-[var(--surface)] border border-amber-500/35 overflow-hidden"
-        >
-          {requestTiming?.question && (
-            <div className="px-4 sm:px-5 py-3 bg-[var(--surface-2)]/70 border-b border-[var(--border)] text-sm text-[var(--text)]">
-              {requestTiming.question}
-            </div>
-          )}
-
-          <div className="p-4 sm:p-5 flex items-start gap-3.5">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-4 h-4 text-amber-400" />
-            </div>
-
-            <div className="flex-1 min-w-0 space-y-2.5">
-              <div className="text-base font-bold text-[var(--text-strong)]">{quotaError.message}</div>
-              <p className="text-xs text-[var(--muted-2)] leading-relaxed">{quotaError.detail}</p>
-              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted)]">
-                <span>
-                  HTTP 429 · {formatPerformanceSeconds(requestTiming?.totalLatencyMs ?? liveElapsedMs)}
-                </span>
-                <button
-                  id="btn-copy-error-to-chat"
-                  type="button"
-                  onClick={() => void handleCopyErrorReport('QUOTA')}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] font-sans text-xs font-medium text-[var(--text)] cursor-pointer"
-                >
-                  {errorCopied ? <Check className="w-3 h-3 text-[var(--accent)]" /> : <Copy className="w-3 h-3" />}
-                  <span>{errorCopied ? 'Tersalin ke Chat' : 'Salin Error ke Chat'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 3. ERROR / TIMEOUT / CANCELLED SPOTLIGHT */}
-      {!isLoading &&
-        !quotaError &&
-        requestTiming &&
-        (requestTiming.status === 'ERROR' ||
-          requestTiming.status === 'TIMEOUT' ||
-          requestTiming.status === 'CANCELLED') && (
-          <section
-            id="answer-result-request-status"
-            className={`rounded-2xl bg-[var(--surface)] border overflow-hidden ${
-              requestTiming.status === 'CANCELLED' ? 'border-[var(--border)]' : 'border-rose-500/35'
-            }`}
-          >
-            {requestTiming.question && (
-              <div className="px-4 sm:px-5 py-3 bg-[var(--surface-2)]/70 border-b border-[var(--border)] text-sm text-[var(--text)]">
-                {requestTiming.question}
-              </div>
             )}
 
-            <div className="p-4 sm:p-5 flex items-start gap-3.5">
+            <div className="w-full py-2">
+              {streamingPreview?.answer ? (
+                <div
+                  id="streaming-live-answer"
+                  className={`${
+                    streamingPreview.answer.length > 42
+                      ? 'answer-hero-text-long'
+                      : 'answer-hero-text'
+                  } text-[var(--text-strong)] break-words`}
+                >
+                  {streamingPreview.answer}
+                  {!streamingPreview.complete && (
+                    <span className="streaming-caret" aria-hidden="true" />
+                  )}
+                </div>
+              ) : (
+                <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2.5 px-2 text-base sm:text-xl font-bold text-[var(--text-strong)] text-center">
+                  <Loader2 className="w-5 h-5 text-[var(--accent-text)] animate-spin shrink-0" />
+                  <span>
+                    {deepSeekOnlyMode
+                      ? 'Menunggu DeepSeek V4 Flash…'
+                      : requestTiming?.duelMode
+                      ? 'Mengadu Groq vs DeepSeek…'
+                      : 'Mencari jawaban tercepat…'}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div
+              id="answer-response-timer"
+              className="flex flex-wrap items-center justify-center gap-3 text-xs font-mono tabular-nums text-[var(--muted-2)]"
+            >
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
+                <Cpu className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+                <span>
+                  {streamingPreview?.providerDisplay ||
+                    streamingPreview?.engine ||
+                    (deepSeekOnlyMode
+                      ? 'DEEPSEEK V4 FLASH'
+                      : requestTiming?.duelMode
+                      ? 'GROQ vs DEEPSEEK'
+                      : 'MULTI-ENGINE')}
+                </span>
+              </span>
+
+              <span
+                id="live-timer-counter"
+                className="inline-flex items-center gap-1 text-[var(--accent-text)] font-bold"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                {formatPerformanceSeconds(liveElapsedMs)}
+              </span>
+
+              <button
+                id="btn-cancel-request"
+                type="button"
+                onClick={onCancelRequest}
+                className="min-h-[44px] px-3.5 rounded-xl bg-[var(--danger-bg)] hover:opacity-90 border border-[var(--danger-border)] font-sans text-xs font-semibold text-[var(--danger)] transition-colors cursor-pointer"
+              >
+                Batalkan
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* B. QUOTA ERROR STAGE */}
+        {!isLoading && quotaError && (
+          <section
+            id="answer-result-quota-error"
+            className="w-full max-w-xl rounded-2xl bg-[var(--surface)] border border-[var(--warn-border)] p-5 sm:p-6 space-y-4 text-center"
+          >
+            {requestTiming?.question && (
+              <p className="text-xs sm:text-sm text-[var(--muted-2)] break-words">
+                {requestTiming.question}
+              </p>
+            )}
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--warn-bg)] border border-[var(--warn-border)] flex items-center justify-center">
+              <AlertTriangle className="w-6 h-6 text-[var(--warn)]" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-xl font-extrabold text-[var(--text-strong)]">
+                {quotaError.message}
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--muted-2)] leading-relaxed">
+                {quotaError.detail}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <span className="text-xs font-mono tabular-nums text-[var(--muted-2)]">
+                HTTP 429 · {formatPerformanceSeconds(requestTiming?.totalLatencyMs ?? liveElapsedMs)}
+              </span>
+              <button
+                id="btn-copy-error-to-chat"
+                type="button"
+                onClick={() => void handleCopyErrorReport('QUOTA')}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-strong)] cursor-pointer"
+              >
+                {errorCopied ? <Check className="w-4 h-4 text-[var(--local)]" /> : <Copy className="w-4 h-4" />}
+                <span>{errorCopied ? 'Tersalin ke Chat' : 'Salin Error ke Chat'}</span>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* C. ERROR / TIMEOUT / CANCELLED STAGE */}
+        {!isLoading &&
+          !quotaError &&
+          requestTiming &&
+          (requestTiming.status === 'ERROR' ||
+            requestTiming.status === 'TIMEOUT' ||
+            requestTiming.status === 'CANCELLED') && (
+            <section
+              id="answer-result-request-status"
+              className={`w-full max-w-xl rounded-2xl bg-[var(--surface)] border p-5 sm:p-6 space-y-4 text-center ${
+                requestTiming.status === 'CANCELLED'
+                  ? 'border-[var(--border-strong)]'
+                  : 'border-[var(--danger-border)]'
+              }`}
+            >
+              {requestTiming.question && (
+                <p className="text-xs sm:text-sm text-[var(--muted-2)] break-words">
+                  {requestTiming.question}
+                </p>
+              )}
               <div
-                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
+                className={`w-12 h-12 mx-auto rounded-2xl border flex items-center justify-center ${
                   requestTiming.status === 'CANCELLED'
-                    ? 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--muted)]'
-                    : 'bg-rose-500/15 border-rose-500/35 text-rose-400'
+                    ? 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--muted-2)]'
+                    : 'bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger)]'
                 }`}
               >
                 {requestTiming.status === 'CANCELLED' ? (
-                  <XCircle className="w-4 h-4" />
+                  <XCircle className="w-6 h-6" />
                 ) : (
-                  <AlertTriangle className="w-4 h-4" />
+                  <AlertTriangle className="w-6 h-6" />
                 )}
               </div>
 
-              <div className="flex-1 min-w-0 space-y-2">
-                <div className="text-base font-bold text-[var(--text-strong)]">
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-extrabold text-[var(--text-strong)]">
                   {requestTiming.status === 'CANCELLED'
                     ? 'Permintaan Dibatalkan'
                     : requestTiming.status === 'TIMEOUT'
                     ? 'Waktu Respons Habis'
                     : 'Permintaan Gagal Diproses'}
-                </div>
+                </h2>
                 {requestTiming.errorMessage && (
-                  <p className="text-xs text-[var(--muted-2)] leading-relaxed">{requestTiming.errorMessage}</p>
+                  <p className="text-xs sm:text-sm text-[var(--muted-2)] leading-relaxed">
+                    {requestTiming.errorMessage}
+                  </p>
                 )}
-                <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted)]">
-                  <span>
-                    {requestTiming.httpStatus ? `HTTP ${requestTiming.httpStatus}` : requestTiming.status} ·{' '}
-                    {formatPerformanceSeconds(requestTiming.totalLatencyMs)}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <span className="text-xs font-mono tabular-nums text-[var(--muted-2)]">
+                  {requestTiming.httpStatus ? `HTTP ${requestTiming.httpStatus}` : requestTiming.status} ·{' '}
+                  {formatPerformanceSeconds(requestTiming.totalLatencyMs)}
+                </span>
+                {requestTiming.status !== 'CANCELLED' && (
+                  <button
+                    id="btn-copy-error-to-chat"
+                    type="button"
+                    onClick={() =>
+                      void handleCopyErrorReport(
+                        requestTiming.status === 'TIMEOUT' ? 'TIMEOUT' : 'API_ERROR'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-strong)] cursor-pointer"
+                  >
+                    {errorCopied ? <Check className="w-4 h-4 text-[var(--local)]" /> : <Copy className="w-4 h-4" />}
+                    <span>{errorCopied ? 'Tersalin ke Chat' : 'Salin Error ke Chat'}</span>
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+
+        {/* D. ACTIVE ANSWER STAGE */}
+        {displayedResult && (
+          <article
+            id="answer-result-card"
+            className="w-full flex flex-col items-center space-y-5"
+          >
+            {/* Active Question at top of center stage */}
+            <div className="w-full max-w-2xl space-y-2.5">
+              <p className="text-sm sm:text-base font-medium text-[var(--muted-2)] whitespace-pre-wrap break-words leading-relaxed">
+                {parsedMcq ? parsedMcq.stem : displayedResult.question}
+              </p>
+              {displayedResult.imagePreview && (
+                <div className="flex justify-center">
+                  <img
+                    src={displayedResult.imagePreview}
+                    alt="Gambar soal"
+                    className="max-h-40 rounded-xl object-contain border border-[var(--border)] bg-[var(--surface)]"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Contextual Alerts (Fast Typing / Trap Warning) */}
+            {isFastTypingChallenge && (
+              <div
+                id="chat-challenge-alert"
+                className="px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/40 inline-flex items-center gap-2 text-xs font-medium text-[var(--text-strong)]"
+              >
+                <Zap className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
+                <span>Tantangan ketik cepat terdeteksi — siap disalin.</span>
+              </div>
+            )}
+
+            {isTrap && (
+              <div
+                id="trap-question-alert"
+                className="w-full max-w-xl px-4 py-2.5 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-border)] flex items-start gap-2.5 text-left text-xs text-[var(--text-strong)]"
+              >
+                <ShieldAlert className="w-4 h-4 text-[var(--warn)] shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold text-[var(--warn)]">
+                    {serverWarning?.split(':')[0] || clientWarning?.warningTitle || 'Soal Jebakan'}:
+                  </span>{' '}
+                  <span className="text-[var(--text)]">
+                    {serverWarning?.split(':').slice(1).join(':').trim() ||
+                      clientWarning?.warningDetail ||
+                      'Premis pertanyaan diperiksa untuk menghindari jebakan.'}
                   </span>
-                  {requestTiming.status !== 'CANCELLED' && (
-                    <button
-                      id="btn-copy-error-to-chat"
-                      type="button"
-                      onClick={() =>
-                        void handleCopyErrorReport(
-                          requestTiming.status === 'TIMEOUT' ? 'TIMEOUT' : 'API_ERROR'
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] font-sans text-xs font-medium text-[var(--text)] cursor-pointer"
-                    >
-                      {errorCopied ? <Check className="w-3 h-3 text-[var(--accent)]" /> : <Copy className="w-3 h-3" />}
-                      <span>{errorCopied ? 'Tersalin ke Chat' : 'Salin Error ke Chat'}</span>
-                    </button>
-                  )}
                 </div>
               </div>
+            )}
+
+            {/* GIANT CENTERED ANSWER HERO */}
+            <div className="w-full px-1">
+              <div
+                id="main-answer-text"
+                aria-live="polite"
+                aria-atomic={true}
+                className={`${
+                  isUncertainAnswer
+                    ? 'text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--warn)]'
+                    : (displayedResult.answer || '').length > 42
+                    ? 'answer-hero-text-long text-[var(--text-strong)]'
+                    : 'answer-hero-text text-[var(--text-strong)]'
+                } break-words`}
+              >
+                {!isUncertainAnswer ? (
+                  displayedResult.answer
+                ) : (
+                  <span className="inline-flex items-center justify-center gap-2.5">
+                    <AlertTriangle className="w-7 h-7 sm:w-9 sm:h-9 shrink-0" />
+                    <span>TIDAK PASTI</span>
+                  </span>
+                )}
+              </div>
             </div>
-          </section>
+
+            {/* Vertical Multiple-Choice Options (when question has A-E options) */}
+            {parsedMcq && (
+              <div
+                id="mcq-options-list"
+                className="w-full max-w-xl space-y-1.5 text-left"
+                role="list"
+                aria-label="Opsi pilihan ganda"
+              >
+                {parsedMcq.options.map((opt) => {
+                  const matched = !isUncertainAnswer && isOptionMatchedByAnswer(opt, displayedResult.answer);
+                  return (
+                    <div
+                      key={opt.letter}
+                      role="listitem"
+                      className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-sm transition-colors ${
+                        matched
+                          ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--text-strong)] font-semibold'
+                          : 'bg-[var(--surface)]/70 border-[var(--border)] text-[var(--text-2)]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className={`font-mono text-xs font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                            matched
+                              ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                              : 'bg-[var(--surface-2)] text-[var(--muted-2)]'
+                          }`}
+                        >
+                          {opt.letter}
+                        </span>
+                        <span className="break-words">{opt.text}</span>
+                      </div>
+                      {matched && (
+                        <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-[var(--accent-text)] shrink-0">
+                          <Check className="w-4 h-4" />
+                          <span>BENAR</span>
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Optional Concise Explanation */}
+            {hasDistinctExplanation && (
+              <p className="text-xs sm:text-sm text-[var(--muted-2)] leading-relaxed max-w-xl">
+                {displayedResult.explanation}
+              </p>
+            )}
+
+            {/* Source Badge + Latency + Primary Copy CTA */}
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              {/* Source Badge with distinct icon + tabular latency */}
+              <div
+                id="answer-response-timer"
+                className={`inline-flex items-center gap-2 px-3 min-h-[44px] rounded-xl border text-xs font-mono tabular-nums ${
+                  isUncertainAnswer
+                    ? 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn)]'
+                    : isLocalSource
+                    ? 'bg-[var(--local-bg)] border-[var(--local-border)] text-[var(--local)]'
+                    : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)]'
+                }`}
+              >
+                {isUncertainAnswer ? (
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                ) : isLocalSource ? (
+                  <Zap className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Cpu className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
+                )}
+                <span id="engine-badge" className="font-bold" title={displayedResult.modelUsed || engineLabel}>
+                  {displayedResult.cached ? 'CACHE' : isLocalSource ? 'LOKAL' : engineLabel}
+                </span>
+                <span aria-hidden="true" className="opacity-40">·</span>
+                <span id="answer-response-seconds" title={`Total ${Math.round(totalMs)} ms`}>
+                  {formatPerformanceSeconds(totalMs)}
+                </span>
+                {consensusNote && (
+                  <>
+                    <span aria-hidden="true" className="opacity-40">·</span>
+                    <span className="font-sans font-semibold text-[var(--accent-text)]">
+                      {consensusNote}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* Primary Copy CTA or Verify CTA if uncertain */}
+              {!isUncertainAnswer ? (
+                <button
+                  id="btn-copy-answer"
+                  type="button"
+                  onClick={handleCopy}
+                  className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
+                    copied
+                      ? 'bg-[var(--local-bg)] text-[var(--local)] border border-[var(--local-border)]'
+                      : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)]'
+                  }`}
+                  title="Salin jawaban"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span>Tersalin</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 shrink-0" />
+                      <span>Salin Jawaban</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                onEnableVerify &&
+                !deepSeekOnlyMode && (
+                  <button
+                    type="button"
+                    onClick={onEnableVerify}
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                    <span>Aktifkan Verify DeepSeek</span>
+                  </button>
+                )
+              )}
+            </div>
+
+            {/* Quiet Metadata Details (Category + Tokens + Fallback) */}
+            <div className="text-xs font-mono tabular-nums text-[var(--muted-2)] flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+              <span>{displayedResult.category}</span>
+              <span aria-hidden="true">·</span>
+              <span>{sourceLabel === 'API' ? 'LIVE API' : sourceLabel}</span>
+              {tokenSummary && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span id="answer-token-usage" title={tokenSummary.title}>
+                    {tokenSummary.label}
+                  </span>
+                </>
+              )}
+              {displayedResult.fallbackUsed && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[var(--warn)] font-semibold">FALLBACK</span>
+                </>
+              )}
+            </div>
+
+            {/* Duel 2 AI Comparison Cards */}
+            {displayedResult.duelCandidates && displayedResult.duelCandidates.length >= 2 ? (
+              <div id="duel-comparison-panel" className="w-full max-w-2xl pt-1 space-y-2.5 text-left">
+                <div className="flex items-center justify-center gap-2 text-xs font-semibold text-[var(--text)]">
+                  <Scale className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
+                  <span>
+                    {displayedResult.consensusStatus === 'AGREED'
+                      ? '2 AI Sepakat · Jawaban disalin otomatis'
+                      : displayedResult.consensusStatus === 'TIE_BROKEN'
+                      ? `Beda Pendapat · Juri ${displayedResult.judgeProvider || 'Ke-3'} memilih opsi`
+                      : '2 AI Beda Pendapat — Pilih 1 kandidat untuk disalin'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {displayedResult.duelCandidates.map((cand) => {
+                    const isSelected = displayedResult.selectedDuelCandidateId === cand.id;
+                    const candLatencySec = (Math.max(0, cand.latencyMs) / 1000).toFixed(2);
+                    return (
+                      <button
+                        key={cand.id}
+                        id={`duel-candidate-${cand.id}`}
+                        type="button"
+                        onClick={() => onSelectDuelCandidate(displayedResult.id, cand)}
+                        className={`text-left rounded-xl p-3.5 min-h-[88px] border transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
+                          isSelected
+                            ? 'bg-[var(--accent-soft)] border-[var(--accent)]'
+                            : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--muted-2)]">
+                          <span className="font-semibold text-[var(--text-strong)] truncate">
+                            {cand.providerDisplay}
+                            {cand.isJudgeWinner && (
+                              <span className="text-[var(--accent-text)] font-sans font-semibold"> · Juri</span>
+                            )}
+                          </span>
+                          <span className="shrink-0">{candLatencySec}s</span>
+                        </div>
+
+                        <div className="text-base font-bold text-[var(--text-strong)] break-words leading-snug">
+                          {cand.answer}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)] text-xs">
+                          <span className="text-[var(--muted-2)] truncate">
+                            {cand.agreed ? 'Kompak sama' : `Kandidat ${cand.id}`}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-text)] whitespace-nowrap">
+                            {isSelected && clipboardStatus === 'COPIED' ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Dipilih</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Pilih &amp; Salin</span>
+                              </>
+                            )}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <>
+                {displayedResult.alternativeAnswer && (
+                  <div
+                    id="consensus-comparison-strip"
+                    className="w-full max-w-xl px-3.5 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-2)]"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-left">
+                      <Scale className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        Alternatif ({displayedResult.alternativeProvider || 'AI'}):{' '}
+                        <strong className="text-[var(--text-strong)]">
+                          {displayedResult.alternativeAnswer}
+                        </strong>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const formatted = formatAnswerForDiscord(
+                          displayedResult.alternativeAnswer!,
+                          discordCopyFormat,
+                          displayedResult.category
+                        );
+                        void safeCopyToClipboard(formatted);
+                        toast.success('Alternatif disalin');
+                      }}
+                      className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-xs font-semibold text-[var(--text-strong)] cursor-pointer whitespace-nowrap"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Salin Alternatif</span>
+                    </button>
+                  </div>
+                )}
+
+                {displayedResult.verificationStatus === 'CORRECTED' &&
+                  displayedResult.previousFastAnswer &&
+                  !displayedResult.alternativeAnswer && (
+                    <p className="text-xs font-medium text-[var(--local)]">
+                      Dikoreksi DeepSeek V4 Flash (sebelumnya: &ldquo;{displayedResult.previousFastAnswer}&rdquo;)
+                    </p>
+                  )}
+              </>
+            )}
+
+            {/* Grounding Sources */}
+            {displayedResult.webSearchResults && displayedResult.webSearchResults.length > 0 && (
+              <div
+                id="answer-grounding-sources"
+                className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[var(--muted-2)]"
+              >
+                <span className="font-semibold">
+                  {displayedResult.searchEngineUsed === 'WIKIPEDIA'
+                    ? 'Wikipedia:'
+                    : displayedResult.searchEngineUsed === 'GOOGLE_SEARCH'
+                    ? 'Google Search:'
+                    : 'Referensi:'}
+                </span>
+                {displayedResult.webSearchResults.slice(0, 2).map((src, idx) => (
+                  <a
+                    key={`${src.url}-${idx}`}
+                    href={src.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--accent-text)] hover:underline truncate max-w-[240px]"
+                    title={src.content}
+                  >
+                    <span className="truncate">{src.title}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {/* Contextual Follow-Up Chips (A+ Feature) */}
+            {onSubmitFollowUp && (
+              <div
+                id="followup-chips-row"
+                className="flex flex-wrap items-center justify-center gap-2 pt-1"
+              >
+                {followUpSuggestions.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => onSubmitFollowUp(chip.prompt)}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--accent)]/60 text-xs font-medium text-[var(--text)] hover:text-[var(--text-strong)] transition-colors cursor-pointer"
+                  >
+                    <CornerDownRight className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
+                    <span>{chip.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Secondary Action Row — All >= 44px */}
+            <div className="answer-action-row flex flex-wrap items-center justify-center gap-1 pt-1 text-xs text-[var(--muted-2)]">
+              <button
+                id="btn-speak-answer"
+                type="button"
+                onClick={handleSpeak}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-xl transition-colors cursor-pointer ${
+                  isSpeaking
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+                    : 'hover:bg-[var(--surface-2)] hover:text-[var(--text-strong)]'
+                }`}
+                title={isSpeaking ? 'Hentikan suara' : 'Bacakan jawaban'}
+                aria-label={isSpeaking ? 'Hentikan suara' : 'Bacakan jawaban'}
+              >
+                {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                <span>{isSpeaking ? 'Stop' : 'Suara'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onToggleTag(displayedResult.id, 'favorite')}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-xl transition-colors cursor-pointer ${
+                  displayedResult.tag === 'favorite'
+                    ? 'bg-[var(--warn-bg)] text-[var(--warn)] font-semibold'
+                    : 'hover:bg-[var(--surface-2)] hover:text-[var(--text-strong)]'
+                }`}
+                title="Tandai Favorit"
+                aria-label="Tandai Favorit"
+              >
+                <Star className={`w-4 h-4 ${displayedResult.tag === 'favorite' ? 'fill-current' : ''}`} />
+                <span className="hidden sm:inline">Favorit</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onToggleTag(displayedResult.id, 'passed')}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-xl transition-colors cursor-pointer ${
+                  displayedResult.tag === 'passed'
+                    ? 'bg-[var(--local-bg)] text-[var(--local)] font-semibold'
+                    : 'hover:bg-[var(--surface-2)] hover:text-[var(--text-strong)]'
+                }`}
+                title="Tandai Lolos"
+                aria-label="Tandai Lolos"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span className="hidden sm:inline">Lolos</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onToggleTag(displayedResult.id, 'review')}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-xl transition-colors cursor-pointer ${
+                  displayedResult.tag === 'review'
+                    ? 'bg-[var(--danger-bg)] text-[var(--danger)] font-semibold'
+                    : 'hover:bg-[var(--surface-2)] hover:text-[var(--text-strong)]'
+                }`}
+                title="Tandai Review"
+                aria-label="Tandai Review"
+              >
+                <AlertTriangle className="w-4 h-4" />
+                <span className="hidden sm:inline">Review</span>
+              </button>
+
+              <button
+                id="btn-report-wrong-answer"
+                type="button"
+                onClick={handleReportWrong}
+                disabled={reportingError}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-xl transition-colors cursor-pointer ${
+                  errorReported
+                    ? 'bg-[var(--danger-bg)] text-[var(--danger)] font-semibold'
+                    : 'hover:bg-[var(--surface-2)] hover:text-[var(--danger)]'
+                }`}
+                title="Laporkan jawaban salah & isi koreksi"
+              >
+                <span>{errorReported ? 'Tercatat' : reportingError ? 'Mencatat…' : 'Salah?'}</span>
+              </button>
+
+              <button
+                id="btn-copy-chat-report"
+                type="button"
+                onClick={() => void handleCopyChatReport()}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-xl transition-colors cursor-pointer ${
+                  chatReportCopied
+                    ? 'text-[var(--local)] font-semibold'
+                    : 'hover:bg-[var(--surface-2)] hover:text-[var(--text-strong)]'
+                }`}
+                title="Salin laporan soal & jawaban"
+                aria-label="Salin laporan"
+              >
+                {chatReportCopied ? (
+                  <Check className="w-4 h-4" />
+                ) : (
+                  <MessageSquareWarning className="w-4 h-4" />
+                )}
+                <span className="hidden sm:inline">{chatReportCopied ? 'Tersalin' : 'Laporan'}</span>
+              </button>
+            </div>
+
+            {/* Optional Quick Correction Form */}
+            {showCorrectionBox && (
+              <form
+                id="wrong-answer-correction-box"
+                onSubmit={handleSaveCorrectionAndCopy}
+                className="w-full max-w-xl rounded-xl bg-[var(--surface)] border border-[var(--border-strong)] p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs"
+              >
+                <input
+                  id="input-expected-answer"
+                  type="text"
+                  value={expectedAnswerInput}
+                  onChange={(e) => {
+                    setExpectedAnswerInput(e.target.value);
+                    if (correctionSaved) setCorrectionSaved(false);
+                  }}
+                  placeholder="Jawaban yang seharusnya (opsional)…"
+                  className="flex-1 min-h-[44px] rounded-xl bg-[var(--surface-2)] border border-[var(--border)] focus:border-[var(--accent)] px-3 text-xs text-[var(--text-strong)] placeholder:text-[var(--muted-2)]"
+                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    id="btn-save-correction-copy"
+                    type="submit"
+                    disabled={savingCorrection}
+                    className="min-h-[44px] px-3.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {savingCorrection
+                      ? 'Menyimpan…'
+                      : correctionSaved
+                      ? 'Tersimpan'
+                      : expectedAnswerInput.trim()
+                      ? 'Simpan Koreksi'
+                      : 'Salin ke Chat'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCorrectionBox(false)}
+                    className="min-h-[44px] px-3 rounded-xl hover:bg-[var(--surface-2)] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text-strong)] cursor-pointer"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </form>
+            )}
+          </article>
+        )}
+      </div>
+
+      {/* BOTTOM OF STAGE: 5-Recent-Questions Interactive Dots + Riwayat Button */}
+      <div className="shrink-0 flex items-center justify-center gap-2 pt-1">
+        {recentFive.length > 0 && (
+          <div className="flex items-center" role="navigation" aria-label="5 soal terakhir">
+            {recentFive.map((item) => {
+              const isCurrent = displayedResult?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectResult?.(item)}
+                  aria-current={isCurrent ? 'true' : undefined}
+                  className="min-h-[44px] min-w-[44px] inline-flex flex-col items-center justify-center gap-0.5 rounded-full cursor-pointer group"
+                  title={`${item.question} → ${item.answer}`}
+                  aria-label={`Lihat soal: ${(item?.question || '').slice(0, 40)}`}
+                >
+                  <span className={`rounded-full transition-all ${isCurrent ? 'w-7 h-3 bg-[var(--accent)]' : 'w-3 h-3 bg-[var(--border-strong)] group-hover:bg-[var(--text-2)]'}`} />
+                  <span className="text-xs font-mono text-[var(--muted-2)]">{recentFive.indexOf(item) + 1}</span>
+                </button>
+              );
+            })}
+          </div>
         )}
 
-      {/* 4. LATEST SPOTLIGHT ANSWER CARD */}
-      {latestResult && (
-        <RoundCard
-          key={latestResult.id}
-          result={latestResult}
-          roundNumber={messages.length}
-          isLatest={true}
-          clipboardStatus={clipboardStatus}
-          discordCopyFormat={discordCopyFormat}
-          onToggleTag={onToggleTag}
-          onSelectDuelCandidate={onSelectDuelCandidate}
-          onErrorReported={onErrorReported}
-        />
-      )}
-
-      {/* 5. COMPACT PREVIOUS ROUND LOG */}
-      {previousResults.length > 0 && (
-        <section className="space-y-3 pt-1">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--muted-2)]">
-              <History className="w-3.5 h-3.5 text-[var(--muted-2)]" />
-              <span>Riwayat Babak Sebelumnya</span>
-            </div>
-            <span className="text-xs font-mono tabular-nums text-[var(--muted)]">
-              {previousResults.length} babak
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {previousResults.map(({ item, roundNumber }) => (
-              <RoundCard
-                key={item.id}
-                result={item}
-                roundNumber={roundNumber}
-                isLatest={false}
-                clipboardStatus={clipboardStatus}
-                discordCopyFormat={discordCopyFormat}
-                onToggleTag={onToggleTag}
-                onSelectDuelCandidate={onSelectDuelCandidate}
-                onErrorReported={onErrorReported}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+        {onOpenHistoryDrawer && (
+          <button
+            type="button"
+            onClick={onOpenHistoryDrawer}
+            className="min-h-[44px] px-3 inline-flex items-center gap-1.5 rounded-xl text-xs font-semibold text-[var(--muted-2)] hover:text-[var(--text-strong)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Riwayat</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 };

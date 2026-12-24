@@ -14,19 +14,19 @@ function check(name: string, actual: unknown, expected: unknown) {
 const read = (p: string) => readFileSync(p, 'utf8');
 
 console.log('Versi & cache sinkron:');
-check('cache server .27', ENGINE_CACHE_VERSION, '20261215.56');
-check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.56');
-check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.32');
-check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.32');
+check('cache server .27', ENGINE_CACHE_VERSION, '20261215.57');
+check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.57');
+check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.33');
+check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.33');
 check('changelog v1.4.3 ada', read('src/constants/appVersion.ts').includes("version: 'v1.4.3'"), true);
 
 console.log('UI fokus jawaban:');
 const thread = read('src/components/ChatThread.tsx');
-check('jawaban terbaru kartu besar', thread.includes('border-[var(--accent)]') && thread.includes('sm:text-5xl'), true);
-check('jawaban lama lebih kecil', thread.includes('text-xl sm:text-2xl font-bold'), true);
-check('metadata terbaca 12px (round20 P0)', thread.includes('text-[12px] font-mono tabular-nums text-[var(--muted)]'), true);
-check('id jawaban utama tetap', thread.includes("'main-answer-text'"), true);
-check('id engine badge tetap', thread.includes("'engine-badge'"), true);
+check('jawaban terbaru panggung tengah besar', thread.includes('answer-hero-text'), true);
+check('strip konteks sebelumnya 1 baris', thread.includes('previous-context-strip'), true);
+check('metadata terbaca >=12px (round20 P0)', thread.includes('text-xs font-mono tabular-nums'), true);
+check('id jawaban utama tetap', thread.includes('main-answer-text'), true);
+check('id engine badge tetap', thread.includes('engine-badge'), true);
 check('tombol aksi tetap ada', ['btn-copy-answer', 'btn-speak-answer', 'btn-report-wrong-answer', 'btn-copy-chat-report'].every((id) => thread.includes(id)), true);
 
 console.log('Header, App, PIN, index:');

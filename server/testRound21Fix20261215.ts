@@ -18,17 +18,17 @@ const pin = read('src/components/PinLockScreen.tsx');
 const app = read('src/App.tsx');
 
 console.log('Versi & cache sinkron:');
-check('cache server .27', ENGINE_CACHE_VERSION, '20261215.56');
-check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.56');
-check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.32');
-check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.32');
+check('cache server .27', ENGINE_CACHE_VERSION, '20261215.57');
+check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.57');
+check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.33');
+check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.33');
 check('changelog v1.4.3 ada', read('src/constants/appVersion.ts').includes("version: 'v1.4.3'"), true);
 
 console.log('P1-1 token warna semantik (My Sugarbloom):');
-for (const t of ['--bg: #110B14','--surface: #18101C','--text: #F4EAEF','--muted: #AB93A4','--accent: #EC4899','--accent-text: #F472B6','--gold: #F5B841','--warn:','--danger:'])
+for (const t of ['--bg: #0D1015','--surface: #141921','--text: #E6ECF5','--muted: #A3B1C6','--accent: #F0B429','--accent-text: #F7C948','--gold: #F0B429','--warn:','--danger:'])
   check(`token ${t.split(':')[0]}`, index.includes(t), true);
 check('accent dipakai komponen', thread.includes('var(--accent)'), true);
-check('muted dipakai metadata', thread.includes('text-[12px] font-mono tabular-nums text-[var(--muted)]'), true);
+check('muted dipakai metadata', thread.includes('text-xs font-mono tabular-nums text-[var(--muted-2)]'), true);
 check('hex accent mentah hilang dari komponen', [thread,header,pin,app].some(s=>s.includes('#10A37F') || s.includes('#EC4899')), false);
 check('abu drift #E8E8E8/#9A9A9A hilang', [thread,header,pin,app].some(s=>s.includes('#E8E8E8')||s.includes('#9A9A9A')), false);
 check('bayangan cyan PIN hilang', pin.includes('0,213,242'), false);
@@ -38,15 +38,15 @@ console.log('P1-2 reduced motion:');
 check('media prefers-reduced-motion', index.includes('@media (prefers-reduced-motion: reduce)'), true);
 
 console.log('P1-3 streaming stabil + safe-area:');
-check('streaming ukuran final 32px/5xl', thread.includes('id="streaming-live-answer"') && thread.includes('text-[32px] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-[var(--text-strong)]'), true);
-check('streaming lama 2xl/4xl hilang', thread.includes('text-2xl sm:text-4xl'), false);
-check('safe-area composer', app.includes('pb-[env(safe-area-inset-bottom)]'), true);
+check('streaming ukuran final answer-hero-text', thread.includes('id="streaming-live-answer"') && thread.includes('answer-hero-text'), true);
+check('streaming pakai answer-hero-text', thread.includes('streaming-caret'), true);
+check('safe-area composer', read('src/components/QuestionInput.tsx').includes('safe-area-inset-bottom'), true);
 
 console.log('P1-4 aria state + font:');
 check('aria-expanded dropdown mode', header.includes('aria-expanded={modeOpen}'), true);
-check('aria-haspopup dropdown mode', header.includes('aria-haspopup="menu"'), true);
+check('aria-haspopup popover mode', header.includes('aria-haspopup="dialog"'), true);
 check('aria-pressed chip preset', thread.includes('aria-pressed={isActive}'), true);
-check('aria-pressed mode mini', header.includes('aria-pressed={!!miniMode}'), true);
+check('aria-pressed mode mini di drawer', read('src/components/ChatSidebar.tsx').includes('aria-pressed={!!miniMode}'), true);
 check('font mono dipangkas 400;600', index.includes('JetBrains+Mono:wght@400;600'), true);
 
 console.log('ID benchmark tetap:');

@@ -18,16 +18,16 @@ const gk = (q: string) => solveLocalGeneralKnowledge(q)?.answer ?? null;
 const dr = (q: string) => processDeepReasoningGraph(q)?.answer ?? null;
 const math = (q: string) => solveLocalMath(q)?.answer ?? null;
 
-console.log("1. Versi/cache sinkron v1.4.32 / .30, tema Sugarbloom utuh:");
-check("APP_VERSION_NUMBER", APP_VERSION_NUMBER, "1.4.32");
+console.log("1. Versi/cache sinkron v1.4.33 / .30, tema Sugarbloom utuh:");
+check("APP_VERSION_NUMBER", APP_VERSION_NUMBER, "1.4.33");
 check("cache client=server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
-check("cache .30", ENGINE_CACHE_VERSION, "20261215.56");
+check("cache .30", ENGINE_CACHE_VERSION, "20261215.57");
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-check("package version", pkg.version, "1.4.32");
+check("package version", pkg.version, "1.4.33");
 check("script round26", typeof pkg.scripts["test:round26-fix"], "string");
 check("local-all memuat round26", pkg.scripts["test:local-all"].includes("test:round26-fix"), true);
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-check("tema Sugarbloom tetap", index.includes("#110B14") || index.toLowerCase().includes("sugarbloom"), true);
+check("tema 4 warna A+ aktif", index.includes("#0D1015") && index.includes('data-theme="kertas"'), true);
 
 console.log("2. Pembuluh vs ruang jantung (target entitas):");
 check("arteri fresh18", gk("Pembuluh darah yang membawa darah dari jantung ke seluruh tubuh adalah apa?"), "Arteri");

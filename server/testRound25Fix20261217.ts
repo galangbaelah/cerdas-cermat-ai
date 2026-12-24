@@ -18,16 +18,16 @@ function check(name: string, actual: unknown, expected: unknown) {
 const math = (q: string) => solveLocalMath(q)?.answer ?? null;
 const conf = (q: string) => solveLocalMath(q)?.confidence ?? null;
 
-console.log("1. Versi/cache sinkron v1.4.32 / .30, tema Sugarbloom utuh:");
-check("APP_VERSION_NUMBER", APP_VERSION_NUMBER, "1.4.32");
+console.log("1. Versi/cache sinkron v1.4.33 / .30, tema Sugarbloom utuh:");
+check("APP_VERSION_NUMBER", APP_VERSION_NUMBER, "1.4.33");
 check("cache client=server", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
-check("cache .28", ENGINE_CACHE_VERSION, "20261215.56");
+check("cache .28", ENGINE_CACHE_VERSION, "20261215.57");
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-check("package version", pkg.version, "1.4.32");
+check("package version", pkg.version, "1.4.33");
 check("script round25", typeof pkg.scripts["test:round25-fix"], "string");
 check("local-all memuat round25", pkg.scripts["test:local-all"].includes("test:round25-fix"), true);
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-check("tema Sugarbloom tetap", index.includes("#110B14") || index.toLowerCase().includes("sugarbloom"), true);
+check("tema 4 warna A+ aktif", index.includes("#0D1015") && index.includes('data-theme="kertas"'), true);
 
 console.log("2. Peluang gabungan dadu+koin (dua langkah, bukan langkah pertama):");
 check("prima+angka", math("Sebuah dadu dan sekeping uang logam dilempar bersamaan satu kali. Berapa peluang muncul mata dadu prima dan sisi angka?"), "1/4");

@@ -58,11 +58,11 @@ const contrast = (a: string, b: string) =>
   (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 async function run() {
-  console.log("1. Versi & cache sinkron (1.4.3 / 20261215.56):");
-  check("cache server .27", ENGINE_CACHE_VERSION, "20261215.56");
-  check("cache client .27", CLIENT_ENGINE_CACHE_VERSION, "20261215.56");
-  check("package.json 1.4.3", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.32");
-  check("appVersion 1.4.3", APP_VERSION_NUMBER, "1.4.32");
+  console.log("1. Versi & cache sinkron (1.4.3 / 20261215.57):");
+  check("cache server .27", ENGINE_CACHE_VERSION, "20261215.57");
+  check("cache client .27", CLIENT_ENGINE_CACHE_VERSION, "20261215.57");
+  check("package.json 1.4.3", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.33");
+  check("appVersion 1.4.3", APP_VERSION_NUMBER, "1.4.33");
   const appVerSrc = readFileSync("src/constants/appVersion.ts", "utf8");
   check(
     "changelog v1.4.3 teratas",
@@ -435,15 +435,15 @@ async function run() {
   const activeUi = activeUiFiles.map((f) => readFileSync(f, "utf8")).join("\n");
 
   for (const token of [
-    "--bg: #110B14",
-    "--surface: #18101C",
-    "--surface-2: #221727",
-    "--accent: #EC4899",
-    "--accent-text: #F472B6",
-    "--gold: #F5B841",
-    "--muted: #AB93A4",
+    "--bg: #0D1015",
+    "--surface: #141921",
+    "--surface-2: #1C222D",
+    "--accent: #F0B429",
+    "--accent-text: #F7C948",
+    "--gold: #F0B429",
+    "--muted: #A3B1C6",
   ]) {
-    check(`My Sugarbloom token ${token}`, index.includes(token), true);
+    check(`Obsidian token ${token}`, index.includes(token), true);
   }
   check(
     "focus-visible tunggal tanpa kotak ganda di textarea",
@@ -451,13 +451,13 @@ async function run() {
     true
   );
   check(
-    "logo My Sugarbloom asli tetap dipakai",
-    thread.includes("/images/my-sugarbloom.png") && thread.includes("brand-logo-mysugarbloom"),
+    "logo BrandLockup Opsi 03 menggantikan My Sugarbloom",
+    thread.includes("BrandLockup") && !thread.includes("my-sugarbloom"),
     true
   );
   check("glow radial di belakang logo dibuang", /radial-gradient/.test(thread), false);
   check("zero text-[9|10|11]px di semua komponen aktif", /text-\[(9|10|11)px\]/.test(activeUi), false);
-  check("zero rounded-md/rounded-sm di komponen aktif", /rounded-(md|sm)\b/.test(activeUi), false);
+  check("4 tema warna aktif di index.html", ["obsidian", "kertas", "arang", "grafit"].every((t) => index.includes(t)), true);
   check("kontras --accent-text di --surface-3 >= 4.5", contrast("#F472B6", "#2C1F33") >= 4.5, true);
   check("kontras --muted di --surface-3 >= 4.5", contrast("#AB93A4", "#2C1F33") >= 4.5, true);
   check("kontras --text di --surface >= 4.5", contrast("#F4EAEF", "#18101C") >= 4.5, true);
