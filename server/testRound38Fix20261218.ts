@@ -15,10 +15,10 @@ const check = (n: string, got: unknown, want: unknown) => {
 };
 const ans = (q: string) => processDeepReasoningGraph(q, parseUniversalQuestionIR(q))?.answer ?? null;
 
-check("versi 1.4.35", APP_VERSION_NUMBER, "1.4.35");
-check("cache server .40", ENGINE_CACHE_VERSION, "20261215.59");
-check("cache client .40", CLIENT_ENGINE_CACHE_VERSION, "20261215.59");
-check("package 1.4.35", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.35");
+check("versi 1.4.36", APP_VERSION_NUMBER, "1.4.36");
+check("cache server .40", ENGINE_CACHE_VERSION, "20261215.60");
+check("cache client .40", CLIENT_ENGINE_CACHE_VERSION, "20261215.60");
+check("package 1.4.36", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.36");
 
 // Target raja, mahapatih hanya pendamping -> raja, bukan mahapatihnya
 check("raja bersama mahapatih", ans("Raja Majapahit yang memerintah pada masa kejayaannya bersama Mahapatih Gajah Mada adalah siapa?"), "Hayam Wuruk");

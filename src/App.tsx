@@ -1288,7 +1288,9 @@ export default function App() {
         queryToSubmit &&
         validation.isValid &&
         validation.sanitizedAnswer.length > 0 &&
-        (!isDuelPayload || duelAgreed || json.data.consensusStatus === 'TIE_BROKEN')
+        (!isDuelPayload || duelAgreed || json.data.consensusStatus === 'TIE_BROKEN') &&
+        // Fondasi v1.4.36: cache browser sesudah verify selesai, bukan sebelum.
+        !shouldAutoVerify
       ) {
         saveToInstantCache(queryToSubmit, mode, result);
       }

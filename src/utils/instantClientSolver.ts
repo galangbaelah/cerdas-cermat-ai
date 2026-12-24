@@ -143,6 +143,24 @@ function persistCache() {
 
 export function saveToInstantCache(question: string, mode: QuizMode, result: QuizResult): void {
   if (!question || !result?.answer) return;
+  // Fondasi v1.4.36: jangan simpan jawaban belum terverifikasi. Jawaban
+  // eksternal wajib confidence >= 90; jawaban lokal wajib lolos gerbang
+  // target yang sama dengan jalur tampil.
+  const confidence = typeof result.confidence === 'number' ? result.confidence : 0;
+  if (result.engine !== 'LOCAL' && confidence < 90) return;
+  if ((result as any).verificationStatus === 'VERIFYING') return;
+  try {
+    const decision = evaluateLocalAnswerGate({
+      question,
+      target: parseQuestionTarget(question),
+      answer: result.answer,
+      modelUsed: result.modelUsed,
+      cached: result.cached,
+    });
+    if (!decision.allowed && result.engine === 'LOCAL') return;
+  } catch {
+    return;
+  }
   const trimmedAns = result.answer.trim();
   if (!trimmedAns || /^tidak\s+pasti$/i.test(trimmedAns)) return;
   if (TEMPORAL_SENSITIVE_REGEX.test(question)) return;
