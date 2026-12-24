@@ -2993,7 +2993,7 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     if (
       (clean.includes("kabinet") || clean.includes("nama kabinet")) &&
       !clean.includes("menteri") &&
-      (clean.includes("prabowo") || clean.includes("2024-2029") || clean.includes("2024") || clean.includes("saat ini") || clean.includes("sekarang"))
+      (clean.includes("prabowo") || clean.includes("2024-2029"))
     ) {
       return formatOptionAnswer("Kabinet Merah Putih", "Nama kabinet pemerintahan Indonesia periode 2024–2029 di bawah Presiden Prabowo Subianto adalah Kabinet Merah Putih.", "SEJARAH & TWK", options);
     }
@@ -3001,23 +3001,23 @@ function solveLocalGeneralKnowledgeInternal(text: string, options?: Record<strin
     if (
       !asksPresidentAttrNotPerson &&
       clean.includes("presiden") && !clean.includes("wakil") && !clean.includes("kabinet") &&
+      // v1.4.38: "saat ini/sekarang/kini" bukan trigger legacy tanpa expiry;
+      // pejabat sekarang hanya dated officials temporalEngine.
       (clean.includes("kedelapan") || clean.includes("ke-8") || clean.includes("ke 8") ||
-       clean.includes("saat ini") || clean.includes("sekarang") || clean.includes("kini") ||
-       clean.includes("2024") || clean.includes("pilpres 2024") || clean.includes("20 oktober 2024") ||
+       clean.includes("pilpres 2024") || clean.includes("20 oktober 2024") ||
        (clean.includes("terpilih") && (clean.includes("2024") || clean.includes("indonesia") || clean.includes("pilpres"))))
     ) {
-      return formatOptionAnswer("Prabowo Subianto", "Presiden Republik Indonesia saat ini (Presiden ke-8) adalah Prabowo Subianto (menjabat sejak dilantik pada 20 Oktober 2024).", "SEJARAH & TWK", options);
+      return formatOptionAnswer("Prabowo Subianto", "Presiden kedelapan Republik Indonesia adalah Prabowo Subianto (dilantik pada 20 Oktober 2024).", "SEJARAH & TWK", options);
     }
     // Wakil Presiden Saat Ini / 2024: Gibran Rakabuming Raka
     if (
       !asksPresidentAttrNotPerson &&
       (clean.includes("wakil presiden") || clean.includes("wapres")) && !clean.includes("kabinet") &&
-      (clean.includes("saat ini") || clean.includes("sekarang") || clean.includes("kini") ||
-       clean.includes("ke-8") || clean.includes("kedelapan") || clean.includes("terbaru") ||
-       clean.includes("2024") || clean.includes("gibran") || clean.includes("mendampingi presiden prabowo") ||
+      (clean.includes("ke-8") || clean.includes("kedelapan") ||
+       clean.includes("mendampingi presiden prabowo") ||
        clean.includes("mendampingi prabowo"))
     ) {
-      return formatOptionAnswer("Gibran Rakabuming Raka", "Wakil Presiden Republik Indonesia saat ini adalah Gibran Rakabuming Raka (menjabat sejak 20 Oktober 2024 mendampingi Presiden Prabowo Subianto).", "SEJARAH & TWK", options);
+      return formatOptionAnswer("Gibran Rakabuming Raka", "Wakil Presiden pendamping Presiden kedelapan adalah Gibran Rakabuming Raka (dilantik pada 20 Oktober 2024 mendampingi Presiden Prabowo Subianto).", "SEJARAH & TWK", options);
     }
   }
 

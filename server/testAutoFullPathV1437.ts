@@ -11,7 +11,7 @@ import {
 } from "../src/utils/customKnowledgeStore";
 
 /**
- * v1.4.37 — harness jalur penuh AUTO wajib tiap engine terdaftar.
+ * v1.4.38 — harness jalur penuh AUTO wajib tiap engine terdaftar.
  *
  * Satu pintu seperti pengalaman pengguna AUTO: client instant dulu,
  * lalu server AUTO. Provider TIDAK dipanggil: server dijalankan

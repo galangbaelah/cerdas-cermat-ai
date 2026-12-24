@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.37';
+export const APP_VERSION_NUMBER = '1.4.38';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '25 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.38',
+    date: '25 Desember 2026',
+    title: 'Migrasi legacy berisiko: fallback tanpa expiry dihapus',
+    highlights: [
+      'Fallback legacy presiden/wakil presiden/PM Inggris dan versi terbaru Windows tanpa tanggal kedaluwarsa dihapus; pejabat sekarang hanya dari bank bertanggal bersumber, soal terbaru tanpa record bertanggal dieskalasi.',
+      'Juara terbaru kini punya batas sah per seri: registry basi (mis. Liga Champions 2023/24) abstain, sedangkan juara bertahun eksplisit tetap dijawab historis. Setiap event wajib sumber.',
+      'Substring presiden/wapres saat ini di bank umum dihapus, parser membaca siapakah/wapres/kini/juara terbaru sebagai target temporal berisiko. Routing DeepSeek V4 Flash AUTO, tampilan, dan PIN tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.37',
     date: '25 Desember 2026',
