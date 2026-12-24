@@ -6,7 +6,7 @@
  *   P0-3: Explicit intent routing (NEGATION, FRESH_FACT, ENTITY_TARGET) + institutional-role guards + 2-provider cap
  *   P0-4: Per-stage numeric latency profiler (zero Q/A content in logs) + bounded session map
  *   P0-5: BangunWeb token ledger audit fields (reasoning_effort, billingDeltaTokens, rawUsageKeys, 10-call reconciliation)
- *   Invariants: version 1.4.23, ENGINE_CACHE_VERSION 20261215.47, Sugarbloom theme & logo intact
+ *   Invariants: version 1.4.24, ENGINE_CACHE_VERSION 20261215.48, Sugarbloom theme & logo intact
  */
 
 import assert from "node:assert/strict";
@@ -525,10 +525,10 @@ async function run() {
   // ---------------------------------------------------------------------------
   // Invariants: version, cache version, Sugarbloom theme & logo
   // ---------------------------------------------------------------------------
-  await test("INV.1: Version 1.4.23, ENGINE_CACHE_VERSION 20261215.47, Sugarbloom logo & DOM IDs untouched", () => {
+  await test("INV.1: Version 1.4.24, ENGINE_CACHE_VERSION 20261215.48, Sugarbloom logo & DOM IDs untouched", () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
-    assert.equal(pkg.version, "1.4.23");
-    assert.equal(ENGINE_CACHE_VERSION, "20261215.47");
+    assert.equal(pkg.version, "1.4.24");
+    assert.equal(ENGINE_CACHE_VERSION, "20261215.48");
     const appSrc = fs.readFileSync(path.resolve("src/App.tsx"), "utf-8");
     const chatSrc = fs.readFileSync(path.resolve("src/components/ChatThread.tsx"), "utf-8");
     assert.ok(fs.existsSync(path.resolve("public/images/my-sugarbloom.png")), "logo asset must exist");
