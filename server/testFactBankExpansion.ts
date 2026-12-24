@@ -3,6 +3,14 @@ import { test } from "node:test";
 import { parseQuestionTarget } from "../shared/questionTargetParser";
 import {
   COUNTRY_FACTS,
+  PROVINCE_FACTS,
+  COUNTRY_EXPANSION_FACTS,
+  INVENTOR_FACTS,
+  INSTRUMENT_FACTS,
+  REGIONAL_CULTURE_FACTS,
+  ELEMENT_FACTS,
+  SI_UNIT_FACTS,
+  GEOGRAPHY_FACTS,
   FACT_BANK_FACTS,
   HISTORICAL_POLITY_FACTS,
   LANDMARK_FACTS,
@@ -24,7 +32,15 @@ test("expanded fact bank schema stays auditable", () => {
     HISTORICAL_POLITY_FACTS.length +
       LANDMARK_FACTS.length +
       ORGANELLE_ORGAN_FACTS.length +
-      COUNTRY_FACTS.length,
+      COUNTRY_FACTS.length +
+      PROVINCE_FACTS.length +
+      COUNTRY_EXPANSION_FACTS.length +
+      INVENTOR_FACTS.length +
+      INSTRUMENT_FACTS.length +
+      REGIONAL_CULTURE_FACTS.length +
+      ELEMENT_FACTS.length +
+      SI_UNIT_FACTS.length +
+      GEOGRAPHY_FACTS.length,
   );
   for (const fact of FACT_BANK_FACTS) {
     assert.match(fact.source, /^https:\/\//, fact.entityId);

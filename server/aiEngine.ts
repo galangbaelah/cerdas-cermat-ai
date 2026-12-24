@@ -1306,9 +1306,17 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             fact.entityType === "ORGANELLE" || fact.entityType === "ORGAN" ||
             fact.entityType === "CELL_FUNCTION" || fact.entityType === "BODY_FUNCTION"
               ? "BIOLOGI"
-              : fact.entityType === "COUNTRY"
-                ? "GEOGRAFI"
-                : "SEJARAH",
+              : fact.entityType === "ELEMENT" || fact.entityType === "ELEMENT_SYMBOL" ||
+                  fact.entityType === "QUANTITY"
+                ? "IPA"
+                : fact.entityType === "COUNTRY" || fact.entityType === "PROVINCE" ||
+                    fact.entityType === "RIVER" || fact.entityType === "MOUNTAIN" ||
+                    fact.entityType === "LAKE" || fact.entityType === "REGION" ||
+                    fact.entityType === "MUSICAL_INSTRUMENT"
+                  ? "GEOGRAFI"
+                  : fact.entityType === "INVENTION"
+                    ? "TEKNOLOGI"
+                    : "SEJARAH",
           confidence: 100,
           explanation: `Fakta terstruktur ${fact.entityName} (${fact.relation}), terverifikasi ${fact.verifiedAt}.`,
           mode: selectedMode,

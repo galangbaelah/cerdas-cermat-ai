@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.26';
+export const APP_VERSION_NUMBER = '1.4.27';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.27',
+    date: '24 Desember 2026',
+    title: 'Perluasan fact bank semua kategori layak, batch 1',
+    highlights: [
+      'Fact bank naik dari 67 menjadi 317 fakta bersumber: 38 provinsi Indonesia, 27 negara tambahan, penemu, alat musik dan budaya daerah, unsur kimia dua arah, satuan SI, dan geografi sungai/gunung/danau berprovinsi tunggal.',
+      'Relasi baru parser target: penemu, asal alat musik, rumah adat/tarian/senjata daerah, simbol unsur dua arah, satuan SI, dan lokasi provinsi; arah relasi yang tertukar abstain ke jalur lama.',
+      'Fakta lintas provinsi/negara dan bahasa resmi de facto sengaja tidak dimasukkan agar tidak menjadi kepastian palsu. Routing DeepSeek V4 Flash AUTO dan tampilan tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.26',
     date: '24 Desember 2026',
