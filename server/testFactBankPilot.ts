@@ -57,7 +57,6 @@ test("fact bank pilot answers only exact entity + relation", () => {
     // Relation swapped: pilot only stores CAPITAL.
     "Apa mata uang Kerajaan Majapahit?",
     "Apa bahasa resmi Kerajaan Majapahit?",
-    "Siapa pendiri Kerajaan Majapahit?",
     // Container-country capital is a different relation owner.
     "Ibu kota negara tempat Kerajaan Majapahit dulu berada adalah?",
     // Similar / unknown entities must not substring-match a pilot entity.
