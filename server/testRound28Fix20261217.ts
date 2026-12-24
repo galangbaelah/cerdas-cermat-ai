@@ -10,8 +10,8 @@ const check = (n: string, got: unknown, want: unknown) => {
   if (JSON.stringify(got) === JSON.stringify(want)) pass++;
   else { fail++; console.log("FAIL", n, "got", got, "want", want); }
 };
-check("cache .31 server", ENGINE_CACHE_VERSION, "20261215.54");
-check("cache .31 client", CLIENT_ENGINE_CACHE_VERSION, "20261215.54");
+check("cache .31 server", ENGINE_CACHE_VERSION, "20261215.55");
+check("cache .31 client", CLIENT_ENGINE_CACHE_VERSION, "20261215.55");
 // Levenshtein dua baris = hasil klasik
 check("lev sama", levenshteinDistance("jepang", "jepang"), 0);
 check("lev typo1", levenshteinDistance("jepng", "jepang"), 1);

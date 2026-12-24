@@ -509,6 +509,12 @@ export function parseQuestionTarget(
       return make({ entityText, entityType: "COUNTRY", relation: "CONTINENT_OF", relationOwner: "entity", answerType: "CONTINENT", confidence: 0.95 });
     }
   }
+  if (/\b(?:kelas\s+hewan|mamalia|burung|ikan|reptil|amfibi|serangga)\b/.test(q) && /\btermasuk\b/.test(q)) {
+    const entityText = entityBefore(stem, /^(.+?)\s+termasuk\b/i);
+    if (entityText) {
+      return make({ entityText, entityType: "ANIMAL", relation: "ANIMAL_CLASS", relationOwner: "entity", answerType: "CLASS", confidence: 0.92 });
+    }
+  }
   if (/\b(?:herbivora|karnivora|omnivora|berdasarkan\s+makanannya|golongan\s+hewan)\b/.test(q) && /\btermasuk\b/.test(q)) {
     const entityText = entityBefore(stem, /^(.+?)\s+termasuk\b/i);
     if (entityText) {

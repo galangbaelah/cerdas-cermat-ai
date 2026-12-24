@@ -5,11 +5,20 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.30';
+export const APP_VERSION_NUMBER = '1.4.31';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '24 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.31',
+    date: '24 Desember 2026',
+    title: 'Perluasan fact bank semua kategori layak, batch 5',
+    highlights: [
+      'Fact bank naik dari 1151 menjadi 1498 fakta bersumber: kata baku dan sinonim/antonim tambahan, negara tersisa dan benuanya, kelas hewan, tahun peristiwa dunia, dan penemu tambahan.',
+      'Routing DeepSeek V4 Flash AUTO dan tampilan tidak diubah.',
+    ],
+  },
   {
     version: 'v1.4.30',
     date: '24 Desember 2026',
