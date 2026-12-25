@@ -94,7 +94,7 @@ import {
   setQuestionTargetShadowEnabled,
 } from "./questionTargetShadow";
 import { lookupFactBank, lookupFactBankAnswerForGate, lookupFactBankChainForGate } from "./factBank";
-import { raceHedged, validateExternalAnswer, hedgeDelayMs, getHedgeMetrics } from "./hedgedExternal";
+import { raceHedged, validateExternalAnswer, hedgeDelayMs, externalDeadlineMs, getHedgeMetrics } from "./hedgedExternal";
 import { evaluateLocalAnswerGate } from "../shared/questionTargetGate";
 import {
   classifyFallbackReason,
@@ -3101,7 +3101,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       Boolean(process.env.GEMINI_API_KEY) &&
       isModelHealthy("gemini-google-search");
 
-    // v1.4.42 hedged fallback: hasil Groq mentah bila hedge menang atas DeepSeek lambat.
+    // v1.4.43 hedged fallback: hasil Groq mentah bila hedge menang atas DeepSeek lambat.
     let hedgedGroqRaw: Awaited<ReturnType<typeof processGroqQuery>> | null = null;
     let hedgedGroqLatencyMs = 0;
     const externalExpectedTemporal = (() => {
@@ -3121,10 +3121,9 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       isProviderHealthy("DEEPSEEK")
     ) {
       const groqReadyFallback = !simulateGroqError && isGroqAvailable() && isProviderHealthy("GROQ");
-      const dsCapMs =
-        difficulty.tier === "SMART_COMPLEX"
-          ? groqReadyFallback ? 5200 : 6200
-          : groqReadyFallback ? 4200 : 5200;
+      // v1.4.43: hedging default mati, deadline DeepSeek ±6 detik;
+      // Groq fallback berurutan sesudahnya dalam total budget eksternal.
+      const dsCapMs = externalDeadlineMs();
       const remainingForDeepSeek = Math.min(dsCapMs, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
       if (remainingForDeepSeek > 1200) {
         let dsCallStart = Date.now();
