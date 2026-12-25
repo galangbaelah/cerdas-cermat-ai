@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { Toaster } from 'sonner';
 import { QuizMode, QuizResult, QuizStats, QuotaErrorState, ClipboardOutputStatus, RequestTimingState, DuelCandidate } from './types';
@@ -6,12 +6,22 @@ import { DashboardHeader } from './components/DashboardHeader';
 import { ChatSidebar } from './components/ChatSidebar';
 import { ChatThread } from './components/ChatThread';
 import { QuestionInput } from './components/QuestionInput';
-import { BankSoalView } from './components/BankSoalView';
-import { ErrorReviewPanel } from './components/ErrorReviewPanel';
 import { CommandPalette } from './components/CommandPalette';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { FormulaCalculatorView } from './components/FormulaCalculatorView';
-import { MiniSplitMode, MiniModeVariant, PipNoticeInfo } from './components/MiniSplitMode';
+import type { MiniModeVariant, PipNoticeInfo } from './components/MiniSplitMode';
+
+const BankSoalView = lazy(() =>
+  import('./components/BankSoalView').then((m) => ({ default: m.BankSoalView }))
+);
+const ErrorReviewPanel = lazy(() =>
+  import('./components/ErrorReviewPanel').then((m) => ({ default: m.ErrorReviewPanel }))
+);
+const FormulaCalculatorView = lazy(() =>
+  import('./components/FormulaCalculatorView').then((m) => ({ default: m.FormulaCalculatorView }))
+);
+const MiniSplitMode = lazy(() =>
+  import('./components/MiniSplitMode').then((m) => ({ default: m.MiniSplitMode }))
+);
 import { optimizeImageForQuiz } from './utils/imageOptimizer';
 import { soundEffects, speakText, stopSpeaking } from './utils/audioAlerts';
 import {
@@ -2085,71 +2095,73 @@ export default function App() {
     miniMode && pipState && !pipState.win.closed ? 'pip' : miniVariant;
 
   const renderMiniComponent = (variantToRender: MiniModeVariant) => (
-    <MiniSplitMode
-      variant={variantToRender}
-      onSwitchVariant={handleSwitchMiniVariant}
-      onRequestPip={() => void handleRequestPip()}
-      pipNotice={pipNotice}
-      onDismissPipNotice={() => setPipNotice(null)}
-      question={question}
-      setQuestion={(val) => {
-        setQuestion(val);
-        if (quotaError) setQuotaError(null);
-      }}
-      mode={mode}
-      onSelectMode={(newMode) => {
-        setMode(newMode);
-        if (quotaError) setQuotaError(null);
-      }}
-      onSubmit={handleSubmit}
-      onCancel={handleCancelRequest}
-      isLoading={isLoading}
-      liveElapsedMs={liveElapsedMs}
-      streamingPreview={streamingPreview}
-      instantPreview={instantPreview}
-      result={currentResult}
-      history={history}
-      requestTiming={requestTiming}
-      quotaError={quotaError}
-      error={error}
-      clipboardStatus={clipboardStatus}
-      autoCopy={autoCopy}
-      onToggleAutoCopy={() => {
-        setAutoCopy((prev) => {
-          const next = !prev;
-          try {
-            localStorage.setItem(AUTO_COPY_STORAGE_KEY, String(next));
-          } catch {
-            // Ignore storage error
-          }
-          return next;
-        });
-      }}
-      autoSubmitOnPaste={autoSubmitOnPaste}
-      onToggleAutoSubmitOnPaste={() => {
-        setAutoSubmitOnPaste((prev) => {
-          const next = !prev;
-          try {
-            localStorage.setItem(AUTO_PASTE_STORAGE_KEY, String(next));
-          } catch {
-            // Ignore storage error
-          }
-          return next;
-        });
-      }}
-      autoFocusClipboard={autoFocusClipboard}
-      onToggleAutoFocusClipboard={() => void handleToggleAutoFocusClipboard()}
-      focusClipboardError={focusClipboardError}
-      onDismissFocusClipboardError={() => setFocusClipboardError(null)}
-      discordCopyFormat={discordCopyFormat}
-      onCycleDiscordCopyFormat={handleCycleDiscordCopyFormat}
-      duelMode={duelMode}
-      onToggleDuelMode={handleToggleDuelMode}
-      onSelectDuelCandidate={handleSelectDuelCandidate}
-      deepSeekOnlyMode={deepSeekOnlyMode}
-      onExitMiniMode={handleToggleMiniMode}
-      onLockApp={handleLockApp}
-    />
+    <Suspense fallback={null}>
+      <MiniSplitMode
+        variant={variantToRender}
+        onSwitchVariant={handleSwitchMiniVariant}
+        onRequestPip={() => void handleRequestPip()}
+        pipNotice={pipNotice}
+        onDismissPipNotice={() => setPipNotice(null)}
+        question={question}
+        setQuestion={(val) => {
+          setQuestion(val);
+          if (quotaError) setQuotaError(null);
+        }}
+        mode={mode}
+        onSelectMode={(newMode) => {
+          setMode(newMode);
+          if (quotaError) setQuotaError(null);
+        }}
+        onSubmit={handleSubmit}
+        onCancel={handleCancelRequest}
+        isLoading={isLoading}
+        liveElapsedMs={liveElapsedMs}
+        streamingPreview={streamingPreview}
+        instantPreview={instantPreview}
+        result={currentResult}
+        history={history}
+        requestTiming={requestTiming}
+        quotaError={quotaError}
+        error={error}
+        clipboardStatus={clipboardStatus}
+        autoCopy={autoCopy}
+        onToggleAutoCopy={() => {
+          setAutoCopy((prev) => {
+            const next = !prev;
+            try {
+              localStorage.setItem(AUTO_COPY_STORAGE_KEY, String(next));
+            } catch {
+              // Ignore storage error
+            }
+            return next;
+          });
+        }}
+        autoSubmitOnPaste={autoSubmitOnPaste}
+        onToggleAutoSubmitOnPaste={() => {
+          setAutoSubmitOnPaste((prev) => {
+            const next = !prev;
+            try {
+              localStorage.setItem(AUTO_PASTE_STORAGE_KEY, String(next));
+            } catch {
+              // Ignore storage error
+            }
+            return next;
+          });
+        }}
+        autoFocusClipboard={autoFocusClipboard}
+        onToggleAutoFocusClipboard={() => void handleToggleAutoFocusClipboard()}
+        focusClipboardError={focusClipboardError}
+        onDismissFocusClipboardError={() => setFocusClipboardError(null)}
+        discordCopyFormat={discordCopyFormat}
+        onCycleDiscordCopyFormat={handleCycleDiscordCopyFormat}
+        duelMode={duelMode}
+        onToggleDuelMode={handleToggleDuelMode}
+        onSelectDuelCandidate={handleSelectDuelCandidate}
+        deepSeekOnlyMode={deepSeekOnlyMode}
+        onExitMiniMode={handleToggleMiniMode}
+        onLockApp={handleLockApp}
+      />
+    </Suspense>
   );
 
   if (!isUnlocked) {
@@ -2342,40 +2354,46 @@ export default function App() {
         ) : (
           <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
             <div className="max-w-5xl mx-auto">
-              {activeTab === 'rumus' ? (
-                <FormulaCalculatorView
-                  discordCopyFormat={discordCopyFormat}
-                  onSendToConsole={(sampleQ) => {
-                    setQuestion(sampleQ);
-                    setMode('MATEMATIKA');
-                    setActiveTab('console');
-                  }}
-                />
-              ) : (
-                <BankSoalView
-                  history={history}
-                  onSelectQuestion={(q, m) => {
-                    setQuestion(q);
-                    if (m) setMode(m);
-                    setActiveTab('console');
-                  }}
-                  onToggleTag={handleToggleTag}
-                  onClearHistory={handleClearHistory}
-                  onDeleteHistoryItem={handleDeleteHistoryItem}
-                />
-              )}
+              <Suspense fallback={null}>
+                {activeTab === 'rumus' ? (
+                  <FormulaCalculatorView
+                    discordCopyFormat={discordCopyFormat}
+                    onSendToConsole={(sampleQ) => {
+                      setQuestion(sampleQ);
+                      setMode('MATEMATIKA');
+                      setActiveTab('console');
+                    }}
+                  />
+                ) : (
+                  <BankSoalView
+                    history={history}
+                    onSelectQuestion={(q, m) => {
+                      setQuestion(q);
+                      if (m) setMode(m);
+                      setActiveTab('console');
+                    }}
+                    onToggleTag={handleToggleTag}
+                    onClearHistory={handleClearHistory}
+                    onDeleteHistoryItem={handleDeleteHistoryItem}
+                  />
+                )}
+              </Suspense>
             </div>
           </main>
         )}
       </div>
 
       {/* Error Review & Diagnostic Modal */}
-      <ErrorReviewPanel
-        isOpen={isErrorPanelOpen}
-        onClose={() => setIsErrorPanelOpen(false)}
-        errorCount={errorCount}
-        onQueueUpdated={fetchErrorCount}
-      />
+      {isErrorPanelOpen && (
+        <Suspense fallback={null}>
+          <ErrorReviewPanel
+            isOpen={isErrorPanelOpen}
+            onClose={() => setIsErrorPanelOpen(false)}
+            errorCount={errorCount}
+            onQueueUpdated={fetchErrorCount}
+          />
+        </Suspense>
+      )}
 
       {/* Quick Command Palette (Ctrl+K / Cmd+K) */}
       <CommandPalette

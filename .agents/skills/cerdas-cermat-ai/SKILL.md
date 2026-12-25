@@ -5,19 +5,19 @@ description: Project-specific engineering, UI design, security, routing, and ver
 
 # Cerdas Cermat AI — Project Skill & Guardrails
 
-## 1. Non-Negotiable Brand & UI Invariants (My Sugarbloom Arena)
-- Preserve exact CSS color tokens in `index.html`:
-  - `--bg: #110B14`, `--surface: #18101C`, `--surface-2: #221727`, `--surface-3: #2C1F33`
-  - `--border: #3A2942`, `--border-strong: #523B5C`
-  - `--text: #F4EAEF`, `--text-strong: #FFF7FA`, `--text-2: #DECAD5`, `--muted: #AB93A4`, `--muted-2: #C4AEBE`
-  - `--accent: #EC4899`, `--accent-hover: #DB2777`, `--accent-text: #F472B6`, `--gold: #F5B841`, `--danger: #FB7185`
-- Preserve logo `/images/my-sugarbloom.png` (`id="brand-logo-mysugarbloom"`) and fonts (`Plus Jakarta Sans`, `JetBrains Mono`).
+## 1. Non-Negotiable Brand & UI Invariants (Panggung Tengah Plus)
+- Preserve exact 4-theme OKLCH CSS color tokens in `index.html` (`obsidian` default, `kertas` light alternative, plus `arang` & `grafit` definitions):
+  - Obsidian (`:root`, `[data-theme="obsidian"]`): `--bg: #0D1015`, `--surface: #141921`, `--surface-2: #1C222D`, `--surface-3: #252D3B`
+  - `--border: #333E50`, `--border-strong: #627490`
+  - `--text: #E6ECF5`, `--text-strong: #F8FAFC`, `--text-2: #CBD5E1`, `--muted: #A3B1C6`, `--muted-2: #B8C4D6`
+  - `--accent: #F0B429`, `--accent-hover: #F7C948`, `--accent-text: #F7C948`, `--gold: #F0B429`, `--warn: #FCD34D`, `--danger: #FDA4AF`
+- Preserve `BrandMark` / `BrandLockup` Opsi 03 (`src/components/BrandMark.tsx`), keep legacy `/public/images/my-sugarbloom.png` asset file on disk, and preserve fonts (`Plus Jakarta Sans`, `JetBrains Mono`).
 - Keep **anti-slop UI discipline**:
   - No `Sparkles` icons, no `uppercase tracking-wider` micro-labels, no decorative dots next to static headings, no unnecessary `backdrop-blur` or heavy arbitrary shadows.
   - No `text-[9px]`, `text-[10px]`, or `text-[11px]` — minimum readable text size is `12px` (`text-xs`).
   - No `rounded-md` or `rounded-sm` in active components — unify small radii to `rounded-lg`.
   - Keep `min-h-[44px]` touch targets on primary/header/sidebar actions and maintain WCAG contrast `>= 4.5:1`.
-  - Keep `PinLockScreen.tsx` card class containing `rounded-3xl bg-[var(--surface)] border border-white/[0.07]` (checked by Round 23 tests).
+  - Keep `PinLockScreen.tsx` card class containing `bg-[var(--surface)] border border-[var(--border)]` (checked by Round 23 tests).
 - Keep all benchmark & test DOM IDs untouched:
   - `main-answer-text`, `engine-badge`, `question-textarea`, `btn-mode-selector`, `btn-copy-answer`, `btn-app-version`, `btn-lock-app`, `btn-refresh-balance`, `btn-toggle-balance-details`, `header-avg-latency`, `brand-logo-mysugarbloom`.
 

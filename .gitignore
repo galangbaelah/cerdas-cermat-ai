@@ -15,7 +15,12 @@ coverage/
 # Local data
 .data/
 server/data/*.json
+!server/data/error_queue.json
 server/data/*.json.tmp.*
+
+# Local benchmark / audit artifacts
+audit_report_*.json
+server/checkpoint*_results.json
 
 # Logs
 *.log

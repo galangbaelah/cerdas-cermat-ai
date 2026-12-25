@@ -115,7 +115,7 @@ export const BrandLockup: React.FC<BrandLockupProps> = ({ markSize = 64, compact
       >
         CERDAS CERMAT
       </span>
-      <span className="font-mono text-xs font-extrabold tracking-wider px-2 py-0.5 rounded-md bg-[var(--accent)] text-[var(--accent-fg)]">
+      <span className="font-mono text-xs font-extrabold tracking-wider px-2 py-0.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)]">
         AI
       </span>
     </div>

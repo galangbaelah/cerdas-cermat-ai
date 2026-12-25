@@ -3,10 +3,10 @@ name: ui-polish
 description: Anti-slop UI design, accessibility, typography, and mobile polish rules for Cerdas Cermat AI (My Sugarbloom Arena). Use whenever building, auditing, or restyling frontend components.
 ---
 
-# UI Polish & Anti-Slop Checklist (My Sugarbloom Arena)
+# UI Polish & Anti-Slop Checklist (Panggung Tengah Plus)
 
 ## 1. Visual Restraint & Brand Fidelity
-- Use CSS custom properties exclusively (`--bg`, `--surface`, `--surface-2`, `--surface-3`, `--border`, `--text`, `--text-strong`, `--text-2`, `--muted`, `--muted-2`, `--accent`, `--accent-hover`, `--accent-text`, `--gold`, `--danger`). Never introduce stray cyan/emerald/slate drift.
+- Use CSS custom properties exclusively (`--bg`, `--surface`, `--surface-2`, `--surface-3`, `--border`, `--text`, `--text-strong`, `--text-2`, `--muted`, `--muted-2`, `--accent`, `--accent-hover`, `--accent-text`, `--gold`, `--warn`, `--danger`). Never introduce stray raw hex colors in components outside `index.html` tokens and `BrandMark.tsx` swatches.
 - Forbidden AI-slop clichés in active UI: `Sparkles` icons, `uppercase tracking-wider` micro-labels, decorative dots next to static headings, `backdrop-blur` noise on solid surfaces, and heavy arbitrary glowing shadows.
 - Unify small border radii to `rounded-lg` (never `rounded-md` or `rounded-sm`). Keep card elevation flat with crisp hairline borders; reserve `shadow-lg shadow-black/30`–`40` strictly for floating popovers, command palette, and modals.
 

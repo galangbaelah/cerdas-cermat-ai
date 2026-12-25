@@ -201,7 +201,7 @@ export async function executeTavilySearch(
       searchCache.delete(cacheKey);
       searchCache.set(cacheKey, cachedEntry);
       const latencyMs = Date.now() - startTime;
-      console.log(`[TAVILY SEARCH] Cache HIT (${latencyMs}ms) for: "${cleanQuery.slice(0, 35)}"`);
+      console.log(`[TAVILY SEARCH] Cache HIT (${latencyMs}ms)`);
       return {
         success: true,
         query: cleanQuery,
@@ -219,7 +219,7 @@ export async function executeTavilySearch(
   // 2. Inflight request deduplication
   const existingInflight = inflightSearches.get(cacheKey);
   if (existingInflight) {
-    console.log(`[TAVILY SEARCH] Inflight request deduplication active for: "${cleanQuery.slice(0, 35)}"`);
+    console.log(`[TAVILY SEARCH] Inflight request deduplication active`);
     return await existingInflight;
   }
 
@@ -312,7 +312,7 @@ export async function executeTavilySearch(
     const timeoutId = setTimeout(() => controller.abort(), overrideTimeoutMs);
 
     try {
-      console.log(`[TAVILY SEARCH] Executing web search for: "${cleanQuery.slice(0, 40)}" (freshness=${isFresh})...`);
+      console.log(`[TAVILY SEARCH] Executing web search (freshness=${isFresh})...`);
 
       const response = await fetch(TAVILY_SEARCH_ENDPOINT, {
         method: "POST",
