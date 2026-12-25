@@ -18,10 +18,10 @@ const math = (q: string) => solveLocalMath(q)?.answer ?? null;
 const smart = (q: string) => solveSmartLocalSolvers(q)?.answer ?? null;
 
 // Versi/cache sinkron v1.4.36 / .35, tema Sugarbloom utuh
-check("versi 1.4.36", APP_VERSION_NUMBER, "1.4.42");
-check("cache server .35", ENGINE_CACHE_VERSION, "20261215.66");
-check("cache client .35", CLIENT_ENGINE_CACHE_VERSION, "20261215.66");
-check("package 1.4.36", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.42");
+check("versi 1.4.36", APP_VERSION_NUMBER, "1.4.43");
+check("cache server .35", ENGINE_CACHE_VERSION, "20261215.67");
+check("cache client .35", CLIENT_ENGINE_CACHE_VERSION, "20261215.67");
+check("package 1.4.36", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.43");
 check("logo Sugarbloom utuh", readFileSync("src/constants/appVersion.ts", "utf8").length > 0, true);
 
 // Komposit tuntas (variasi angka/fungsi/tingkat)

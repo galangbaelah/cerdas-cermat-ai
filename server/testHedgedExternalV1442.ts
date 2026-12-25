@@ -1,5 +1,5 @@
 /**
- * v1.4.42 — hedged fallback + validator jawaban eksternal.
+ * v1.4.43 — hedged fallback + validator jawaban eksternal.
  * Jalur penuh race dengan provider mock bertiming (bukan live/BangunWeb):
  * baseline berurutan (timeout penuh -> fallback) vs hedged.
  */
@@ -90,7 +90,7 @@ test("hedge: primary error sesudah hedge mulai -> hedge tetap menang", async () 
 });
 
 test("ambang hedge dari env, 0 = mati (rollback)", () => {
-  assert.equal(hedgeDelayMs({}), 2400);
+  assert.equal(hedgeDelayMs({}), 0); // v1.4.43 default mati
   assert.equal(hedgeDelayMs({ CERDAS_HEDGE_MS: "0" }), 0);
   assert.equal(hedgeDelayMs({ CERDAS_HEDGE_MS: "1800" }), 1800);
 });

@@ -1,5 +1,5 @@
 /**
- * v1.4.42 — Hedged fallback + validator jawaban eksternal.
+ * v1.4.43 — Hedged fallback + validator jawaban eksternal.
  *
  * Masalah ekor (benchmark v1.4.41): DeepSeek median UI 2.670ms, p90 3.968ms;
  * 5 jawaban fallback Groq berklaster 5.226–5.333ms karena membayar cap
@@ -71,14 +71,20 @@ export function validateExternalAnswer(
   return { valid: true };
 }
 
-/** Ambang hedge ms; default 2400 dari data v1.4.41, 0 = mati. */
+/** Ambang hedge ms; v1.4.43 default MATI (benchmark v1.4.43: hedging
+ * memicu ERROR/429 dan menghabiskan slot fallback). Env eksplisit >0
+ * menyalakan lagi untuk eksperimen terukur. */
 export function hedgeDelayMs(env: Record<string, string | undefined> = process.env): number {
   const raw = env.CERDAS_HEDGE_MS;
-  if (raw === undefined) return 2400;
+  if (raw === undefined) return 0;
   const n = Number(raw);
-  if (!Number.isFinite(n) || n < 0) return 2400;
+  if (!Number.isFinite(n) || n < 0) return 0;
   return Math.min(6000, Math.round(n));
 }
+
+/** Deadline panggilan eksternal utama v1.4.43: ±6 detik. Ekor jawaban
+ * benar v1.4.41 sampai 5.333ms tidak boleh terpotong deadline ±3,5 detik. */
+export function externalDeadlineMs(): number { return 6000; }
 
 interface HedgeMetrics {
   races: number;

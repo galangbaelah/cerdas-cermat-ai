@@ -5,13 +5,22 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.42';
+export const APP_VERSION_NUMBER = '1.4.43';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '25 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
   {
-    version: 'v1.4.42',
+    version: 'v1.4.43',
+    date: '25 Desember 2026',
+    title: 'Hedging dimatikan, deadline eksternal 6 detik',
+    highlights: [
+      'Hedging Groq paralel dimatikan secara default sesudah benchmark v1.4.42 runtuh (36/70, ERROR 31); urutan kembali DeepSeek dulu lalu Groq fallback berurutan, prioritas DeepSeek AUTO tidak berubah.',
+      'Deadline panggilan eksternal utama dilonggarkan ke 6 detik agar ekor jawaban benar tidak terpotong. Validator jawaban eksternal dan gerbang tetap aktif.',
+    ],
+  },
+  {
+    version: 'v1.4.43',
     date: '25 Desember 2026',
     title: 'Hedged fallback Groq + validator jawaban eksternal',
     highlights: [
