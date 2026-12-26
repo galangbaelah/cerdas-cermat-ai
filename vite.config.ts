@@ -108,6 +108,9 @@ export default defineConfig(() => {
               }
               return 'vendor';
             }
+            if (norm.includes('/shared/factBank/')) {
+              return 'fact-bank';
+            }
             if (
               norm.includes('/src/utils/knowledge/') ||
               norm.includes('/src/utils/instantKnowledgeBank') ||

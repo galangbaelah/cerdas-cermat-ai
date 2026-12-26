@@ -95,7 +95,10 @@ import {
 } from "./questionTargetShadow";
 import { lookupFactBank, lookupFactBankAnswerForGate, lookupFactBankChainForGate } from "./factBank";
 import { raceHedged, validateExternalAnswer, hedgeDelayMs, externalDeadlineMs, getHedgeMetrics } from "./hedgedExternal";
-import { evaluateLocalAnswerGate } from "../shared/questionTargetGate";
+import {
+  canUncontractedLegacySolverPassGate,
+  evaluateLocalAnswerGate,
+} from "../shared/questionTargetGate";
 import {
   classifyFallbackReason,
   getTargetGateMetrics,
@@ -1077,6 +1080,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
   } = options;
   const startTime = Date.now();
 
+  let precomputedCleanQuestion = "";
+  let precomputedTarget: ReturnType<typeof parseQuestionTarget> | null = null;
+  let precomputedExpectedGateAnswer: string | undefined = undefined;
+  let precomputedExpectedComputed = false;
+
   // Tahap 3 gerbang wajib: setiap return lokal/cache di bawah melewati
   // gateLocalResult. Ditolak = tidak ditampilkan, cache dibersihkan, dan
   // alur lanjut mengalir ke solver/eskalasi berikutnya.
@@ -1087,14 +1095,21 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       // Fondasi v1.4.36: hit cache parafrase dinilai dari pertanyaan
       // sekarang, bukan pertanyaan lama yang menghasilkan cache.
       const gateQuestion = result.cached ? question : result.question || question;
-      const target = parseQuestionTarget(gateQuestion);
+      const usePrecomputed = precomputedTarget !== null && gateQuestion === precomputedCleanQuestion;
+      const target = usePrecomputed ? precomputedTarget! : parseQuestionTarget(gateQuestion);
+      const expectedAnswer = usePrecomputed
+        ? (precomputedExpectedComputed
+            ? precomputedExpectedGateAnswer
+            : ((precomputedExpectedComputed = true),
+              (precomputedExpectedGateAnswer = lookupFactBankChainForGate(gateQuestion, target))))
+        : lookupFactBankChainForGate(gateQuestion, target);
       const decision = evaluateLocalAnswerGate({
         question: gateQuestion,
         target,
         answer: result.answer,
         modelUsed: result.modelUsed,
         cached: result.cached,
-        expectedAnswer: lookupFactBankChainForGate(gateQuestion, target),
+        expectedAnswer,
       });
       recordTargetGateDecision({
         allowed: decision.allowed,
@@ -1291,6 +1306,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
   // landmarks, organelle/organ function, bounded countries. Answers only on
   // exact entity+relation from the stage-1 target parser; otherwise
   // abstains to the legacy path below.
+  let allowUncontractedLegacyKnowledge = true;
   if (!image && !isSpecializedAiMode && cleanQuestion) {
     try {
       const previousEntityText =
@@ -1298,7 +1314,9 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         sessionCtx?.activeLocation?.name ||
         sessionCtx?.activeOrganization?.name ||
         sessionCtx?.activeCreation?.name;
-      const fact = lookupFactBank(parseQuestionTarget(cleanQuestion, { previousEntityText }));
+      precomputedCleanQuestion = cleanQuestion;
+      precomputedTarget = parseQuestionTarget(cleanQuestion, { previousEntityText });
+      const fact = lookupFactBank(precomputedTarget);
       if (fact) {
         const latencyMs = Date.now() - startTime;
         const finalResult: EngineAnswerResult = {
@@ -1339,6 +1357,13 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           return finalResult;
         }
       }
+      precomputedExpectedGateAnswer = lookupFactBankChainForGate(cleanQuestion, precomputedTarget);
+      precomputedExpectedComputed = true;
+      allowUncontractedLegacyKnowledge = canUncontractedLegacySolverPassGate(
+        cleanQuestion,
+        precomputedTarget,
+        precomputedExpectedGateAnswer,
+      );
     } catch (error) {
       // Fact bank is an abstaining fast path; failures fall through to legacy.
       console.warn("[FACT BANK] lookup_failed", error instanceof Error ? error.name : "unknown");
@@ -1966,7 +1991,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
   }
 
   // 2d.3 DEEP REASONING GRAPH & GENERALIZATION ENGINE (Patch #23 & #27)
-  if (!image && !isSpecializedAiMode && cleanQuestion) {
+  if (!image && !isSpecializedAiMode && cleanQuestion && allowUncontractedLegacyKnowledge) {
     const deepResult = processDeepReasoningGraph(cleanQuestion, universalIR || undefined);
     if (deepResult && deepResult.answer) {
       const optStructure = detectOptionStructure(cleanQuestion);
@@ -2338,11 +2363,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       }
 
       // 2i. DIRECT FACT: LOCAL KNOWLEDGE RESOLVER (0ms deterministic knowledge lookup)
-      // Engine-boost curated patterns (organ functions, stable facts) are
-      // deterministic with their own negation guard; without this they were
-      // only reachable via solveLocalMath on the LOCAL route, so a GEMINI/
-      // GROQ routing decision leaked them to AI (live: jantung).
-      const directKnowledge = solveUnifiedKnowledge(cleanQuestion) || solveLocalGeneralKnowledge(cleanQuestion) || solveEngineBoostKnowledge(cleanQuestion);
+      // Skipped when the fail-closed target gate pre-check proves an uncontracted
+      // legacy substring match would be unconditionally rejected (saves 50-500ms CPU).
+      const directKnowledge = allowUncontractedLegacyKnowledge
+        ? (solveUnifiedKnowledge(cleanQuestion) || solveLocalGeneralKnowledge(cleanQuestion) || solveEngineBoostKnowledge(cleanQuestion))
+        : null;
       if (directKnowledge && directKnowledge.answer && isIntentCompatible(cleanQuestion, directKnowledge.answer, directKnowledge.category)) {
         const directValidation = validateAndTransformAnswer(cleanQuestion, directKnowledge.answer, directKnowledge.category);
         if (directValidation.isValid) {
@@ -2377,7 +2402,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
 
       // 2j. Curated Instant Knowledge Bank & Smart Local Solvers (#1-#17, 0-1ms deterministic)
       if (selectedMode !== "TEBAK-TEBAKAN") {
-        const bankHit = solveInstantKnowledgeBank(cleanQuestion);
+        const bankHit = allowUncontractedLegacyKnowledge ? solveInstantKnowledgeBank(cleanQuestion) : null;
         const bankValidation = bankHit && bankHit.answer
           ? validateAndTransformAnswer(cleanQuestion, bankHit.answer, bankHit.category)
           : null;

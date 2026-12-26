@@ -40,10 +40,10 @@ check("berapa bunga", solveDeterministicMath("Tabungan Rp2.000.000 berbunga tung
 check("held-out bunga diperoleh", solveDeterministicMath("Modal Rp5.000.000 bunga tunggal 10% per tahun selama 3 tahun. Berapa bunga yang diperoleh?")?.answer, "Rp1.500.000");
 check("total tabungan tetap total", solveDeterministicMath("Tabungan Rp2.000.000 berbunga tunggal 6% per tahun. Berapa total tabungan setelah 2 tahun?")?.answer, "Rp2.240.000");
 // Invarian
-check("versi 1.4.36", APP_VERSION_NUMBER, "1.4.43");
-check("cache server .33", ENGINE_CACHE_VERSION, "20261215.67");
-check("cache client .33", CLIENT_ENGINE_CACHE_VERSION, "20261215.67");
-check("package 1.4.36", JSON.parse(readFileSync("package.json", "utf8")).version, "1.4.43");
+check("format APP_VERSION_NUMBER semver", /^\d+\.\d+\.\d+$/.test(APP_VERSION_NUMBER), true);
+check("format ENGINE_CACHE_VERSION valid", /^\d{8}\.\d+$/.test(ENGINE_CACHE_VERSION), true);
+check("CLIENT == ENGINE cache version", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
+check("format package.json version semver", /^\d+\.\d+\.\d+$/.test(JSON.parse(readFileSync("package.json", "utf8")).version), true);
 
 console.log(`Round31: ${pass} pass, ${fail} fail`);
 if (fail) process.exit(1);

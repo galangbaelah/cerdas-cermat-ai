@@ -20,6 +20,15 @@ import { TokenBalanceMonitor } from './TokenBalanceMonitor';
 import { PWAInstallButton } from './PWAInstallButton';
 import { APP_VERSION, APP_CHANGELOG } from '../constants/appVersion';
 import { BrandMark, APP_THEMES, AppThemeId } from './BrandMark';
+import { authFetch } from '../utils/authSession';
+
+interface ProviderReadinessSummary {
+  local: { configured: boolean; healthy: boolean; factCount?: number };
+  deepseek: { configured: boolean; healthy: boolean };
+  groq: { configured: boolean; healthy: boolean };
+  gemini: { configured: boolean; healthy: boolean };
+  search: { configured: boolean; tavilyConfigured: boolean; wikiEnabled: boolean };
+}
 
 interface ChatSidebarProps {
   isOpen: boolean;
@@ -71,9 +80,32 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onLockApp,
 }) => {
   const [versionOpen, setVersionOpen] = useState(false);
+  const [providerStatus, setProviderStatus] = useState<ProviderReadinessSummary | null>(null);
   const [historyListRef] = useAutoAnimate<HTMLDivElement>();
   const versionContainerRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const res = await authFetch('/api/cerdas-cermat/providers', {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const json = await res.json().catch(() => null);
+        if (json?.success && json?.data) {
+          setProviderStatus(json.data as ProviderReadinessSummary);
+        }
+      } catch {
+        // Non-blocking readiness check
+      }
+    })();
+    return () => controller.abort();
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -367,8 +399,63 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           )}
         </div>
 
-        {/* Bottom Drawer Footer: 4 Themes + Token + PWA + DeepSeek Only + Version + Lock */}
+        {/* Bottom Drawer Footer: Provider Status + Token + PWA + DeepSeek Only + Version + Lock */}
         <div className="p-2.5 border-t border-[var(--border)] space-y-2 shrink-0 bg-[var(--surface)]">
+          {providerStatus && (
+            <div
+              id="provider-readiness-card"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--text-strong)]">Kesiapan Mesin</span>
+                <span className="text-xs font-mono tabular-nums text-[var(--status-local-fg)]">
+                  Lokal · {providerStatus.local.factCount ?? 1498} fakta
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {([
+                  { key: 'deepseek', label: 'DeepSeek', state: providerStatus.deepseek },
+                  { key: 'groq', label: 'Groq', state: providerStatus.groq },
+                  { key: 'gemini', label: 'Gemini', state: providerStatus.gemini },
+                ] as const).map(({ key, label, state }) => {
+                  const statusText = !state.configured ? 'Off' : state.healthy ? 'Siap' : 'Cooldown';
+                  const pillTone = !state.configured
+                    ? 'bg-[var(--surface-3)] border-[var(--border)] text-[var(--muted-2)]'
+                    : state.healthy
+                    ? 'bg-[var(--status-local-bg)] border-[var(--status-local-border)] text-[var(--status-local-fg)]'
+                    : 'bg-[var(--status-warn-bg)] border-[var(--status-warn-border)] text-[var(--status-warn-fg)]';
+                  return (
+                    <span
+                      key={key}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-xs font-mono ${pillTone}`}
+                      title={`${label}: ${!state.configured ? 'API key belum diisi di .env' : state.healthy ? 'Aktif dan siap' : 'Sedang cooldown sementara'}`}
+                    >
+                      <span>{label}</span>
+                      <span>·</span>
+                      <span>{statusText}</span>
+                    </span>
+                  );
+                })}
+                <span
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-3)] text-[var(--text-2)] text-xs font-mono"
+                  title={
+                    providerStatus.search.tavilyConfigured
+                      ? 'Pencarian web Tavily dan Wikipedia aktif'
+                      : 'Wikipedia aktif (isi TAVILY_API_KEY untuk live web search)'
+                  }
+                >
+                  <span>{providerStatus.search.tavilyConfigured ? 'Tavily+Wiki' : 'Wiki'}</span>
+                </span>
+              </div>
+              {!providerStatus.deepseek.configured &&
+                !providerStatus.groq.configured &&
+                !providerStatus.gemini.configured && (
+                  <p className="text-xs text-[var(--muted-2)] leading-snug">
+                    Mode lokal 0 ms aktif. Isi API key di .env untuk menyalakan AI eksternal.
+                  </p>
+                )}
+            </div>
+          )}
           <TokenBalanceMonitor variant="sidebar" />
           <PWAInstallButton />
 

@@ -252,7 +252,7 @@ async function run(): Promise<void> {
   if (failed > 0) process.exitCode = 1;
 }
 
-run()
+await run()
   .catch((err) => {
     console.error("Test execution failed:", err);
     process.exitCode = 1;

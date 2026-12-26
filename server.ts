@@ -50,6 +50,8 @@ import {
 import { detectTrapQuestion } from "./server/trapDetector";
 import { enforceRequestedTargetUnit } from "./src/utils/questionTargetGuard";
 import { ENGINE_CACHE_VERSION } from "./server/learnedCache";
+import { isProviderHealthy } from "./server/providerHealth";
+import { FACT_BANK_FACTS } from "./shared/factBank/factBank";
 import { APP_VERSION_NUMBER } from "./src/constants/appVersion";
 import {
   handleGetAuthStatus,
@@ -158,6 +160,25 @@ app.get("/api/auth/status", handleGetAuthStatus);
 app.post("/api/auth/setup-pin", authRateLimit, handleSetupFirstPin);
 app.post("/api/auth/verify-pin", authRateLimit, handleVerifyPin);
 
+// PIN-protected lightweight AI provider readiness summary (strictly boolean/numeric, zero secret exposure, bypasses expensiveRateLimit)
+app.get("/api/cerdas-cermat/providers", requirePinAuth, (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  const deepseekConfigured = isBangunWebAvailable();
+  const groqConfigured = isGroqAvailable();
+  const geminiConfigured = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
+  const tavilyConfigured = isTavilyAvailable();
+  return res.json({
+    success: true,
+    data: {
+      local: { configured: true, healthy: true, factCount: FACT_BANK_FACTS.length },
+      deepseek: { configured: deepseekConfigured, healthy: deepseekConfigured && isProviderHealthy("DEEPSEEK") },
+      groq: { configured: groqConfigured, healthy: groqConfigured && isProviderHealthy("GROQ") },
+      gemini: { configured: geminiConfigured, healthy: geminiConfigured && isProviderHealthy("GEMINI") },
+      search: { configured: true, tavilyConfigured, wikiEnabled: true },
+    },
+  });
+});
+
 // Enforce server-side PIN session verification on all protected AI, benchmark, and balance routes
 app.use("/api/cerdas-cermat", requirePinAuth, expensiveRateLimit);
 app.use("/api/benchmark", requirePinAuth, expensiveRateLimit);
@@ -177,9 +198,22 @@ function rejectInvalid(res: any, error: string) {
   return res.status(400).json({ success: false, errorType: "INVALID_REQUEST", error });
 }
 
-/** Gemini call with a real abort on timeout (not a Promise.race that keeps billing). */
-async function geminiWithTimeout(ai: any, params: any, timeoutMs: number): Promise<any> {
+/** Gemini call with a real abort on timeout or caller disconnect (not a Promise.race that keeps billing). */
+async function geminiWithTimeout(
+  ai: any,
+  params: any,
+  timeoutMs: number,
+  externalSignal?: AbortSignal
+): Promise<any> {
   const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await ai.models.generateContent({
@@ -188,6 +222,9 @@ async function geminiWithTimeout(ai: any, params: any, timeoutMs: number): Promi
     });
   } finally {
     clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
   }
 }
 
@@ -404,6 +441,7 @@ app.post("/api/cerdas-cermat/verify", async (req, res) => {
 
   const cleanQuestion = question.trim();
   const cleanFast = String(fastAnswer || "").trim();
+  const verifySignal = clientDisconnectSignal(req, res);
 
   const preFiredPromise = verifierProvider === "DEEPSEEK"
     ? consumePreFiredVerification(typeof verifyJobId === "string" ? verifyJobId : undefined)
@@ -412,7 +450,12 @@ app.post("/api/cerdas-cermat/verify", async (req, res) => {
   if (verifierProvider === "GROQ") {
     const groqStart = Date.now();
     try {
-      const g = await processGroqQuery({ question: cleanQuestion, mode, maxTimeoutMs: 7500 });
+      const g = await processGroqQuery({
+        question: cleanQuestion,
+        mode,
+        maxTimeoutMs: 7500,
+        signal: verifySignal,
+      });
       dsResult = {
         success: true, answer: g.answer, explanation: g.explanation, category: g.category,
         detectedType: g.detectedType, confidence: g.confidence, model: g.modelUsed,
@@ -432,7 +475,12 @@ app.post("/api/cerdas-cermat/verify", async (req, res) => {
           maxRetries: 0,
           promptVariant: "optimized",
           reasoningEffort: "none",
+          signal: verifySignal,
         });
+  }
+
+  if (verifySignal.aborted) {
+    return;
   }
 
   if (!dsResult.success || !dsResult.answer || dsResult.answer.trim().length === 0) {
@@ -554,9 +602,10 @@ Kandidat B (${verifierLabel}): "${dsAnswer}"${wikiContext ? `\n\n${wikiContext}`
 Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), atau "NEITHER" jika keduanya salah. Kembalikan JSON {"winner":"A|B|NEITHER","bestAnswer":"<jawaban>","reason":"<alasan singkat>"}.`;
 
     let rawJudge: any = null;
-    if (process.env.GEMINI_API_KEY) {
+    if (process.env.GEMINI_API_KEY && !verifySignal.aborted) {
       const ai = getGenAI();
       for (const judgeModel of [PRIMARY_MODEL, ...FALLBACK_MODELS]) {
+        if (verifySignal.aborted) break;
         try {
           const judgeCall = geminiWithTimeout(ai, {
             model: judgeModel,
@@ -575,7 +624,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
                 required: ["winner", "bestAnswer", "reason"],
               },
             },
-          }, 2000);
+          }, 2000, verifySignal);
           const judgeRes = await judgeCall.catch(() => null);
           if (judgeRes?.text) {
             rawJudge = JSON.parse(judgeRes.text);
@@ -589,7 +638,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
     }
 
     // Failover to independent GPT-OSS-120B judge when Gemini models return 503/timeout
-    if (!rawJudge) {
+    if (!rawJudge && !verifySignal.aborted) {
       const groqClient = getGroqClient();
       if (groqClient) {
         try {
@@ -601,7 +650,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
               max_completion_tokens: 220,
               reasoning_effort: "low",
             } as any,
-            { timeout: 2200, maxRetries: 0 }
+            { timeout: 2200, maxRetries: 0, signal: verifySignal }
           );
           const rawText = judgeCompletion?.choices?.[0]?.message?.content || "";
           const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -691,7 +740,11 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
 });
 
 // Helper: Quick Gemini Flash candidate query for Dual-AI fallback when Groq or DeepSeek fails
-async function queryGeminiDuelFallback(cleanQuestion: string, mode: string): Promise<{
+async function queryGeminiDuelFallback(
+  cleanQuestion: string,
+  mode: string,
+  signal?: AbortSignal
+): Promise<{
   answer: string;
   explanation: string;
   category: string;
@@ -699,7 +752,7 @@ async function queryGeminiDuelFallback(cleanQuestion: string, mode: string): Pro
   modelUsed: string;
   latencyMs: number;
 } | null> {
-  if (!process.env.GEMINI_API_KEY) return null;
+  if (!process.env.GEMINI_API_KEY || signal?.aborted) return null;
   const startedAt = Date.now();
   const ai = getGenAI();
   const prompt = `Kamu adalah mesin penjawab Cerdas Cermat Indonesia. Jawab pertanyaan berikut secara TEPAT, SINGKAT, dan AKURAT (tanpa basa-basi).
@@ -708,6 +761,7 @@ Pertanyaan: "${cleanQuestion}"
 Kembalikan JSON valid: {"answer":"<jawaban singkat tepat>","explanation":"<penjelasan 1 kalimat singkat>","category":"<kategori>","confidence":95}`;
 
   for (const model of [PRIMARY_MODEL, ...FALLBACK_MODELS]) {
+    if (signal?.aborted) break;
     try {
       const call = geminiWithTimeout(ai, {
         model,
@@ -727,7 +781,7 @@ Kembalikan JSON valid: {"answer":"<jawaban singkat tepat>","explanation":"<penje
             required: ["answer", "explanation", "category", "confidence"],
           },
         },
-      }, 3500);
+      }, 3500, signal);
       const res = await call.catch(() => null);
       if (res?.text) {
         const parsed = JSON.parse(res.text);
@@ -1046,8 +1100,8 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
     isGenuineUncertainty(slotA!.answer) &&
     isGenuineUncertainty(slotB!.answer);
 
-  if (!slotA || !slotB || bothUncertain) {
-    const gemRes = await queryGeminiDuelFallback(cleanQuestion, selectedMode);
+  if ((!slotA || !slotB || bothUncertain) && !duelSignal.aborted) {
+    const gemRes = await queryGeminiDuelFallback(cleanQuestion, selectedMode, duelSignal);
     if (gemRes) {
       const cleanedGem = normalizeCandidateAnswer(gemRes.answer);
       if (cleanedGem) {
@@ -1264,13 +1318,20 @@ Kandidat B (${candB.providerDisplay}): "${candB.answer}"${wikiContext ? `\n\n${w
 Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), atau "NEITHER" jika keduanya salah. Abaikan kutipan Wikipedia jika topiknya tidak relevan dengan pertanyaan. Kembalikan JSON {"winner":"A|B|NEITHER","bestAnswer":"<jawaban>","reason":"<alasan singkat>"}.`;
 
     let rawJudge: any = null;
+    const judgeAbort = new AbortController();
+    const onDuelAbort = () => judgeAbort.abort();
+    if (duelSignal.aborted) {
+      judgeAbort.abort();
+    } else {
+      duelSignal.addEventListener("abort", onDuelAbort, { once: true });
+    }
     const judgeTasks: Promise<{ parsed: any; provider: string }>[] = [];
     const canUseGeminiJudge =
       Boolean(process.env.GEMINI_API_KEY) &&
       candA.engine !== "GEMINI" &&
       candB.engine !== "GEMINI";
 
-    if (canUseGeminiJudge) {
+    if (canUseGeminiJudge && !judgeAbort.signal.aborted) {
       judgeTasks.push(
         (async () => {
           const ai = getGenAI();
@@ -1291,7 +1352,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
                 required: ["winner", "bestAnswer", "reason"],
               },
             },
-          }, 1800);
+          }, 1800, judgeAbort.signal);
           const judgeRes = await judgeCall;
           if (!judgeRes?.text) throw new Error("Empty Gemini judge output");
           return { parsed: JSON.parse(judgeRes.text), provider: "GEMINI FLASH" };
@@ -1300,7 +1361,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
     }
 
     const groqClient = getGroqClient();
-    if (groqClient) {
+    if (groqClient && !judgeAbort.signal.aborted) {
       judgeTasks.push(
         (async () => {
           const judgeCompletion = await groqClient.chat.completions.create(
@@ -1311,7 +1372,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
               max_completion_tokens: 200,
               reasoning_effort: "low",
             } as any,
-            { timeout: 1800, maxRetries: 0 }
+            { timeout: 1800, maxRetries: 0, signal: judgeAbort.signal }
           );
           const rawText = judgeCompletion?.choices?.[0]?.message?.content || "";
           const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -1328,7 +1389,12 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
         judgeProvider = fastWinner.provider;
       } catch {
         // Keep SPLIT cleanly if all judges fail/timeout
+      } finally {
+        judgeAbort.abort();
+        duelSignal.removeEventListener("abort", onDuelAbort);
       }
+    } else {
+      duelSignal.removeEventListener("abort", onDuelAbort);
     }
 
     if (rawJudge && typeof rawJudge === "object" && judgeProvider) {
