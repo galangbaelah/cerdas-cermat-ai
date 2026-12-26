@@ -5,11 +5,20 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.43';
+export const APP_VERSION_NUMBER = '1.4.44';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '25 Desember 2026';
+export const APP_RELEASE_DATE = '26 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.44',
+    date: '26 Desember 2026',
+    title: 'Arsitektur 5 Pilar Google-Speed & FactBank 0 ms Browser',
+    highlights: [
+      '1.498+ FactBank bersumber kini berjalan 0 ms langsung di browser & offline PWA dengan indeks O(1), ditambah Knowledge Graph Store server yang mendukung pack Wikidata Indonesia dan kurasi 1-klik.',
+      'Search-First Grounding paralel (Serper/Tavily + Wikipedia ID/EN), Mode Kilat (Jawaban Inti Dulu), 4-Pipe Zero-Steal Router, privasi log 100% bebas soal/jawaban, serta pemangkasan precache PWA -76%.',
+    ],
+  },
   {
     version: 'v1.4.43',
     date: '25 Desember 2026',

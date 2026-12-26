@@ -93,7 +93,11 @@ import {
   recordQuestionTargetShadow,
   setQuestionTargetShadowEnabled,
 } from "./questionTargetShadow";
-import { lookupFactBank, lookupFactBankAnswerForGate, lookupFactBankChainForGate } from "./factBank";
+import { lookupFactBankAnswerForGate } from "./factBank";
+import { knowledgeGraphStore } from "./knowledgeGraphStore";
+import { classifyExecutionPipe, runParallelSearchFirstGrounding } from "./fourPipeRouter";
+import { executeSerperSearch, isSerperAvailable } from "./serperSearch";
+import { maybeEnqueueFactCandidate } from "./factCurationQueue";
 import { raceHedged, validateExternalAnswer, hedgeDelayMs, externalDeadlineMs, getHedgeMetrics } from "./hedgedExternal";
 import {
   canUncontractedLegacySolverPassGate,
@@ -594,6 +598,8 @@ export interface ProcessQueryOptions {
   signal?: AbortSignal;
   /** Shared opaque request ID for per-request BangunWeb token reconciliation. */
   requestId?: string;
+  /** Pillar 3: Answer-Only First ultra-short token cap for minimum LLM latency. */
+  fastAnswerOnly?: boolean;
 }
 
 export async function tryLocalCerdasCermatFast(
@@ -1077,6 +1083,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     getGenAI = () => new GoogleGenAI(),
     localOnly = false,
     signal,
+    fastAnswerOnly = false,
   } = options;
   const startTime = Date.now();
 
@@ -1101,8 +1108,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         ? (precomputedExpectedComputed
             ? precomputedExpectedGateAnswer
             : ((precomputedExpectedComputed = true),
-              (precomputedExpectedGateAnswer = lookupFactBankChainForGate(gateQuestion, target))))
-        : lookupFactBankChainForGate(gateQuestion, target);
+              (precomputedExpectedGateAnswer = knowledgeGraphStore.lookupExpectedForGate(gateQuestion, target))))
+        : knowledgeGraphStore.lookupExpectedForGate(gateQuestion, target);
       const decision = evaluateLocalAnswerGate({
         question: gateQuestion,
         target,
@@ -1316,7 +1323,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         sessionCtx?.activeCreation?.name;
       precomputedCleanQuestion = cleanQuestion;
       precomputedTarget = parseQuestionTarget(cleanQuestion, { previousEntityText });
-      const fact = lookupFactBank(precomputedTarget);
+      const fact = knowledgeGraphStore.lookup(precomputedTarget);
       if (fact) {
         const latencyMs = Date.now() - startTime;
         const finalResult: EngineAnswerResult = {
@@ -1357,7 +1364,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           return finalResult;
         }
       }
-      precomputedExpectedGateAnswer = lookupFactBankChainForGate(cleanQuestion, precomputedTarget);
+      precomputedExpectedGateAnswer = knowledgeGraphStore.lookupExpectedForGate(cleanQuestion, precomputedTarget);
       precomputedExpectedComputed = true;
       allowUncontractedLegacyKnowledge = canUncontractedLegacySolverPassGate(
         cleanQuestion,
@@ -2973,7 +2980,22 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       };
 
       let triedTavily = false;
-      if (shouldPerformWebSearch(cleanQuestion) && freshnessStartRemaining >= 600) {
+      if (isSerperAvailable() && freshnessStartRemaining >= 600) {
+        const serperTimeout = Math.min(1600, freshnessStartRemaining);
+        const serperPromise = executeSerperSearch(cleanQuestion, { timeoutMs: serperTimeout, signal });
+        startParallelWiki();
+        const serperRes = await serperPromise;
+        if (serperRes.success && serperRes.results.length > 0) {
+          searchEngineUsed = "WEB_SEARCH";
+          searchLatencyMs = serperRes.latencyMs;
+          webSearchResults = serperRes.results;
+          retrievedContext = retrievedContext
+            ? `${retrievedContext}\n\n${serperRes.formattedContext}`
+            : serperRes.formattedContext;
+        }
+      }
+
+      if (searchEngineUsed === "NONE" && shouldPerformWebSearch(cleanQuestion) && freshnessStartRemaining >= 600) {
         triedTavily = true;
         triedTavilyInRequest = true;
         const searchTimeout = Math.min(1800, freshnessStartRemaining);
@@ -3026,6 +3048,45 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           retrievedContext = retrievedContext
             ? `${retrievedContext}\n\n${wikiRes.formattedContext}`
             : wikiRes.formattedContext;
+        }
+      }
+    } else if (!image && !simulateApiFailure && !simulateGroqError) {
+      // Pillar 2 & 4: 4-Pipe Zero-Steal Router — Search-First Parallel Grounding
+      // For open-ended factual/entity questions outside Knowledge Graph, query Serper (when
+      // configured) + Wikipedia ID/EN concurrently at t=0ms so DeepSeek reads verified evidence.
+      const executionPipe = classifyExecutionPipe({
+        question: cleanQuestion,
+        target: precomputedTarget,
+        hasOptions: hasOptionsCached,
+        isMathOrCalculation,
+        isFreshFact: isFreshnessCached,
+        isRiddle: isRiddleCached,
+        hasImage: Boolean(image),
+        hasKnowledgeGraphHit: false,
+      });
+      const canRunLiveSearchGrounding =
+        isSerperAvailable() ||
+        (process.env.CERDAS_ENABLE_LIVE_WIKI_GROUNDING !== "0" &&
+          (Boolean(process.env.GROQ_API_KEY) || Boolean(process.env.GEMINI_API_KEY) ||
+            (Boolean(process.env.BANGUNWEB_API_KEY) && process.env.BANGUNWEB_API_KEY !== "test-bw-key")));
+      if (executionPipe === "PIPE_3_SEARCH_FIRST_GROUNDED" && canRunLiveSearchGrounding) {
+        const tSearch0 = performance.now();
+        const grounded = await runParallelSearchFirstGrounding(cleanQuestion, {
+          isFreshFact: false,
+          budgetMs: 850,
+          signal,
+        });
+        if (timingBag) {
+          timingBag.stages.searchMs = roundStageMs((timingBag.stages.searchMs || 0) + (performance.now() - tSearch0));
+        }
+        if (grounded.searchEngineUsed !== "NONE" && grounded.formattedContext) {
+          searchEngineUsed = grounded.searchEngineUsed;
+          searchLatencyMs = grounded.latencyMs;
+          webSearchResults = grounded.results;
+          triedWikiInRequest = true;
+          retrievedContext = retrievedContext
+            ? `${retrievedContext}\n\n${grounded.formattedContext}`
+            : grounded.formattedContext;
         }
       }
     }
@@ -3162,7 +3223,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             retrievedContext: retrievedContext || undefined,
             timeoutMs: remainingForDeepSeek,
             maxRetries: 0,
-            maxTokens: computeDeepSeekMaxTokens(cleanQuestion, selectedMode, hasOptionsInQuery),
+            maxTokens: computeDeepSeekMaxTokens(cleanQuestion, selectedMode, hasOptionsInQuery, fastAnswerOnly),
             promptVariant: "optimized",
             reasoningEffort: "none",
             signal: signal ? AbortSignal.any([signal, dsSignal]) : dsSignal,
@@ -3408,6 +3469,14 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             });
             console.log(`[SMART ROUTER -> DEEPSEEK] Answered (${latencyMs}ms) [${difficulty.reason}]`);
             cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion, hasContextDependency);
+            maybeEnqueueFactCandidate({
+              question: cleanQuestion,
+              answer: finalResult.answer,
+              confidence: finalResult.confidence,
+              engine: "DEEPSEEK",
+              webSearchResults,
+              isSimulated: simulateGroqError || simulateApiFailure,
+            });
             return finalResult;
           }
           recordProviderOutcome({
@@ -3485,6 +3554,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             maxTimeoutMs: remainingForGroq,
             allowWeakFallback: !hasStrongExternalAlternative,
             signal,
+            fastAnswerOnly,
             onPartialAnswer: onPartialAnswer
               ? (partial, complete, modelUsed) => {
                   onPartialAnswer({
@@ -3719,6 +3789,14 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           trapChecked: true,
         });
         cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion, hasContextDependency);
+        maybeEnqueueFactCandidate({
+          question: cleanQuestion,
+          answer: finalResult.answer,
+          confidence: finalResult.confidence,
+          engine: groqFinalEngine,
+          webSearchResults,
+          isSimulated: simulateGroqError || simulateApiFailure,
+        });
         return finalResult;
       } catch (groqErr: any) {
         recordProviderOutcome({

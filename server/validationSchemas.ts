@@ -25,3 +25,12 @@ export const ExpectedAnswerSchema = z.object({
 });
 
 export const ErrorRecordIdSchema = z.string().trim().min(1).max(128);
+
+export const FactCandidateIdSchema = z.string().trim().regex(/^fc_[a-z0-9_]{4,64}$/i, "ID kandidat tidak valid.");
+
+export const ApproveFactCandidateSchema = z.object({
+  entityName: z.string().trim().min(1).max(160).optional(),
+  relation: z.string().trim().min(1).max(64).optional(),
+  answer: z.string().trim().min(1).max(240).optional(),
+  source: z.string().trim().min(1).max(500).optional(),
+});

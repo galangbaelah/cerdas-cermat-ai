@@ -59,6 +59,8 @@ interface QuestionInputProps {
   onToggleAutoSpeak?: () => void;
   autoFocusClipboard?: boolean;
   onToggleAutoFocusClipboard?: () => void;
+  fastAnswerOnly?: boolean;
+  onToggleFastAnswerOnly?: () => void;
   focusClipboardError?: string | null;
   onDismissFocusClipboardError?: () => void;
   discordCopyFormat?: DiscordCopyFormat;
@@ -97,6 +99,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
   onToggleAutoSpeak,
   autoFocusClipboard = false,
   onToggleAutoFocusClipboard,
+  fastAnswerOnly = true,
+  onToggleFastAnswerOnly,
   focusClipboardError = null,
   onDismissFocusClipboardError,
   discordCopyFormat = 'NORMAL' as DiscordCopyFormat,
@@ -581,6 +585,24 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                   </div>
 
                   <div className="space-y-1">
+                    {onToggleFastAnswerOnly && (
+                      <button
+                        id="btn-toggle-fast-answer"
+                        type="button"
+                        onClick={onToggleFastAnswerOnly}
+                        className="w-full min-h-[44px] flex items-center justify-between px-2.5 rounded-xl hover:bg-[var(--surface-2)] cursor-pointer"
+                        title="Pangkas output token LLM ~50% agar jawaban inti keluar secepat mungkin"
+                      >
+                        <span className="inline-flex items-center gap-2 text-[var(--text)]">
+                          <Zap className="w-4 h-4 text-[var(--accent-text)]" />
+                          <span>Mode Kilat (Jawaban Dulu)</span>
+                        </span>
+                        <span className={`font-mono text-xs font-bold ${fastAnswerOnly ? 'text-[var(--local)]' : 'text-[var(--muted-2)]'}`}>
+                          {fastAnswerOnly ? 'ON' : 'OFF'}
+                        </span>
+                      </button>
+                    )}
+
                     {onToggleAutoCopy && (
                       <button
                         id="btn-toggle-autocopy"

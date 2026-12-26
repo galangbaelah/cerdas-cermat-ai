@@ -39,6 +39,8 @@ export interface ValidatedQueryInput {
   sessionId: string;
   /** Last client-side turns (incl. instant browser answers) for context sync. */
   clientTurns: Array<{ question: string; answer: string }>;
+  /** Pillar 3: Answer-Only First ultra-short token budget for minimum LLM latency. */
+  fastAnswerOnly: boolean;
 }
 
 export type QueryInputValidation =
@@ -103,6 +105,7 @@ export function validateQueryInput(
       simulatedDate: simAllowed && body?.simulatedDate ? String(body.simulatedDate) : undefined,
       sessionId,
       clientTurns,
+      fastAnswerOnly: Boolean(body?.fastAnswerOnly),
     },
   };
 }

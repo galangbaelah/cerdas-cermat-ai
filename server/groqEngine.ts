@@ -379,8 +379,10 @@ export async function processGroqQuery(options: {
   onPartialAnswer?: (partial: string, complete: boolean, modelUsed: string) => void;
   /** Round17: caller AbortSignal forwarded to the Groq SDK request. */
   signal?: AbortSignal;
+  /** Pillar 3: Answer-Only First ultra-short token cap for minimum latency. */
+  fastAnswerOnly?: boolean;
 }): Promise<GroqAnswerResult> {
-  const { question, mode = "AUTO", retrievedContext, questionIR, maxTimeoutMs, allowWeakFallback = true, onPartialAnswer, signal } = options;
+  const { question, mode = "AUTO", retrievedContext, questionIR, maxTimeoutMs, allowWeakFallback = true, onPartialAnswer, signal, fastAnswerOnly = false } = options;
   if (signal?.aborted) throw new GroqEngineError("Request dibatalkan oleh pemanggil (AbortSignal).", GroqErrorType.TEMPORARY, undefined, false);
   const client = getGroqClient();
   const requestTimeoutMs = maxTimeoutMs ? Math.min(GROQ_REQUEST_TIMEOUT_MS, Math.max(500, maxTimeoutMs)) : GROQ_REQUEST_TIMEOUT_MS;
@@ -438,7 +440,9 @@ export async function processGroqQuery(options: {
       let completion: any;
       const isGptOss = currentModel.startsWith("openai/gpt-oss");
       const isQwen3 = currentModel.toLowerCase().includes("qwen3");
-      const modelMaxTokens = isGptOss ? GROQ_GPT_OSS_MAX_COMPLETION_TOKENS : GROQ_MAX_COMPLETION_TOKENS;
+      const modelMaxTokens = isGptOss
+        ? (fastAnswerOnly ? 160 : GROQ_GPT_OSS_MAX_COMPLETION_TOKENS)
+        : (fastAnswerOnly ? 72 : GROQ_MAX_COMPLETION_TOKENS);
       const requestParams: any = {
         model: currentModel,
         messages: [
