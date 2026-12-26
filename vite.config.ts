@@ -112,6 +112,7 @@ export default defineConfig(() => {
               return 'fact-bank';
             }
             if (
+              norm.includes('/shared/math/') ||
               norm.includes('/src/utils/knowledge/') ||
               norm.includes('/src/utils/instantKnowledgeBank') ||
               norm.includes('/src/utils/mathSolver') ||

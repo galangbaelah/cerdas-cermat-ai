@@ -10,6 +10,18 @@
 import { solveAdvancedLocalMath } from './advancedLocalMath';
 import { parseExplicitPi } from './smartLocalSolvers';
 import { extractRequestedTargetUnit, convertUnitValue } from './questionTargetGuard';
+import {
+  formatGroupedIndoNumber as formatGroupedNum,
+  formatMathNumber as formatNum,
+  formatRupiah,
+  parseIndoNumber,
+  solveSharedAgeRatioAndLinear,
+  solveSharedBasicStatistics,
+  solveSharedDiscount,
+  solveSharedFpbKpk,
+  solveSharedProfitLossAndTax,
+  solveSharedSequentialNumberPuzzle,
+} from '../../shared/math';
 
 export interface BrowserWordMathHit {
   answer: string;
@@ -19,59 +31,6 @@ export interface BrowserWordMathHit {
 
 const UNSAFE_WORD_MATH_PATTERN =
   /\b(bukan|kecuali|selain|tidak\s+termasuk|tebak|jebakan|pilih\s+tepat|sebutkan\s+semua|pernyataan\s+yang)\b/i;
-
-function gcdNum(a: number, b: number): number {
-  let x = Math.abs(Math.round(a));
-  let y = Math.abs(Math.round(b));
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x;
-}
-
-function lcmNum(a: number, b: number): number {
-  if (a === 0 || b === 0) return 0;
-  return Math.abs(Math.round(a) * Math.round(b)) / gcdNum(a, b);
-}
-
-function parseIndoNumber(raw: string): number {
-  const cleaned = raw.trim().replace(/\s+/g, '');
-  // Thousands dot pattern e.g. 160.000 or 1.250.000
-  if (/^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(cleaned)) {
-    return parseFloat(cleaned.replace(/\./g, '').replace(',', '.'));
-  }
-  // Indonesian decimal comma e.g. 2,5
-  if (/^\d+,\d+$/.test(cleaned)) {
-    return parseFloat(cleaned.replace(',', '.'));
-  }
-  return parseFloat(cleaned);
-}
-
-function formatNum(val: number): string {
-  if (!Number.isFinite(val)) return '';
-  const rounded = Math.round(val * 10000) / 10000;
-  if (Math.abs(rounded - Math.round(rounded)) < 1e-9) {
-    return String(Math.round(rounded));
-  }
-  return String(parseFloat(rounded.toFixed(4)));
-}
-
-function formatGroupedNum(val: number): string {
-  if (!Number.isFinite(val)) return '';
-  const rounded = Math.round(val * 10000) / 10000;
-  if (Math.abs(rounded - Math.round(rounded)) < 1e-9) {
-    return String(Math.round(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  }
-  const [intPart, decPart] = parseFloat(rounded.toFixed(4)).toString().split('.');
-  return `${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${decPart}`;
-}
-
-function formatRupiah(val: number): string {
-  const rounded = Math.round(val);
-  return `Rp ${rounded.toLocaleString('id-ID')}`;
-}
 
 function extractFillFraction(lower: string): { value: number; label: string } {
   const wordFracs: Array<[RegExp, number, string]> = [
@@ -344,47 +303,8 @@ function solveSpeedDistanceTime(lower: string): BrowserWordMathHit | null {
   return null;
 }
 
-function solveDiscount(lower: string): BrowserWordMathHit | null {
-  if (!/\b(diskon|potongan\s+harga)\b/.test(lower)) return null;
-  // Guard double/stacked discounts
-  const percents = lower.match(/\d+(?:[.,]\d+)?\s*%/g) || [];
-  if (percents.length !== 1) return null;
-
-  const pct = parseIndoNumber(percents[0].replace('%', ''));
-  const priceMatch = lower.match(/(?:rp\.?\s*)(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)/i);
-  if (!priceMatch || pct <= 0 || pct >= 100) return null;
-
-  const price = parseIndoNumber(priceMatch[1]);
-  if (!Number.isFinite(price) || price <= 0) return null;
-
-  const asksOriginal =
-    /\b(?:berapa(?:kah)?|tentukan|hitung(?:lah)?|carilah|cari|mencari|besar(?:nya)?)\s+(?:harga\s+awal(?:nya)?|sebelum\s+diskon|harga\s+sebelum\s+diskon|harga\s+asli(?:nya)?|harga\s+semula)\b/.test(lower) &&
-    !/\b(?:harus\s+dibayar|yang\s+dibayar|harga\s+akhir|harga\s+setelah\s+diskon|bayar(?:nya)?)\b/.test(lower);
-  if (asksOriginal) {
-    const original = price / (1 - pct / 100);
-    return {
-      answer: formatRupiah(original),
-      explanation: `Harga awal sebelum diskon ${formatNum(pct)}% = ${formatRupiah(price)} ÷ ${formatNum(1 - pct / 100)} = ${formatRupiah(original)}.`,
-      category: 'MATEMATIKA',
-    };
-  }
-
-  const asksSavingsOnly = /\b(besar(?:nya)?\s+(?:diskon|potongan)|hemat|potongannya)\b/.test(lower) && !/\b(bayar|setelah\s+diskon|harga\s+akhir)\b/.test(lower);
-  if (asksSavingsOnly) {
-    const saved = (price * pct) / 100;
-    return {
-      answer: formatRupiah(saved),
-      explanation: `Besar diskon ${formatNum(pct)}% × ${formatRupiah(price)} = ${formatRupiah(saved)}.`,
-      category: 'MATEMATIKA',
-    };
-  }
-
-  const finalPrice = price * (1 - pct / 100);
-  return {
-    answer: formatRupiah(finalPrice),
-    explanation: `Harga setelah diskon ${formatNum(pct)}% = ${formatRupiah(price)} × ${formatNum(1 - pct / 100)} = ${formatRupiah(finalPrice)}.`,
-    category: 'MATEMATIKA',
-  };
+function solveDiscount(raw: string): BrowserWordMathHit | null {
+  return solveSharedDiscount(raw) ?? solveSharedProfitLossAndTax(raw);
 }
 
 function solveMapScale(lower: string): BrowserWordMathHit | null {
@@ -746,135 +666,11 @@ function solveTemperature(lower: string): BrowserWordMathHit | null {
 }
 
 function solveFpbKpk(lower: string): BrowserWordMathHit | null {
-  const asksFpb = /\bfpb\b/.test(lower);
-  const asksKpk = /\bkpk\b/.test(lower);
-  if (!asksFpb && !asksKpk) return null;
-  if (asksFpb && asksKpk) return null; // Asking both -> let server/AI format cleanly
-  // Reject compound arithmetic ("FPB dari 12 dan 18 dikali 5") or unknown equations ("FPB dari 12 dan x")
-  if (/[+\-*/×÷^=]|\b(?:ditambah|dikurangi|dikali|dibagi|kuadrat|pangkat|selisih|jumlah)\b/i.test(lower)) return null;
-  if (/\b[a-z]\b|\d+[a-z]\b/i.test(lower)) return null;
-
-  const clauseMatch = lower.match(/\b(?:fpb|kpk)\s+(?:dari\s+)?(\d+(?:\s*(?:,|dan|\s)\s*\d+)+)/i);
-  const targetSlice = clauseMatch ? clauseMatch[1] : lower;
-  const nums = (targetSlice.match(/\b\d+\b/g) || []).map((n) => parseInt(n, 10)).filter((n) => n > 0 && n <= 100000);
-  if (nums.length < 2 || nums.length > 4) return null;
-  // Avoid word problems with clock/dates/days
-  if (/\b(hari|tanggal|pukul|bersama|lampu|menit|detik|paket|kantong)\b/.test(lower)) return null;
-
-  if (asksFpb) {
-    const res = nums.reduce((acc, n) => gcdNum(acc, n));
-    return {
-      answer: String(res),
-      explanation: `FPB dari ${nums.join(', ')} adalah ${res}.`,
-      category: 'MATEMATIKA',
-    };
-  }
-  const res = nums.reduce((acc, n) => lcmNum(acc, n));
-  return {
-    answer: String(res),
-    explanation: `KPK dari ${nums.join(', ')} adalah ${res}.`,
-    category: 'MATEMATIKA',
-  };
+  return solveSharedFpbKpk(lower);
 }
 
 function solveSequentialNumberPuzzle(lower: string): BrowserWordMathHit | null {
-  const hasUnknownNumberTrigger =
-    /(?:(?:ada\s+)?(?:sebuah|suatu)\s+(?:angka|bilangan)\b|(?:jika|bila|apabila)\s+(?:suatu|sebuah|ada)?\s*(?:angka|bilangan)(?:\s+(?:tersebut|itu))?\s+(?:dibagi|dikali|dikalikan|ditambah|dijumlah|dijumlahkan|dikurangi|dikurang)\b|\b(?:angka|bilangan)\s+(?:tersebut|itu)\s+(?:dibagi|dikali|dikalikan|ditambah|dijumlah|dijumlahkan|dikurangi|dikurang)\b)/i.test(
-      lower
-    );
-  if (!hasUnknownNumberTrigger) return null;
-
-  if (
-    /\b(kuadrat|pangkat|akar|persen|dua\s+bilangan|dua\s+angka|bilangan\s+pertama|bilangan\s+kedua|angka\s+pertama|angka\s+kedua|x\s+dan\s+y|a\s+dan\s+b|selisih\s+kedua|jumlah\s+kedua|perbandingan|rata-rata|umur|usia|lebih\s+besar|lebih\s+kecil)\b|%/i.test(
-      lower
-    )
-  ) {
-    return null;
-  }
-  if (
-    /\b(?:ditambah|dikurang(?:i)?|dikali(?:kan)?|dibagi(?:kan)?)\s+(?:dengan\s+|oleh\s+)?(?:angka|bilangan|dirinya)\s*(?:tersebut|itu|sendiri)\b/i.test(
-      lower
-    )
-  ) {
-    return null;
-  }
-
-  const resultMatches = Array.from(
-    lower.matchAll(
-      /(?:menjadi|sama\s+dengan|bernilai|=|(?:dan\s+)?hasil(?:\s*nya)?(?:\s+(?:akhir(?:nya)?|adalah|menjadi|sama\s+dengan|=))?)\s*(?:adalah\s+)?(-?\d+(?:[.,]\d+)?)\b(?!\s*(?:%|persen|\*|\/|\+|ditambah|dikurang|dikali|dibagi))/gi
-    )
-  );
-  if (resultMatches.length === 0) return null;
-
-  const lastResult = resultMatches[resultMatches.length - 1];
-  if (lastResult.index === undefined) return null;
-
-  const targetNum = parseIndoNumber(lastResult[1]);
-  if (!Number.isFinite(targetNum)) return null;
-
-  const afterResult = lower.slice(lastResult.index + lastResult[0].length);
-  if (/\b(?:ditambah|dijumlah|dikurang|dikali|dibagi)\b|[+\-*/=]|\d/.test(afterResult)) {
-    return null;
-  }
-
-  const opsSegment = lower.slice(0, lastResult.index);
-  const opRegex =
-    /\b(ditambah(?:kan)?(?:\s+dengan)?|dijumlah(?:kan)?(?:\s+dengan)?|dikurang(?:i)?(?:\s+dengan|\s+oleh)?|dikali(?:kan)?(?:\s+dengan)?|dibagi(?:kan)?(?:\s+dengan|\s+oleh)?)\s+(-?\d+(?:[.,]\d+)?)\b/gi;
-
-  type StepOp = { op: '+' | '-' | '*' | '/'; val: number; rawVal: string };
-  const steps: StepOp[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = opRegex.exec(opsSegment)) !== null) {
-    const verb = m[1].toLowerCase();
-    const val = parseIndoNumber(m[2]);
-    if (!Number.isFinite(val)) return null;
-    let op: StepOp['op'] = '+';
-    if (verb.startsWith('ditambah') || verb.startsWith('dijumlah')) op = '+';
-    else if (verb.startsWith('dikurang')) op = '-';
-    else if (verb.startsWith('dikali')) op = '*';
-    else if (verb.startsWith('dibagi')) op = '/';
-    steps.push({ op, val, rawVal: m[2] });
-  }
-
-  if (steps.length === 0 || steps.length > 6) return null;
-
-  const allNumbersInSegment = opsSegment.match(/-?\d+(?:[.,]\d+)?/g) || [];
-  if (allNumbersInSegment.length !== steps.length) {
-    return null;
-  }
-
-  let cur = targetNum;
-  for (let i = steps.length - 1; i >= 0; i--) {
-    const st = steps[i];
-    if (st.op === '+') cur -= st.val;
-    else if (st.op === '-') cur += st.val;
-    else if (st.op === '*') {
-      if (st.val === 0) return null;
-      cur /= st.val;
-    } else if (st.op === '/') {
-      if (st.val === 0) return null;
-      cur *= st.val;
-    }
-  }
-  if (!Number.isFinite(cur)) return null;
-
-  let check = cur;
-  for (const st of steps) {
-    if (st.op === '+') check += st.val;
-    else if (st.op === '-') check -= st.val;
-    else if (st.op === '*') check *= st.val;
-    else check /= st.val;
-  }
-  if (Math.abs(check - targetNum) > 1e-6) return null;
-
-  const ans = formatNum(cur);
-  if (!ans) return null;
-  const stepDesc = steps.map((s) => `${s.op} ${s.rawVal}`).join(', ');
-  return {
-    answer: ans,
-    explanation: `Operasi berantai (${stepDesc}) = ${formatNum(targetNum)} -> dibalik dari hasil: angka awal = ${ans}.`,
-    category: 'MATEMATIKA',
-  };
+  return solveSharedSequentialNumberPuzzle(lower);
 }
 
 
@@ -1329,92 +1125,7 @@ function solvePlaneGeometry(lower: string): BrowserWordMathHit | null {
 }
 
 function solveStatistics(lower: string): BrowserWordMathHit | null {
-  const asksMean = /\b(rata[\s-]*rata|mean)\b/.test(lower);
-  const asksMedian = /\bmedian\b/.test(lower);
-  const asksModus = /\bmodus\b/.test(lower);
-  const asksRange = /\b(jangkauan|range)\b/.test(lower);
-
-  const countAsked = [asksMean, asksMedian, asksModus, asksRange].filter(Boolean).length;
-  if (countAsked !== 1) return null;
-
-  // Guard frequency tables, grouped intervals, or weighted/reverse average stories
-  if (
-    /\b(frekuensi|tabel|diagram|interval|kelompok|gabungan|ditambah|keluar|pindah|mengikuti|susulan|siswa\s+adalah|anak\s+adalah)\b/.test(
-      lower
-    )
-  ) {
-    return null;
-  }
-
-  // Extract explicit comma-delimited number sequence (at least 3 numbers).
-  // The final item is often joined with ", dan" ("8, 12, 16, dan 20") —
-  // the separator must accept comma+dan together or the last number is
-  // silently dropped and the mean/median comes out wrong.
-  const listAreaMatch = lower.match(
-    /(?:data|nilai|bilangan|angka|berat(?:\s+badan)?|tinggi(?:\s+badan)?|skor|berikut|dari|:)\s*([0-9]+(?:[.,][0-9]+)?(?:(?:\s*,\s*(?:dan|serta)\s+|\s*[,;]\s*|\s+(?:dan|serta)\s+)[0-9]+(?:[.,][0-9]+)?){2,})/i
-  );
-  if (!listAreaMatch) return null;
-
-  const rawList = listAreaMatch[1];
-  // Require commas or semicolons so decimal commas alone aren't confused unless space-separated items exist
-  if (!/[,;]/.test(rawList)) return null;
-
-  const parts = rawList.split(/\s*,\s*(?:dan|serta)\s+|\s*[,;]\s*|\s+(?:dan|serta)\s+/).filter(Boolean);
-  const nums = parts.map((p) => parseIndoNumber(p)).filter((n) => Number.isFinite(n));
-  if (nums.length < 3 || nums.length !== parts.length) return null;
-
-  if (asksMean) {
-    const sum = nums.reduce((acc, v) => acc + v, 0);
-    const mean = sum / nums.length;
-    return {
-      answer: formatNum(mean),
-      explanation: `Rata-rata = (${nums.map(formatNum).join(' + ')}) ÷ ${nums.length} = ${formatNum(mean)}.`,
-      category: 'MATEMATIKA',
-    };
-  }
-
-  const sorted = [...nums].sort((a, b) => a - b);
-  if (asksMedian) {
-    const mid = Math.floor(sorted.length / 2);
-    const median =
-      sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-    return {
-      answer: formatNum(median),
-      explanation: `Data terurut [${sorted.map(formatNum).join(', ')}], median = ${formatNum(median)}.`,
-      category: 'MATEMATIKA',
-    };
-  }
-
-  if (asksRange) {
-    const range = sorted[sorted.length - 1] - sorted[0];
-    return {
-      answer: formatNum(range),
-      explanation: `Jangkauan = ${formatNum(sorted[sorted.length - 1])} - ${formatNum(sorted[0])} = ${formatNum(range)}.`,
-      category: 'MATEMATIKA',
-    };
-  }
-
-  if (asksModus) {
-    const counts = new Map<number, number>();
-    let maxFreq = 0;
-    for (const n of nums) {
-      const c = (counts.get(n) || 0) + 1;
-      counts.set(n, c);
-      if (c > maxFreq) maxFreq = c;
-    }
-    if (maxFreq <= 1) return null;
-    const modes = Array.from(counts.entries())
-      .filter(([, c]) => c === maxFreq)
-      .map(([n]) => n);
-    if (modes.length !== 1) return null; // bimodal/multimodal -> let AI explain cleanly
-    return {
-      answer: formatNum(modes[0]),
-      explanation: `Modus (muncul ${maxFreq} kali) = ${formatNum(modes[0])}.`,
-      category: 'MATEMATIKA',
-    };
-  }
-
-  return null;
+  return solveSharedBasicStatistics(lower);
 }
 
 export function solveBrowserWordMath(question: string): BrowserWordMathHit | null {
@@ -1441,10 +1152,11 @@ export function solveBrowserWordMath(question: string): BrowserWordMathHit | nul
     solvePlaneGeometry(lower) ||
     solveStatistics(lower) ||
     solveSpeedDistanceTime(lower) ||
-    solveDiscount(lower) ||
+    solveDiscount(raw) ||
     solveMapScale(lower) ||
     solveTemperature(lower) ||
     solveFpbKpk(lower) ||
+    solveSharedAgeRatioAndLinear(lower) ||
     solveSequentialNumberPuzzle(lower) ||
     solveSimpleLinearAlgebra(raw, lower)
   );

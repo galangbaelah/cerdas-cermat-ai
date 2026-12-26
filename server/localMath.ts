@@ -27,6 +27,33 @@ import {
   solveQuadraticQuery,
   solvePolygonAnglesAndDiagonals,
 } from "../src/utils/mathSolver";
+import {
+  Fraction,
+  computeBigIntFactorial,
+  extractMultipleChoice,
+  findMatchingBrace,
+  gcd,
+  lcm,
+  normalizeIndonesianNumbers,
+  replaceLatexFractions,
+  solveSharedAgeRatioAndLinear,
+  solveSharedBasicStatistics,
+  solveSharedDiscount,
+  solveSharedFpbKpk,
+  solveSharedSequentialNumberPuzzle,
+  type MultipleChoiceParsed,
+} from "../shared/math";
+
+export {
+  Fraction,
+  computeBigIntFactorial,
+  extractMultipleChoice,
+  gcd,
+  lcm,
+  normalizeIndonesianNumbers,
+  replaceLatexFractions,
+  type MultipleChoiceParsed,
+};
 
 export interface MathResult {
   answer: string;
@@ -48,268 +75,9 @@ import {
 } from "./engineBoostSolvers";
 import { trySafeMathJsEval } from "./safeMathEval";
 
-export function gcd(a: bigint, b: bigint): bigint {
-  let x = a < 0n ? -a : a;
-  let y = b < 0n ? -b : b;
-  while (y > 0n) {
-    const temp = y;
-    y = x % y;
-    x = temp;
-  }
-  return x;
-}
-
-export function lcm(a: bigint, b: bigint): bigint {
-  if (a === 0n || b === 0n) return 0n;
-  const absA = a < 0n ? -a : a;
-  const absB = b < 0n ? -b : b;
-  return (absA * absB) / gcd(absA, absB);
-}
-
-export function computeBigIntFactorial(n: bigint): bigint {
-  if (n < 0n) throw new Error("Factorial not defined for negative numbers");
-  if (n > 100n) throw new Error("Factorial input too large");
-  if (n === 0n || n === 1n) return 1n;
-  let res = 1n;
-  for (let i = 2n; i <= n; i++) {
-    res *= i;
-  }
-  return res;
-}
-
-export class Fraction {
-  readonly num: bigint;
-  readonly den: bigint;
-
-  constructor(num: bigint | number, den: bigint | number = 1n) {
-    let n = typeof num === "bigint" ? num : BigInt(Math.trunc(num));
-    let d = typeof den === "bigint" ? den : BigInt(Math.trunc(den));
-    if (d === 0n) throw new Error("Division by zero in fraction");
-    if (d < 0n) {
-      n = -n;
-      d = -d;
-    }
-    const g = gcd(n < 0n ? -n : n, d);
-    this.num = n / g;
-    this.den = d / g;
-  }
-
-  static fromNumber(val: number): Fraction {
-    if (Number.isInteger(val)) {
-      return new Fraction(BigInt(val), 1n);
-    }
-    const str = val.toString();
-    const parts = str.split(".");
-    if (parts.length === 2) {
-      const decimals = parts[1].length;
-      const den = 10n ** BigInt(decimals);
-      const isNeg = parts[0].startsWith("-");
-      const absInt = isNeg ? parts[0].slice(1) : parts[0];
-      const absNum = BigInt(absInt) * den + BigInt(parts[1]);
-      const num = isNeg ? -absNum : absNum;
-      return new Fraction(num, den);
-    }
-    return new Fraction(BigInt(Math.round(val)), 1n);
-  }
-
-  add(other: Fraction): Fraction {
-    return new Fraction(this.num * other.den + other.num * this.den, this.den * other.den);
-  }
-
-  sub(other: Fraction): Fraction {
-    return new Fraction(this.num * other.den - other.num * this.den, this.den * other.den);
-  }
-
-  mul(other: Fraction): Fraction {
-    return new Fraction(this.num * other.num, this.den * other.den);
-  }
-
-  div(other: Fraction): Fraction {
-    if (other.num === 0n) throw new Error("Division by zero");
-    return new Fraction(this.num * other.den, this.den * other.num);
-  }
-
-  pow(exponent: number): Fraction {
-    if (!Number.isInteger(exponent)) throw new Error("Fractional exponents not supported in exact fraction mode");
-    if (Math.abs(exponent) > 30) throw new Error("Exponent too large");
-    if (exponent === 0) return new Fraction(1n, 1n);
-    if (exponent > 0) {
-      const p = BigInt(exponent);
-      return new Fraction(this.num ** p, this.den ** p);
-    } else {
-      const p = BigInt(-exponent);
-      return new Fraction(this.den ** p, this.num ** p);
-    }
-  }
-
-  factorial(): Fraction {
-    if (this.den !== 1n) throw new Error("Factorial only supported on non-negative integers");
-    return new Fraction(computeBigIntFactorial(this.num), 1n);
-  }
-
-  negate(): Fraction {
-    return new Fraction(-this.num, this.den);
-  }
-
-  toString(): string {
-    if (this.den === 1n) {
-      return this.num.toString();
-    }
-    return `${this.num}/${this.den}`;
-  }
-
-  toNumber(): number {
-    return Number(this.num) / Number(this.den);
-  }
-}
-
 // ============================================================================
-// 1. INDONESIAN NUMBER & MULTIPLE CHOICE NORMALIZATION
+// 1. INDONESIAN NUMBER & MULTIPLE CHOICE NORMALIZATION (via shared/math)
 // ============================================================================
-
-export interface MultipleChoiceParsed {
-  cleanQuestion: string;
-  options: Record<string, string>; // e.g. { A: "50", B: "75", C: "100", D: "125" }
-}
-
-/**
- * Separates multiple choice options (A. B. C. D.) from question text
- */
-export function extractMultipleChoice(text: string): MultipleChoiceParsed {
-  if (!text) return { cleanQuestion: "", options: {} };
-  const options: Record<string, string> = {};
-
-  // Normalize text to separate inline options without whitespace (e.g. "?A.", "AfrikaB.", "Hiu PausC.")
-  const normalizedText = text.replace(/([^\s\n])([A-Ea-e][\.\:\)])/g, "$1 $2");
-
-  // Matches options like A. 100 or A) 100 or (A) 100 or [A] 100
-  const optionRegex = /(?:^|[\s\n;,])(?:(?:\(?([A-Ea-e])\)|\[([A-Ea-e])\]|([A-Ea-e])[\.\:]))\s*([^A-Ea-e\n\(\[\.,:][^\n]*?)(?=(?:[\s\n;,](?:\(?[A-Ea-e]\)|\[[A-Ea-e]\]|[A-Ea-e][\.\:]))|$)/g;
-
-  let match: RegExpExecArray | null;
-  let firstOptionIndex = -1;
-
-  while ((match = optionRegex.exec(normalizedText)) !== null) {
-    const key = (match[1] || match[2] || match[3]).toUpperCase();
-    const val = match[4].trim();
-    if (key && val) {
-      options[key] = val;
-      if (firstOptionIndex === -1 || match.index < firstOptionIndex) {
-        firstOptionIndex = match.index;
-      }
-    }
-  }
-
-  let cleanQuestion = text;
-  if (Object.keys(options).length >= 2) {
-    if (firstOptionIndex > 0) {
-      cleanQuestion = normalizedText.slice(0, firstOptionIndex).trim();
-    } else {
-      // Fallback find first key pattern in raw text
-      const firstKeyMatch = text.match(/(?:^|[\s\n;,?]|\b)(?:\(?([A-Ea-e])\)|\[([A-Ea-e])\]|([A-Ea-e])[\.\:])/);
-      if (firstKeyMatch && firstKeyMatch.index !== undefined && firstKeyMatch.index > 0) {
-        cleanQuestion = text.slice(0, firstKeyMatch.index).trim();
-      }
-    }
-  }
-
-  return { cleanQuestion, options };
-}
-
-/**
- * Normalizes Indonesian number formatting:
- * - Removes Rp currency and dot thousands separator: Rp 50.000 -> 50000
- * - Converts Indonesian decimal comma to dot: 2,5 -> 2.5 (only if no space after comma)
- */
-export function normalizeIndonesianNumbers(text: string): string {
-  if (!text) return "";
-  let s = text;
-
-  // 1. Currency with thousands: "Rp 50.000", "Rp. 50.000"
-  s = s.replace(/rp\.?\s*(\d{1,3}(?:\.\d{3})+)/gi, (_, num) => {
-    return num.replace(/\./g, "");
-  });
-
-  // 2. Standalone thousands separator: e.g. 50.000 or 1.000.000
-  s = s.replace(/\b(\d{1,3})\.(\d{3})(?:\.(\d{3}))*\b/g, (match) => {
-    return match.replace(/\./g, "");
-  });
-
-  // 3. Indonesian decimal comma: digits immediately followed by comma and digits (no space)
-  // e.g. 2,5 -> 2.5, 12,75 -> 12.75 (does not affect "2, 4, 6" because of the space)
-  s = s.replace(/(\d+),(\d+)/g, "$1.$2");
-
-  return s;
-}
-
-export function replaceLatexFractions(text: string): string {
-  if (!text) return "";
-  let result = "";
-  let i = 0;
-
-  while (i < text.length) {
-    if (text.startsWith("\\frac", i)) {
-      let cursor = i + 5;
-      while (cursor < text.length && /\s/.test(text[cursor])) cursor++;
-
-      if (cursor < text.length && text[cursor] === "{") {
-        const numStart = cursor + 1;
-        const numEnd = findMatchingBrace(text, cursor);
-        if (numEnd !== -1) {
-          cursor = numEnd + 1;
-          while (cursor < text.length && /\s/.test(text[cursor])) cursor++;
-          if (cursor < text.length && text[cursor] === "{") {
-            const denStart = cursor + 1;
-            const denEnd = findMatchingBrace(text, cursor);
-            if (denEnd !== -1) {
-              const rawNum = text.substring(numStart, numEnd);
-              const rawDen = text.substring(denStart, denEnd);
-              const parsedNum = replaceLatexFractions(rawNum);
-              const parsedDen = replaceLatexFractions(rawDen);
-              result += `((${parsedNum}) / (${parsedDen}))`;
-              i = denEnd + 1;
-              continue;
-            }
-          }
-        }
-      } else if (cursor < text.length && /\d/.test(text[cursor])) {
-        const num = text[cursor];
-        cursor++;
-        while (cursor < text.length && /\s/.test(text[cursor])) cursor++;
-        if (cursor < text.length && (/\d/.test(text[cursor]) || text[cursor] === "{")) {
-          if (text[cursor] === "{") {
-            const denEnd = findMatchingBrace(text, cursor);
-            if (denEnd !== -1) {
-              const rawDen = text.substring(cursor + 1, denEnd);
-              result += `((${num}) / (${replaceLatexFractions(rawDen)}))`;
-              i = denEnd + 1;
-              continue;
-            }
-          } else {
-            const den = text[cursor];
-            result += `((${num}) / (${den}))`;
-            i = cursor + 1;
-            continue;
-          }
-        }
-      }
-    }
-    result += text[i];
-    i++;
-  }
-  return result;
-}
-
-function findMatchingBrace(str: string, openPos: number): number {
-  let depth = 1;
-  for (let i = openPos + 1; i < str.length; i++) {
-    if (str[i] === "{") depth++;
-    else if (str[i] === "}") {
-      depth--;
-      if (depth === 0) return i;
-    }
-  }
-  return -1;
-}
 
 export function normalizeLatexAndSymbols(text: string): string {
   if (!text) return "";
@@ -1559,71 +1327,16 @@ function isPrime(n: number): boolean {
 
 function solveNumberTheory(text: string): MathResult | null {
   const clean = text.trim();
-
-  const hasCombinedOrUnknown =
-    /[+\-*/×÷^=]|\b(?:ditambah|dikurangi|dikali|dibagi|kuadrat|pangkat|selisih|jumlah)\b/i.test(clean) ||
-    (/\b(?:fpb|gcd)\b/i.test(clean) && /\b(?:kpk|lcm)\b/i.test(clean)) ||
-    /\b[a-z]\b/i.test(clean);
-
-  if (!hasCombinedOrUnknown) {
-    const fpbMatch = clean.match(/(?:fpb|gcd)\s+(?:dari\s+)?(\d+(?:\s*(?:dan|,|\s)\s*\d+)+)/i);
-    if (fpbMatch) {
-      const vals = (fpbMatch[1].match(/\d+/g) || []).map((v) => BigInt(v));
-      if (vals.length >= 2) {
-        const ans = vals.reduce((acc, v) => gcd(acc, v));
-        return {
-          answer: ans.toString(),
-          category: "MATEMATIKA",
-          confidence: 1,
-          explanation: `FPB(${vals.join(", ")}) = ${ans}`,
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
-      }
-    }
-
-    const kpkMatch = clean.match(/(?:kpk|lcm)\s+(?:dari\s+)?(\d+(?:\s*(?:dan|,|\s)\s*\d+)+)/i);
-    if (kpkMatch) {
-      const vals = (kpkMatch[1].match(/\d+/g) || []).map((v) => BigInt(v));
-      if (vals.length >= 2) {
-        const ans = vals.reduce((acc, v) => lcm(acc, v));
-        return {
-          answer: ans.toString(),
-          category: "MATEMATIKA",
-          confidence: 1,
-          explanation: `KPK(${vals.join(", ")}) = ${ans}`,
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
-      }
-    }
-  } else if (
-    !/[+\-*/×÷^=]|\b(?:ditambah|dikurangi|dikali|dibagi|kuadrat|pangkat|selisih|jumlah)\b/i.test(clean) &&
-    /\b(?:fpb|gcd)\b/i.test(clean) &&
-    /\b(?:kpk|lcm)\b/i.test(clean)
-  ) {
-    const bothMatch = clean.match(
-      /(?:fpb|gcd)\s+dan\s+(?:kpk|lcm)\s+(?:dari\s+)?(\d+(?:\s*(?:dan|,|\s)\s*\d+)+)/i
-    );
-    const revBothMatch = !bothMatch
-      ? clean.match(/(?:kpk|lcm)\s+dan\s+(?:fpb|gcd)\s+(?:dari\s+)?(\d+(?:\s*(?:dan|,|\s)\s*\d+)+)/i)
-      : null;
-    const numsRaw = bothMatch?.[1] || revBothMatch?.[1];
-    if (numsRaw) {
-      const vals = (numsRaw.match(/\d+/g) || []).map((v) => BigInt(v));
-      if (vals.length >= 2 && vals.every((v) => v > 0n)) {
-        const fpb = vals.reduce((acc, v) => gcd(acc, v));
-        const kpk = vals.reduce((acc, v) => lcm(acc, v));
-        return {
-          answer: revBothMatch ? `KPK: ${kpk}, FPB: ${fpb}` : `FPB: ${fpb}, KPK: ${kpk}`,
-          category: "MATEMATIKA",
-          confidence: 1,
-          explanation: `FPB(${vals.join(", ")}) = ${fpb} dan KPK(${vals.join(", ")}) = ${kpk}.`,
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
-      }
-    }
+  const sharedFpbKpk = solveSharedFpbKpk(clean, { allowWordStoryGuard: false });
+  if (sharedFpbKpk) {
+    return {
+      answer: sharedFpbKpk.answer,
+      category: sharedFpbKpk.category,
+      confidence: 1,
+      explanation: sharedFpbKpk.explanation,
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
   }
 
   const checkPrimeMatch = clean.match(/apakah\s+(\d+)\s+(?:adalah\s+)?bilangan\s+prima/i);
@@ -2678,6 +2391,19 @@ function solveStatistics(text: string): MathResult | null {
   // parsed safely as comma-separated items; escalate instead of guessing.
   if (/\b(?:median|nilai\s+tengah)(?:nya)?\b/i.test(clean) && /\d,\d/.test(clean) && !clean.includes(";")) return null;
 
+  // Delegate unambiguous basic list statistics (mean/median/modus/range, including ", dan") to shared/math
+  const sharedBasicStats = solveSharedBasicStatistics(clean);
+  if (sharedBasicStats) {
+    return {
+      answer: sharedBasicStats.answer,
+      category: sharedBasicStats.category,
+      confidence: 1,
+      explanation: sharedBasicStats.explanation,
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
+  }
+
   // Guard: Speed, combined/weighted averages, given target mean ("adalah 80"), unknowns (x, y), frequency tables, or story units
   if (
     /\b(?:kecepatan(?:\s+rata-rata)?|km\/jam|total\s+jarak|jarak\s+yang\s+ditempuh|rata-ratanya\s+(?:menjadi|adalah|=|sebesar|naik|turun)|gabungan|ditambah\s+\d+\s+(?:siswa|orang|anak|nilai)|menjadi\s+\d+|nilai\s+(?:siswa|orang|anak)\s+(?:baru|tersebut|ke-\d+)|(?:siswa|orang|anak|kotak|karung|paket|benda)\s+(?:adalah(?!\s+\d+(?:[.,]\d+)?\s*,)|seberat|berbobot)|frekuensi|tabel|diganti|tertulis|hilang|disisipkan|diambil|dikeluarkan|tersisa|sisanya)\b/i.test(
@@ -2986,124 +2712,17 @@ function solveOneVarEquationString(eqStr: string): { varName: string; valueNum: 
 }
 
 function solveSequentialNumberPuzzle(text: string): MathResult | null {
-  const raw = normalizeIndonesianNumbers(text).trim();
-  const lower = raw.toLowerCase();
-
-  // Trigger only for single unknown number/angka/bilangan sequential word problems
-  const hasUnknownNumberTrigger =
-    /(?:(?:ada\s+)?(?:sebuah|suatu)\s+(?:angka|bilangan)\b|(?:jika|bila|apabila)\s+(?:suatu|sebuah|ada)?\s*(?:angka|bilangan)(?:\s+(?:tersebut|itu))?\s+(?:dibagi|dikali|dikalikan|ditambah|dijumlah|dijumlahkan|dikurangi|dikurang)\b|\b(?:angka|bilangan)\s+(?:tersebut|itu)\s+(?:dibagi|dikali|dikalikan|ditambah|dijumlah|dijumlahkan|dikurangi|dikurang)\b)/i.test(
-      lower
-    );
-  if (!hasUnknownNumberTrigger) return null;
-
-  // Guard out multi-variable, powers/roots, percentages, comparisons, or self-referential ops
-  if (
-    /\b(kuadrat|pangkat|akar|persen|dua\s+bilangan|dua\s+angka|bilangan\s+pertama|bilangan\s+kedua|angka\s+pertama|angka\s+kedua|x\s+dan\s+y|a\s+dan\s+b|selisih\s+kedua|jumlah\s+kedua|perbandingan|rata-rata|umur|usia|lebih\s+besar|lebih\s+kecil)\b|%/i.test(
-      lower
-    )
-  ) {
-    return null;
-  }
-  if (
-    /\b(?:ditambah|dikurang(?:i)?|dikali(?:kan)?|dibagi(?:kan)?)\s+(?:dengan\s+|oleh\s+)?(?:angka|bilangan|dirinya)\s*(?:tersebut|itu|sendiri)\b/i.test(
-      lower
-    )
-  ) {
-    return null;
-  }
-
-  // Locate final result clause ("menjadi 25", "hasilnya 25", "hasilnya adalah 25", "= 25")
-  const resultMatches = Array.from(
-    lower.matchAll(
-      /(?:menjadi|sama\s+dengan|bernilai|=|(?:dan\s+)?hasil(?:\s*nya)?(?:\s+(?:akhir(?:nya)?|adalah|menjadi|sama\s+dengan|=))?)\s*(?:adalah\s+)?(-?\d+(?:\.\d+)?)\b(?!\s*(?:%|persen|\*|\/|\+|ditambah|dikurang|dikali|dibagi))/gi
-    )
-  );
-  if (resultMatches.length === 0) return null;
-
-  const lastResult = resultMatches[resultMatches.length - 1];
-  if (lastResult.index === undefined) return null;
-
-  const targetNum = parseFloat(lastResult[1]);
-  if (!Number.isFinite(targetNum)) return null;
-
-  const afterResult = lower.slice(lastResult.index + lastResult[0].length);
-  if (
-    /\b(?:ditambah|dijumlah|dikurang|dikali|dibagi)\b|[+\-*/=]|\d/.test(afterResult)
-  ) {
-    return null;
-  }
-
-  const opsSegment = lower.slice(0, lastResult.index);
-  const opRegex =
-    /\b(ditambah(?:kan)?(?:\s+dengan)?|dijumlah(?:kan)?(?:\s+dengan)?|dikurang(?:i)?(?:\s+dengan|\s+oleh)?|dikali(?:kan)?(?:\s+dengan)?|dibagi(?:kan)?(?:\s+dengan|\s+oleh)?)\s+(-?\d+(?:\.\d+)?)\b/gi;
-
-  type StepOp = { op: "+" | "-" | "*" | "/"; val: number; rawVal: string };
-  const steps: StepOp[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = opRegex.exec(opsSegment)) !== null) {
-    const verb = m[1].toLowerCase();
-    const val = parseFloat(m[2]);
-    if (!Number.isFinite(val)) return null;
-    let op: StepOp["op"] = "+";
-    if (verb.startsWith("ditambah") || verb.startsWith("dijumlah")) op = "+";
-    else if (verb.startsWith("dikurang")) op = "-";
-    else if (verb.startsWith("dikali")) op = "*";
-    else if (verb.startsWith("dibagi")) op = "/";
-    steps.push({ op, val, rawVal: m[2] });
-  }
-
-  if (steps.length === 0 || steps.length > 6) return null;
-
-  // Ensure every number inside opsSegment belonged strictly to an extracted step
-  const allNumbersInSegment = opsSegment.match(/-?\d+(?:\.\d+)?/g) || [];
-  if (allNumbersInSegment.length !== steps.length) {
-    return null;
-  }
-
-  try {
-    const targetFrac = Fraction.fromNumber(targetNum);
-    let cur = targetFrac;
-    for (let i = steps.length - 1; i >= 0; i--) {
-      const st = steps[i];
-      const vFrac = Fraction.fromNumber(st.val);
-      if (st.op === "+") cur = cur.sub(vFrac);
-      else if (st.op === "-") cur = cur.add(vFrac);
-      else if (st.op === "*") {
-        if (vFrac.num === 0n) return null;
-        cur = cur.div(vFrac);
-      } else if (st.op === "/") {
-        if (vFrac.num === 0n) return null;
-        cur = cur.mul(vFrac);
-      }
-    }
-
-    // Forward verification
-    let check = cur;
-    for (const st of steps) {
-      const vFrac = Fraction.fromNumber(st.val);
-      if (st.op === "+") check = check.add(vFrac);
-      else if (st.op === "-") check = check.sub(vFrac);
-      else if (st.op === "*") check = check.mul(vFrac);
-      else check = check.div(vFrac);
-    }
-    if (check.num !== targetFrac.num || check.den !== targetFrac.den) {
-      return null;
-    }
-
-    const ans = cur.toString();
-    const stepDesc = steps.map((s) => `${s.op} ${s.rawVal}`).join(", ");
-    return {
-      answer: ans,
-      category: "MATEMATIKA",
-      confidence: 1,
-      explanation: `Operasi berantai (${stepDesc}) = ${targetNum} -> dibalik dari hasil: angka awal = ${ans}.`,
-      engine: "LOCAL",
-      latencyMs: 0,
-      isFraction: cur.den !== 1n,
-    };
-  } catch {
-    return null;
-  }
+  const hit = solveSharedSequentialNumberPuzzle(text);
+  if (!hit) return null;
+  return {
+    answer: hit.answer,
+    category: hit.category,
+    confidence: 1,
+    explanation: hit.explanation,
+    engine: "LOCAL",
+    latencyMs: 0,
+    isFraction: hit.answer.includes("/"),
+  };
 }
 
 function solveAlgebra(text: string): MathResult | null {
@@ -4152,71 +3771,14 @@ function solveSocialArithmetic(text: string): MathResult | null {
     };
   }
 
-  // 7. Sequential / Chained Compound discount: e.g. "Rp1.250.000 diskon 20%, kemudian 15%", "diskon 20% lalu 15%"
-  const isDiscountContext = clean.includes("diskon") || clean.includes("potongan") || clean.includes("rabat");
-  if (discountPercentages.length >= 2 && isDiscountContext) {
-    let current = hargaAwal;
-    const steps: string[] = [];
-    for (let i = 0; i < discountPercentages.length; i++) {
-      const p = discountPercentages[i];
-      const prev = current;
-      current = current * (1 - p / 100);
-      steps.push(`Diskon ke-${i + 1} ${p}%: Rp ${prev.toLocaleString("id-ID")} → Rp ${Math.round(current).toLocaleString("id-ID")}`);
-    }
-    const finalAmount = Math.round(current);
+  // 7 & 8. Stacked & Single Discounts (delegated to shared/math so server & browser stay 100% synced)
+  const sharedDiscountHit = solveSharedDiscount(text, { preserveCompactPrefix: true });
+  if (sharedDiscountHit) {
     return {
-      answer: formatRp(finalAmount),
-      category: "MATEMATIKA",
+      answer: sharedDiscountHit.answer,
+      category: sharedDiscountHit.category,
       confidence: 1,
-      explanation: `Harga awal = Rp ${hargaAwal.toLocaleString("id-ID")}. ${steps.join(". ")}. Hasil akhir = Rp ${finalAmount.toLocaleString("id-ID")}.`,
-      engine: "LOCAL",
-      latencyMs: 0,
-    };
-  }
-
-  // 8. Diskon Tunggal (with reverse-discount guard so "harga setelah diskon adalah Rp X, berapa harga awalnya?" never subtracts again!)
-  if (discountPercentages.length === 1 && isDiscountContext) {
-    const diskonPersen = discountPercentages[0];
-    const asksOriginalPrice =
-      /\b(?:berapa(?:kah)?|tentukan|hitung(?:lah)?|carilah|cari|mencari|besar(?:nya)?)\s+(?:harga\s+awal(?:nya)?|harga\s+sebelum\s+diskon|harga\s+asli(?:nya)?|harga\s+mula-?mula|harga\s+semula|harga\s+sebelum\s+didiskon)\b/i.test(
-        clean
-      ) &&
-      !/\b(?:harus\s+dibayar|yang\s+dibayar|harga\s+akhir|harga\s+setelah\s+diskon|bayar(?:nya)?)\b/i.test(
-        clean
-      );
-    if (asksOriginalPrice) {
-      if (diskonPersen > 0 && diskonPersen < 100) {
-        const hargaAsli = Math.round(hargaAwal / (1 - diskonPersen / 100));
-        return {
-          answer: formatRp(hargaAsli),
-          category: "MATEMATIKA",
-          confidence: 1,
-          explanation: `Harga awal sebelum diskon ${diskonPersen}% = Rp ${hargaAwal.toLocaleString("id-ID")} ÷ ${1 - diskonPersen / 100} = Rp ${hargaAsli.toLocaleString("id-ID")}.`,
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
-      }
-      return null;
-    }
-
-    const potongan = (diskonPersen / 100) * hargaAwal;
-    const hargaAkhir = hargaAwal - potongan;
-    const asksFinalPrice = /\b(?:harga\s+akhir(?:nya)?|harga\s+setelah(?:nya)?|harus\s+dibayar|bayar)\b/i.test(clean);
-    if (!asksFinalPrice && (clean.includes("berapa potongan") || clean.includes("besar potongan") || clean.includes("berapa diskon") || clean.includes("besar diskon"))) {
-      return {
-        answer: formatRp(potongan),
-        category: "MATEMATIKA",
-        confidence: 1,
-        explanation: `Besar diskon ${diskonPersen}% dari Rp ${hargaAwal.toLocaleString("id-ID")} = Rp ${potongan.toLocaleString("id-ID")}.`,
-        engine: "LOCAL",
-        latencyMs: 0,
-      };
-    }
-    return {
-      answer: formatRp(hargaAkhir),
-      category: "MATEMATIKA",
-      confidence: 1,
-      explanation: `Harga akhir setelah diskon ${diskonPersen}% = Rp ${hargaAkhir.toLocaleString("id-ID")}.`,
+      explanation: sharedDiscountHit.explanation,
       engine: "LOCAL",
       latencyMs: 0,
     };
@@ -4307,41 +3869,17 @@ export function solveAgeProblem(text: string): MathResult | null {
     }
   }
 
-  // Ratio-sum / ratio-diff pattern:
-  // "Umur Budi 2 kali umur Andi. Jika jumlah umur mereka 36 tahun, berapa umur Budi?"
-  const ratioMatch = norm.match(
-    /(?:umur|usia)\s+([a-z]+)\s+(\d+|dua|tiga|empat|lima)\s+kali\s+(?:umur|usia)\s+([a-z]+)/i
-  );
-  const sumOrDiffMatch = norm.match(
-    /(jumlah|selisih)\s+(?:umur|usia)\s+(?:mereka|keduanya)(?:\s+adalah|\s+sekarang)?\s+(\d+)\s*tahun/i
-  );
-  const askAgeMatch = norm.match(/berapa(?:kah)?\s+(?:umur|usia)\s+([a-z]+)/i);
-  if (ratioMatch && sumOrDiffMatch && askAgeMatch) {
-    const wordMap: Record<string, number> = { dua: 2, tiga: 3, empat: 4, lima: 5 };
-    const p1 = ratioMatch[1].toLowerCase();
-    const mult = wordMap[ratioMatch[2].toLowerCase()] ?? parseInt(ratioMatch[2], 10);
-    const p2 = ratioMatch[3].toLowerCase();
-    const isDiff = sumOrDiffMatch[1].toLowerCase() === "selisih";
-    const total = parseInt(sumOrDiffMatch[2], 10);
-    const target = askAgeMatch[1].toLowerCase();
-    const denom = isDiff ? mult - 1 : mult + 1;
-    if (mult > 1 && denom > 0 && total > 0 && total % denom === 0) {
-      const age2 = total / denom;
-      const age1 = age2 * mult;
-      const displayTarget = target === p1 ? p1 : target === p2 ? p2 : null;
-      if (displayTarget) {
-        const resultAge = displayTarget === p1 ? age1 : age2;
-        const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-        return {
-          answer: `${resultAge} tahun`,
-          category: "MATEMATIKA",
-          confidence: 1,
-          explanation: `Misalkan umur ${cap(p2)} = x, maka umur ${cap(p1)} = ${mult}x. ${isDiff ? `${mult}x - x` : `${mult}x + x`} = ${total} ⇒ x = ${age2}. Jadi umur ${cap(p1)} = ${age1} tahun dan umur ${cap(p2)} = ${age2} tahun.`,
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
-      }
-    }
+  // Ratio-sum / ratio-diff pattern (delegated to shared/math)
+  const sharedAge = solveSharedAgeRatioAndLinear(text);
+  if (sharedAge) {
+    return {
+      answer: sharedAge.answer,
+      category: sharedAge.category,
+      confidence: 1,
+      explanation: sharedAge.explanation,
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
   }
   return null;
 }
@@ -5327,7 +4865,7 @@ function solvePricePercentChange(text: string): MathResult | null {
   if (/\b(?:bunga|pajak|untung|rugi|laba|tabungan|pinjaman|bruto|netto|tara)\b/.test(clean)) return null;
   // Reverse percent ("naik 20% menjadi Rp360.000, berapa harga awalnya?")
   // is a different problem owned by the engine-boost solver.
-  if (/\b(?:harga\s+(?:awal|semula|sebelumnya|asli)|sebelum\s+(?:naik|turun|diskon))\b/.test(clean)) return null;
+  if (/\b(?:harga\s+(?:awal(?:nya)?|semula|sebelumnya|asli(?:nya)?|mula-?mula)|sebelum\s+(?:naik|turun|diskon|didiskon))\b/.test(clean)) return null;
   if (/\bmenjadi\s+rp/.test(clean)) return null;
   const pctMatches = [...clean.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:%|persen\b)/g)];
   if (pctMatches.length !== 1) return null;
@@ -5353,15 +4891,17 @@ function solveMedianNilaiTengah(text: string): MathResult | null {
   const clean = text.toLowerCase().trim();
   if (!/\b(?:median|nilai\s+tengah)(?:nya)?\b/.test(clean)) return null;
   if (/\b(?:frekuensi|tabel|rata-rata|mean|modus|jangkauan|range)\b/.test(clean) || /\b[xy]\b/.test(clean)) return null;
-  // Explicit list only: comma/semicolon separated pure numbers (decimal
-  // comma allowed inside an item when items are semicolon separated, or
-  // when every comma is followed by a space).
-  const listMatch = clean.match(/(\d+(?:[.,]\d+)?(?:\s*[,;]\s*\d+(?:[.,]\d+)?)+(?:\s*,?\s*dan\s+\d+(?:[.,]\d+)?)?)/);
+  const shared = solveSharedBasicStatistics(clean);
+  if (shared) {
+    return round9Result(shared.answer, shared.category, shared.explanation);
+  }
+  // Explicit list fallback: comma/semicolon separated pure numbers (handles ", dan")
+  const listMatch = clean.match(/(\d+(?:[.,]\d+)?(?:(?:\s*,\s*dan\s+|\s*[,;]\s*|\s+dan\s+)\d+(?:[.,]\d+)?)+)/);
   if (!listMatch) return null;
   const rawList = listMatch[1];
   if (/\d,\d/.test(rawList) && !rawList.includes(";")) return null; // decimal-comma ambiguity
   const nums = rawList
-    .split(rawList.includes(";") ? /\s*;\s*|\s+dan\s+/ : /\s*,\s*|\s+dan\s+/)
+    .split(rawList.includes(";") ? /\s*;\s*|\s+dan\s+/ : /\s*,\s*dan\s+|\s*,\s*|\s+dan\s+/)
     .map((tok) => tok.trim())
     .filter((tok) => /^\d+(?:[.,]\d+)?$/.test(tok))
     .map((tok) => parseFloat(tok.replace(",", ".")))
