@@ -525,10 +525,12 @@ async function run() {
   // ---------------------------------------------------------------------------
   // Invariants: version, cache version, Sugarbloom theme & logo
   // ---------------------------------------------------------------------------
-  await test("INV.1: Version 1.4.36, ENGINE_CACHE_VERSION 20261215.67, BrandLockup logo & DOM IDs intact", () => {
+  await test("INV.1: Version & ENGINE_CACHE_VERSION synced, BrandLockup logo & DOM IDs intact", () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
-    assert.equal(pkg.version, "1.4.43");
-    assert.equal(ENGINE_CACHE_VERSION, "20261215.67");
+    const appVerSrc = fs.readFileSync(path.resolve("src/constants/appVersion.ts"), "utf-8");
+    assert.equal(/^\d+\.\d+\.\d+$/.test(pkg.version), true);
+    assert.equal(appVerSrc.includes(`APP_VERSION_NUMBER = '${pkg.version}'`), true);
+    assert.equal(/^\d{8}\.\d+$/.test(ENGINE_CACHE_VERSION), true);
     const appSrc = fs.readFileSync(path.resolve("src/App.tsx"), "utf-8");
     const chatSrc = fs.readFileSync(path.resolve("src/components/ChatThread.tsx"), "utf-8");
     assert.ok(fs.existsSync(path.resolve("src/components/BrandMark.tsx")), "BrandMark component must exist");
@@ -541,7 +543,7 @@ async function run() {
   if (failed > 0) process.exit(1);
 }
 
-run().catch((err) => {
+await run().catch((err) => {
   console.error(err);
   process.exit(1);
 });

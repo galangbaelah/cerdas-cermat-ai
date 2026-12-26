@@ -21,6 +21,11 @@ import { enforceRequestedTargetUnit, convertUnitValue } from './questionTargetGu
 import { stripIrrelevantMisconception } from './trapWarningGuard';
 import { parseQuestionTarget } from '../../shared/questionTargetParser';
 import { evaluateLocalAnswerGate } from '../../shared/questionTargetGate';
+import {
+  lookupFactBank,
+  lookupFactBankChainForGate,
+  type FactRecord,
+} from '../../shared/factBank/factBank';
 
 import {
   CLIENT_ENGINE_CACHE_VERSION,
@@ -238,6 +243,83 @@ function tryInstantClientSolveUngated(question: string, mode: QuizMode): Instant
       explanation,
     };
   };
+
+  // 0a. Structured Sourced FactBank (1,498+ verified facts, 0 ms browser & offline PWA)
+  if (!isSpecializedAiMode && !isContextDependentQuestion(clean)) {
+    try {
+      const fact: FactRecord | null = lookupFactBank(parseQuestionTarget(clean));
+      if (fact) {
+        const factCategory =
+          fact.entityType === 'ORGANELLE' ||
+          fact.entityType === 'ORGAN' ||
+          fact.entityType === 'CELL_FUNCTION' ||
+          fact.entityType === 'BODY_FUNCTION'
+            ? 'BIOLOGI'
+            : fact.entityType === 'ELEMENT' ||
+              fact.entityType === 'ELEMENT_SYMBOL' ||
+              fact.entityType === 'QUANTITY' ||
+              fact.entityType === 'SUBSTANCE' ||
+              fact.entityType === 'ATMOSPHERE_LAYER' ||
+              fact.entityType === 'PLANET' ||
+              fact.entityType === 'CELESTIAL_BODY'
+            ? 'IPA'
+            : fact.entityType === 'COUNTRY' ||
+              fact.entityType === 'PROVINCE' ||
+              fact.entityType === 'RIVER' ||
+              fact.entityType === 'MOUNTAIN' ||
+              fact.entityType === 'LAKE' ||
+              fact.entityType === 'REGION' ||
+              fact.entityType === 'MUSICAL_INSTRUMENT' ||
+              fact.entityType === 'DISH'
+            ? 'GEOGRAFI'
+            : fact.entityType === 'INVENTION'
+            ? 'TEKNOLOGI'
+            : 'SEJARAH';
+        const factExplanation = `Fakta terstruktur ${fact.entityName} (${fact.relation}), terverifikasi ${fact.verifiedAt}.`;
+        const { options } = extractMultipleChoice(clean);
+        const optionEntries = Object.entries(options);
+        if (optionEntries.length >= 2) {
+          const candidates = fact.answer
+            .toLowerCase()
+            .split(/\s*\/\s*|\s+atau\s+/i)
+            .map((part) => part.replace(/\([^)]*\)/g, '').trim())
+            .filter(Boolean);
+          const matchedOption = optionEntries.find(([, val]) => {
+            const vLower = val.toLowerCase().trim();
+            return candidates.some(
+              (cand) => vLower === cand || vLower.includes(cand) || cand.includes(vLower)
+            );
+          });
+          if (matchedOption) {
+            return {
+              answer: `${matchedOption[0]}. ${matchedOption[1]}`,
+              explanation: factExplanation,
+              category: factCategory,
+              detectedType: 'PILIHAN GANDA',
+              confidence: 100,
+              engine: 'LOCAL',
+              modelUsed: 'local-fact-bank-engine',
+              cached: false,
+            };
+          }
+          // When MCQ options exist and none match the verified fact, abstain to backend
+          return null;
+        }
+        return finalizeLocalHit({
+          answer: fact.answer,
+          explanation: factExplanation,
+          category: factCategory,
+          detectedType: 'FACT_BANK',
+          confidence: 100,
+          engine: 'LOCAL',
+          modelUsed: 'local-fact-bank-engine',
+          cached: false,
+        });
+      }
+    } catch {
+      // Fall through cleanly if target parsing fails
+    }
+  }
 
   // 0b. Large Local Indonesian Riddle, Plesetan & Logic-Trick Bank (0 ms)
   if (
@@ -636,12 +718,14 @@ export function tryInstantClientSolve(question: string, mode: QuizMode): Instant
   if (!hit) return null;
   try {
     const target = parseQuestionTarget(question);
+    const expectedAnswer = lookupFactBankChainForGate(question, target);
     const decision = evaluateLocalAnswerGate({
       question,
       target,
       answer: hit.answer,
       modelUsed: hit.modelUsed,
       cached: hit.cached,
+      expectedAnswer,
     });
     if (!decision.allowed) return null;
     const riskyRelation = target.relation !== null && [
@@ -651,7 +735,7 @@ export function tryInstantClientSolve(question: string, mode: QuizMode): Instant
     ].includes(target.relation);
     const unverifiedModel = /instant-knowledge-bank|instant-riddle-bank/.test(hit.modelUsed) || hit.cached;
     const userOwned = /learned-correction|personal-kisikisi/.test(hit.modelUsed);
-    if (riskyRelation && unverifiedModel && !userOwned) return null;
+    if (riskyRelation && unverifiedModel && !userOwned && !expectedAnswer) return null;
   } catch {
     return null;
   }

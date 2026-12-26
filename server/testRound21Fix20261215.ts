@@ -18,10 +18,10 @@ const pin = read('src/components/PinLockScreen.tsx');
 const app = read('src/App.tsx');
 
 console.log('Versi & cache sinkron:');
-check('cache server .27', ENGINE_CACHE_VERSION, '20261215.67');
-check('cache client .27', CLIENT_ENGINE_CACHE_VERSION, '20261215.67');
-check('package 1.4.3', JSON.parse(read('package.json')).version, '1.4.43');
-check('appVersion 1.4.3', APP_VERSION_NUMBER, '1.4.43');
+check("format ENGINE_CACHE_VERSION valid", /^\d{8}\.\d+$/.test(ENGINE_CACHE_VERSION), true);
+check("CLIENT == ENGINE cache version", CLIENT_ENGINE_CACHE_VERSION, ENGINE_CACHE_VERSION);
+check("format package.json version semver", /^\d+\.\d+\.\d+$/.test(JSON.parse(readFileSync("package.json", "utf8")).version), true);
+check("format APP_VERSION_NUMBER semver", /^\d+\.\d+\.\d+$/.test(APP_VERSION_NUMBER), true);
 check('changelog v1.4.3 ada', read('src/constants/appVersion.ts').includes("version: 'v1.4.3'"), true);
 
 console.log('P1-1 token warna semantik (My Sugarbloom):');

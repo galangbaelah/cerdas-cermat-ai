@@ -284,7 +284,7 @@ export async function executeWikiSearch(
         timestamp: Date.now(),
         ttlMs,
       });
-      console.log(`[WIKI SEARCH] Found ${results.length} (${lang}) results in ${latencyMs}ms for "${searchTerms}"`);
+      console.log(`[WIKI SEARCH] Found ${results.length} (${lang}) results in ${latencyMs}ms`);
     }
 
     return {

@@ -83,6 +83,44 @@ function answersMatch(answer: string, expected: string): boolean {
 const allow = (reason = "allowed"): LocalAnswerGateDecision => ({ allowed: true, reason });
 const reject = (reason: string): LocalAnswerGateDecision => ({ allowed: false, reason });
 
+/**
+ * Fast pre-check before running expensive legacy substring/graph banks
+ * (`localGeneralKnowledge`, `deepReasoningGraph`, `instantKnowledgeBank`):
+ * returns `false` when `evaluateLocalAnswerGate` is guaranteed to reject any
+ * uncontracted non-abstain factual answer with `unverified_risky_relation`.
+ */
+export function canUncontractedLegacySolverPassGate(
+  question: string,
+  target: QuestionTarget,
+  expectedAnswer?: string,
+): boolean {
+  if (!isTargetGateEnabled()) return true;
+  const relation = target.relation;
+  if (relation === null || !RISKY_RELATIONS.has(relation)) return true;
+  if (relationAllowedByRollback(relation)) return true;
+  if (expectedAnswer) return true;
+  if (
+    ["PH", "POH", "CONCENTRATION_H", "CONCENTRATION_OH", "DERIVATIVE_AT", "FUNCTION_VALUE", "ARITHMETIC_VALUE"].includes(relation) &&
+    target.confidence >= 0.9 &&
+    target.polarity !== "negated" &&
+    target.quantifier !== "partial"
+  ) {
+    return true;
+  }
+  const q = (question || "").toLowerCase();
+  const isBooleanQuestion =
+    /\b(benar|betul)\s+atau\s+salah\b/.test(q) ||
+    /\bya\s+atau\s+tidak\b/.test(q) ||
+    /\btrue\s*(?:or|\/)\s*false\b/.test(q) ||
+    /\bbenarkah\b/.test(q) ||
+    /(?:^|[.,;:]\s*|\bmenurut\s+(?:premis|soal|teks|cerita),?\s+|\bberdasarkan\s+(?:premis|soal),?\s+)apakah\s+(?!nama\b|ibu\s*kota\b|kota\b|negara\b|hewan\b|organel\b)/.test(q) ||
+    /\bapakah\s+benar\b/.test(q);
+  if (isBooleanQuestion) return true;
+  // Official "Belum ada" status milestone (IKN) is allowed as an abstain
+  if (/\b(ikn|ibu\s*kota\s+nusantara|ibu\s*kota\s+baru)\b/i.test(q)) return true;
+  return false;
+}
+
 export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswerGateDecision {
   if (!isTargetGateEnabled()) return allow("gate_disabled_rollback");
   const { question, target, answer } = input;

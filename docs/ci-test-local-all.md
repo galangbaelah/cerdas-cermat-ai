@@ -1,9 +1,11 @@
-# CI: jalankan test:local-all (langkah manual Galang)
+# CI: jalankan test:local-all
 
-Status v1.4.38: workflow `.github/workflows/ci.yml` baru menjalankan
-lint + build, **belum** test. Integrasi GitHub Muse tidak bisa
-mengubah file workflow, jadi langkah ini manual oleh Galang (sekali
-saja). Selama belum dipasang, CI hijau **bukan** bukti test hijau.
+Status terbaru: workflow `.github/workflows/ci.yml` sudah menyertakan step
+`bun run test:local-all` sebelum `TypeScript Check` dan `Build Application`.
+
+Riwayat (v1.4.38): sebelumnya workflow `.github/workflows/ci.yml` baru menjalankan
+lint + build, **belum** test, karena integrasi GitHub Muse tidak bisa
+mengubah file workflow secara langsung.
 
 ## Snippet persis
 

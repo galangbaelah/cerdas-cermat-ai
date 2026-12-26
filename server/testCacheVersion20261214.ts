@@ -11,7 +11,9 @@
  *
  * Run: npm run test:cache-version (pure local, no paid API calls)
  */
+import { readFileSync } from "node:fs";
 import { ENGINE_CACHE_KEY_PREFIX, ENGINE_CACHE_VERSION } from "./learnedCache";
+import { APP_CHANGELOG, APP_VERSION, APP_VERSION_NUMBER } from "../src/constants/appVersion";
 import {
   CLIENT_ENGINE_CACHE_VERSION,
   INSTANT_CACHE_STORAGE_KEY,
@@ -106,6 +108,24 @@ check(
     now,
     TTL
   )
+);
+
+// 4. Single canonical version & cache synchronization check across all 4 locations
+const pkgJson = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
+check(
+  "package.json version == APP_VERSION_NUMBER",
+  pkgJson.version === APP_VERSION_NUMBER && /^\d+\.\d+\.\d+$/.test(APP_VERSION_NUMBER),
+  `${pkgJson.version} vs ${APP_VERSION_NUMBER}`
+);
+check(
+  "APP_CHANGELOG teratas sinkron dengan APP_VERSION",
+  Array.isArray(APP_CHANGELOG) && APP_CHANGELOG.length > 0 && APP_CHANGELOG[0].version === APP_VERSION,
+  `${APP_CHANGELOG[0]?.version} vs ${APP_VERSION}`
+);
+check(
+  "format ENGINE_CACHE_VERSION YYYYMMDD.N valid",
+  /^\d{8}\.\d+$/.test(ENGINE_CACHE_VERSION),
+  ENGINE_CACHE_VERSION
 );
 
 console.log(`\n${passed} passed, ${failed} failed`);

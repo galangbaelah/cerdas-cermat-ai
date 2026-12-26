@@ -5,6 +5,7 @@ node_modules/
 # Build output
 build/
 dist/
+dev-dist/
 coverage/
 
 # Environment variables and secrets
@@ -15,7 +16,12 @@ coverage/
 # Local data
 .data/
 server/data/*.json
+!server/data/error_queue.json
 server/data/*.json.tmp.*
+
+# Local benchmark / audit artifacts
+audit_report_*.json
+server/checkpoint*_results.json
 
 # Logs
 *.log

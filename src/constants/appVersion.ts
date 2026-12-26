@@ -20,7 +20,7 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     ],
   },
   {
-    version: 'v1.4.43',
+    version: 'v1.4.42',
     date: '25 Desember 2026',
     title: 'Hedged fallback Groq + validator jawaban eksternal',
     highlights: [

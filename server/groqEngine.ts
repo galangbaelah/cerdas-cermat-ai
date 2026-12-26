@@ -654,7 +654,7 @@ export async function processGroqQuery(options: {
         const letters = ekstrak_huruf_multiple(finalAnswer, parsedOptions);
         const minExpected = extractRequestedCardinality(normalizedQuestion) || 2;
         if (letters.length < Math.min(minExpected, 2)) {
-          console.warn(`[GROQ ENGINE] Anti-partial guarantee triggered: expected multiple options (>=2) but got single answer "${finalAnswer}". Rejecting single option.`);
+          console.warn(`[GROQ ENGINE] Anti-partial guarantee triggered: expected multiple options (>=2) but got single option (count=${letters.length}). Rejecting single option.`);
           throw new GroqEngineError(
             `Incomplete multiple answer: expected multiple options, got only ${letters.length}`,
             GroqErrorType.UNKNOWN,
