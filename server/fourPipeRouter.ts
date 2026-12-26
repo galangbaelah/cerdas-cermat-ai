@@ -36,6 +36,9 @@ const FACTUAL_ENTITY_CUE_RE =
 const STORY_REASONING_CUE_RE =
   /\b(jika\s+semua|premis|kesimpulan|perbandingan\s+umur|selisih\s+umur|bekerja\s+bersama-sama|peluang|probabilitas|rata-rata\s+nilai|urutkan\s+dari)\b/i;
 
+const BOOLEAN_STATEMENT_CUE_RE =
+  /\b(?:benar|betul)\s+atau\s+salah\b|\bya\s+atau\s+tidak\b|\btrue\s*(?:or|\/)\s*false\b|\b(?:benarkah|betulkah)\b|\bapakah\s+benar\b/i;
+
 export function classifyExecutionPipe(input: PipeClassificationInput): QuizExecutionPipe {
   if (input.isMathOrCalculation) {
     return "PIPE_1_DETERMINISTIC_MATH";
@@ -54,9 +57,11 @@ export function classifyExecutionPipe(input: PipeClassificationInput): QuizExecu
   }
   // Open-ended factual/entity questions outside Knowledge Graph benefit hugely from
   // parallel Wikipedia/Search grounding so DeepSeek reads evidence rather than guessing.
+  // Skip explicit boolean verification queries and negated queries.
   if (
     !input.hasOptions &&
     !input.target?.negated &&
+    !BOOLEAN_STATEMENT_CUE_RE.test(input.question) &&
     (Boolean(input.target?.relation) || FACTUAL_ENTITY_CUE_RE.test(input.question))
   ) {
     return "PIPE_3_SEARCH_FIRST_GROUNDED";
@@ -76,8 +81,8 @@ export interface ParallelGroundingResult {
  * Runs fast speculative retrieval in parallel at `t = 0 ms` for `PIPE_3_SEARCH_FIRST_GROUNDED`:
  * - Live Google Search index via Serper (~250ms) or Tavily (~450ms) when configured
  * - Wikipedia Bahasa Indonesia / English API (~250-450ms) concurrently
- * Strictly bounded by `budgetMs` (default 950ms for static entity lookups, 1600ms for fresh facts)
- * so external answering stays snappy (< 1.1s end-to-end) even if one search source lags.
+ * Early-returns immediately when Serper yields an authoritative AnswerBox so slow
+ * secondary lookups never stall LLM answering. Strictly bounded by `budgetMs`.
  */
 export async function runParallelSearchFirstGrounding(
   question: string,
@@ -107,6 +112,26 @@ export async function runParallelSearchFirstGrounding(
   const wikiPromise = shouldAttemptWikiLookup(clean)
     ? executeWikiSearch(clean, { timeoutMs: Math.min(950, budgetMs) }).catch(() => null)
     : Promise.resolve(null);
+
+  // Fast-path race: if Serper returns an authoritative AnswerBox with results,
+  // return immediately without waiting for Wikipedia to finish.
+  if (isSerperAvailable()) {
+    const fastWinner = await Promise.race([
+      serperPromise.then((res) =>
+        res && res.success && res.answer && res.results.length > 0 ? res : null
+      ),
+      Promise.all([serperPromise, wikiPromise]).then(() => null),
+    ]);
+    if (fastWinner) {
+      return {
+        formattedContext: (fastWinner.formattedContext || "").trim(),
+        results: fastWinner.results.slice(0, 6),
+        searchEngineUsed: "WEB_SEARCH",
+        latencyMs: Date.now() - t0,
+        directAnswer: fastWinner.answer,
+      };
+    }
+  }
 
   const [serperRes, tavilyRes, wikiRes] = await Promise.all([serperPromise, tavilyPromise, wikiPromise]);
 

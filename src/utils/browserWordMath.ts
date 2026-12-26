@@ -357,7 +357,9 @@ function solveDiscount(lower: string): BrowserWordMathHit | null {
   const price = parseIndoNumber(priceMatch[1]);
   if (!Number.isFinite(price) || price <= 0) return null;
 
-  const asksOriginal = /\b(harga\s+awal(?:nya)?|sebelum\s+diskon|harga\s+asli(?:nya)?|harga\s+semula)\b/.test(lower);
+  const asksOriginal =
+    /\b(?:berapa(?:kah)?|tentukan|hitung(?:lah)?|carilah|cari|mencari|besar(?:nya)?)\s+(?:harga\s+awal(?:nya)?|sebelum\s+diskon|harga\s+sebelum\s+diskon|harga\s+asli(?:nya)?|harga\s+semula)\b/.test(lower) &&
+    !/\b(?:harus\s+dibayar|yang\s+dibayar|harga\s+akhir|harga\s+setelah\s+diskon|bayar(?:nya)?)\b/.test(lower);
   if (asksOriginal) {
     const original = price / (1 - pct / 100);
     return {

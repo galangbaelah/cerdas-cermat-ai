@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type AppThemeId = 'obsidian' | 'kertas' | 'arang' | 'grafit';
+export type AppThemeId = 'obsidian' | 'kertas';
 
 export interface AppThemeOption {
   id: AppThemeId;

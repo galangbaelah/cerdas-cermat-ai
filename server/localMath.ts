@@ -1597,6 +1597,33 @@ function solveNumberTheory(text: string): MathResult | null {
         };
       }
     }
+  } else if (
+    !/[+\-*/×÷^=]|\b(?:ditambah|dikurangi|dikali|dibagi|kuadrat|pangkat|selisih|jumlah)\b/i.test(clean) &&
+    /\b(?:fpb|gcd)\b/i.test(clean) &&
+    /\b(?:kpk|lcm)\b/i.test(clean)
+  ) {
+    const bothMatch = clean.match(
+      /(?:fpb|gcd)\s+dan\s+(?:kpk|lcm)\s+(?:dari\s+)?(\d+(?:\s*(?:dan|,|\s)\s*\d+)+)/i
+    );
+    const revBothMatch = !bothMatch
+      ? clean.match(/(?:kpk|lcm)\s+dan\s+(?:fpb|gcd)\s+(?:dari\s+)?(\d+(?:\s*(?:dan|,|\s)\s*\d+)+)/i)
+      : null;
+    const numsRaw = bothMatch?.[1] || revBothMatch?.[1];
+    if (numsRaw) {
+      const vals = (numsRaw.match(/\d+/g) || []).map((v) => BigInt(v));
+      if (vals.length >= 2 && vals.every((v) => v > 0n)) {
+        const fpb = vals.reduce((acc, v) => gcd(acc, v));
+        const kpk = vals.reduce((acc, v) => lcm(acc, v));
+        return {
+          answer: revBothMatch ? `KPK: ${kpk}, FPB: ${fpb}` : `FPB: ${fpb}, KPK: ${kpk}`,
+          category: "MATEMATIKA",
+          confidence: 1,
+          explanation: `FPB(${vals.join(", ")}) = ${fpb} dan KPK(${vals.join(", ")}) = ${kpk}.`,
+          engine: "LOCAL",
+          latencyMs: 0,
+        };
+      }
+    }
   }
 
   const checkPrimeMatch = clean.match(/apakah\s+(\d+)\s+(?:adalah\s+)?bilangan\s+prima/i);
@@ -4150,9 +4177,13 @@ function solveSocialArithmetic(text: string): MathResult | null {
   // 8. Diskon Tunggal (with reverse-discount guard so "harga setelah diskon adalah Rp X, berapa harga awalnya?" never subtracts again!)
   if (discountPercentages.length === 1 && isDiscountContext) {
     const diskonPersen = discountPercentages[0];
-    const asksOriginalPrice = /\b(harga\s+awal(?:nya)?|harga\s+sebelum\s+diskon|harga\s+asli(?:nya)?|harga\s+mula-?mula|sebelum\s+didiskon)\b/i.test(
-      clean
-    );
+    const asksOriginalPrice =
+      /\b(?:berapa(?:kah)?|tentukan|hitung(?:lah)?|carilah|cari|mencari|besar(?:nya)?)\s+(?:harga\s+awal(?:nya)?|harga\s+sebelum\s+diskon|harga\s+asli(?:nya)?|harga\s+mula-?mula|harga\s+semula|harga\s+sebelum\s+didiskon)\b/i.test(
+        clean
+      ) &&
+      !/\b(?:harus\s+dibayar|yang\s+dibayar|harga\s+akhir|harga\s+setelah\s+diskon|bayar(?:nya)?)\b/i.test(
+        clean
+      );
     if (asksOriginalPrice) {
       if (diskonPersen > 0 && diskonPersen < 100) {
         const hargaAsli = Math.round(hargaAwal / (1 - diskonPersen / 100));
@@ -4272,6 +4303,43 @@ export function solveAgeProblem(text: string): MathResult | null {
             latencyMs: 0,
           };
         }
+      }
+    }
+  }
+
+  // Ratio-sum / ratio-diff pattern:
+  // "Umur Budi 2 kali umur Andi. Jika jumlah umur mereka 36 tahun, berapa umur Budi?"
+  const ratioMatch = norm.match(
+    /(?:umur|usia)\s+([a-z]+)\s+(\d+|dua|tiga|empat|lima)\s+kali\s+(?:umur|usia)\s+([a-z]+)/i
+  );
+  const sumOrDiffMatch = norm.match(
+    /(jumlah|selisih)\s+(?:umur|usia)\s+(?:mereka|keduanya)(?:\s+adalah|\s+sekarang)?\s+(\d+)\s*tahun/i
+  );
+  const askAgeMatch = norm.match(/berapa(?:kah)?\s+(?:umur|usia)\s+([a-z]+)/i);
+  if (ratioMatch && sumOrDiffMatch && askAgeMatch) {
+    const wordMap: Record<string, number> = { dua: 2, tiga: 3, empat: 4, lima: 5 };
+    const p1 = ratioMatch[1].toLowerCase();
+    const mult = wordMap[ratioMatch[2].toLowerCase()] ?? parseInt(ratioMatch[2], 10);
+    const p2 = ratioMatch[3].toLowerCase();
+    const isDiff = sumOrDiffMatch[1].toLowerCase() === "selisih";
+    const total = parseInt(sumOrDiffMatch[2], 10);
+    const target = askAgeMatch[1].toLowerCase();
+    const denom = isDiff ? mult - 1 : mult + 1;
+    if (mult > 1 && denom > 0 && total > 0 && total % denom === 0) {
+      const age2 = total / denom;
+      const age1 = age2 * mult;
+      const displayTarget = target === p1 ? p1 : target === p2 ? p2 : null;
+      if (displayTarget) {
+        const resultAge = displayTarget === p1 ? age1 : age2;
+        const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+        return {
+          answer: `${resultAge} tahun`,
+          category: "MATEMATIKA",
+          confidence: 1,
+          explanation: `Misalkan umur ${cap(p2)} = x, maka umur ${cap(p1)} = ${mult}x. ${isDiff ? `${mult}x - x` : `${mult}x + x`} = ${total} ⇒ x = ${age2}. Jadi umur ${cap(p1)} = ${age1} tahun dan umur ${cap(p2)} = ${age2} tahun.`,
+          engine: "LOCAL",
+          latencyMs: 0,
+        };
       }
     }
   }

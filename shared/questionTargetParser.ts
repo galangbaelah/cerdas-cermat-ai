@@ -635,7 +635,11 @@ export function parseQuestionTarget(
   }
 
   // --- Temporal office / price / winner. ---
-  if (/\bharga\b/.test(q) && /\b(?:berapa|hari ini|sekarang|terkini)\b/.test(q)) {
+  const isMathPriceProblem =
+    /\b(?:diskon|potongan|rabat|untung|rugi|pajak|ppn|bunga|cicilan|angsuran|kembalian|bruto|netto|tara)\b/i.test(q) ||
+    /\d+\s*%/.test(q) ||
+    /\brp\s*\d/i.test(q);
+  if (!isMathPriceProblem && /\bharga\b/.test(q) && /\b(?:berapa|hari ini|sekarang|terkini)\b/.test(q)) {
     return make({
       entityText: capitalizedEntity(stem),
       relation: "PRICE",

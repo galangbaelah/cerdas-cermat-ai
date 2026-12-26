@@ -109,6 +109,7 @@ export const SYNONYM_FACTS: FactRecord[] = [
   synonym("sangkil", "efisien", "berdaya guna, tepat guna (efisien)"),
   synonym("galat", "kesalahan", "kekeliruan, salah hitung, eror"),
   synonym("insinuasi", "sindiran", "sindiran/tuduhan tersembunyi"),
+  synonym("akurat", "tepat", "teliti, saksama, cermat, tepat benar"),
 ];
 
 function antonym(word: string, answer: string, gloss: string): FactRecord {
@@ -145,6 +146,8 @@ export const ANTONYM_FACTS: FactRecord[] = [
   antonym("zenit", "nadir", "zenit titik puncak, nadir titik terendah di langit"),
   antonym("autentik", "palsu", "autentik asli/sah, lawannya palsu/tiruan"),
   antonym("insidental", "rutin", "insidental sewaktu-waktu, lawannya rutin/teratur"),
+  antonym("ekspor", "impor", "ekspor pengiriman barang ke luar negeri, impor pemasukan barang dari luar negeri"),
+  antonym("impor", "ekspor", "impor pemasukan barang dari luar negeri, ekspor pengiriman barang ke luar negeri"),
 ];
 
 function proverb(

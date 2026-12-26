@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.44';
+export const APP_VERSION_NUMBER = '1.4.45';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '26 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.45',
+    date: '26 Desember 2026',
+    title: 'Perbaikan Audit & Tes 50 Soal: B/S, English Quick, Diskon, KG Override & Grounding',
+    highlights: [
+      'Menyelesaikan bug soal Benar/Salah yang sebelumnya mengembalikan nama entitas dari FactBank, false-positive Target Gate pada soal diskon matematika, serta pola "(V2)/(V3)" dan MCQ Simple Present di English Quick Solver.',
+      'Memperbaiki prioritas Knowledge Graph (approved > built-in > pack), memperketat heuristik multi-entitas pada kalimat "antara X dan Y", menyisihkan reserve budget Groq, mengaktifkan early-return Serper AnswerBox, serta membuka fallback darurat Gemini saat provider sebelumnya gagal/timeout.',
+      'Menambah cakupan lokal FPB+KPK gabungan, soal cerita umur rasio, sinonim/antonim KBBI ("akurat", "ekspor"/"impor"), serta merapikan prompt, .env.example, label changelog, dan tipe tema.',
+    ],
+  },
   {
     version: 'v1.4.44',
     date: '26 Desember 2026',
@@ -235,7 +245,7 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     ],
   },
   {
-    version: 'v1.4.18',
+    version: 'v1.4.17',
     date: '18 Desember 2026',
     title: 'Perbaikan Akar Fresh26: Target Akar Kuadrat, Permutasi Jabatan & Kapolri Temporal',
     highlights: [
@@ -296,7 +306,7 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     ],
   },
   {
-    version: 'v1.4.5',
+    version: 'v1.4.4',
     date: '17 Desember 2026',
     title: 'Gate Kelengkapan Soal Matematika, Satuan Target & Kuantor Silogisme',
     highlights: [
@@ -338,7 +348,7 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     ],
   },
   {
-    version: 'v1.4.1',
+    version: 'v1.4.0',
     date: '15 Desember 2026',
     title: 'UI Tahap B (P1): Token Warna, Reduced Motion, Streaming Stabil',
     highlights: [
@@ -348,7 +358,7 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     ],
   },
   {
-    version: 'v1.4.1',
+    version: 'v1.3.9',
     date: '15 Desember 2026',
     title: 'Aksesibilitas P0: Metadata Terbaca, Fokus Terlihat, Target Sentuh',
     highlights: [
@@ -530,9 +540,9 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     date: '4 Desember 2026',
     title: 'Pencarian Web Live untuk Tebak-Tebakan di Luar Bank Lokal',
     highlights: [
-      'Soal tebak-tebakan/plesetan yang belum ada di Bank Lokal (226+ entri) kini otomatis dicarikan di internet/web secara real-time sebelum dijawab oleh DeepSeek V4.1 Flash.',
+      'Soal tebak-tebakan/plesetan yang belum ada di Bank Lokal (226+ entri) kini otomatis dicarikan di internet/web secara real-time sebelum dijawab oleh DeepSeek V4 Flash.',
       'Berjalan di Mode Auto, Mode DeepSeek Only, maupun Mode Adu 2 AI, lengkap dengan tautan "Referensi Web" dan cache otomatis 24 jam (0 ms bila soal berulang).',
-      'Penyetelan khusus prompt Tebak-Tebakan pada DeepSeek V4.1 Flash agar memprioritaskan punchline plesetan dibanding jawaban kaku/buku teks.',
+      'Penyetelan khusus prompt Tebak-Tebakan pada DeepSeek V4 Flash agar memprioritaskan punchline plesetan dibanding jawaban kaku/buku teks.',
     ],
   },
   {
@@ -542,7 +552,7 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     highlights: [
       'Menambahkan 226 entri bank lokal permanen (plus 4 solver dinamis) untuk teka-teki klasik, jebakan logika, plesetan hewan/makanan/kota, dan soal receh Discord agar terjawab instan 0 ms.',
       'Terintegrasi otomatis pada solver browser 0 ms maupun mesin teka-teki server lengkap dengan pengaman soal fakta literal & pencocokan opsi pilihan ganda (A/B/C/D).',
-      'Teruji langsung terhadap DeepSeek V4.1 Flash pada seluruh 226 soal bank lokal untuk menjaga keakuratan jawaban.',
+      'Teruji langsung terhadap DeepSeek V4 Flash pada seluruh 226 soal bank lokal untuk menjaga keakuratan jawaban.',
     ],
   },
   {
@@ -551,7 +561,7 @@ export const APP_CHANGELOG: AppChangelogEntry[] = [
     title: 'Mode Adu 2 AI Paralel (Groq vs DeepSeek Anti-Salah)',
     highlights: [
       'Tombol baru "Adu 2 AI" di Konsol Utama dan Mode Mini / Pop-out Discord.',
-      'Menjalankan Groq dan DeepSeek V4.1 Flash secara bersamaan dalam 1 kali kirim: jika keduanya kompak, jawaban otomatis disalin dengan status 2 AI Sepakat.',
+      'Menjalankan Groq dan DeepSeek V4 Flash secara bersamaan dalam 1 kali kirim: jika keduanya kompak, jawaban otomatis disalin dengan status 2 AI Sepakat.',
       'Jika berbeda pendapat, juri ke-3 mengecek dan aplikasi menampilkan 2 kartu kandidat berdampingan dengan tombol 1-klik "Pilih & Salin" sebelum kamu mengirim ke chat Discord.',
     ],
   },

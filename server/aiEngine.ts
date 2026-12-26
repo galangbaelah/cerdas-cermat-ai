@@ -1323,7 +1323,9 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         sessionCtx?.activeCreation?.name;
       precomputedCleanQuestion = cleanQuestion;
       precomputedTarget = parseQuestionTarget(cleanQuestion, { previousEntityText });
-      const fact = knowledgeGraphStore.lookup(precomputedTarget);
+      const isExplicitBooleanStatement =
+        /\b(?:benar|betul)\s+atau\s+salah\b|\bya\s+atau\s+tidak\b|\btrue\s*(?:or|\/)\s*false\b|\b(?:benarkah|betulkah)\b|\bapakah\s+benar\b/i.test(cleanQuestion);
+      const fact = isExplicitBooleanStatement ? null : knowledgeGraphStore.lookup(precomputedTarget);
       if (fact) {
         const latencyMs = Date.now() - startTime;
         const finalResult: EngineAnswerResult = {
@@ -3201,16 +3203,19 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       !simulateGroqError &&
       !simulateApiFailure &&
       !preferGeminiGoogleSearchForFreshness &&
-      (searchEngineUsed !== "TAVILY" || isUnseenRiddleQuery) &&
-      (difficulty.tier === "SMART_COMPLEX" || isGroqCooldownFailoverToDeepSeek || decidedEngine === "DEEPSEEK") &&
+      (difficulty.tier === "SMART_COMPLEX" || isGroqCooldownFailoverToDeepSeek || decidedEngine === "DEEPSEEK" || searchEngineUsed === "TAVILY" || isUnseenRiddleQuery) &&
       isBangunWebAvailable() &&
       isProviderHealthy("DEEPSEEK")
     ) {
       const groqReadyFallback = !simulateGroqError && isGroqAvailable() && isProviderHealthy("GROQ");
-      // v1.4.43: hedging default mati, deadline DeepSeek ±6 detik;
-      // Groq fallback berurutan sesudahnya dalam total budget eksternal.
-      const dsCapMs = externalDeadlineMs();
-      const remainingForDeepSeek = Math.min(dsCapMs, MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime));
+      // v1.4.45: hedging default mati; sisihkan reserve budget untuk fallback Groq
+      // agar bila DeepSeek timeout, Groq tetap punya waktu cukup untuk menjawab.
+      const totalRemaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+      const groqReserveMs = groqReadyFallback ? 2200 : 0;
+      const dsCapMs = groqReadyFallback
+        ? Math.max(3500, Math.min(externalDeadlineMs(), totalRemaining - groqReserveMs))
+        : externalDeadlineMs();
+      const remainingForDeepSeek = Math.min(dsCapMs, totalRemaining);
       if (remainingForDeepSeek > 1200) {
         let dsCallStart = Date.now();
         try {
@@ -3842,8 +3847,8 @@ ATURAN UTAMA:
 4. Jika ada gambar + teks: gabungkan keduanya. Jika hanya gambar: baca seluruh area gambar (soal/pilihan ganda/matematika/hewan/karakter/logo/lirik) dan jawab langsung.
 5. PILIHAN GANDA: Bandingkan SEMUA opsi (A/B/C/D/E). Format wajib "HURUF. ISI JAWABAN" (atau dipisah koma jika diminta "TEPAT DUA/TIGA"). Perhatikan kata negasi (BUKAN, KECUALI, TIDAK BENAR, TIDAK TERMASUK).
 6. MATEMATIKA: Hitung cermat dari teks/gambar, output 'answer' hanya hasil akhir beserta satuan yang diminta.
-7. SOAL JEBAKAN, PREMIS KELIRU & FAKTA: Waspadai jebakan (Musa bukan pembawa bahtera -> Nuh; semua 12 bulan punya 28 hari; menyalip posisi 2 -> posisi 2; ibu kota Australia -> Canberra, Brazil -> Brasilia, Turki -> Ankara; jumlah provinsi RI -> 38; 1 gross = 144, 1 kodi = 20, 1 rim = 500). VERIFIKASI hubungan subjek-tindakan-objek-tahun/lokasi: JANGAN langsung mengambil angka/tahun dari soal ("Pada tahun berapa Edison menemukan telepon tahun 1876?") bila premis salah. Jika miskonsepsi/premis keliru punya koreksi faktual pasti, koreksi singkat & akurat ("Bukan Edison — telepon oleh Alexander Graham Bell (1876)"); jika dasar tidak cukup atau premis tidak berdasar, wajib jawab "TIDAK PASTI".
-8. TEMPORAL (tanggal acuan ${getReferenceDate().toISOString().slice(0, 10)}): Presiden RI: Prabowo Subianto, Wapres: Gibran Rakabuming Raka. Event masa depan yang belum terjadi setelah ${getReferenceDate().toISOString().slice(0, 10)} -> "TIDAK PASTI (Peristiwa masa depan belum ditentukan)". Jika soal menanyakan "siapa pertama/pernah" untuk hal yang terverifikasi secara faktual BELUM terjadi atau belum ada keputusan resminya hingga tanggal acuan, jawab singkat "Belum ada".`;
+7. SOAL JEBAKAN, PREMIS KELIRU & FAKTA: Waspadai jebakan (Musa bukan pembawa bahtera -> Nuh; semua 12 bulan punya 28 hari; menyalip posisi 2 -> posisi 2; ibu kota Australia -> Canberra, Brazil -> Brasilia, Turki -> Ankara; 1 gross = 144, 1 kodi = 20, 1 rim = 500). VERIFIKASI hubungan subjek-tindakan-objek-tahun/lokasi: JANGAN langsung mengambil angka/tahun dari soal ("Pada tahun berapa Edison menemukan telepon tahun 1876?") bila premis salah. Jika miskonsepsi/premis keliru punya koreksi faktual pasti, koreksi singkat & akurat ("Bukan Edison — telepon oleh Alexander Graham Bell (1876)"); jika dasar tidak cukup atau premis tidak berdasar, wajib jawab "TIDAK PASTI".
+8. TEMPORAL (tanggal acuan ${getReferenceDate().toISOString().slice(0, 10)}): Untuk jabatan aktif, jumlah wilayah terbaru, atau fakta yang bisa berubah, utamakan konteks retrieval/search terbaru yang disediakan — jangan menebak dari data lama. Event masa depan yang belum terjadi setelah ${getReferenceDate().toISOString().slice(0, 10)} -> "TIDAK PASTI (Peristiwa masa depan belum ditentukan)". Jika soal menanyakan "siapa pertama/pernah" untuk hal yang terverifikasi secara faktual BELUM terjadi atau belum ada keputusan resminya hingga tanggal acuan, jawab singkat "Belum ada".`;
 
     const baseGenerateConfig = {
       systemInstruction,
@@ -4053,12 +4058,20 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
     };
 
     let geminiAttempted = false;
+    const remainingBeforeGemini = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
+    const allowEmergencyGeminiRescue =
+      remainingBeforeGemini >= 1500 &&
+      (lastError?.type === GeminiErrorType.TEMPORARY ||
+        lastError?.type === GeminiErrorType.UNKNOWN ||
+        !lastError ||
+        /timeout|abort|network|external_validator_reject|empty_answer/i.test(String(lastError?.message || "")));
     const providerCapReached =
       !image &&
       !simulateApiFailure &&
       !simulateGroqError &&
       !preferGeminiGoogleSearchForFreshness &&
-      attemptedLiveProviders.size >= MAX_LIVE_LLM_PROVIDERS_PER_QUERY;
+      attemptedLiveProviders.size >= MAX_LIVE_LLM_PROVIDERS_PER_QUERY &&
+      !allowEmergencyGeminiRescue;
 
     if (providerCapReached) {
       console.warn(

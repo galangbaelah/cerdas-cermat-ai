@@ -15,7 +15,7 @@ import { solveInstantRiddleBank } from './knowledge/riddleAndTrickBank';
 import { solveBrowserWordMath } from './browserWordMath';
 import { solveAdvancedLocalMath } from './advancedLocalMath';
 import { solveSmartLocalSolvers } from './smartLocalSolvers';
-import { solveEnglishQuick } from './englishQuickSolver';
+import { solveEnglishQuick, solveSimplePresentMcq } from './englishQuickSolver';
 import { lookupCustomKnowledge } from './customKnowledgeStore';
 import { enforceRequestedTargetUnit, convertUnitValue } from './questionTargetGuard';
 import { stripIrrelevantMisconception } from './trapWarningGuard';
@@ -244,8 +244,11 @@ function tryInstantClientSolveUngated(question: string, mode: QuizMode): Instant
     };
   };
 
+  const isExplicitBooleanQuestion =
+    /\b(?:benar|betul)\s+atau\s+salah\b|\bya\s+atau\s+tidak\b|\btrue\s*(?:or|\/)\s*false\b|\b(?:benarkah|betulkah)\b|\bapakah\s+benar\b/i.test(clean);
+
   // 0a. Structured Sourced FactBank (1,498+ verified facts, 0 ms browser & offline PWA)
-  if (!isSpecializedAiMode && !isContextDependentQuestion(clean)) {
+  if (!isSpecializedAiMode && !isContextDependentQuestion(clean) && !isExplicitBooleanQuestion) {
     try {
       const fact: FactRecord | null = lookupFactBank(parseQuestionTarget(clean));
       if (fact) {
@@ -623,6 +626,22 @@ function matchMathAnswerToOptions(
           modelUsed: 'instant-english-solver',
           cached: false,
         });
+      }
+    }
+
+    if (hasMcOptions) {
+      const grammarHit = solveSimplePresentMcq(mathTarget, mcOptions);
+      if (grammarHit && grammarHit.answer) {
+        return {
+          answer: grammarHit.answer,
+          explanation: grammarHit.explanation,
+          category: grammarHit.category,
+          detectedType: 'PILIHAN GANDA',
+          confidence: 98,
+          engine: 'LOCAL',
+          modelUsed: 'instant-english-solver',
+          cached: false,
+        };
       }
     }
 

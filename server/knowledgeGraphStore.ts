@@ -69,11 +69,14 @@ class IndexedKnowledgeGraphStore {
   private initialized = false;
   private exactIndex = new Map<string, FactRecord[]>();
   private strippedIndex = new Map<string, FactRecord[]>();
+  private recordPriority = new WeakMap<FactRecord, number>();
+  private indexedEntityIds = new Set<string>();
   private approvedFacts: FactRecord[] = [];
   private packFactCount = 0;
   private totalIndexedCount = 0;
 
-  private addRecordToIndex(record: FactRecord): void {
+  private addRecordToIndex(record: FactRecord, priority: number): void {
+    this.recordPriority.set(record, priority);
     const names = [record.entityName, ...(Array.isArray(record.aliases) ? record.aliases : [])];
     const seenExact = new Set<string>();
     const seenStripped = new Set<string>();
@@ -100,7 +103,11 @@ class IndexedKnowledgeGraphStore {
         }
       }
     }
-    this.totalIndexedCount += 1;
+    const factIdentity = `${record.relation}::${record.entityId}`;
+    if (!this.indexedEntityIds.has(factIdentity)) {
+      this.indexedEntityIds.add(factIdentity);
+      this.totalIndexedCount += 1;
+    }
   }
 
   private loadDiskPacks(): FactRecord[] {
@@ -160,24 +167,23 @@ class IndexedKnowledgeGraphStore {
     this.initialized = true;
     this.exactIndex.clear();
     this.strippedIndex.clear();
+    this.indexedEntityIds.clear();
     this.totalIndexedCount = 0;
 
-    // 1. Built-in FactBank (highest priority)
-    for (const fact of FACT_BANK_FACTS) {
-      this.addRecordToIndex(fact);
-    }
-
-    // 2. Owner-approved Auto-Curation facts
+    // Priority order: owner-approved (3) > built-in FactBank (2) > disk packs (1)
     this.approvedFacts = this.loadApprovedFacts();
     for (const fact of this.approvedFacts) {
-      this.addRecordToIndex(fact);
+      this.addRecordToIndex(fact, 3);
     }
 
-    // 3. External Wikidata / Curriculum packs
+    for (const fact of FACT_BANK_FACTS) {
+      this.addRecordToIndex(fact, 2);
+    }
+
     const packs = this.loadDiskPacks();
     this.packFactCount = packs.length;
     for (const fact of packs) {
-      this.addRecordToIndex(fact);
+      this.addRecordToIndex(fact, 1);
     }
   }
 
@@ -271,10 +277,14 @@ class IndexedKnowledgeGraphStore {
     }
 
     if (matches.length === 0) return null;
-    const distinctAnswers = new Set(matches.map((m) => normalizeKgEntity(m.answer)));
+    // Let higher-priority layers (approved > built-in > pack) override lower layers
+    // instead of turning an owner correction into an ambiguity abstain.
+    const maxPriority = Math.max(...matches.map((m) => this.recordPriority.get(m) ?? 0));
+    const topMatches = matches.filter((m) => (this.recordPriority.get(m) ?? 0) === maxPriority);
+    const distinctAnswers = new Set(topMatches.map((m) => normalizeKgEntity(m.answer)));
     if (distinctAnswers.size !== 1) return null;
 
-    const chosen = matches[0];
+    const chosen = topMatches[0];
     if (target.choices?.length) {
       const ansKey = normalizeKgEntity(chosen.answer);
       const choiceKeys = target.choices.map(normalizeKgEntity);

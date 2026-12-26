@@ -530,7 +530,7 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
 
   // 1. Verb forms (V1 / V2 / V3 / past tense / past participle)
   const v2Match = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:verb\s*2|v2|past\s+tense|bentuk\s+lampau|simple\s+past)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:verb\s*2|v2|past\s+tense(?:\s*\(v2\))?|bentuk\s+lampau(?:\s*\(v2\))?|simple\s+past(?:\s*\(v2\))?)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
   );
   if (v2Match) {
     const w = cleanTokenWord(v2Match[1]);
@@ -546,7 +546,7 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
   }
 
   const v3Match = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:verb\s*3|v3|past\s+participle)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:verb\s*3|v3|past\s+participle(?:\s*\(v3\))?)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
   );
   if (v3Match) {
     const w = cleanTokenWord(v3Match[1]);
@@ -562,7 +562,7 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
   }
 
   const v1Match = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:verb\s*1|v1|base\s+form|infinitive|bentuk\s+dasar)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:verb\s*1|v1|base\s+form(?:\s*\(v1\))?|infinitive(?:\s*\(v1\))?|bentuk\s+dasar(?:\s*\(v1\))?)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
   );
   if (v1Match) {
     const w = cleanTokenWord(v1Match[1]);
@@ -661,3 +661,68 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
 
   return null;
 }
+
+const HABITUAL_PRESENT_RE =
+  /\b(?:every\s+(?:morning|afternoon|evening|night|day|week|month|year|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|always|usually|often|frequently|sometimes|seldom|rarely|never)\b/i;
+
+function toThirdPersonSingular(base: string): string {
+  if (base === 'be') return 'is';
+  if (base === 'have') return 'has';
+  if (base === 'do') return 'does';
+  if (base === 'go') return 'goes';
+  if (/[bcdfghjklmnpqrstvwxyz]y$/.test(base)) return `${base.slice(0, -1)}ies`;
+  if (/(?:s|sh|ch|x|z|o)$/.test(base)) return `${base}es`;
+  return `${base}s`;
+}
+
+/**
+ * Strictly unambiguous Simple Present subject-verb agreement MCQ solver
+ * (e.g. "She ____ to school every morning. A. go B. goes C. going D. gone").
+ * Only resolves when a habitual time marker is present and options contain
+ * both the base verb and its matching 3rd-person singular inflection.
+ */
+export function solveSimplePresentMcq(
+  stem: string,
+  options: Record<string, string>
+): EnglishQuickHit | null {
+  const cleanStem = (stem || '').trim();
+  if (!cleanStem || !/(?:_{2,}|\.{3}|…)/.test(cleanStem)) return null;
+  if (!HABITUAL_PRESENT_RE.test(cleanStem)) return null;
+  if (/\b(?:not|never\s+mind|did|was|were|will|would|can|could|should|must|have|has|had|yesterday|tomorrow|last\s+\w+|next\s+\w+)\b/i.test(cleanStem)) {
+    return null;
+  }
+
+  const subjectMatch = cleanStem.match(/(?:^|[.,;:]\s*)(i|you|we|they|he|she|it)\s+(?:(?:always|usually|often|sometimes|seldom|rarely|never)\s+)?(?:_{2,}|\.{3}|…)/i);
+  if (!subjectMatch) return null;
+  const subject = subjectMatch[1].toLowerCase();
+  const isThirdSingular = subject === 'he' || subject === 'she' || subject === 'it';
+
+  const entries = Object.entries(options)
+    .map(([key, val]) => [key, (val || '').trim()] as const)
+    .filter(([, val]) => /^[a-z]+$/i.test(val));
+  if (entries.length < 2) return null;
+
+  const lowerValues = new Set(entries.map(([, val]) => val.toLowerCase()));
+  const baseCandidates = [...lowerValues].filter((base) => {
+    if (base.length < 2) return false;
+    if (/(?:ing|ed)$/.test(base)) return false;
+    const third = toThirdPersonSingular(base);
+    return third !== base && lowerValues.has(third);
+  });
+  if (baseCandidates.length !== 1) return null;
+
+  const base = baseCandidates[0];
+  const expected = isThirdSingular ? toThirdPersonSingular(base) : base;
+  const matches = entries.filter(([, val]) => val.toLowerCase() === expected);
+  if (matches.length !== 1) return null;
+
+  const [key, val] = matches[0];
+  return {
+    answer: `${key}. ${val}`,
+    explanation: isThirdSingular
+      ? `Simple Present dengan subjek tunggal orang ketiga "${subjectMatch[1]}" membutuhkan kata kerja berakhiran -s/-es ("${val}").`
+      : `Simple Present dengan subjek "${subjectMatch[1]}" menggunakan bentuk dasar kata kerja V1 ("${val}").`,
+    category: 'BAHASA INGGRIS',
+  };
+}
+
