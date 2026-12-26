@@ -53,7 +53,7 @@ import {
   ORGANELLE_ORGAN_FACTS,
   lookupFactBank,
   validateFactRecords,
-} from "../server/factBank";
+} from "../shared/factBank/factBank";
 import { clearCache, processCerdasCermatQuery } from "../server/aiEngine";
 
 const lookup = (q: string) => lookupFactBank(parseQuestionTarget(q));

@@ -37,22 +37,17 @@ import { tryInstantClientSolve, saveToInstantCache } from './utils/instantClient
 import { stripIrrelevantTrapWarning, stripIrrelevantMisconception } from './utils/trapWarningGuard';
 import { captureSingleScreenFrame } from './utils/screenCapture';
 import { cleanDiscordPaste } from './utils/discordCleaner';
-import { openDocumentPipWindow } from './utils/pipHelper';
 import { PinLockScreen } from './components/PinLockScreen';
-import { AppThemeId, getSavedTheme, applyThemeToDocument } from './components/BrandMark';
 import { authFetch, setAuthToken, clearAuthToken, onAuthUnauthorized } from './utils/authSession';
+import {
+  useQuizPreferences,
+  AUTO_COPY_STORAGE_KEY,
+  AUTO_PASTE_STORAGE_KEY,
+  AUTO_FOCUS_CLIPBOARD_STORAGE_KEY,
+} from './hooks/useQuizPreferences';
+import { useMiniPipMode } from './hooks/useMiniPipMode';
 
 const STORAGE_KEY = 'cerdas_cermat_ai_history_v1';
-const AUTO_COPY_STORAGE_KEY = 'cerdas_cermat_auto_copy_v1';
-const AUTO_PASTE_STORAGE_KEY = 'cerdas_cermat_auto_paste_v1';
-const AUTO_VERIFY_STORAGE_KEY = 'cerdas_cermat_auto_verify_v2';
-const AUTO_SPEAK_STORAGE_KEY = 'cerdas_cermat_auto_speak_v1';
-const AUTO_FOCUS_CLIPBOARD_STORAGE_KEY = 'cerdas_cermat_auto_focus_clipboard_v1';
-const DISCORD_COPY_FORMAT_STORAGE_KEY = 'cerdas_cermat_copy_format_v1';
-const MINI_MODE_STORAGE_KEY = 'cerdas_cermat_mini_mode_v1';
-const MINI_VARIANT_STORAGE_KEY = 'cerdas_cermat_mini_variant_v1';
-const DUEL_MODE_STORAGE_KEY = 'cerdas_cermat_duel_mode_v2';
-const FAST_ANSWER_ONLY_STORAGE_KEY = 'cerdas_cermat_fast_answer_only_v1';
 const CLIENT_REQUEST_TIMEOUT_MS = 15000;
 
 // One conversation session per browser tab, so follow-up context never mixes
@@ -99,153 +94,57 @@ export default function App() {
   const [quotaError, setQuotaError] = useState<QuotaErrorState | null>(null);
   const [activeTab, setActiveTab] = useState<'console' | 'rumus' | 'bank'>('console');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
-  const [theme, setTheme] = useState<AppThemeId>(() => getSavedTheme());
-  const handleSelectTheme = (nextTheme: AppThemeId) => {
-    setTheme(nextTheme);
-    applyThemeToDocument(nextTheme);
-  };
   const [isErrorPanelOpen, setIsErrorPanelOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [errorCount, setErrorCount] = useState(0);
-
-  // Auto-Copy & Clipboard Output State
-  const [autoCopy, setAutoCopy] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(AUTO_COPY_STORAGE_KEY);
-      return saved !== null ? saved === 'true' : true;
-    } catch {
-      return true;
-    }
-  });
   const [clipboardStatus, setClipboardStatus] = useState<ClipboardOutputStatus>('IDLE');
-  const [autoSubmitOnPaste, setAutoSubmitOnPaste] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(AUTO_PASTE_STORAGE_KEY);
-      return saved !== null ? saved === 'true' : true;
-    } catch {
-      return true;
-    }
-  });
-  const [autoVerifyDeepSeek, setAutoVerifyDeepSeek] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(AUTO_VERIFY_STORAGE_KEY);
-      return saved === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [duelMode, setDuelMode] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(DUEL_MODE_STORAGE_KEY);
-      return saved === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [autoSpeak, setAutoSpeak] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(AUTO_SPEAK_STORAGE_KEY);
-      return saved === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [autoFocusClipboard, setAutoFocusClipboard] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(AUTO_FOCUS_CLIPBOARD_STORAGE_KEY);
-      return saved === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [fastAnswerOnly, setFastAnswerOnly] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(FAST_ANSWER_ONLY_STORAGE_KEY);
-      return saved !== null ? saved === 'true' : true;
-    } catch {
-      return true;
-    }
-  });
-  const handleToggleFastAnswerOnly = () => {
-    setFastAnswerOnly((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(FAST_ANSWER_ONLY_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage error
-      }
-      return next;
-    });
-  };
   const [focusClipboardError, setFocusClipboardError] = useState<string | null>(null);
-  const [discordCopyFormat, setDiscordCopyFormat] = useState<DiscordCopyFormat>(() => {
-    try {
-      const saved = localStorage.getItem(DISCORD_COPY_FORMAT_STORAGE_KEY);
-      if (saved === 'UPPERCASE' || saved === 'LETTER_ONLY' || saved === 'NORMAL') {
-        return saved;
-      }
-      return 'NORMAL';
-    } catch {
-      return 'NORMAL';
-    }
-  });
-  const discordCopyFormatRef = useRef<DiscordCopyFormat>(discordCopyFormat);
-  discordCopyFormatRef.current = discordCopyFormat;
 
-  const handleSelectDiscordCopyFormat = (nextFormat: DiscordCopyFormat) => {
-    setDiscordCopyFormat(nextFormat);
-    try {
-      localStorage.setItem(DISCORD_COPY_FORMAT_STORAGE_KEY, nextFormat);
-    } catch {
-      // Ignore storage errors
-    }
-  };
+  const {
+    theme,
+    handleSelectTheme,
+    autoCopy,
+    setAutoCopy,
+    handleToggleAutoCopy,
+    autoSubmitOnPaste,
+    setAutoSubmitOnPaste,
+    handleToggleAutoSubmitOnPaste,
+    autoVerifyDeepSeek,
+    handleToggleAutoVerifyDeepSeek,
+    duelMode,
+    handleToggleDuelMode,
+    autoSpeak,
+    handleToggleAutoSpeak,
+    autoFocusClipboard,
+    setAutoFocusClipboard,
+    fastAnswerOnly,
+    handleToggleFastAnswerOnly,
+    discordCopyFormat,
+    discordCopyFormatRef,
+    handleSelectDiscordCopyFormat,
+    handleCycleDiscordCopyFormat,
+    deepSeekOnlyMode,
+    setDeepSeekOnlyMode,
+  } = useQuizPreferences(isLoading);
 
-  const handleCycleDiscordCopyFormat = () => {
-    const order: DiscordCopyFormat[] = ['NORMAL', 'UPPERCASE', 'LETTER_ONLY'];
-    const idx = order.indexOf(discordCopyFormatRef.current);
-    handleSelectDiscordCopyFormat(order[(idx + 1) % order.length]);
-  };
-  const [miniMode, setMiniMode] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(MINI_MODE_STORAGE_KEY);
-      return saved === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [miniVariant, setMiniVariant] = useState<'floating' | 'split'>(() => {
-    try {
-      const saved = localStorage.getItem(MINI_VARIANT_STORAGE_KEY);
-      return saved === 'split' ? 'split' : 'floating';
-    } catch {
-      return 'floating';
-    }
-  });
-  const [pipState, setPipState] = useState<{ win: Window; container: HTMLElement } | null>(null);
-  const [pipNotice, setPipNotice] = useState<PipNoticeInfo | null>(null);
-  const pipStateRef = useRef<{ win: Window; container: HTMLElement } | null>(null);
-  pipStateRef.current = pipState;
+  const {
+    miniMode,
+    activeMiniVariant,
+    pipState,
+    setPipState,
+    pipStateRef,
+    pipNotice,
+    setPipNotice,
+    getPreferredClipboardDoc,
+    closePipWindow,
+    handleRequestPip,
+    handleSwitchMiniVariant,
+    handleToggleMiniMode,
+  } = useMiniPipMode();
+
   const lastProcessedClipboardRef = useRef<string>('');
   const lastFocusCheckAtRef = useRef<number>(0);
 
-  const getPreferredClipboardDoc = (): Document => {
-    const pipWin = pipStateRef.current?.win;
-    if (pipWin && !pipWin.closed && pipWin.document?.hasFocus()) {
-      return pipWin.document;
-    }
-    return document;
-  };
-
-  // Isolated DeepSeek Only Live Test Mode (default OFF; never alters production LOCAL -> GROQ -> GEMINI)
-  const [deepSeekOnlyMode, setDeepSeekOnlyMode] = useState<boolean>(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      return params.get('mode') === 'deepseek-only' || params.get('deepseekOnly') === '1';
-    } catch {
-      return false;
-    }
-  });
   const [deepSeekHistory, setDeepSeekHistory] = useState<QuizResult[]>([]);
 
   // Real-time response timer state (client performance.now() end-to-end)
@@ -567,70 +466,6 @@ export default function App() {
       history.length > 0
         ? Math.min(...history.map((h) => getResultTotalMs(h)))
         : null,
-  };
-
-  const handleToggleAutoCopy = () => {
-    setAutoCopy((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(AUTO_COPY_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
-  };
-
-  const handleToggleAutoSubmitOnPaste = () => {
-    setAutoSubmitOnPaste((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(AUTO_PASTE_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
-  };
-
-  const handleToggleAutoVerifyDeepSeek = () => {
-    setAutoVerifyDeepSeek((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(AUTO_VERIFY_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
-  };
-
-  const handleToggleDuelMode = () => {
-    if (isLoading) return;
-    setDuelMode((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(DUEL_MODE_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
-  };
-
-  const handleToggleAutoSpeak = () => {
-    setAutoSpeak((prev) => {
-      const next = !prev;
-      if (!next) {
-        stopSpeaking();
-      }
-      try {
-        localStorage.setItem(AUTO_SPEAK_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
   };
 
   const handleScreenCapture = async () => {
@@ -1965,90 +1800,6 @@ export default function App() {
     };
   }, [autoFocusClipboard, activeTab, miniMode, isErrorPanelOpen, isLoading, currentResult, history, deepSeekHistory, pipState]);
 
-  const closePipWindow = () => {
-    const currentPip = pipStateRef.current;
-    if (currentPip && !currentPip.win.closed) {
-      try {
-        currentPip.win.close();
-      } catch {
-        // Ignore close errors
-      }
-    }
-    setPipState(null);
-  };
-
-  useEffect(() => {
-    return () => {
-      const currentPip = pipStateRef.current;
-      if (currentPip && !currentPip.win.closed) {
-        try {
-          currentPip.win.close();
-        } catch {
-          // Ignore close errors
-        }
-      }
-    };
-  }, []);
-
-  const persistMiniMode = (active: boolean) => {
-    setMiniMode(active);
-    try {
-      localStorage.setItem(MINI_MODE_STORAGE_KEY, String(active));
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
-  const handleRequestPip = async () => {
-    const res = await openDocumentPipWindow({ width: 420, height: 620 });
-    if (res.ok && 'window' in res) {
-      setPipNotice(null);
-      setPipState({ win: res.window, container: res.container });
-      persistMiniMode(true);
-      const onPageHide = () => {
-        setPipState(null);
-      };
-      res.window.addEventListener('pagehide', onPageHide, { once: true });
-      return;
-    }
-
-    if ('reason' in res) {
-      setPipState(null);
-      setMiniVariant('floating');
-      try {
-        localStorage.setItem(MINI_VARIANT_STORAGE_KEY, 'floating');
-      } catch {
-        // Ignore storage errors
-      }
-      persistMiniMode(true);
-      setPipNotice({ reason: res.reason, message: res.message });
-    }
-  };
-
-  const handleSwitchMiniVariant = (nextVariant: 'floating' | 'split') => {
-    if (pipStateRef.current) {
-      closePipWindow();
-    }
-    setPipNotice(null);
-    setMiniVariant(nextVariant);
-    persistMiniMode(true);
-    try {
-      localStorage.setItem(MINI_VARIANT_STORAGE_KEY, nextVariant);
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
-  const handleToggleMiniMode = () => {
-    if (miniMode) {
-      closePipWindow();
-      setPipNotice(null);
-      persistMiniMode(false);
-      return;
-    }
-    void handleRequestPip();
-  };
-
   // #20 Global Competition Keyboard Shortcuts:
   // '/' focuses question input, 'Escape' cancels inflight request, 'Alt+C' copies latest answer, 'Alt+M' toggles Mode Mini
   useEffect(() => {
@@ -2111,9 +1862,6 @@ export default function App() {
       pipWin?.removeEventListener('keydown', onGlobalKeyDown);
     };
   }, [activeTab, isErrorPanelOpen, commandPaletteOpen, isLoading, currentResult, miniMode, pipState]);
-
-  const activeMiniVariant: MiniModeVariant =
-    miniMode && pipState && !pipState.win.closed ? 'pip' : miniVariant;
 
   const renderMiniComponent = (variantToRender: MiniModeVariant) => (
     <Suspense fallback={null}>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseQuestionTarget } from "../shared/questionTargetParser";
 import { evaluateLocalAnswerGate } from "../shared/questionTargetGate";
-import { lookupFactBankAnswerForGate } from "../server/factBank";
+import { lookupFactBankAnswerForGate } from "../shared/factBank/factBank";
 import { tryInstantClientSolve } from "../src/utils/instantClientSolver";
 import {
   getTargetGateMetrics,

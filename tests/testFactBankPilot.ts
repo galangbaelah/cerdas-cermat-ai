@@ -6,7 +6,7 @@ import {
   lookupFactBank,
   validateFactRecords,
   type FactRecord,
-} from "../server/factBank";
+} from "../shared/factBank/factBank";
 import { clearCache, processCerdasCermatQuery } from "../server/aiEngine";
 
 const lookup = (q: string, context?: { previousEntityText?: string }) =>
