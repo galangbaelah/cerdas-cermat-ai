@@ -524,6 +524,48 @@ export const EVENT_YEAR_FACTS: FactRecord[] = [
     "Wikipedia fallback: Rengasdengklok incident on 16 August 1945, the day before the Proclamation."),
 ];
 
+export const FIRST_OFFICE_FACTS: FactRecord[] = [
+  {
+    entityId: "presiden-pertama-republik-indonesia",
+    entityName: "Presiden Republik Indonesia",
+    entityType: "OFFICE",
+    relation: "FIRST_OFFICE_HOLDER",
+    answer: "Soekarno",
+    answerType: "PERSON",
+    aliases: [
+      "Presiden Republik Indonesia",
+      "Presiden Indonesia",
+      "Presiden RI",
+      "Presiden Negara Kesatuan Republik Indonesia",
+      "Presiden NKRI",
+    ],
+    source: "https://www.presidenri.go.id/presiden-soekarno/",
+    verifiedAt: "2026-12-26",
+    confidence: 0.99,
+    temporalScope: "static",
+    notes: "Sekretariat Presiden RI: Ir. Soekarno adalah Presiden pertama Republik Indonesia (1945-1967).",
+  },
+  {
+    entityId: "presiden-pertama-amerika-serikat",
+    entityName: "Presiden Amerika Serikat",
+    entityType: "OFFICE",
+    relation: "FIRST_OFFICE_HOLDER",
+    answer: "George Washington",
+    answerType: "PERSON",
+    aliases: [
+      "Presiden Amerika Serikat",
+      "Presiden AS",
+      "Presiden United States",
+      "Presiden USA",
+    ],
+    source: "https://www.britannica.com/biography/George-Washington",
+    verifiedAt: "2026-12-26",
+    confidence: 0.99,
+    temporalScope: "static",
+    notes: "Encyclopaedia Britannica: George Washington was the first president of the United States (1789-1797).",
+  },
+];
+
 export const HISTORY_FACTS: FactRecord[] = [
   ...SONG_FACTS,
   ...NOVEL_FACTS,
@@ -531,4 +573,5 @@ export const HISTORY_FACTS: FactRecord[] = [
   ...COMMEMORATION_FACTS,
   ...KINGDOM_FOUNDER_FACTS,
   ...EVENT_YEAR_FACTS,
+  ...FIRST_OFFICE_FACTS,
 ];

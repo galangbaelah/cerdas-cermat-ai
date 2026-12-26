@@ -28,11 +28,17 @@ import { enforceRequestedTargetUnit, convertUnitValue } from './questionTargetGu
 import { stripIrrelevantMisconception } from './trapWarningGuard';
 import { parseQuestionTarget } from '../../shared/questionTargetParser';
 import { evaluateLocalAnswerGate } from '../../shared/questionTargetGate';
+import type { SolverContract } from '../../shared/solverContract';
 import {
   lookupFactBank,
   lookupFactBankChainForGate,
   type FactRecord,
 } from '../../shared/factBank/factBank';
+import {
+  inferFactBankCategory,
+  solveFactBankNegatedMcq,
+  verifyFactBankBooleanStatement,
+} from '../../shared/factBank/factBankReasoning';
 
 import {
   CLIENT_ENGINE_CACHE_VERSION,
@@ -200,6 +206,7 @@ export interface InstantSolveHit {
   engine: QuizResult['engine'];
   modelUsed: string;
   cached: boolean;
+  contract?: SolverContract;
 }
 
 /**
@@ -251,78 +258,92 @@ function tryInstantClientSolveUngated(question: string, mode: QuizMode): Instant
     /\b(?:benar|betul)\s+atau\s+salah\b|\bya\s+atau\s+tidak\b|\btrue\s*(?:or|\/)\s*false\b|\b(?:benarkah|betulkah)\b|\bapakah\s+benar\b/i.test(clean);
 
   // 0a. Structured Sourced FactBank (1,498+ verified facts, 0 ms browser & offline PWA)
-  if (!isSpecializedAiMode && !isContextDependentQuestion(clean) && !isExplicitBooleanQuestion) {
-    try {
-      const fact: FactRecord | null = lookupFactBank(parseQuestionTarget(clean));
-      if (fact) {
-        const factCategory =
-          fact.entityType === 'ORGANELLE' ||
-          fact.entityType === 'ORGAN' ||
-          fact.entityType === 'CELL_FUNCTION' ||
-          fact.entityType === 'BODY_FUNCTION'
-            ? 'BIOLOGI'
-            : fact.entityType === 'ELEMENT' ||
-              fact.entityType === 'ELEMENT_SYMBOL' ||
-              fact.entityType === 'QUANTITY' ||
-              fact.entityType === 'SUBSTANCE' ||
-              fact.entityType === 'ATMOSPHERE_LAYER' ||
-              fact.entityType === 'PLANET' ||
-              fact.entityType === 'CELESTIAL_BODY'
-            ? 'IPA'
-            : fact.entityType === 'COUNTRY' ||
-              fact.entityType === 'PROVINCE' ||
-              fact.entityType === 'RIVER' ||
-              fact.entityType === 'MOUNTAIN' ||
-              fact.entityType === 'LAKE' ||
-              fact.entityType === 'REGION' ||
-              fact.entityType === 'MUSICAL_INSTRUMENT' ||
-              fact.entityType === 'DISH'
-            ? 'GEOGRAFI'
-            : fact.entityType === 'INVENTION'
-            ? 'TEKNOLOGI'
-            : 'SEJARAH';
-        const factExplanation = `Fakta terstruktur ${fact.entityName} (${fact.relation}), terverifikasi ${fact.verifiedAt}.`;
-        const { options } = extractMultipleChoice(clean);
-        const optionEntries = Object.entries(options);
-        if (optionEntries.length >= 2) {
-          const candidates = fact.answer
-            .toLowerCase()
-            .split(/\s*\/\s*|\s+atau\s+/i)
-            .map((part) => part.replace(/\([^)]*\)/g, '').trim())
-            .filter(Boolean);
-          const matchedOption = optionEntries.find(([, val]) => {
-            const vLower = val.toLowerCase().trim();
-            return candidates.some(
-              (cand) => vLower === cand || vLower.includes(cand) || cand.includes(vLower)
-            );
+  if (!isSpecializedAiMode && !isContextDependentQuestion(clean)) {
+    if (isExplicitBooleanQuestion) {
+      try {
+        const boolHit = verifyFactBankBooleanStatement(clean, (t) => lookupFactBank(t));
+        if (boolHit) {
+          return {
+            answer: boolHit.answer,
+            explanation: boolHit.explanation,
+            category: boolHit.category,
+            detectedType: boolHit.detectedType,
+            confidence: 100,
+            engine: 'LOCAL',
+            modelUsed: 'local-fact-bank-engine',
+            cached: false,
+            contract: boolHit.contract,
+          };
+        }
+      } catch (err) { recordHandledCatch("src.utils.instantClientSolver.bool", err); }
+    } else {
+      try {
+        const target = parseQuestionTarget(clean);
+        const fact: FactRecord | null = lookupFactBank(target);
+        if (fact) {
+          const factCategory = inferFactBankCategory(fact);
+          const factExplanation = `Fakta terstruktur ${fact.entityName} (${fact.relation}), terverifikasi ${fact.verifiedAt}.`;
+          const { options } = extractMultipleChoice(clean);
+          const optionEntries = Object.entries(options);
+          if (optionEntries.length >= 2) {
+            const candidates = fact.answer
+              .toLowerCase()
+              .split(/\s*\/\s*|\s+atau\s+/i)
+              .map((part) => part.replace(/\([^)]*\)/g, '').trim())
+              .filter(Boolean);
+            const matchedOption = optionEntries.find(([, val]) => {
+              const vLower = val.toLowerCase().trim();
+              return candidates.some(
+                (cand) => vLower === cand || vLower.includes(cand) || cand.includes(vLower)
+              );
+            });
+            if (matchedOption) {
+              return {
+                answer: `${matchedOption[0]}. ${matchedOption[1]}`,
+                explanation: factExplanation,
+                category: factCategory,
+                detectedType: 'PILIHAN GANDA',
+                confidence: 100,
+                engine: 'LOCAL',
+                modelUsed: 'local-fact-bank-engine',
+                cached: false,
+              };
+            }
+            // When MCQ options exist and none match the verified fact, abstain to backend
+            return null;
+          }
+          return finalizeLocalHit({
+            answer: fact.answer,
+            explanation: factExplanation,
+            category: factCategory,
+            detectedType: 'FACT_BANK',
+            confidence: 100,
+            engine: 'LOCAL',
+            modelUsed: 'local-fact-bank-engine',
+            cached: false,
           });
-          if (matchedOption) {
+        }
+
+        // General negated MCQ elimination against sourced FactBank (#39)
+        const { options } = extractMultipleChoice(clean);
+        if (target.negated && Object.keys(options).length >= 2) {
+          const negHit = solveFactBankNegatedMcq(clean, (t) => lookupFactBank(t), options);
+          if (negHit) {
             return {
-              answer: `${matchedOption[0]}. ${matchedOption[1]}`,
-              explanation: factExplanation,
-              category: factCategory,
-              detectedType: 'PILIHAN GANDA',
+              answer: negHit.answer,
+              explanation: negHit.explanation,
+              category: negHit.category,
+              detectedType: negHit.detectedType,
               confidence: 100,
               engine: 'LOCAL',
               modelUsed: 'local-fact-bank-engine',
               cached: false,
+              contract: negHit.contract,
             };
           }
-          // When MCQ options exist and none match the verified fact, abstain to backend
-          return null;
         }
-        return finalizeLocalHit({
-          answer: fact.answer,
-          explanation: factExplanation,
-          category: factCategory,
-          detectedType: 'FACT_BANK',
-          confidence: 100,
-          engine: 'LOCAL',
-          modelUsed: 'local-fact-bank-engine',
-          cached: false,
-        });
-      }
-    } catch (err) { recordHandledCatch("src.utils.instantClientSolver.3", err); }
+      } catch (err) { recordHandledCatch("src.utils.instantClientSolver.3", err); }
+    }
   }
 
   // 0b. Large Local Indonesian Riddle, Plesetan & Logic-Trick Bank (0 ms)
@@ -746,6 +767,7 @@ export function tryInstantClientSolve(question: string, mode: QuizMode): Instant
       modelUsed: hit.modelUsed,
       cached: hit.cached,
       expectedAnswer,
+      contract: hit.contract,
     });
     if (!decision.allowed) return null;
     const riskyRelation = target.relation !== null && [

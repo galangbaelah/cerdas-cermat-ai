@@ -147,13 +147,15 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   // adalah pertanyaan entitas, bukan boolean.
   const normalizedAnswer = normalizeAnswer(answer);
   let booleanAnswerVerified = false;
-  if (["ya", "tidak", "benar", "salah", "betul"].includes(normalizedAnswer)) {
+  const isBooleanWord = ["ya", "tidak", "benar", "salah", "betul", "true", "false"].includes(normalizedAnswer);
+  if (isBooleanWord) {
     const q = question.toLowerCase();
     const isBooleanQuestion =
       /\b(benar|betul)\s+atau\s+salah\b/.test(q) ||
       /\bya\s+atau\s+tidak\b/.test(q) ||
       /\btrue\s*(?:or|\/)\s*false\b/.test(q) ||
       /\bbenarkah\b/.test(q) ||
+      /\bbetulkah\b/.test(q) ||
       /(?:^|[.,;:]\s*|\bmenurut\s+(?:premis|soal|teks|cerita),?\s+|\bberdasarkan\s+(?:premis|soal),?\s+)apakah\s+(?!nama\b|ibu\s*kota\b|kota\b|negara\b|hewan\b|organel\b)/.test(q) ||
       /\bapakah\s+benar\b/.test(q);
     if (!isBooleanQuestion) return reject("boolean_answer_non_boolean_question");
@@ -171,11 +173,17 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
       return reject("boolean_conjunction_unread");
     }
     booleanAnswerVerified = true;
+  } else if (/\b(?:benar|betul)\s+atau\s+salah\b|\btrue\s*(?:or|\/)\s*false\b/i.test(question)) {
+    return reject("non_boolean_answer_for_true_false_question");
   }
   if (relationAllowedByRollback(relation)) return allow("rollback_allow_relation");
 
   // Bukti terkuat: fact bank terverifikasi untuk entity+relation sama berbeda.
-  if (input.expectedAnswer && !answersMatch(answer, input.expectedAnswer)) {
+  const expectedIsBoolean = Boolean(
+    input.expectedAnswer &&
+      ["ya", "tidak", "benar", "salah", "betul", "true", "false"].includes(normalizeAnswer(input.expectedAnswer)),
+  );
+  if (input.expectedAnswer && (!booleanAnswerVerified || expectedIsBoolean) && !answersMatch(answer, input.expectedAnswer)) {
     return reject("expected_answer_mismatch");
   }
 
