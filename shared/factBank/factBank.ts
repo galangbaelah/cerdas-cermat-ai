@@ -159,7 +159,7 @@ export const HISTORICAL_POLITY_FACTS: FactRecord[] = [
     relation: "CAPITAL",
     answer: "Surasowan",
     answerType: "CITY",
-    aliases: ["Banten", "Kerajaan Banten"],
+    aliases: ["Kerajaan Banten", "Kesultanan Banten Lama"],
     source: "https://repositori.kemendikdasmen.go.id/3951/1/archeological%20remains%20of%20banten%20lama.pdf",
     verifiedAt: VERIFIED_AT,
     confidence: 0.94,
@@ -681,9 +681,14 @@ export const FACT_BANK_FACTS: FactRecord[] = [
   ...INVENTOR2_FACTS,
 ];
 
-export function validateFactRecords(records: FactRecord[]): string[] {
+export function validateFactRecords(
+  records: FactRecord[],
+  options?: { now?: Date },
+): string[] {
   const errors: string[] = [];
   const seen = new Set<string>();
+  const aliasMap = new Map<string, { entityId: string; answer: string; normAnswer: string }>();
+  const nowMs = (options?.now ?? new Date()).getTime();
   for (const [index, fact] of records.entries()) {
     const label = fact.entityId || `record-${index}`;
     if (!fact.entityId?.trim()) errors.push(`${label}: entityId required`);
@@ -692,12 +697,34 @@ export function validateFactRecords(records: FactRecord[]): string[] {
     if (!fact.relation?.trim()) errors.push(`${label}: relation required`);
     if (!fact.answer?.trim()) errors.push(`${label}: answer required`);
     if (!fact.answerType?.trim()) errors.push(`${label}: answerType required`);
-    if (!fact.source?.trim()) errors.push(`${label}: source required`);
+    const srcTrim = (fact.source || "").trim();
+    if (
+      !srcTrim ||
+      srcTrim.length < 8 ||
+      /^(-|n\/a|na|none|null|undefined|todo|tbd|unknown)$/i.test(srcTrim)
+    ) {
+      errors.push(`${label}: source required and must be a valid citation/URL`);
+    }
+    if (
+      !Array.isArray(fact.aliases) ||
+      fact.aliases.some((alias) => typeof alias !== "string" || !alias.trim())
+    ) {
+      errors.push(`${label}: aliases must not contain empty strings`);
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fact.verifiedAt || "")) {
       errors.push(`${label}: verifiedAt must be YYYY-MM-DD`);
     }
-    if (fact.expiresAt && !/^\d{4}-\d{2}-\d{2}$/.test(fact.expiresAt)) {
-      errors.push(`${label}: expiresAt must be YYYY-MM-DD`);
+    if (fact.expiresAt) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fact.expiresAt)) {
+        errors.push(`${label}: expiresAt must be YYYY-MM-DD`);
+      } else {
+        const expMs = Date.parse(`${fact.expiresAt}T23:59:59Z`);
+        if (Number.isNaN(expMs)) {
+          errors.push(`${label}: expiresAt invalid date`);
+        } else if (nowMs > expMs) {
+          errors.push(`${label}: expiresAt ${fact.expiresAt} is stale/expired`);
+        }
+      }
     }
     if (
       fact.temporalScope &&
@@ -712,6 +739,30 @@ export function validateFactRecords(records: FactRecord[]): string[] {
     const key = `${fact.entityId}::${fact.relation}`;
     if (seen.has(key)) errors.push(`${label}: duplicate entityId+relation ${key}`);
     seen.add(key);
+
+    if (fact.relation?.trim() && fact.answer?.trim()) {
+      const normAnswer = normalizeEntity(fact.answer);
+      const candidateNames = new Set(
+        [fact.entityName, ...(Array.isArray(fact.aliases) ? fact.aliases : [])]
+          .map(normalizeEntity)
+          .filter(Boolean),
+      );
+      for (const normName of candidateNames) {
+        const relAliasKey = `${fact.relation}::${normName}`;
+        const prev = aliasMap.get(relAliasKey);
+        if (prev && prev.normAnswer !== normAnswer) {
+          errors.push(
+            `${label}: alias conflict on ${relAliasKey} (${fact.answer} vs ${prev.entityId} ${prev.answer})`,
+          );
+        } else if (!prev) {
+          aliasMap.set(relAliasKey, {
+            entityId: fact.entityId,
+            answer: fact.answer,
+            normAnswer,
+          });
+        }
+      }
+    }
   }
   return errors;
 }
