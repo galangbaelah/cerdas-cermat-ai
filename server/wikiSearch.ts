@@ -116,9 +116,15 @@ function formatWikiContext(query: string, results: TavilySearchResultItem[], lan
 async function queryWikipediaEdition(
   lang: "id" | "en",
   searchTerms: string,
-  timeoutMs: number
+  timeoutMs: number,
+  externalSignal?: AbortSignal
 ): Promise<TavilySearchResultItem[]> {
+  if (externalSignal?.aborted) return [];
   const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+  }
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   const apiUrl =
@@ -191,20 +197,39 @@ async function queryWikipediaEdition(
 
     return results.slice(0, 3);
   } catch {
-    clearTimeout(timer);
     return [];
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
   }
 }
 
 export async function executeWikiSearch(
   query: string,
-  options?: { timeoutMs?: number }
+  options?: { timeoutMs?: number; signal?: AbortSignal }
 ): Promise<WikiSearchExecutionResult> {
   const startTime = Date.now();
   const cleanQuery = (query || "").trim();
   const searchTerms = buildWikiSearchTerms(cleanQuery);
   const cacheKey = normalizeCacheKey(searchTerms || cleanQuery);
   const timeoutMs = Math.max(600, Math.min(4000, options?.timeoutMs ?? DEFAULT_WIKI_TIMEOUT_MS));
+  const externalSignal = options?.signal;
+
+  if (externalSignal?.aborted) {
+    return {
+      success: false,
+      query: cleanQuery,
+      searchTerms,
+      results: [],
+      formattedContext: "",
+      sourceLanguage: "none",
+      cached: false,
+      latencyMs: Date.now() - startTime,
+      error: "Aborted",
+    };
+  }
 
   if (!searchTerms || searchTerms.length < 2) {
     return {
@@ -240,22 +265,24 @@ export async function executeWikiSearch(
     wikiCache.delete(cacheKey);
   }
 
-  // 2. Inflight dedup
-  const existing = inflightWikiSearches.get(cacheKey);
-  if (existing) {
-    return await existing;
+  // 2. Inflight dedup (only for un-abortable calls so one caller's abort never cancels another)
+  if (!externalSignal) {
+    const existing = inflightWikiSearches.get(cacheKey);
+    if (existing) {
+      return await existing;
+    }
   }
 
   const worker = (async (): Promise<WikiSearchExecutionResult> => {
     // Try Indonesian Wikipedia first
     let lang: "id" | "en" | "none" = "id";
-    let results = await queryWikipediaEdition("id", searchTerms, timeoutMs);
+    let results = await queryWikipediaEdition("id", searchTerms, timeoutMs, externalSignal);
 
     // Fallback to English Wikipedia if Indonesian Wikipedia returned nothing and time remains
     const elapsed = Date.now() - startTime;
     const remaining = timeoutMs - elapsed;
-    if (results.length === 0 && remaining >= 650) {
-      const enResults = await queryWikipediaEdition("en", searchTerms, remaining);
+    if (!externalSignal?.aborted && results.length === 0 && remaining >= 650) {
+      const enResults = await queryWikipediaEdition("en", searchTerms, remaining, externalSignal);
       if (enResults.length > 0) {
         results = enResults;
         lang = "en";
@@ -267,11 +294,13 @@ export async function executeWikiSearch(
     }
 
     const formattedContext =
-      results.length > 0 && lang !== "none" ? formatWikiContext(cleanQuery, results, lang) : "";
+      !externalSignal?.aborted && results.length > 0 && lang !== "none"
+        ? formatWikiContext(cleanQuery, results, lang)
+        : "";
     const latencyMs = Date.now() - startTime;
     const ttlMs = isFreshQuery(cleanQuery) ? FRESHNESS_CACHE_TTL_MS : STATIC_CACHE_TTL_MS;
 
-    if (results.length > 0) {
+    if (!externalSignal?.aborted && results.length > 0) {
       if (wikiCache.size >= MAX_WIKI_CACHE_SIZE) {
         const oldestKey = wikiCache.keys().next().value;
         if (oldestKey) wikiCache.delete(oldestKey);
@@ -288,21 +317,25 @@ export async function executeWikiSearch(
     }
 
     return {
-      success: results.length > 0,
+      success: !externalSignal?.aborted && results.length > 0,
       query: cleanQuery,
       searchTerms,
-      results,
+      results: externalSignal?.aborted ? [] : results,
       formattedContext,
-      sourceLanguage: lang,
+      sourceLanguage: externalSignal?.aborted ? "none" : lang,
       cached: false,
       latencyMs,
+      ...(externalSignal?.aborted ? { error: "Aborted" } : {}),
     };
   })();
 
-  inflightWikiSearches.set(cacheKey, worker);
-  try {
-    return await worker;
-  } finally {
-    inflightWikiSearches.delete(cacheKey);
+  if (!externalSignal) {
+    inflightWikiSearches.set(cacheKey, worker);
+    try {
+      return await worker;
+    } finally {
+      inflightWikiSearches.delete(cacheKey);
+    }
   }
+  return await worker;
 }

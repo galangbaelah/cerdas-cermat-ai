@@ -100,74 +100,90 @@ export async function runParallelSearchFirstGrounding(
     return { formattedContext: "", results: [], searchEngineUsed: "NONE", latencyMs: 0 };
   }
 
-  const serperPromise = isSerperAvailable()
-    ? executeSerperSearch(clean, { timeoutMs: budgetMs, signal: options.signal }).catch(() => null)
-    : Promise.resolve(null);
+  const wikiAbortController = new AbortController();
+  const onParentAbort = () => wikiAbortController.abort();
+  if (options.signal) {
+    options.signal.addEventListener("abort", onParentAbort, { once: true });
+  }
 
-  const tavilyPromise =
-    !isSerperAvailable() && options.isFreshFact && isTavilyAvailable()
-      ? executeTavilySearch(clean, { overrideTimeoutMs: budgetMs }).catch(() => null)
+  try {
+    const serperPromise = isSerperAvailable()
+      ? executeSerperSearch(clean, { timeoutMs: budgetMs, signal: options.signal }).catch(() => null)
       : Promise.resolve(null);
 
-  const wikiPromise = shouldAttemptWikiLookup(clean)
-    ? executeWikiSearch(clean, { timeoutMs: Math.min(950, budgetMs) }).catch(() => null)
-    : Promise.resolve(null);
+    const tavilyPromise =
+      !isSerperAvailable() && options.isFreshFact && isTavilyAvailable()
+        ? executeTavilySearch(clean, { overrideTimeoutMs: budgetMs }).catch(() => null)
+        : Promise.resolve(null);
 
-  // Fast-path race: if Serper returns an authoritative AnswerBox with results,
-  // return immediately without waiting for Wikipedia to finish.
-  if (isSerperAvailable()) {
-    const fastWinner = await Promise.race([
-      serperPromise.then((res) =>
-        res && res.success && res.answer && res.results.length > 0 ? res : null
-      ),
-      Promise.all([serperPromise, wikiPromise]).then(() => null),
-    ]);
-    if (fastWinner) {
-      return {
-        formattedContext: (fastWinner.formattedContext || "").trim(),
-        results: fastWinner.results.slice(0, 6),
-        searchEngineUsed: "WEB_SEARCH",
-        latencyMs: Date.now() - t0,
-        directAnswer: fastWinner.answer,
-      };
-    }
-  }
+    const wikiPromise = shouldAttemptWikiLookup(clean)
+      ? executeWikiSearch(clean, {
+          timeoutMs: Math.min(950, budgetMs),
+          signal: wikiAbortController.signal,
+        }).catch(() => null)
+      : Promise.resolve(null);
 
-  const [serperRes, tavilyRes, wikiRes] = await Promise.all([serperPromise, tavilyPromise, wikiPromise]);
-
-  const contextBlocks: string[] = [];
-  const mergedResults: TavilySearchResultItem[] = [];
-  let primarySource: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "NONE" = "NONE";
-  let directAnswer: string | undefined = undefined;
-
-  if (serperRes && serperRes.success && serperRes.results.length > 0) {
-    primarySource = "WEB_SEARCH";
-    directAnswer = serperRes.answer;
-    if (serperRes.formattedContext) contextBlocks.push(serperRes.formattedContext);
-    mergedResults.push(...serperRes.results);
-  } else if (tavilyRes && tavilyRes.success && tavilyRes.results.length > 0) {
-    primarySource = "TAVILY";
-    directAnswer = tavilyRes.answer;
-    if (tavilyRes.formattedContext) contextBlocks.push(tavilyRes.formattedContext);
-    mergedResults.push(...tavilyRes.results);
-  }
-
-  if (wikiRes && wikiRes.success && wikiRes.results.length > 0) {
-    if (primarySource === "NONE") primarySource = "WIKIPEDIA";
-    if (wikiRes.formattedContext) contextBlocks.push(wikiRes.formattedContext);
-    // Append up to 2 unique Wikipedia items if not already covered
-    for (const w of wikiRes.results.slice(0, 2)) {
-      if (!mergedResults.some((r) => r.url === w.url)) {
-        mergedResults.push(w);
+    // Fast-path race: if Serper returns an authoritative AnswerBox with results,
+    // immediately abort the secondary Wikipedia fetch and return without waiting.
+    if (isSerperAvailable()) {
+      const fastWinner = await Promise.race([
+        serperPromise.then((res) =>
+          res && res.success && res.answer && res.results.length > 0 ? res : null
+        ),
+        Promise.all([serperPromise, wikiPromise]).then(() => null),
+      ]);
+      if (fastWinner) {
+        wikiAbortController.abort();
+        return {
+          formattedContext: (fastWinner.formattedContext || "").trim(),
+          results: fastWinner.results.slice(0, 6),
+          searchEngineUsed: "WEB_SEARCH",
+          latencyMs: Date.now() - t0,
+          directAnswer: fastWinner.answer,
+        };
       }
     }
-  }
 
-  return {
-    formattedContext: contextBlocks.join("\n\n").trim(),
-    results: mergedResults.slice(0, 6),
-    searchEngineUsed: primarySource,
-    latencyMs: Date.now() - t0,
-    ...(directAnswer ? { directAnswer } : {}),
-  };
+    const [serperRes, tavilyRes, wikiRes] = await Promise.all([serperPromise, tavilyPromise, wikiPromise]);
+
+    const contextBlocks: string[] = [];
+    const mergedResults: TavilySearchResultItem[] = [];
+    let primarySource: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "NONE" = "NONE";
+    let directAnswer: string | undefined = undefined;
+
+    if (serperRes && serperRes.success && serperRes.results.length > 0) {
+      primarySource = "WEB_SEARCH";
+      directAnswer = serperRes.answer;
+      if (serperRes.formattedContext) contextBlocks.push(serperRes.formattedContext);
+      mergedResults.push(...serperRes.results);
+    } else if (tavilyRes && tavilyRes.success && tavilyRes.results.length > 0) {
+      primarySource = "TAVILY";
+      directAnswer = tavilyRes.answer;
+      if (tavilyRes.formattedContext) contextBlocks.push(tavilyRes.formattedContext);
+      mergedResults.push(...tavilyRes.results);
+    }
+
+    if (wikiRes && wikiRes.success && wikiRes.results.length > 0) {
+      if (primarySource === "NONE") primarySource = "WIKIPEDIA";
+      if (wikiRes.formattedContext) contextBlocks.push(wikiRes.formattedContext);
+      // Append up to 2 unique Wikipedia items if not already covered
+      for (const w of wikiRes.results.slice(0, 2)) {
+        if (!mergedResults.some((r) => r.url === w.url)) {
+          mergedResults.push(w);
+        }
+      }
+    }
+
+    return {
+      formattedContext: contextBlocks.join("\n\n").trim(),
+      results: mergedResults.slice(0, 6),
+      searchEngineUsed: primarySource,
+      latencyMs: Date.now() - t0,
+      ...(directAnswer ? { directAnswer } : {}),
+    };
+  } finally {
+    if (options.signal) {
+      options.signal.removeEventListener("abort", onParentAbort);
+    }
+  }
 }

@@ -23,7 +23,12 @@ import {
   ErrorReportSchema,
   ExpectedAnswerSchema,
   FactCandidateIdSchema,
+  PersistenceSnapshotImportSchema,
 } from "../validationSchemas";
+import {
+  exportPersistenceSnapshot,
+  importPersistenceSnapshot,
+} from "../persistenceSnapshot";
 import { MAX_QUESTION_CHARS } from "../requestGuards";
 import { knowledgeGraphStore } from "../knowledgeGraphStore";
 import { getGenAI, rejectInvalid } from "../serverHelpers";
@@ -246,6 +251,32 @@ app.post("/api/cerdas-cermat/errors/diagnose", (req, res) => {
       success: false,
       error: safeError,
     });
+  }
+});
+
+// 9. Redeploy-safe JSON Backup / Restore for approved_facts, fact_candidates, error_queue & learned_answers
+app.get("/api/cerdas-cermat/persistence/snapshot", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  const snapshot = exportPersistenceSnapshot();
+  return res.json({ success: true, data: snapshot });
+});
+
+app.post("/api/cerdas-cermat/persistence/snapshot", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  const parsed = PersistenceSnapshotImportSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return rejectInvalid(res, parsed.error.issues[0]?.message || "Format snapshot backup tidak valid.");
+  }
+  try {
+    const strategy = parsed.data.strategy === "replace" ? "replace" : "merge";
+    const summary = await importPersistenceSnapshot(
+      { data: parsed.data.data as unknown as Parameters<typeof importPersistenceSnapshot>[0]["data"] },
+      strategy
+    );
+    return res.json({ success: true, data: summary });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? sanitizeDiagnosticText(err.message) : "Gagal memulihkan snapshot.";
+    return res.status(500).json({ success: false, error: msg });
   }
 });
 }

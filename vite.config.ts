@@ -111,10 +111,17 @@ export default defineConfig(() => {
             if (norm.includes('/shared/factBank/')) {
               return 'fact-bank';
             }
+            if (norm.includes('/src/utils/knowledge/riddleAndTrickBank')) {
+              return 'lazy-riddle-bank';
+            }
+            if (
+              norm.includes('/src/utils/instantKnowledgeBank') ||
+              norm.includes('/src/utils/knowledge/')
+            ) {
+              return 'lazy-knowledge-bank';
+            }
             if (
               norm.includes('/shared/math/') ||
-              norm.includes('/src/utils/knowledge/') ||
-              norm.includes('/src/utils/instantKnowledgeBank') ||
               norm.includes('/src/utils/mathSolver') ||
               norm.includes('/src/utils/advancedLocalMath') ||
               norm.includes('/src/utils/browserWordMath') ||

@@ -10,8 +10,14 @@
 
 import { QuizMode, QuizResult } from '../types';
 import { solveMath, extractMultipleChoice } from './mathSolver';
-import { solveInstantKnowledgeBank } from './instantKnowledgeBank';
-import { solveInstantRiddleBank } from './knowledge/riddleAndTrickBank';
+import {
+  tryLoadedKnowledgeBank,
+  tryLoadedRiddleBank,
+  ensureLazyClientBanksLoaded,
+  areLazyClientBanksLoaded,
+  scheduleIdleClientBanksWarmup,
+} from './lazyClientBanks';
+export { ensureLazyClientBanksLoaded, areLazyClientBanksLoaded, scheduleIdleClientBanksWarmup };
 import { solveBrowserWordMath } from './browserWordMath';
 import { solveAdvancedLocalMath } from './advancedLocalMath';
 import { solveSmartLocalSolvers } from './smartLocalSolvers';
@@ -329,7 +335,7 @@ function tryInstantClientSolveUngated(question: string, mode: QuizMode): Instant
     !isSpecializedAiMode &&
     !/\b(kecuali|tidak\s+termasuk|pilih\s+tepat|sebutkan\s+semua)\b/i.test(clean)
   ) {
-    const riddleHit = solveInstantRiddleBank(clean);
+    const riddleHit = tryLoadedRiddleBank(clean);
     if (riddleHit && riddleHit.answer) {
       const { options } = extractMultipleChoice(clean);
       const optionEntries = Object.entries(options);
@@ -384,7 +390,7 @@ function tryInstantClientSolveUngated(question: string, mode: QuizMode): Instant
     !RIDDLE_OR_TRAP_REGEX.test(clean) &&
     !/\b(bukan|kecuali|tidak\s+termasuk|pilih\s+tepat|sebutkan\s+semua)\b/i.test(clean)
   ) {
-    const bankHit = solveInstantKnowledgeBank(clean);
+    const bankHit = tryLoadedKnowledgeBank(clean);
     if (bankHit && bankHit.answer) {
       return {
         answer: bankHit.answer,

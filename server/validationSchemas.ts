@@ -34,3 +34,14 @@ export const ApproveFactCandidateSchema = z.object({
   answer: z.string().trim().min(1).max(240).optional(),
   source: z.string().trim().min(1).max(500).optional(),
 });
+
+export const PersistenceSnapshotImportSchema = z.object({
+  strategy: z.enum(["merge", "replace"]).optional(),
+  schemaVersion: z.number().int().optional(),
+  data: z.object({
+    approvedFacts: z.array(z.record(z.string(), z.unknown())).max(5000).optional(),
+    candidateFacts: z.array(z.record(z.string(), z.unknown())).max(1000).optional(),
+    errorQueue: z.array(z.record(z.string(), z.unknown())).max(2000).optional(),
+    learnedCache: z.record(z.string(), z.unknown()).optional(),
+  }),
+});

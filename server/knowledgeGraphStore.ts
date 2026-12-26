@@ -18,13 +18,18 @@ import {
   lookupFactBankChainForGate,
   type FactRecord,
 } from "../shared/factBank/factBank";
+import { getPersistentDataDir, resolveSafeDataPath } from "./dataDir";
 
-const DATA_DIR = path.resolve(process.cwd(), "server/data");
-const PACKS_DIR = path.join(DATA_DIR, "knowledge_packs");
-const APPROVED_FACTS_FILE = path.join(DATA_DIR, "approved_facts.json");
+function getPacksDir(): string {
+  return path.join(getPersistentDataDir(), "knowledge_packs");
+}
+
+function getApprovedFactsFile(): string {
+  return resolveSafeDataPath("approved_facts.json");
+}
 
 function assertSafeDataPath(targetPath: string): void {
-  const base = path.resolve(DATA_DIR);
+  const base = getPersistentDataDir();
   const resolved = path.resolve(targetPath);
   if (resolved !== base && !resolved.startsWith(base + path.sep)) {
     throw new Error("Unsafe knowledge store path");
@@ -113,11 +118,12 @@ class IndexedKnowledgeGraphStore {
   private loadDiskPacks(): FactRecord[] {
     const loaded: FactRecord[] = [];
     try {
-      assertSafeDataPath(PACKS_DIR);
-      if (!fs.existsSync(PACKS_DIR)) return loaded;
-      const files = fs.readdirSync(PACKS_DIR).filter((f) => f.endsWith(".jsonl") || f.endsWith(".json")).sort();
+      const packsDir = getPacksDir();
+      assertSafeDataPath(packsDir);
+      if (!fs.existsSync(packsDir)) return loaded;
+      const files = fs.readdirSync(packsDir).filter((f) => f.endsWith(".jsonl") || f.endsWith(".json")).sort();
       for (const file of files) {
-        const fullPath = path.join(PACKS_DIR, file);
+        const fullPath = path.join(packsDir, file);
         assertSafeDataPath(fullPath);
         const raw = fs.readFileSync(fullPath, "utf8");
         if (file.endsWith(".jsonl")) {
@@ -152,9 +158,10 @@ class IndexedKnowledgeGraphStore {
 
   private loadApprovedFacts(): FactRecord[] {
     try {
-      assertSafeDataPath(APPROVED_FACTS_FILE);
-      if (!fs.existsSync(APPROVED_FACTS_FILE)) return [];
-      const parsed = JSON.parse(fs.readFileSync(APPROVED_FACTS_FILE, "utf8"));
+      const approvedFile = getApprovedFactsFile();
+      assertSafeDataPath(approvedFile);
+      if (!fs.existsSync(approvedFile)) return [];
+      const parsed = JSON.parse(fs.readFileSync(approvedFile, "utf8"));
       if (!Array.isArray(parsed)) return [];
       return parsed.filter(isValidFactRecord);
     } catch {
@@ -227,16 +234,59 @@ class IndexedKnowledgeGraphStore {
     next.push(record);
     this.approvedFacts = next;
 
-    assertSafeDataPath(APPROVED_FACTS_FILE);
-    await fs.promises.mkdir(DATA_DIR, { recursive: true });
-    const tmpFile = `${APPROVED_FACTS_FILE}.tmp.${process.pid}.${Date.now()}`;
+    const dataDir = getPersistentDataDir();
+    const approvedFile = getApprovedFactsFile();
+    assertSafeDataPath(approvedFile);
+    await fs.promises.mkdir(dataDir, { recursive: true });
+    const tmpFile = `${approvedFile}.tmp.${process.pid}.${Date.now()}`;
     assertSafeDataPath(tmpFile);
     await fs.promises.writeFile(tmpFile, JSON.stringify(this.approvedFacts, null, 2), "utf8");
-    await fs.promises.rename(tmpFile, APPROVED_FACTS_FILE);
+    await fs.promises.rename(tmpFile, approvedFile);
 
     // Hot-index immediately for 0ms runtime queries
     this.reload();
     return record;
+  }
+
+  async importApprovedFacts(
+    records: FactRecord[],
+    strategy: "merge" | "replace" = "merge",
+    now = new Date()
+  ): Promise<{ imported: number; skipped: number; total: number }> {
+    this.ensureInitialized();
+    const valid: FactRecord[] = [];
+    let skipped = 0;
+    for (const r of records) {
+      const notExpired =
+        !r.expiresAt || now.getTime() <= Date.parse(`${r.expiresAt}T23:59:59Z`);
+      if (isValidFactRecord(r) && notExpired) {
+        valid.push(r);
+      } else {
+        skipped++;
+      }
+    }
+
+    const baseMap = new Map<string, FactRecord>();
+    if (strategy === "merge") {
+      for (const existing of this.approvedFacts) {
+        baseMap.set(`${existing.entityId}::${existing.relation}`, existing);
+      }
+    }
+    for (const item of valid) {
+      baseMap.set(`${item.entityId}::${item.relation}`, item);
+    }
+
+    this.approvedFacts = Array.from(baseMap.values());
+    const dataDir = getPersistentDataDir();
+    const approvedFile = getApprovedFactsFile();
+    assertSafeDataPath(approvedFile);
+    await fs.promises.mkdir(dataDir, { recursive: true });
+    const tmpFile = `${approvedFile}.tmp.${process.pid}.${Date.now()}`;
+    assertSafeDataPath(tmpFile);
+    await fs.promises.writeFile(tmpFile, JSON.stringify(this.approvedFacts, null, 2), "utf8");
+    await fs.promises.rename(tmpFile, approvedFile);
+    this.reload();
+    return { imported: valid.length, skipped, total: this.approvedFacts.length };
   }
 
   lookup(target: QuestionTarget, now = new Date()): FactRecord | null {

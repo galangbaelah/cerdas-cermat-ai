@@ -11,6 +11,7 @@
 import fs from "fs";
 import path from "path";
 import type { EngineAnswerResult } from "./aiEngine";
+import { getPersistentDataDir, resolveSafeDataPath } from "./dataDir";
 
 /**
  * Engine cache version. Bump this whenever answering behaviour changes
@@ -31,13 +32,15 @@ import type { EngineAnswerResult } from "./aiEngine";
 export const ENGINE_CACHE_VERSION = "20261226.69";
 export const ENGINE_CACHE_KEY_PREFIX = `ENG:${ENGINE_CACHE_VERSION}:`;
 
-const LEARNED_CACHE_DIR = path.resolve(process.cwd(), "server/data");
-const LEARNED_CACHE_FILE = path.join(LEARNED_CACHE_DIR, "learned_answers.json");
 const MAX_LEARNED_ENTRIES = 1500;
 const LEARNED_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 const FLUSH_DEBOUNCE_MS = 800;
 
-interface LearnedCacheRecord {
+function getLearnedCacheFile(): string {
+  return resolveSafeDataPath("learned_answers.json");
+}
+
+export interface LearnedCacheRecord {
   data: EngineAnswerResult;
   timestamp: number;
 }
@@ -51,8 +54,9 @@ function initOnce(): void {
   if (initialized) return;
   initialized = true;
   try {
-    if (!fs.existsSync(LEARNED_CACHE_FILE)) return;
-    const raw = fs.readFileSync(LEARNED_CACHE_FILE, "utf-8");
+    const file = getLearnedCacheFile();
+    if (!fs.existsSync(file)) return;
+    const raw = fs.readFileSync(file, "utf-8");
     if (!raw) return;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return;
@@ -79,19 +83,25 @@ function initOnce(): void {
   }
 }
 
+async function flushLearnedCacheNow(): Promise<void> {
+  const dir = getPersistentDataDir();
+  const file = getLearnedCacheFile();
+  await fs.promises.mkdir(dir, { recursive: true });
+  const payload: Record<string, LearnedCacheRecord> = {};
+  for (const [k, v] of learnedMap.entries()) {
+    payload[k] = v;
+  }
+  const tmpFile = `${file}.tmp.${process.pid}.${Date.now()}`;
+  await fs.promises.writeFile(tmpFile, JSON.stringify(payload), "utf-8");
+  await fs.promises.rename(tmpFile, file);
+}
+
 function scheduleFlush(): void {
   if (flushTimer) return;
   flushTimer = setTimeout(async () => {
     flushTimer = null;
     try {
-      await fs.promises.mkdir(LEARNED_CACHE_DIR, { recursive: true });
-      const payload: Record<string, LearnedCacheRecord> = {};
-      for (const [k, v] of learnedMap.entries()) {
-        payload[k] = v;
-      }
-      const tmpFile = `${LEARNED_CACHE_FILE}.tmp.${process.pid}`;
-      await fs.promises.writeFile(tmpFile, JSON.stringify(payload), "utf-8");
-      await fs.promises.rename(tmpFile, LEARNED_CACHE_FILE);
+      await flushLearnedCacheNow();
     } catch {
       // Ignore background disk persistence errors
     }
@@ -174,6 +184,58 @@ export function clearLearnedCacheInMemory(): void {
   learnedMap.clear();
   initialized = true;
   bypassInMemory = true;
+}
+
+export function reloadLearnedCacheFromDisk(): void {
+  bypassInMemory = false;
+  learnedMap.clear();
+  initialized = false;
+  initOnce();
+}
+
+export function exportLearnedCacheEntries(): Record<string, LearnedCacheRecord> {
+  initOnce();
+  const out: Record<string, LearnedCacheRecord> = {};
+  for (const [k, v] of learnedMap.entries()) {
+    out[k] = v;
+  }
+  return out;
+}
+
+export async function importLearnedCacheEntries(
+  entries: Record<string, LearnedCacheRecord>,
+  strategy: "merge" | "replace" = "merge"
+): Promise<{ imported: number; skipped: number; total: number }> {
+  bypassInMemory = false;
+  initOnce();
+  if (strategy === "replace") {
+    learnedMap.clear();
+  }
+  const now = Date.now();
+  let imported = 0;
+  let skipped = 0;
+  for (const [k, rec] of Object.entries(entries || {})) {
+    if (
+      k.startsWith(ENGINE_CACHE_KEY_PREFIX) &&
+      rec &&
+      rec.data &&
+      typeof rec.data.answer === "string" &&
+      rec.data.answer.trim().length > 0 &&
+      typeof rec.timestamp === "number" &&
+      now - rec.timestamp <= LEARNED_TTL_MS
+    ) {
+      if (learnedMap.size >= MAX_LEARNED_ENTRIES) {
+        const oldestKey = learnedMap.keys().next().value;
+        if (oldestKey !== undefined) learnedMap.delete(oldestKey);
+      }
+      learnedMap.set(k, rec);
+      imported++;
+    } else {
+      skipped++;
+    }
+  }
+  await flushLearnedCacheNow();
+  return { imported, skipped, total: learnedMap.size };
 }
 
 export function getLearnedCacheSize(): number {
