@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../shared/catchTelemetry";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -166,9 +167,7 @@ function readClaimedCredential(): StoredPinCredential | null {
       };
       return cachedClaimedCredential;
     }
-  } catch {
-    // Fall back to unconfigured if file unreadable/corrupt
-  }
+  } catch (err) { recordHandledCatch("server.pinAuth.1", err); }
 
   cachedClaimedCredential = null;
   return null;

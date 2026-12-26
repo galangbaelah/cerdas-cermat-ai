@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../shared/catchTelemetry";
 /**
  * Persistent Disk-Backed Learned Answers Cache
  * Location: server/learnedCache.ts
@@ -78,9 +79,7 @@ function initOnce(): void {
         learnedMap.set(k, rec);
       }
     }
-  } catch {
-    // Non-fatal: start with empty learned cache if file is absent or corrupt
-  }
+  } catch (err) { recordHandledCatch("server.learnedCache.1", err); }
 }
 
 async function flushLearnedCacheNow(): Promise<void> {
@@ -102,9 +101,7 @@ function scheduleFlush(): void {
     flushTimer = null;
     try {
       await flushLearnedCacheNow();
-    } catch {
-      // Ignore background disk persistence errors
-    }
+    } catch (err) { recordHandledCatch("server.learnedCache.2", err); }
   }, FLUSH_DEBOUNCE_MS);
   if (typeof flushTimer.unref === "function") {
     flushTimer.unref();

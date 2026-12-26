@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../../shared/catchTelemetry";
 /**
  * Instant Client-Side Solver & Normalized Smart Cache (0-2 ms)
  * Location: src/utils/instantClientSolver.ts
@@ -129,9 +130,7 @@ function hydrateCacheOnce() {
         }
       }
     }
-  } catch {
-    // Ignore storage read errors
-  }
+  } catch (err) { recordHandledCatch("src.utils.instantClientSolver.1", err); }
 }
 
 function persistCache() {
@@ -147,9 +146,7 @@ function persistCache() {
       obj[k] = v;
     }
     localStorage.setItem(INSTANT_CACHE_STORAGE_KEY, JSON.stringify(obj));
-  } catch {
-    // Ignore storage quota errors
-  }
+  } catch (err) { recordHandledCatch("src.utils.instantClientSolver.2", err); }
 }
 
 export function saveToInstantCache(question: string, mode: QuizMode, result: QuizResult): void {
@@ -325,9 +322,7 @@ function tryInstantClientSolveUngated(question: string, mode: QuizMode): Instant
           cached: false,
         });
       }
-    } catch {
-      // Fall through cleanly if target parsing fails
-    }
+    } catch (err) { recordHandledCatch("src.utils.instantClientSolver.3", err); }
   }
 
   // 0b. Large Local Indonesian Riddle, Plesetan & Logic-Trick Bank (0 ms)

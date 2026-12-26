@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../../shared/catchTelemetry";
 import { useRef, useState } from 'react';
 import { AppThemeId, applyThemeToDocument, getSavedTheme } from '../components/BrandMark';
 import { stopSpeaking } from '../utils/audioAlerts';
@@ -24,9 +25,7 @@ function readBoolPref(key: string, defaultValue: boolean): boolean {
 function writeBoolPref(key: string, value: boolean): void {
   try {
     localStorage.setItem(key, String(value));
-  } catch {
-    // Storage may be unavailable in private browsing
-  }
+  } catch (err) { recordHandledCatch("src.hooks.useQuizPreferences.1", err); }
 }
 
 export function useQuizPreferences(isLoading: boolean) {
@@ -121,9 +120,7 @@ export function useQuizPreferences(isLoading: boolean) {
     setDiscordCopyFormat(nextFormat);
     try {
       localStorage.setItem(DISCORD_COPY_FORMAT_STORAGE_KEY, nextFormat);
-    } catch {
-      // Ignore storage errors
-    }
+    } catch (err) { recordHandledCatch("src.hooks.useQuizPreferences.2", err); }
   };
 
   const handleCycleDiscordCopyFormat = () => {

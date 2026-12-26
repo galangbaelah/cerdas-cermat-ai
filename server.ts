@@ -25,6 +25,8 @@ import {
 } from "./server/pinAuth";
 import { expensiveRateLimit } from "./server/requestGuards";
 import { clientDisconnectSignal } from "./server/serverHelpers";
+import { getPipeLatencyMetrics } from "./server/pipeLatencyMetrics";
+import { getHandledCatchSummary, recordHandledCatch } from "./shared/catchTelemetry";
 import { registerAnswerRoutes, handleVerifyRoute } from "./server/routes/answerRoutes";
 import { registerDuelRoutes } from "./server/routes/duelRoutes";
 import { registerErrorAndCurationRoutes } from "./server/routes/errorAndCurationRoutes";
@@ -87,6 +89,19 @@ app.get("/api/cerdas-cermat/providers", requirePinAuth, (_req, res) => {
       groq: { configured: groqConfigured, healthy: groqConfigured && isProviderHealthy("GROQ") },
       gemini: { configured: geminiConfigured, healthy: geminiConfigured && isProviderHealthy("GEMINI") },
       search: { configured: true, serperConfigured, tavilyConfigured, wikiEnabled: true },
+      pipeMetrics: getPipeLatencyMetrics(),
+    },
+  });
+});
+
+// PIN-protected aggregate p50/p95 pipe latency & privacy-safe catch counters (zero Q/A text)
+app.get("/api/cerdas-cermat/pipe-metrics", requirePinAuth, (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  return res.json({
+    success: true,
+    data: {
+      pipes: getPipeLatencyMetrics(),
+      handledCatches: getHandledCatchSummary(),
     },
   });
 });
@@ -188,8 +203,8 @@ async function startServer() {
       for (const q of probes) {
         try {
           await tryLocalCerdasCermatFast(q, "AUTO");
-        } catch {
-          // Warm-up is best-effort only.
+        } catch (err) {
+          recordHandledCatch("server.warmup", err);
         }
       }
     })();

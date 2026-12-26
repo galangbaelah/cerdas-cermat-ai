@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../shared/catchTelemetry";
 /**
  * Pillar 1 — High-Scale O(1) Indexed Knowledge Graph Store
  * Location: server/knowledgeGraphStore.ts
@@ -133,9 +134,7 @@ class IndexedKnowledgeGraphStore {
             try {
               const parsed = JSON.parse(trimmed);
               if (isValidFactRecord(parsed)) loaded.push(parsed);
-            } catch {
-              // Skip malformed line
-            }
+            } catch (err) { recordHandledCatch("server.knowledgeGraphStore.1", err); }
           }
         } else {
           try {
@@ -145,14 +144,10 @@ class IndexedKnowledgeGraphStore {
                 if (isValidFactRecord(item)) loaded.push(item);
               }
             }
-          } catch {
-            // Skip malformed JSON pack
-          }
+          } catch (err) { recordHandledCatch("server.knowledgeGraphStore.2", err); }
         }
       }
-    } catch {
-      // Non-fatal: continue with built-in FactBank
-    }
+    } catch (err) { recordHandledCatch("server.knowledgeGraphStore.3", err); }
     return loaded;
   }
 

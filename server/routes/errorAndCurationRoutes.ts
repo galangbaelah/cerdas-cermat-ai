@@ -32,6 +32,7 @@ import {
 import { MAX_QUESTION_CHARS } from "../requestGuards";
 import { knowledgeGraphStore } from "../knowledgeGraphStore";
 import { getGenAI, rejectInvalid } from "../serverHelpers";
+import { getErrorMessage } from "../../shared/catchTelemetry";
 
 void getErrorCount;
 void maybeEnqueueFactCandidate;
@@ -93,8 +94,8 @@ app.post("/api/cerdas-cermat/errors/report", (req, res) => {
       data: record,
       count: getErrorCount(),
     });
-  } catch (err: any) {
-    const safeError = err?.message ? sanitizeDiagnosticText(err.message) : "Failed to record error.";
+  } catch (err: unknown) {
+    const safeError = sanitizeDiagnosticText(getErrorMessage(err, "Failed to record error."));
     return res.status(500).json({
       success: false,
       error: safeError,
@@ -221,11 +222,11 @@ app.post("/api/cerdas-cermat/errors/analyze", async (_req, res) => {
       success: true,
       data: analysis,
     });
-  } catch (err: any) {
-    console.error("[ERROR ANALYZE ENDPOINT] Analysis failed:", err);
+  } catch (err: unknown) {
+    console.error("[ERROR ANALYZE ENDPOINT] Analysis failed:", err instanceof Error ? err.name : typeof err);
     return res.status(500).json({
       success: false,
-      error: err?.message || "Failed to analyze error queue with Google AI.",
+      error: getErrorMessage(err, "Failed to analyze error queue with Google AI."),
     });
   }
 });
@@ -245,8 +246,8 @@ app.post("/api/cerdas-cermat/errors/diagnose", (req, res) => {
       success: true,
       data: diagnosis,
     });
-  } catch (err: any) {
-    const safeError = err?.message ? sanitizeDiagnosticText(err.message) : "Failed to diagnose real-world failure.";
+  } catch (err: unknown) {
+    const safeError = sanitizeDiagnosticText(getErrorMessage(err, "Failed to diagnose real-world failure."));
     return res.status(500).json({
       success: false,
       error: safeError,

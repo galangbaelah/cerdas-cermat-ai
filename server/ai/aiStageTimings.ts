@@ -4,6 +4,7 @@ import type {
   StageTimingRecord,
   StageTimingsMs,
 } from "./aiTypesAndErrors";
+import { classifyPipeForTiming, recordPipeExecution } from "../pipeLatencyMetrics";
 
 const MAX_RECENT_STAGE_TIMINGS = 100;
 const recentStageTimings: StageTimingRecord[] = [];
@@ -45,6 +46,19 @@ function finalizeAndRecordStageTimings(
     result.intentCategory = timingBag.intentCategory;
   }
 
+  const pipe = classifyPipeForTiming({
+    intentCategory: timingBag.intentCategory,
+    modelUsed: result.modelUsed,
+    searchMs: stages.searchMs,
+    engine: result.engine,
+  });
+  recordPipeExecution({
+    pipe,
+    latencyMs: stages.totalMs,
+    cached: Boolean(result.cached),
+    fallbackUsed: Boolean(result.fallbackUsed),
+  });
+
   // Strictly numeric & categorical record — NEVER include question or answer text.
   const record: StageTimingRecord = {
     at: new Date().toISOString(),
@@ -54,6 +68,7 @@ function finalizeAndRecordStageTimings(
     cached: Boolean(result.cached),
     ...(result.cacheType ? { cacheType: result.cacheType } : {}),
     ...(timingBag.intentCategory ? { intentCategory: timingBag.intentCategory } : {}),
+    pipe,
     ...(localOnly ? { localOnly: true } : {}),
     ms: stages,
   };

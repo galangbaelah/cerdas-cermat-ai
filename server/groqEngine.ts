@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../shared/catchTelemetry";
 import "./envLoader";
 import Groq from "groq-sdk";
 import { UniversalQuestionIR } from "./types/universalQuestionIR";
@@ -98,9 +99,7 @@ export function parseRetryAfterMs(err: any): number | null {
       const sec = parseFloat(match[1]);
       if (!isNaN(sec) && sec >= 0) return sec * 1000;
     }
-  } catch {
-    // ignore
-  }
+  } catch (err) { recordHandledCatch("server.groqEngine.1", err); }
   return null;
 }
 
@@ -486,9 +485,7 @@ export async function processGroqQuery(options: {
                 lastEmitted = extracted.partial;
                 try {
                   onPartialAnswer(extracted.partial, extracted.complete, currentModel);
-                } catch {
-                  // Ignore listener errors
-                }
+                } catch (err) { recordHandledCatch("server.groqEngine.2", err); }
               }
             }
             if ((delta as any)?.reasoning) {
@@ -584,9 +581,7 @@ export async function processGroqQuery(options: {
         if (jsonMatch) {
           try {
             parsed = JSON.parse(jsonMatch[0]);
-          } catch {
-            // fall through
-          }
+          } catch (err) { recordHandledCatch("server.groqEngine.3", err); }
         }
         if (!parsed) {
           const answerMatch = rawContent.match(/"answer"\s*:\s*"([^"]*)"/);

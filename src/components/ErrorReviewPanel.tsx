@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../../shared/catchTelemetry";
 import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { ErrorRecord, ErrorReportAnalysis } from '../types';
@@ -120,9 +121,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
         setCandidates(Array.isArray(json.data.candidates) ? json.data.candidates : []);
         if (json.data.stats) setKgStats(json.data.stats as KnowledgeGraphStatsSummary);
       }
-    } catch {
-      // Non-fatal
-    } finally {
+    } catch (err) { recordHandledCatch("src.components.ErrorReviewPanel.1", err); } finally {
       setCurationLoading(false);
     }
   };
@@ -160,9 +159,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
       if (res.ok) {
         setCandidates((prev) => prev.filter((c) => c.id !== id));
       }
-    } catch {
-      // Ignore transient delete errors
-    } finally {
+    } catch (err) { recordHandledCatch("src.components.ErrorReviewPanel.2", err); } finally {
       setProcessingCandidateId(null);
     }
   };

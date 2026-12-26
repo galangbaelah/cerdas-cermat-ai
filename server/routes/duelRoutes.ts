@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../../shared/catchTelemetry";
 import type { Express } from "express";
 import crypto from "crypto";
 import { Type } from "@google/genai";
@@ -106,9 +107,7 @@ Kembalikan JSON valid: {"answer":"<jawaban singkat tepat>","explanation":"<penje
           };
         }
       }
-    } catch {
-      // Try next Gemini model
-    }
+    } catch (err) { recordHandledCatch("server.routes.duelRoutes.1", err); }
   }
   return null;
 }
@@ -253,9 +252,7 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
         },
       });
     }
-  } catch {
-    // Fall through cleanly to parallel Groq + DeepSeek duel
-  }
+  } catch (err) { recordHandledCatch("server.routes.duelRoutes.2", err); }
   const questionIR = parseUniversalQuestionIR(cleanQuestion);
   const parsedOpts = parseOptionsFromQuestion(cleanQuestion);
   const trapCheck = detectTrapQuestion(cleanQuestion);
@@ -705,9 +702,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
         const fastWinner = await Promise.any(judgeTasks);
         rawJudge = fastWinner.parsed;
         judgeProvider = fastWinner.provider;
-      } catch {
-        // Keep SPLIT cleanly if all judges fail/timeout
-      } finally {
+      } catch (err) { recordHandledCatch("server.routes.duelRoutes.3", err); } finally {
         judgeAbort.abort();
         duelSignal.removeEventListener("abort", onDuelAbort);
       }
@@ -743,9 +738,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
         loserSlot = candA;
       }
     }
-  } catch {
-    // Keep SPLIT cleanly
-  }
+  } catch (err) { recordHandledCatch("server.routes.duelRoutes.4", err); }
 
   const totalLatencyMs = Date.now() - startTime;
   const winnerId: "A" | "B" = winnerSlot === candA ? "A" : "B";

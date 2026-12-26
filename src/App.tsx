@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../shared/catchTelemetry";
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { Toaster } from 'sonner';
@@ -313,9 +314,7 @@ export default function App() {
                   status = typeof parsed?.status === 'number' ? parsed.status : 500;
                   finalJson = parsed;
                 }
-              } catch {
-                // Ignore malformed SSE chunk
-              }
+              } catch (err) { recordHandledCatch("src.App.1", err); }
             }
           }
           return finalJson ? { ok, status, json: finalJson } : null;
@@ -356,9 +355,7 @@ export default function App() {
           setHistory(parsed.map((r: any) => (r && r.question ? stripIrrelevantTrapWarning(r.question, r) : r)));
         }
       }
-    } catch {
-      // Ignore parsing errors
-    }
+    } catch (err) { recordHandledCatch("src.App.2", err); }
   }, []);
 
   const fetchErrorCount = async () => {
@@ -369,9 +366,7 @@ export default function App() {
       if (data.success && typeof data.count === 'number') {
         setErrorCount(data.count);
       }
-    } catch {
-      // Ignore network errors
-    }
+    } catch (err) { recordHandledCatch("src.App.3", err); }
   };
 
   useEffect(() => {
@@ -398,9 +393,7 @@ export default function App() {
     if (pipStateRef.current && !pipStateRef.current.win.closed) {
       try {
         pipStateRef.current.win.close();
-      } catch {
-        // Ignore close errors
-      }
+      } catch (err) { recordHandledCatch("src.App.4", err); }
     }
     setPipState(null);
     setIsUnlocked(false);
@@ -421,9 +414,7 @@ export default function App() {
         imagePreview: h.imagePreview && h.imagePreview.length < 50000 ? h.imagePreview : undefined,
       }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(compactHistory));
-    } catch {
-      // Ignore storage errors
-    }
+    } catch (err) { recordHandledCatch("src.App.5", err); }
   };
 
   const handleSelectImage = async (file: File, options?: { autoSubmit?: boolean }) => {
@@ -859,9 +850,7 @@ export default function App() {
                     responseStatus = typeof parsed?.status === 'number' ? parsed.status : 500;
                     json = parsed;
                   }
-                } catch {
-                  // Ignore malformed SSE chunk
-                }
+                } catch (err) { recordHandledCatch("src.App.6", err); }
               }
             }
             if (!json) {
@@ -1282,9 +1271,7 @@ export default function App() {
                 const updated = prevHist.map((item) => (item.id === resultIdSnapshot ? keptResult : item));
                 try {
                   localStorage.setItem(STORAGE_KEY, JSON.stringify(updated.slice(0, 100)));
-                } catch {
-                  // Ignore storage errors
-                }
+                } catch (err) { recordHandledCatch("src.App.7", err); }
                 return updated;
               });
               return;
@@ -1330,9 +1317,7 @@ export default function App() {
               const updated = prevHist.map((item) => (item.id === resultIdSnapshot ? upgradedResult : item));
               try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(updated.slice(0, 100)));
-              } catch {
-                // Ignore storage errors
-              }
+              } catch (err) { recordHandledCatch("src.App.8", err); }
               return updated;
             });
             saveToInstantCache(queryToSubmit, mode, upgradedResult);
@@ -1631,9 +1616,7 @@ export default function App() {
       setFocusClipboardError(null);
       try {
         localStorage.setItem(AUTO_FOCUS_CLIPBOARD_STORAGE_KEY, 'false');
-      } catch {
-        // Ignore storage errors
-      }
+      } catch (err) { recordHandledCatch("src.App.9", err); }
       return;
     }
 
@@ -1655,9 +1638,7 @@ export default function App() {
       setAutoFocusClipboard(true);
       try {
         localStorage.setItem(AUTO_FOCUS_CLIPBOARD_STORAGE_KEY, 'true');
-      } catch {
-        // Ignore storage errors
-      }
+      } catch (err) { recordHandledCatch("src.App.10", err); }
     } catch {
       setAutoFocusClipboard(false);
       setFocusClipboardError(
@@ -1665,9 +1646,7 @@ export default function App() {
       );
       try {
         localStorage.setItem(AUTO_FOCUS_CLIPBOARD_STORAGE_KEY, 'false');
-      } catch {
-        // Ignore storage errors
-      }
+      } catch (err) { recordHandledCatch("src.App.11", err); }
     }
   };
 
@@ -1914,9 +1893,7 @@ export default function App() {
             const next = !prev;
             try {
               localStorage.setItem(AUTO_COPY_STORAGE_KEY, String(next));
-            } catch {
-              // Ignore storage error
-            }
+            } catch (err) { recordHandledCatch("src.App.12", err); }
             return next;
           });
         }}
@@ -1926,9 +1903,7 @@ export default function App() {
             const next = !prev;
             try {
               localStorage.setItem(AUTO_PASTE_STORAGE_KEY, String(next));
-            } catch {
-              // Ignore storage error
-            }
+            } catch (err) { recordHandledCatch("src.App.13", err); }
             return next;
           });
         }}

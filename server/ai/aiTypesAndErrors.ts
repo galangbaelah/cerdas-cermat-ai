@@ -4,6 +4,7 @@ import type { KnowledgeGapStatus } from "../types/universalQuestionIR";
 import type { TavilySearchResultItem } from "../tavilySearch";
 import type { ReasoningResult } from "../reasoningEngine";
 import type { GoogleGenAI } from "@google/genai";
+import type { QuizExecutionPipe } from "../fourPipeRouter";
 import type { parseUniversalQuestionIR } from "../universalQuestionParser";
 import type { validateSmartAnswer } from "../answerReliabilityAndValidator";
 
@@ -254,6 +255,7 @@ export interface StageTimingRecord {
   cached: boolean;
   cacheType?: string;
   intentCategory?: ExplicitIntentCategory;
+  pipe?: QuizExecutionPipe;
   localOnly?: boolean;
   ms: StageTimingsMs;
 }

@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../shared/catchTelemetry";
 /**
  * BANGUNWEB DEEPSEEK V4 FLASH — ISOLATED BENCHMARK ENGINE
  * Location: server/bangunWebEngine.ts
@@ -641,9 +642,7 @@ function parseDeepSeekJsonResponse(rawContent: string): {
     if (jsonMatch) {
       try {
         parsed = JSON.parse(jsonMatch[0]);
-      } catch {
-        // fall through to regex recovery
-      }
+      } catch (err) { recordHandledCatch("server.bangunWebEngine.1", err); }
     }
     if (!parsed) {
       const answerMatch = content.match(/"answer"\s*:\s*"([^"]*)"/);
@@ -1015,14 +1014,10 @@ export async function queryBangunWebDeepSeek(
                     lastEmitted = extracted.partial;
                     try {
                       options.onPartialAnswer?.(extracted.partial, extracted.complete, streamModel);
-                    } catch {
-                      // Ignore listener errors
-                    }
+                    } catch (err) { recordHandledCatch("server.bangunWebEngine.2", err); }
                   }
                 }
-              } catch {
-                // Ignore partial/malformed SSE chunk
-              }
+              } catch (err) { recordHandledCatch("server.bangunWebEngine.3", err); }
             }
             if (!sawDone) {
               const tail = sseBuffer.trim();
@@ -1047,9 +1042,7 @@ export async function queryBangunWebDeepSeek(
               if (typeof fallbackContent === "string") {
                 rawContent = fallbackContent;
               }
-            } catch {
-              // Ignore invalid leftover JSON
-            }
+            } catch (err) { recordHandledCatch("server.bangunWebEngine.4", err); }
           }
         } finally {
           clearTimeout(timer);

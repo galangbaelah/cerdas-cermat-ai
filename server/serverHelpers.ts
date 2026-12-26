@@ -1,11 +1,19 @@
 import { GoogleGenAI } from "@google/genai";
+import type { Request, Response } from "express";
+
+export interface ParsedImagePayload {
+  mimeType: string;
+  data: string;
+}
 
 // Helper to parse base64 image data and mime type
-export function parseImageData(rawImage: any): { mimeType: string; data: string } | null {
+export function parseImageData(rawImage: unknown): ParsedImagePayload | null {
   if (!rawImage) return null;
-  if (typeof rawImage === "object" && rawImage.data) {
-    let mime = rawImage.mimeType || "image/jpeg";
-    let data = String(rawImage.data);
+  if (typeof rawImage === "object" && "data" in rawImage) {
+    const obj = rawImage as { mimeType?: unknown; data?: unknown };
+    if (!obj.data) return null;
+    let mime = typeof obj.mimeType === "string" && obj.mimeType.trim() ? obj.mimeType : "image/jpeg";
+    let data = String(obj.data);
     if (data.startsWith("data:")) {
       const match = data.match(/^data:([^;]+);base64,(.+)$/);
       if (match) {
@@ -22,7 +30,6 @@ export function parseImageData(rawImage: any): { mimeType: string; data: string 
         return { mimeType: match[1], data: match[2] };
       }
     }
-    // Clean raw base64 string
     const cleanData = rawImage.replace(/\s/g, "");
     return { mimeType: "image/jpeg", data: cleanData };
   }
@@ -51,7 +58,7 @@ export function getGenAI(): GoogleGenAI {
 
 // Abort upstream AI work when the client disconnects mid-request, so a
 // closed tab / aborted prefetch stops burning provider tokens.
-export function clientDisconnectSignal(req: any, res: any): AbortSignal {
+export function clientDisconnectSignal(_req: Request, res: Response): AbortSignal {
   const controller = new AbortController();
   res.on("close", () => {
     if (!res.writableEnded) controller.abort();
@@ -59,17 +66,20 @@ export function clientDisconnectSignal(req: any, res: any): AbortSignal {
   return controller.signal;
 }
 
-export function rejectInvalid(res: any, error: string) {
+export function rejectInvalid(res: Response, error: string): Response {
   return res.status(400).json({ success: false, errorType: "INVALID_REQUEST", error });
 }
 
+type GenerateContentParams = Parameters<GoogleGenAI["models"]["generateContent"]>[0];
+type GenerateContentResult = Awaited<ReturnType<GoogleGenAI["models"]["generateContent"]>>;
+
 /** Gemini call with a real abort on timeout or caller disconnect (not a Promise.race that keeps billing). */
 export async function geminiWithTimeout(
-  ai: any,
-  params: any,
+  ai: GoogleGenAI,
+  params: GenerateContentParams,
   timeoutMs: number,
   externalSignal?: AbortSignal
-): Promise<any> {
+): Promise<GenerateContentResult> {
   const controller = new AbortController();
   const onExternalAbort = () => controller.abort();
   if (externalSignal) {

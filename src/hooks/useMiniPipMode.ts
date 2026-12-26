@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../../shared/catchTelemetry";
 import { useEffect, useRef, useState } from 'react';
 import type { MiniModeVariant, PipNoticeInfo } from '../components/MiniSplitMode';
 import { openDocumentPipWindow } from '../utils/pipHelper';
@@ -38,9 +39,7 @@ export function useMiniPipMode() {
     if (currentPip && !currentPip.win.closed) {
       try {
         currentPip.win.close();
-      } catch {
-        // Ignore close errors
-      }
+      } catch (err) { recordHandledCatch("src.hooks.useMiniPipMode.1", err); }
     }
     setPipState(null);
   };
@@ -51,9 +50,7 @@ export function useMiniPipMode() {
       if (currentPip && !currentPip.win.closed) {
         try {
           currentPip.win.close();
-        } catch {
-          // Ignore close errors
-        }
+        } catch (err) { recordHandledCatch("src.hooks.useMiniPipMode.2", err); }
       }
     };
   }, []);
@@ -62,9 +59,7 @@ export function useMiniPipMode() {
     setMiniMode(active);
     try {
       localStorage.setItem(MINI_MODE_STORAGE_KEY, String(active));
-    } catch {
-      // Ignore storage errors
-    }
+    } catch (err) { recordHandledCatch("src.hooks.useMiniPipMode.3", err); }
   };
 
   const handleRequestPip = async () => {
@@ -82,9 +77,7 @@ export function useMiniPipMode() {
       setMiniVariant('floating');
       try {
         localStorage.setItem(MINI_VARIANT_STORAGE_KEY, 'floating');
-      } catch {
-        // Ignore storage errors
-      }
+      } catch (err) { recordHandledCatch("src.hooks.useMiniPipMode.4", err); }
       persistMiniMode(true);
       setPipNotice({ reason: res.reason, message: res.message });
     }
@@ -99,9 +92,7 @@ export function useMiniPipMode() {
     persistMiniMode(true);
     try {
       localStorage.setItem(MINI_VARIANT_STORAGE_KEY, nextVariant);
-    } catch {
-      // Ignore storage errors
-    }
+    } catch (err) { recordHandledCatch("src.hooks.useMiniPipMode.5", err); }
   };
 
   const handleToggleMiniMode = () => {
