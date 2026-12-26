@@ -8,6 +8,20 @@
 
 import "./envLoader";
 import { TavilySearchResultItem } from "./tavilySearch";
+import { recordHandledCatch } from "../shared/catchTelemetry";
+
+interface MediaWikiPage {
+  index?: number;
+  title?: string;
+  extract?: string;
+  fullurl?: string;
+}
+
+interface MediaWikiQueryResponse {
+  query?: {
+    pages?: Record<string, MediaWikiPage>;
+  };
+}
 
 export interface WikiSearchExecutionResult {
   success: boolean;
@@ -153,11 +167,11 @@ async function queryWikipediaEdition(
     clearTimeout(timer);
 
     if (!res.ok) return [];
-    const data: any = await res.json();
+    const data = (await res.json()) as MediaWikiQueryResponse;
     const pagesObj = data?.query?.pages;
     if (!pagesObj || typeof pagesObj !== "object") return [];
 
-    const pages = Object.values(pagesObj) as any[];
+    const pages: MediaWikiPage[] = Object.values(pagesObj);
     pages.sort((a, b) => (a?.index ?? 999) - (b?.index ?? 999));
 
     const queryTokens = searchTerms
@@ -196,7 +210,8 @@ async function queryWikipediaEdition(
     }
 
     return results.slice(0, 3);
-  } catch {
+  } catch (err: unknown) {
+    recordHandledCatch("wikiSearch.fetch", err);
     return [];
   } finally {
     clearTimeout(timer);

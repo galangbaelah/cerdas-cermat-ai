@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../shared/catchTelemetry";
 /**
  * CHAT SPEED & FAST-TYPING CHALLENGE DETECTOR
  * Detects dynamic manual giveaway / fast typing challenges often posted in
@@ -24,9 +25,7 @@ export function safeReverseGraphemes(str: string): string {
     try {
       const segmenter = new (Intl as any).Segmenter(undefined, { granularity: 'grapheme' });
       return [...segmenter.segment(str)].map((s: any) => s.segment).reverse().join('');
-    } catch {
-      // Fallback below
-    }
+    } catch (err) { recordHandledCatch("server.chatChallengeDetector.1", err); }
   }
   return Array.from(str).reverse().join('');
 }

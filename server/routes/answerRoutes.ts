@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../../shared/catchTelemetry";
 import type { Express, Request, Response } from "express";
 import { Type } from "@google/genai";
 import {
@@ -308,9 +309,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
             judgeProvider = "GEMINI FLASH";
             break;
           }
-        } catch {
-          // Try next Gemini model
-        }
+        } catch (err) { recordHandledCatch("server.routes.answerRoutes.1", err); }
       }
     }
 
@@ -335,9 +334,7 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
             rawJudge = JSON.parse(jsonMatch[0]);
             judgeProvider = "GPT-OSS 120B";
           }
-        } catch {
-          // Keep SPLIT if fallback judge fails
-        }
+        } catch (err) { recordHandledCatch("server.routes.answerRoutes.2", err); }
       }
     }
 

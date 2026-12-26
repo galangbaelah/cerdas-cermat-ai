@@ -1,3 +1,4 @@
+import { recordHandledCatch } from "../shared/catchTelemetry";
 /**
  * Pillar 5 — Auto-Curation FactBank Candidate Queue
  * Location: server/factCurationQueue.ts
@@ -107,9 +108,7 @@ function scheduleFlush(): void {
     flushTimer = null;
     try {
       await flushCandidatesNow();
-    } catch {
-      // Non-fatal persistence failure
-    }
+    } catch (err) { recordHandledCatch("server.factCurationQueue.1", err); }
   }, 500);
   if (typeof flushTimer.unref === "function") flushTimer.unref();
 }
