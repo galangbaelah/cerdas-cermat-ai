@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { ENGINE_REGISTRY, lookupEngine } from "../shared/solverContract";
 import { clearCache, processCerdasCermatQuery } from "../server/aiEngine";
-import { FACT_BANK_FACTS, validateFactRecords } from "../server/factBank";
+import { FACT_BANK_FACTS, validateFactRecords } from "../shared/factBank/factBank";
 import { tryInstantClientSolve } from "../src/utils/instantClientSolver";
 import {
   clearLearnedCorrections,

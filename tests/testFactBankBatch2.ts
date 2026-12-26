@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseQuestionTarget } from "../shared/questionTargetParser";
-import { FACT_BANK_FACTS, lookupFactBank, validateFactRecords } from "../server/factBank";
-import { SONG_FACTS, NOVEL_FACTS, PANCASILA_FACTS, COMMEMORATION_FACTS, KINGDOM_FOUNDER_FACTS, EVENT_YEAR_FACTS } from "../server/factBankHistory";
-import { CHEMICAL_FORMULA_FACTS, ATMOSPHERE_FACTS, PLANET_FACTS } from "../server/factBankScience2";
-import { STANDARD_FORM_FACTS, SYNONYM_FACTS, ANTONYM_FACTS, PROVERB_FACTS, DISH_FACTS } from "../server/factBankLanguage";
+import { FACT_BANK_FACTS, lookupFactBank, validateFactRecords } from "../shared/factBank/factBank";
+import { SONG_FACTS, NOVEL_FACTS, PANCASILA_FACTS, COMMEMORATION_FACTS, KINGDOM_FOUNDER_FACTS, EVENT_YEAR_FACTS } from "../shared/factBank/factBankHistory";
+import { CHEMICAL_FORMULA_FACTS, ATMOSPHERE_FACTS, PLANET_FACTS } from "../shared/factBank/factBankScience2";
+import { STANDARD_FORM_FACTS, SYNONYM_FACTS, ANTONYM_FACTS, PROVERB_FACTS, DISH_FACTS } from "../shared/factBank/factBankLanguage";
 
 function answer(question: string): string | null {
   return lookupFactBank(parseQuestionTarget(question))?.answer ?? null;

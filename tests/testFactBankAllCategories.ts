@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseQuestionTarget } from "../shared/questionTargetParser";
-import { FACT_BANK_FACTS, lookupFactBank, validateFactRecords } from "../server/factBank";
-import { PROVINCE_FACTS, COUNTRY_EXPANSION_FACTS } from "../server/factBankProvincesCountries";
-import { INVENTOR_FACTS, INSTRUMENT_FACTS, REGIONAL_CULTURE_FACTS } from "../server/factBankCulture";
-import { ELEMENT_FACTS, SI_UNIT_FACTS, GEOGRAPHY_FACTS } from "../server/factBankScienceGeo";
+import { FACT_BANK_FACTS, lookupFactBank, validateFactRecords } from "../shared/factBank/factBank";
+import { PROVINCE_FACTS, COUNTRY_EXPANSION_FACTS } from "../shared/factBank/factBankProvincesCountries";
+import { INVENTOR_FACTS, INSTRUMENT_FACTS, REGIONAL_CULTURE_FACTS } from "../shared/factBank/factBankCulture";
+import { ELEMENT_FACTS, SI_UNIT_FACTS, GEOGRAPHY_FACTS } from "../shared/factBank/factBankScienceGeo";
 
 function answer(question: string, previousEntityText?: string): string | null {
   return lookupFactBank(parseQuestionTarget(question, { previousEntityText }))?.answer ?? null;
