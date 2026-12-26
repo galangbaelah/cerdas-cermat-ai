@@ -33,7 +33,13 @@ import {
   DiscordCopyFormat,
   formatAnswerForDiscord,
 } from './utils/clipboardOutput';
-import { tryInstantClientSolve, saveToInstantCache } from './utils/instantClientSolver';
+import {
+  tryInstantClientSolve,
+  saveToInstantCache,
+  areLazyClientBanksLoaded,
+  ensureLazyClientBanksLoaded,
+  scheduleIdleClientBanksWarmup,
+} from './utils/instantClientSolver';
 import { stripIrrelevantTrapWarning, stripIrrelevantMisconception } from './utils/trapWarningGuard';
 import { captureSingleScreenFrame } from './utils/screenCapture';
 import { cleanDiscordPaste } from './utils/discordCleaner';
@@ -80,6 +86,12 @@ export default function App() {
   // few turns (including instant browser answers it never saw) to resolve
   // follow-ups against the most recent turn instead of stale entities.
   const threadMessagesRef = useRef<QuizResult[]>([]);
+  useEffect(() => {
+    if (isUnlocked) {
+      scheduleIdleClientBanksWarmup();
+    }
+  }, [isUnlocked]);
+
   useEffect(() => {
     threadMessagesRef.current = threadMessages;
   }, [threadMessages]);
@@ -587,6 +599,9 @@ export default function App() {
 
     // INSTANT 0-2ms BROWSER FAST PATH (active in AUTO & Duel Mode; skipped in isolated DeepSeek Only or image queries)
     if (!deepSeekOnlyMode && !activeImage && queryToSubmit && mode !== 'LOKAL KETAT') {
+      if (!areLazyClientBanksLoaded()) {
+        await ensureLazyClientBanksLoaded();
+      }
       const instantHit = tryInstantClientSolve(queryToSubmit, mode);
       if (instantHit) {
         const instantMs = Math.max(1, Math.round(performance.now() - requestStartPerf));

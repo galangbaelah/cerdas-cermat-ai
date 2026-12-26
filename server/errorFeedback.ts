@@ -208,8 +208,11 @@ export interface ErrorReportAnalysis {
   nextPatch: ErrorReportNextPatch;
 }
 
-const DATA_DIR = path.join(process.cwd(), "server", "data");
-const STORAGE_FILE = path.join(DATA_DIR, "error_queue.json");
+import { getPersistentDataDir, resolveSafeDataPath } from "./dataDir";
+
+function getErrorQueueFile(): string {
+  return resolveSafeDataPath("error_queue.json");
+}
 
 // In-memory cache
 let errorQueue: ErrorRecord[] = [];
@@ -217,9 +220,7 @@ let isInitialized = false;
 
 function ensureDataDir(): void {
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
+    getPersistentDataDir();
   } catch (err) {
     console.warn("[ERROR FEEDBACK] Failed to create data dir:", err);
   }
@@ -228,8 +229,9 @@ function ensureDataDir(): void {
 function loadFromStorage(): void {
   ensureDataDir();
   try {
-    if (fs.existsSync(STORAGE_FILE)) {
-      const raw = fs.readFileSync(STORAGE_FILE, "utf-8");
+    const file = getErrorQueueFile();
+    if (fs.existsSync(file)) {
+      const raw = fs.readFileSync(file, "utf-8");
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         errorQueue = parsed;
@@ -244,10 +246,37 @@ function loadFromStorage(): void {
 function saveToStorage(): void {
   ensureDataDir();
   try {
-    fs.writeFileSync(STORAGE_FILE, JSON.stringify(errorQueue, null, 2), "utf-8");
+    const file = getErrorQueueFile();
+    const tmp = `${file}.tmp.${process.pid}.${Date.now()}`;
+    fs.writeFileSync(tmp, JSON.stringify(errorQueue, null, 2), "utf-8");
+    fs.renameSync(tmp, file);
   } catch (err) {
     console.warn("[ERROR FEEDBACK] Failed to persist error queue:", err);
   }
+}
+
+export function reloadErrorQueue(): void {
+  errorQueue = [];
+  isInitialized = false;
+  loadFromStorage();
+}
+
+export function importErrorRecords(
+  items: ErrorRecord[],
+  strategy: "merge" | "replace" = "merge"
+): { imported: number; total: number } {
+  ensureInit();
+  const valid = items.filter(
+    (r) => r && typeof r.id === "string" && typeof r.question === "string" && typeof r.aiAnswer === "string"
+  );
+  const map = new Map<string, ErrorRecord>();
+  if (strategy === "merge") {
+    for (const existing of errorQueue) map.set(existing.id, existing);
+  }
+  for (const item of valid) map.set(item.id, item);
+  errorQueue = Array.from(map.values());
+  saveToStorage();
+  return { imported: valid.length, total: errorQueue.length };
 }
 
 function ensureInit(): void {

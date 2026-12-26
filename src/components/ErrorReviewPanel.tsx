@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { ErrorRecord, ErrorReportAnalysis } from '../types';
-import { AlertOctagon, Brain, Copy, Trash2, X, Check, RefreshCw, Cpu, Zap, Landmark } from 'lucide-react';
+import { AlertOctagon, Brain, Copy, Trash2, X, Check, RefreshCw, Cpu, Zap, Landmark, Download, Upload } from 'lucide-react';
 import { saveLearnedCorrection } from '../utils/customKnowledgeStore';
 import { authFetch } from '../utils/authSession';
 import { safeCopyToClipboard } from '../utils/clipboardOutput';
@@ -51,6 +51,65 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
   const [kgStats, setKgStats] = useState<KnowledgeGraphStatsSummary | null>(null);
   const [curationLoading, setCurationLoading] = useState(false);
   const [processingCandidateId, setProcessingCandidateId] = useState<string | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleExportBackupSnapshot = async () => {
+    setBackupBusy(true);
+    try {
+      const res = await authFetch('/api/cerdas-cermat/persistence/snapshot', { cache: 'no-store' });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json?.data) {
+        toast.error(json?.error || 'Gagal membuat backup JSON');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(json.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cerdas-cermat-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Backup JSON berhasil diunduh');
+    } catch {
+      toast.error('Gagal mengunduh backup JSON');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleRestoreBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBackupBusy(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as { data?: Record<string, unknown> };
+      const dataPayload = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+      const res = await authFetch('/api/cerdas-cermat/persistence/snapshot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ strategy: 'merge', data: dataPayload }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        toast.error(json?.error || 'Gagal memulihkan backup JSON');
+        return;
+      }
+      toast.success(
+        `Backup dipulihkan: ${json.data?.approvedFacts?.imported ?? 0} fakta, ${json.data?.errorQueue?.imported ?? 0} error, ${json.data?.learnedCache?.imported ?? 0} cache`
+      );
+      await fetchCurationCandidates();
+      onQueueUpdated();
+    } catch {
+      toast.error('File backup JSON tidak valid');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
 
   const fetchCurationCandidates = async () => {
     setCurationLoading(true);
@@ -327,11 +386,41 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
               <span>Kurasi FactBank ({candidates.length})</span>
             </button>
           </div>
-          {kgStats && (
-            <span className="text-xs font-mono tabular-nums text-[var(--status-local-fg)]">
-              Total Knowledge Graph: {kgStats.totalFacts} fakta (Approved: {kgStats.approvedCount} · Pack: {kgStats.packCount})
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              id="btn-backup-persistence-json"
+              type="button"
+              disabled={backupBusy}
+              onClick={() => void handleExportBackupSnapshot()}
+              className="min-h-[44px] px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Backup JSON</span>
+            </button>
+            <button
+              id="btn-restore-persistence-json"
+              type="button"
+              disabled={backupBusy}
+              onClick={() => restoreInputRef.current?.click()}
+              className="min-h-[44px] px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Pulihkan JSON</span>
+            </button>
+            <input
+              ref={restoreInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={(e) => void handleRestoreBackupFile(e)}
+              className="hidden"
+              aria-label="Pilih file backup JSON"
+            />
+            {kgStats && (
+              <span className="text-xs font-mono tabular-nums text-[var(--status-local-fg)]">
+                Total Knowledge Graph: {kgStats.totalFacts} fakta (Approved: {kgStats.approvedCount} · Pack: {kgStats.packCount})
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Body */}

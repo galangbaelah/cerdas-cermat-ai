@@ -16,13 +16,16 @@ import { parseQuestionTarget } from "../shared/questionTargetParser";
 import type { FactRecord } from "../shared/factBank/factBank";
 import { knowledgeGraphStore, normalizeKgEntity } from "./knowledgeGraphStore";
 import { isFreshnessQuery, type TavilySearchResultItem } from "./tavilySearch";
+import { getPersistentDataDir, resolveSafeDataPath } from "./dataDir";
 
-const DATA_DIR = path.resolve(process.cwd(), "server/data");
-const CANDIDATES_FILE = path.join(DATA_DIR, "fact_candidates.json");
 const MAX_CANDIDATES = 250;
 
+function getCandidatesFile(): string {
+  return resolveSafeDataPath("fact_candidates.json");
+}
+
 function assertSafeDataPath(targetPath: string): void {
-  const base = path.resolve(DATA_DIR);
+  const base = getPersistentDataDir();
   const resolved = path.resolve(targetPath);
   if (resolved !== base && !resolved.startsWith(base + path.sep)) {
     throw new Error("Unsafe curation store path");
@@ -68,9 +71,10 @@ function ensureLoaded(): void {
   if (loaded) return;
   loaded = true;
   try {
-    assertSafeDataPath(CANDIDATES_FILE);
-    if (!fs.existsSync(CANDIDATES_FILE)) return;
-    const parsed = JSON.parse(fs.readFileSync(CANDIDATES_FILE, "utf8"));
+    const file = getCandidatesFile();
+    assertSafeDataPath(file);
+    if (!fs.existsSync(file)) return;
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
     if (Array.isArray(parsed)) {
       candidates = parsed.filter(
         (c) =>
@@ -86,17 +90,23 @@ function ensureLoaded(): void {
   }
 }
 
+async function flushCandidatesNow(): Promise<void> {
+  const dataDir = getPersistentDataDir();
+  const file = getCandidatesFile();
+  assertSafeDataPath(file);
+  await fs.promises.mkdir(dataDir, { recursive: true });
+  const tmp = `${file}.tmp.${process.pid}.${Date.now()}`;
+  assertSafeDataPath(tmp);
+  await fs.promises.writeFile(tmp, JSON.stringify(candidates, null, 2), "utf8");
+  await fs.promises.rename(tmp, file);
+}
+
 function scheduleFlush(): void {
   if (flushTimer) return;
   flushTimer = setTimeout(async () => {
     flushTimer = null;
     try {
-      assertSafeDataPath(CANDIDATES_FILE);
-      await fs.promises.mkdir(DATA_DIR, { recursive: true });
-      const tmp = `${CANDIDATES_FILE}.tmp.${process.pid}.${Date.now()}`;
-      assertSafeDataPath(tmp);
-      await fs.promises.writeFile(tmp, JSON.stringify(candidates, null, 2), "utf8");
-      await fs.promises.rename(tmp, CANDIDATES_FILE);
+      await flushCandidatesNow();
     } catch {
       // Non-fatal persistence failure
     }
@@ -272,8 +282,42 @@ export async function approveFactCandidate(
   return record;
 }
 
+export function reloadFactCandidates(): void {
+  loaded = false;
+  candidates = [];
+  ensureLoaded();
+}
+
+export function exportFactCandidates(): FactCurationCandidate[] {
+  ensureLoaded();
+  return [...candidates];
+}
+
+export async function importFactCandidates(
+  items: FactCurationCandidate[],
+  strategy: "merge" | "replace" = "merge"
+): Promise<{ imported: number; total: number }> {
+  ensureLoaded();
+  const valid = items.filter(
+    (c) =>
+      c &&
+      typeof c.id === "string" &&
+      typeof c.entityName === "string" &&
+      typeof c.relation === "string" &&
+      typeof c.answer === "string"
+  );
+  const map = new Map<string, FactCurationCandidate>();
+  if (strategy === "merge") {
+    for (const cur of candidates) map.set(cur.id, cur);
+  }
+  for (const item of valid) map.set(item.id, item);
+  candidates = Array.from(map.values()).slice(0, MAX_CANDIDATES);
+  await flushCandidatesNow();
+  return { imported: valid.length, total: candidates.length };
+}
+
 export function resetFactCurationForTest(): void {
-  loaded = true;
+  loaded = false;
   candidates = [];
   if (flushTimer) {
     clearTimeout(flushTimer);
