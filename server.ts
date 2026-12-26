@@ -23,6 +23,14 @@ import {
   GROQ_FALLBACK_MODELS,
 } from "./server/groqEngine";
 import { isTavilyAvailable, isFreshnessQuery, TavilySearchResultItem } from "./server/tavilySearch";
+import { isSerperAvailable } from "./server/serperSearch";
+import { knowledgeGraphStore } from "./server/knowledgeGraphStore";
+import {
+  approveFactCandidate,
+  listFactCandidates,
+  maybeEnqueueFactCandidate,
+  removeFactCandidate,
+} from "./server/factCurationQueue";
 import { executeWikiSearch, shouldAttemptWikiLookup } from "./server/wikiSearch";
 import { searchWebForUnseenRiddle, searchWebContextForQuery } from "./server/riddleWebSearch";
 import { retrieveLocalContext } from "./server/localRAG";
@@ -75,7 +83,13 @@ import {
   sanitizeDiagnosticText,
 } from "./server/errorFeedback";
 import { validateQueryInput, expensiveRateLimit, MAX_QUESTION_CHARS } from "./server/requestGuards";
-import { ErrorReportSchema, ExpectedAnswerSchema, ErrorRecordIdSchema } from "./server/validationSchemas";
+import {
+  ApproveFactCandidateSchema,
+  ErrorRecordIdSchema,
+  ErrorReportSchema,
+  ExpectedAnswerSchema,
+  FactCandidateIdSchema,
+} from "./server/validationSchemas";
 
 dotenv.config();
 
@@ -167,14 +181,22 @@ app.get("/api/cerdas-cermat/providers", requirePinAuth, (_req, res) => {
   const groqConfigured = isGroqAvailable();
   const geminiConfigured = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
   const tavilyConfigured = isTavilyAvailable();
+  const serperConfigured = isSerperAvailable();
+  const kgStats = knowledgeGraphStore.getStats();
   return res.json({
     success: true,
     data: {
-      local: { configured: true, healthy: true, factCount: FACT_BANK_FACTS.length },
+      local: {
+        configured: true,
+        healthy: true,
+        factCount: kgStats.totalFacts,
+        approvedCount: kgStats.approvedCount,
+        packCount: kgStats.packCount,
+      },
       deepseek: { configured: deepseekConfigured, healthy: deepseekConfigured && isProviderHealthy("DEEPSEEK") },
       groq: { configured: groqConfigured, healthy: groqConfigured && isProviderHealthy("GROQ") },
       gemini: { configured: geminiConfigured, healthy: geminiConfigured && isProviderHealthy("GEMINI") },
-      search: { configured: true, tavilyConfigured, wikiEnabled: true },
+      search: { configured: true, serperConfigured, tavilyConfigured, wikiEnabled: true },
     },
   });
 });
@@ -244,7 +266,7 @@ app.post("/api/cerdas-cermat/answer", async (req, res) => {
   const parsedImageEarly = parseImageData(image);
   const validated = validateQueryInput(req.body || {}, parsedImageEarly);
   if (!validated.ok) return rejectInvalid(res, (validated as { error: string }).error);
-  const { mode, simulateGroqError, simulateApiFailure, simulatedDate, sessionId, clientTurns } = validated.value;
+  const { mode, simulateGroqError, simulateApiFailure, simulatedDate, sessionId, clientTurns, fastAnswerOnly } = validated.value;
 
   const hasQuestion = typeof question === "string" && question.trim().length > 0;
   const parsedImage = parsedImageEarly;
@@ -269,6 +291,7 @@ app.post("/api/cerdas-cermat/answer", async (req, res) => {
       sessionId,
       clientTurns,
       autoVerify: Boolean(autoVerify),
+      fastAnswerOnly,
       getGenAI,
       signal: clientDisconnectSignal(req, res),
     });
@@ -320,7 +343,7 @@ app.post("/api/cerdas-cermat/stream", async (req, res) => {
   const parsedImageEarly = parseImageData(image);
   const validated = validateQueryInput(req.body || {}, parsedImageEarly);
   if (!validated.ok) return rejectInvalid(res, (validated as { error: string }).error);
-  const { mode, simulateGroqError, simulateApiFailure, simulatedDate, sessionId, clientTurns } = validated.value;
+  const { mode, simulateGroqError, simulateApiFailure, simulatedDate, sessionId, clientTurns, fastAnswerOnly } = validated.value;
 
   const hasQuestion = typeof question === "string" && question.trim().length > 0;
   const parsedImage = parsedImageEarly;
@@ -366,6 +389,7 @@ app.post("/api/cerdas-cermat/stream", async (req, res) => {
       sessionId,
       clientTurns,
       autoVerify: Boolean(autoVerify),
+      fastAnswerOnly,
       signal: clientDisconnectSignal(req, res),
       onPartialAnswer: (ev) => {
         if (closed) return;
@@ -494,6 +518,15 @@ app.post("/api/cerdas-cermat/verify", async (req, res) => {
   const agreed = cleanFast.length > 0 ? areQuizAnswersEquivalent(cleanFast, dsAnswer, cleanQuestion) : false;
 
   if (agreed || cleanFast.length === 0) {
+    if (agreed) {
+      maybeEnqueueFactCandidate({
+        question: cleanQuestion,
+        answer: dsAnswer,
+        confidence: typeof dsResult.confidence === "number" ? dsResult.confidence : 97,
+        engine: verifierProvider,
+        consensusAgreed: true,
+      });
+    }
     return res.json({
       success: true,
       data: {
@@ -1222,6 +1255,14 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
       (candB.engine === "DEEPSEEK" && candB.answer.length >= candA.answer.length);
     const chosen = preferB ? candB : candA;
     const totalLatencyMs = Date.now() - startTime;
+    maybeEnqueueFactCandidate({
+      question: cleanQuestion,
+      answer: chosen.answer,
+      confidence: Math.max(candA.confidence, candB.confidence),
+      engine: chosen.engine,
+      webSearchResults: liveWebRes?.results,
+      consensusAgreed: true,
+    });
 
     return res.json({
       success: true,
@@ -1607,6 +1648,65 @@ app.delete("/api/cerdas-cermat/errors", (_req, res) => {
   return res.json({
     success: true,
     count: 0,
+  });
+});
+
+// 5b. Pillar 5 — Auto-Curation FactBank Candidate Queue (PIN-protected via app.use("/api/cerdas-cermat"))
+app.get("/api/cerdas-cermat/curation/candidates", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  return res.json({
+    success: true,
+    data: {
+      candidates: listFactCandidates(),
+      stats: knowledgeGraphStore.getStats(),
+    },
+  });
+});
+
+app.post("/api/cerdas-cermat/curation/candidates/:id/approve", async (req, res) => {
+  const idParsed = FactCandidateIdSchema.safeParse(req.params.id);
+  const bodyParsed = ApproveFactCandidateSchema.safeParse(req.body || {});
+  if (!idParsed.success || !bodyParsed.success) {
+    return res.status(400).json({
+      success: false,
+      error: "Payload persetujuan kandidat tidak valid.",
+    });
+  }
+  try {
+    const promoted = await approveFactCandidate(idParsed.data, bodyParsed.data);
+    if (!promoted) {
+      return res.status(404).json({
+        success: false,
+        error: "Kandidat tidak ditemukan atau sudah diproses.",
+      });
+    }
+    return res.json({
+      success: true,
+      data: {
+        record: promoted,
+        stats: knowledgeGraphStore.getStats(),
+      },
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      error: "Gagal menyimpan fakta terkurasi.",
+    });
+  }
+});
+
+app.delete("/api/cerdas-cermat/curation/candidates/:id", (req, res) => {
+  const idParsed = FactCandidateIdSchema.safeParse(req.params.id);
+  if (!idParsed.success) {
+    return res.status(400).json({
+      success: false,
+      error: "ID kandidat tidak valid.",
+    });
+  }
+  const removed = removeFactCandidate(idParsed.data);
+  return res.json({
+    success: removed,
+    data: { stats: knowledgeGraphStore.getStats() },
   });
 });
 

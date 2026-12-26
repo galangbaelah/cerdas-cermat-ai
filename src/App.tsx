@@ -52,6 +52,7 @@ const DISCORD_COPY_FORMAT_STORAGE_KEY = 'cerdas_cermat_copy_format_v1';
 const MINI_MODE_STORAGE_KEY = 'cerdas_cermat_mini_mode_v1';
 const MINI_VARIANT_STORAGE_KEY = 'cerdas_cermat_mini_variant_v1';
 const DUEL_MODE_STORAGE_KEY = 'cerdas_cermat_duel_mode_v2';
+const FAST_ANSWER_ONLY_STORAGE_KEY = 'cerdas_cermat_fast_answer_only_v1';
 const CLIENT_REQUEST_TIMEOUT_MS = 15000;
 
 // One conversation session per browser tab, so follow-up context never mixes
@@ -157,6 +158,25 @@ export default function App() {
       return false;
     }
   });
+  const [fastAnswerOnly, setFastAnswerOnly] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(FAST_ANSWER_ONLY_STORAGE_KEY);
+      return saved !== null ? saved === 'true' : true;
+    } catch {
+      return true;
+    }
+  });
+  const handleToggleFastAnswerOnly = () => {
+    setFastAnswerOnly((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(FAST_ANSWER_ONLY_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+  };
   const [focusClipboardError, setFocusClipboardError] = useState<string | null>(null);
   const [discordCopyFormat, setDiscordCopyFormat] = useState<DiscordCopyFormat>(() => {
     try {
@@ -333,7 +353,7 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         signal: controller.signal,
-        body: JSON.stringify({ question: trimmed, mode, autoVerify: autoVerifyDeepSeek, sessionId: getTabSessionId(), clientTurns: recentClientTurns() }),
+        body: JSON.stringify({ question: trimmed, mode, autoVerify: autoVerifyDeepSeek, fastAnswerOnly, sessionId: getTabSessionId(), clientTurns: recentClientTurns() }),
       })
         .then(async (res) => {
           if (res.status === 401) return { ok: false, status: 401, json: null };
@@ -395,7 +415,7 @@ export default function App() {
     }, debounceMs);
 
     return () => window.clearTimeout(timer);
-  }, [isUnlocked, question, mode, deepSeekOnlyMode, duelMode, selectedImage, isLoading, instantPreview, autoVerifyDeepSeek]);
+  }, [isUnlocked, question, mode, deepSeekOnlyMode, duelMode, selectedImage, isLoading, instantPreview, autoVerifyDeepSeek, fastAnswerOnly]);
 
   // Live visual elapsed ticker while a request is active (final timing always uses performance.now() delta directly)
   useEffect(() => {
@@ -935,6 +955,7 @@ export default function App() {
               mode,
               image: activeImage || undefined,
               autoVerify: autoVerifyDeepSeek,
+              fastAnswerOnly,
               sessionId: getTabSessionId(),
               clientTurns: recentClientTurns(),
             }),
@@ -2341,6 +2362,8 @@ export default function App() {
                 onToggleAutoSpeak={handleToggleAutoSpeak}
                 autoFocusClipboard={autoFocusClipboard}
                 onToggleAutoFocusClipboard={() => void handleToggleAutoFocusClipboard()}
+                fastAnswerOnly={fastAnswerOnly}
+                onToggleFastAnswerOnly={handleToggleFastAnswerOnly}
                 focusClipboardError={focusClipboardError}
                 onDismissFocusClipboardError={() => setFocusClipboardError(null)}
                 discordCopyFormat={discordCopyFormat}

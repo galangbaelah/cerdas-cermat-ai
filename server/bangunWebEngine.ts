@@ -528,9 +528,15 @@ Aturan:
 export function computeDeepSeekMaxTokens(
   question: string,
   mode = "AUTO",
-  hasOptions = false
+  hasOptions = false,
+  fastAnswerOnly = false
 ): number {
   const upperMode = (mode || "AUTO").toUpperCase();
+  if (fastAnswerOnly) {
+    if (upperMode === "TEBAK LIRIK") return 96;
+    if (hasOptions) return 76;
+    return 56;
+  }
   if (upperMode === "TEBAK LIRIK") return 260;
   if (hasOptions) return 220;
   if (upperMode === "TEBAK-TEBAKAN") return 130;

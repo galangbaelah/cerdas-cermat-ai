@@ -1,0 +1,148 @@
+/**
+ * Pillar 4 — Strict 4-Pipe Zero-Steal Query Router & Parallel Speculative Grounding
+ * Location: server/fourPipeRouter.ts
+ *
+ * Categorizes every Cerdas Cermat question into one of 4 strict pipes:
+ * 1. PIPE_1_DETERMINISTIC_MATH       -> Math, formulas, conversions, sequences (0-3 ms)
+ * 2. PIPE_2_VERIFIED_KNOWLEDGE_GRAPH -> O(1) Knowledge Graph / FactBank (0-2 ms)
+ * 3. PIPE_3_SEARCH_FIRST_GROUNDED    -> Parallel Serper/Tavily + Wikipedia ID/EN at t=0ms + DeepSeek extraction
+ * 4. PIPE_4_COMPLEX_REASONING        -> Multi-step word stories, complex negation MCQs -> Direct DeepSeek V4 Flash
+ */
+import type { QuestionTarget } from "../shared/questionTargetParser";
+import { executeSerperSearch, isSerperAvailable } from "./serperSearch";
+import { executeTavilySearch, isTavilyAvailable, type TavilySearchResultItem } from "./tavilySearch";
+import { executeWikiSearch, shouldAttemptWikiLookup } from "./wikiSearch";
+
+export type QuizExecutionPipe =
+  | "PIPE_1_DETERMINISTIC_MATH"
+  | "PIPE_2_VERIFIED_KNOWLEDGE_GRAPH"
+  | "PIPE_3_SEARCH_FIRST_GROUNDED"
+  | "PIPE_4_COMPLEX_REASONING";
+
+export interface PipeClassificationInput {
+  question: string;
+  target: QuestionTarget | null;
+  hasOptions: boolean;
+  isMathOrCalculation: boolean;
+  isFreshFact: boolean;
+  isRiddle: boolean;
+  hasImage: boolean;
+  hasKnowledgeGraphHit: boolean;
+}
+
+const FACTUAL_ENTITY_CUE_RE =
+  /\b(siapa|siapakah|kapan|tahun\s+berapa|tanggal\s+berapa|di\s+mana|dimana|dimanakah|ibu\s*kota|mata\s*uang|bahasa\s+resmi|penemu|pencipta|penulis|pengarang|sutradara|pendiri|presiden|menteri|gubernur|ketua|kapolri|panglima|pemenang|juara|peraih|pasal|undang-undang|organel|unsur|lambang\s+kimia|rumus\s+kimia|provinsi|benua|sungai|gunung|danau|kerajaan|kesultanan|dinasti|perjanjian|prasasti|kitab)\b/i;
+
+const STORY_REASONING_CUE_RE =
+  /\b(jika\s+semua|premis|kesimpulan|perbandingan\s+umur|selisih\s+umur|bekerja\s+bersama-sama|peluang|probabilitas|rata-rata\s+nilai|urutkan\s+dari)\b/i;
+
+export function classifyExecutionPipe(input: PipeClassificationInput): QuizExecutionPipe {
+  if (input.isMathOrCalculation) {
+    return "PIPE_1_DETERMINISTIC_MATH";
+  }
+  if (input.hasKnowledgeGraphHit) {
+    return "PIPE_2_VERIFIED_KNOWLEDGE_GRAPH";
+  }
+  if (input.hasImage || input.isRiddle) {
+    return "PIPE_4_COMPLEX_REASONING";
+  }
+  if (STORY_REASONING_CUE_RE.test(input.question)) {
+    return "PIPE_4_COMPLEX_REASONING";
+  }
+  if (input.isFreshFact) {
+    return "PIPE_3_SEARCH_FIRST_GROUNDED";
+  }
+  // Open-ended factual/entity questions outside Knowledge Graph benefit hugely from
+  // parallel Wikipedia/Search grounding so DeepSeek reads evidence rather than guessing.
+  if (
+    !input.hasOptions &&
+    !input.target?.negated &&
+    (Boolean(input.target?.relation) || FACTUAL_ENTITY_CUE_RE.test(input.question))
+  ) {
+    return "PIPE_3_SEARCH_FIRST_GROUNDED";
+  }
+  return "PIPE_4_COMPLEX_REASONING";
+}
+
+export interface ParallelGroundingResult {
+  formattedContext: string;
+  results: TavilySearchResultItem[];
+  searchEngineUsed: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "NONE";
+  latencyMs: number;
+  directAnswer?: string;
+}
+
+/**
+ * Runs fast speculative retrieval in parallel at `t = 0 ms` for `PIPE_3_SEARCH_FIRST_GROUNDED`:
+ * - Live Google Search index via Serper (~250ms) or Tavily (~450ms) when configured
+ * - Wikipedia Bahasa Indonesia / English API (~250-450ms) concurrently
+ * Strictly bounded by `budgetMs` (default 950ms for static entity lookups, 1600ms for fresh facts)
+ * so external answering stays snappy (< 1.1s end-to-end) even if one search source lags.
+ */
+export async function runParallelSearchFirstGrounding(
+  question: string,
+  options: {
+    isFreshFact: boolean;
+    budgetMs?: number;
+    signal?: AbortSignal;
+  }
+): Promise<ParallelGroundingResult> {
+  const t0 = Date.now();
+  const clean = (question || "").trim();
+  const budgetMs = options.budgetMs ?? (options.isFreshFact ? 1600 : 950);
+
+  if (!clean || options.signal?.aborted) {
+    return { formattedContext: "", results: [], searchEngineUsed: "NONE", latencyMs: 0 };
+  }
+
+  const serperPromise = isSerperAvailable()
+    ? executeSerperSearch(clean, { timeoutMs: budgetMs, signal: options.signal }).catch(() => null)
+    : Promise.resolve(null);
+
+  const tavilyPromise =
+    !isSerperAvailable() && options.isFreshFact && isTavilyAvailable()
+      ? executeTavilySearch(clean, { overrideTimeoutMs: budgetMs }).catch(() => null)
+      : Promise.resolve(null);
+
+  const wikiPromise = shouldAttemptWikiLookup(clean)
+    ? executeWikiSearch(clean, { timeoutMs: Math.min(950, budgetMs) }).catch(() => null)
+    : Promise.resolve(null);
+
+  const [serperRes, tavilyRes, wikiRes] = await Promise.all([serperPromise, tavilyPromise, wikiPromise]);
+
+  const contextBlocks: string[] = [];
+  const mergedResults: TavilySearchResultItem[] = [];
+  let primarySource: "TAVILY" | "WIKIPEDIA" | "WEB_SEARCH" | "NONE" = "NONE";
+  let directAnswer: string | undefined = undefined;
+
+  if (serperRes && serperRes.success && serperRes.results.length > 0) {
+    primarySource = "WEB_SEARCH";
+    directAnswer = serperRes.answer;
+    if (serperRes.formattedContext) contextBlocks.push(serperRes.formattedContext);
+    mergedResults.push(...serperRes.results);
+  } else if (tavilyRes && tavilyRes.success && tavilyRes.results.length > 0) {
+    primarySource = "TAVILY";
+    directAnswer = tavilyRes.answer;
+    if (tavilyRes.formattedContext) contextBlocks.push(tavilyRes.formattedContext);
+    mergedResults.push(...tavilyRes.results);
+  }
+
+  if (wikiRes && wikiRes.success && wikiRes.results.length > 0) {
+    if (primarySource === "NONE") primarySource = "WIKIPEDIA";
+    if (wikiRes.formattedContext) contextBlocks.push(wikiRes.formattedContext);
+    // Append up to 2 unique Wikipedia items if not already covered
+    for (const w of wikiRes.results.slice(0, 2)) {
+      if (!mergedResults.some((r) => r.url === w.url)) {
+        mergedResults.push(w);
+      }
+    }
+  }
+
+  return {
+    formattedContext: contextBlocks.join("\n\n").trim(),
+    results: mergedResults.slice(0, 6),
+    searchEngineUsed: primarySource,
+    latencyMs: Date.now() - t0,
+    ...(directAnswer ? { directAnswer } : {}),
+  };
+}

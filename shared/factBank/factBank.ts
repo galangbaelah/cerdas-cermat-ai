@@ -730,17 +730,69 @@ export interface FactBankLookupOptions {
   now?: Date;
 }
 
+interface PrecomputedFactKeys {
+  normNames: string[];
+  strippedNames: string[];
+  normAnswer: string;
+}
+
+const factKeysCache = new WeakMap<FactRecord, PrecomputedFactKeys>();
+function getFactKeys(fact: FactRecord): PrecomputedFactKeys {
+  let cached = factKeysCache.get(fact);
+  if (!cached) {
+    const normNames = [fact.entityName, ...fact.aliases].map(normalizeEntity).filter(Boolean);
+    const strippedNames = normNames.map((n) => n.replace(/^(?:kerajaan|kesultanan|kemaharajaan)\s+/, ""));
+    cached = {
+      normNames,
+      strippedNames,
+      normAnswer: normalizeEntity(fact.answer),
+    };
+    factKeysCache.set(fact, cached);
+  }
+  return cached;
+}
+
 let defaultRelationBuckets: Map<string, FactRecord[]> | null = null;
-function getDefaultFactsByRelation(relation: string): FactRecord[] {
-  if (!defaultRelationBuckets) {
-    defaultRelationBuckets = new Map<string, FactRecord[]>();
-    for (const fact of FACT_BANK_FACTS) {
-      const bucket = defaultRelationBuckets.get(fact.relation);
-      if (bucket) bucket.push(fact);
-      else defaultRelationBuckets.set(fact.relation, [fact]);
+let defaultExactBuckets: Map<string, FactRecord[]> | null = null;
+let defaultStrippedBuckets: Map<string, FactRecord[]> | null = null;
+
+function ensureDefaultIndexes(): void {
+  if (defaultRelationBuckets && defaultExactBuckets && defaultStrippedBuckets) return;
+  defaultRelationBuckets = new Map<string, FactRecord[]>();
+  defaultExactBuckets = new Map<string, FactRecord[]>();
+  defaultStrippedBuckets = new Map<string, FactRecord[]>();
+
+  for (const fact of FACT_BANK_FACTS) {
+    const keys = getFactKeys(fact);
+    const rBucket = defaultRelationBuckets.get(fact.relation);
+    if (rBucket) rBucket.push(fact);
+    else defaultRelationBuckets.set(fact.relation, [fact]);
+
+    const seenExact = new Set<string>();
+    for (const norm of keys.normNames) {
+      const ek = `${fact.relation}::${norm}`;
+      if (seenExact.has(ek)) continue;
+      seenExact.add(ek);
+      const eb = defaultExactBuckets.get(ek);
+      if (eb) eb.push(fact);
+      else defaultExactBuckets.set(ek, [fact]);
+    }
+
+    const seenStripped = new Set<string>();
+    for (const stripped of keys.strippedNames) {
+      const sk = `${fact.relation}::${stripped}`;
+      if (seenStripped.has(sk)) continue;
+      seenStripped.add(sk);
+      const sb = defaultStrippedBuckets.get(sk);
+      if (sb) sb.push(fact);
+      else defaultStrippedBuckets.set(sk, [fact]);
     }
   }
-  return defaultRelationBuckets.get(relation) ?? [];
+}
+
+function getDefaultFactsByRelation(relation: string): FactRecord[] {
+  ensureDefaultIndexes();
+  return defaultRelationBuckets!.get(relation) ?? [];
 }
 
 export function lookupFactBank(
@@ -766,9 +818,8 @@ export function lookupFactBank(
   const entityKey = normalizeEntity(target.entityText);
   if (!entityKey) return null;
 
-  const records = options.records ?? getDefaultFactsByRelation(target.relation);
   const now = options.now ?? new Date();
-  const eligible = records.filter((fact) => {
+  const isEligible = (fact: FactRecord): boolean => {
     if (fact.relation !== target.relation) return false;
     if (target.answerType && fact.answerType !== target.answerType) return false;
     if (fact.confidence < 0.9) return false;
@@ -778,32 +829,37 @@ export function lookupFactBank(
       return false;
     }
     return true;
-  });
-  // Exact entity match first (Kesultanan Banten != Provinsi Banten). Only
-  // when nothing matches exactly may a kerajaan/kesultanan prefix be dropped,
-  // and only when that leaves exactly one candidate.
-  let matches = eligible.filter((fact) =>
-    [fact.entityName, ...fact.aliases].map(normalizeEntity).includes(entityKey),
-  );
-  if (matches.length === 0) {
-    const strippedKey = entityKey.replace(/^(?:kerajaan|kesultanan|kemaharajaan)\s+/, "");
-    if (strippedKey !== entityKey) {
-      matches = eligible.filter((fact) =>
-        [fact.entityName, ...fact.aliases]
-          .map((name) => normalizeEntity(name).replace(/^(?:kerajaan|kesultanan|kemaharajaan)\s+/, ""))
-          .includes(strippedKey),
-      );
+  };
+
+  let matches: FactRecord[];
+  if (!options.records) {
+    ensureDefaultIndexes();
+    matches = (defaultExactBuckets!.get(`${target.relation}::${entityKey}`) ?? []).filter(isEligible);
+    if (matches.length === 0) {
+      const strippedKey = entityKey.replace(/^(?:kerajaan|kesultanan|kemaharajaan)\s+/, "");
+      if (strippedKey !== entityKey) {
+        matches = (defaultStrippedBuckets!.get(`${target.relation}::${strippedKey}`) ?? []).filter(isEligible);
+      }
+    }
+  } else {
+    const eligible = options.records.filter(isEligible);
+    matches = eligible.filter((fact) => getFactKeys(fact).normNames.includes(entityKey));
+    if (matches.length === 0) {
+      const strippedKey = entityKey.replace(/^(?:kerajaan|kesultanan|kemaharajaan)\s+/, "");
+      if (strippedKey !== entityKey) {
+        matches = eligible.filter((fact) => getFactKeys(fact).strippedNames.includes(strippedKey));
+      }
     }
   }
 
   if (matches.length === 0) return null;
   // Identical duplicate records (same answer) are one fact, not ambiguity;
   // differing answers for the same entity+relation still abstain.
-  if (new Set(matches.map((fact) => normalizeEntity(fact.answer))).size !== 1) return null;
+  if (new Set(matches.map((fact) => getFactKeys(fact).normAnswer)).size !== 1) return null;
   const fact = matches[0];
 
   if (target.choices?.length) {
-    const answerKey = normalizeEntity(fact.answer);
+    const answerKey = getFactKeys(fact).normAnswer;
     const choiceKeys = target.choices.map(normalizeEntity);
     if (!choiceKeys.includes(answerKey)) return null;
   }
@@ -832,12 +888,9 @@ export function lookupFactBankAnswerForGate(
   const matches = getDefaultFactsByRelation(relation).filter((fact) => {
     if (fact.confidence < 0.9 || !fact.source || !fact.verifiedAt) return false;
     if (fact.expiresAt && now.getTime() > new Date(`${fact.expiresAt}T23:59:59Z`).getTime()) return false;
-    return [fact.entityName, ...fact.aliases].some((name) => {
-      const key = normalizeEntity(name);
-      return key.length >= 3 && questionKey.includes(` ${key} `);
-    });
+    return getFactKeys(fact).normNames.some((key) => key.length >= 3 && questionKey.includes(` ${key} `));
   });
-  const answers = new Set(matches.map((fact) => normalizeEntity(fact.answer)));
+  const answers = new Set(matches.map((fact) => getFactKeys(fact).normAnswer));
   return answers.size === 1 ? matches[0].answer : undefined;
 }
 

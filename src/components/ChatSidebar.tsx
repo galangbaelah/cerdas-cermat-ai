@@ -23,11 +23,11 @@ import { BrandMark, APP_THEMES, AppThemeId } from './BrandMark';
 import { authFetch } from '../utils/authSession';
 
 interface ProviderReadinessSummary {
-  local: { configured: boolean; healthy: boolean; factCount?: number };
+  local: { configured: boolean; healthy: boolean; factCount?: number; approvedCount?: number; packCount?: number };
   deepseek: { configured: boolean; healthy: boolean };
   groq: { configured: boolean; healthy: boolean };
   gemini: { configured: boolean; healthy: boolean };
-  search: { configured: boolean; tavilyConfigured: boolean; wikiEnabled: boolean };
+  search: { configured: boolean; serperConfigured?: boolean; tavilyConfigured: boolean; wikiEnabled: boolean };
 }
 
 interface ChatSidebarProps {
@@ -439,12 +439,20 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 <span
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-3)] text-[var(--text-2)] text-xs font-mono"
                   title={
-                    providerStatus.search.tavilyConfigured
+                    providerStatus.search.serperConfigured
+                      ? 'Indeks Google Search (Serper) dan Wikipedia aktif'
+                      : providerStatus.search.tavilyConfigured
                       ? 'Pencarian web Tavily dan Wikipedia aktif'
-                      : 'Wikipedia aktif (isi TAVILY_API_KEY untuk live web search)'
+                      : 'Wikipedia aktif (isi SERPER_API_KEY atau TAVILY_API_KEY untuk live web search)'
                   }
                 >
-                  <span>{providerStatus.search.tavilyConfigured ? 'Tavily+Wiki' : 'Wiki'}</span>
+                  <span>
+                    {providerStatus.search.serperConfigured
+                      ? 'Google+Wiki'
+                      : providerStatus.search.tavilyConfigured
+                      ? 'Tavily+Wiki'
+                      : 'Wiki'}
+                  </span>
                 </span>
               </div>
               {!providerStatus.deepseek.configured &&

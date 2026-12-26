@@ -1,9 +1,30 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { ErrorRecord, ErrorReportAnalysis } from '../types';
-import { AlertOctagon, Brain, Copy, Trash2, X, Check, RefreshCw, Cpu, Zap } from 'lucide-react';
+import { AlertOctagon, Brain, Copy, Trash2, X, Check, RefreshCw, Cpu, Zap, Landmark } from 'lucide-react';
 import { saveLearnedCorrection } from '../utils/customKnowledgeStore';
 import { authFetch } from '../utils/authSession';
 import { safeCopyToClipboard } from '../utils/clipboardOutput';
+
+interface FactCurationCandidateItem {
+  id: string;
+  entityName: string;
+  relation: string;
+  answer: string;
+  source: string;
+  supportingEngine: string;
+  confidence: number;
+  questionSample: string;
+  hitCount: number;
+  updatedAt: string;
+}
+
+interface KnowledgeGraphStatsSummary {
+  builtInCount: number;
+  approvedCount: number;
+  packCount: number;
+  totalFacts: number;
+}
 
 interface ErrorReviewPanelProps {
   isOpen: boolean;
@@ -25,6 +46,67 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
   const [editingExpected, setEditingExpected] = useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [panelTab, setPanelTab] = useState<'errors' | 'curation'>('errors');
+  const [candidates, setCandidates] = useState<FactCurationCandidateItem[]>([]);
+  const [kgStats, setKgStats] = useState<KnowledgeGraphStatsSummary | null>(null);
+  const [curationLoading, setCurationLoading] = useState(false);
+  const [processingCandidateId, setProcessingCandidateId] = useState<string | null>(null);
+
+  const fetchCurationCandidates = async () => {
+    setCurationLoading(true);
+    try {
+      const res = await authFetch('/api/cerdas-cermat/curation/candidates', { cache: 'no-store' });
+      const json = await res.json().catch(() => null);
+      if (json?.success && json?.data) {
+        setCandidates(Array.isArray(json.data.candidates) ? json.data.candidates : []);
+        if (json.data.stats) setKgStats(json.data.stats as KnowledgeGraphStatsSummary);
+      }
+    } catch {
+      // Non-fatal
+    } finally {
+      setCurationLoading(false);
+    }
+  };
+
+  const handleApproveCandidate = async (cand: FactCurationCandidateItem) => {
+    setProcessingCandidateId(cand.id);
+    try {
+      const res = await authFetch(`/api/cerdas-cermat/curation/candidates/${cand.id}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setCandidates((prev) => prev.filter((c) => c.id !== cand.id));
+        if (json.data?.stats) setKgStats(json.data.stats as KnowledgeGraphStatsSummary);
+        saveLearnedCorrection(cand.questionSample, cand.answer);
+        toast.success(`Fakta "${cand.entityName} -> ${cand.answer}" aktif di FactBank 0 ms`);
+      } else {
+        toast.error(json?.error || 'Gagal menyetujui kandidat FactBank');
+      }
+    } catch {
+      toast.error('Gagal menghubungi server kurasi');
+    } finally {
+      setProcessingCandidateId(null);
+    }
+  };
+
+  const handleDismissCandidate = async (id: string) => {
+    setProcessingCandidateId(id);
+    try {
+      const res = await authFetch(`/api/cerdas-cermat/curation/candidates/${id}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setCandidates((prev) => prev.filter((c) => c.id !== id));
+      }
+    } catch {
+      // Ignore transient delete errors
+    } finally {
+      setProcessingCandidateId(null);
+    }
+  };
 
   const fetchErrors = async () => {
     setLoading(true);
@@ -45,6 +127,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
     if (isOpen) {
       setConfirmClearAll(false);
       fetchErrors();
+      void fetchCurationCandidates();
     }
   }, [isOpen]);
 
@@ -215,8 +298,111 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
           </div>
         </div>
 
+        {/* Tab Switcher: Evaluasi Salah vs Auto-Curation FactBank */}
+        <div className="px-4 sm:px-6 py-2 border-b border-[var(--border)] bg-[var(--surface-2)] flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              id="btn-tab-error-queue"
+              type="button"
+              onClick={() => setPanelTab('errors')}
+              className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                panelTab === 'errors'
+                  ? 'bg-[var(--surface)] border-[var(--border-strong)] text-[var(--text-strong)]'
+                  : 'border-transparent text-[var(--muted-2)] hover:text-[var(--text-strong)]'
+              }`}
+            >
+              Evaluasi Salah ({errors.length})
+            </button>
+            <button
+              id="btn-tab-fact-curation"
+              type="button"
+              onClick={() => setPanelTab('curation')}
+              className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                panelTab === 'curation'
+                  ? 'bg-[var(--surface)] border-[var(--accent)] text-[var(--text-strong)]'
+                  : 'border-transparent text-[var(--muted-2)] hover:text-[var(--text-strong)]'
+              }`}
+            >
+              <Landmark className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+              <span>Kurasi FactBank ({candidates.length})</span>
+            </button>
+          </div>
+          {kgStats && (
+            <span className="text-xs font-mono tabular-nums text-[var(--status-local-fg)]">
+              Total Knowledge Graph: {kgStats.totalFacts} fakta (Approved: {kgStats.approvedCount} · Pack: {kgStats.packCount})
+            </span>
+          )}
+        </div>
+
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[var(--surface)]">
+          {panelTab === 'curation' ? (
+            curationLoading ? (
+              <div className="text-center py-12 text-[var(--muted)] text-xs">
+                <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[var(--text)]" />
+                Memuat antrean kandidat FactBank...
+              </div>
+            ) : candidates.length === 0 ? (
+              <div className="text-center py-16 text-[var(--muted)] space-y-1.5">
+                <Landmark className="w-10 h-10 mx-auto mb-2 text-[var(--muted)]/50" />
+                <p className="text-sm font-semibold text-[var(--text)]">Belum Ada Kandidat Baru</p>
+                <p className="text-xs text-[var(--muted-2)] max-w-md mx-auto">
+                  Setiap kali AI + Pencarian Web atau Konsensus 2 AI menemukan fakta statis baru berkeyakinan tinggi, fakta tersebut otomatis muncul di sini untuk disetujui menjadi jawaban 0 ms permanen.
+                </p>
+              </div>
+            ) : (
+              candidates.map((cand) => (
+                <div
+                  key={cand.id}
+                  className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] space-y-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 font-mono">
+                      <span className="px-2 py-0.5 rounded-lg bg-[var(--surface-3)] border border-[var(--border)] text-[var(--accent-text)] font-semibold">
+                        {cand.relation}
+                      </span>
+                      <span className="text-[var(--muted-2)]">
+                        {cand.supportingEngine} · {cand.confidence}% · {cand.hitCount}x cocok
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={processingCandidateId === cand.id}
+                        onClick={() => void handleApproveCandidate(cand)}
+                        className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer disabled:opacity-50"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Setujui ke 0 ms</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={processingCandidateId === cand.id}
+                        onClick={() => void handleDismissCandidate(cand.id)}
+                        className="min-h-[44px] inline-flex items-center gap-1 px-3 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-[var(--border)] text-[var(--muted-2)] hover:text-[var(--text-strong)] font-semibold text-xs cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Abaikan</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)]">
+                      <span className="text-[var(--muted-2)] block mb-0.5">Entitas &amp; Contoh Soal:</span>
+                      <p className="font-semibold text-[var(--text-strong)]">{cand.entityName}</p>
+                      <p className="text-[var(--muted-2)] mt-0.5 truncate">{cand.questionSample}</p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[var(--status-local-bg)] border border-[var(--status-local-border)]">
+                      <span className="text-[var(--status-local-fg)] font-semibold block mb-0.5">Jawaban Terkurasi:</span>
+                      <p className="font-mono font-bold text-sm text-[var(--text-strong)]">{cand.answer}</p>
+                      <p className="text-[var(--muted-2)] mt-0.5 truncate">{cand.source}</p>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )
+          ) : (
+            <>
           {analysis && (
             <div className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] space-y-3">
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
@@ -351,6 +537,8 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
                 </div>
               );
             })
+          )}
+            </>
           )}
         </div>
 
