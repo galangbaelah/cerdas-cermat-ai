@@ -62,7 +62,7 @@ export const INVENTOR_FACTS: FactRecord[] = [
   ),
   inventor(
     "lampu-pijar", "Lampu pijar", "Thomas Alva Edison",
-    ["Lampu pijar", "Lampu listrik pijar", "Bola lampu pijar"],
+    ["Lampu pijar", "Lampu listrik pijar", "Bola lampu pijar", "Bola lampu"],
     BRITANNICA_TIMELINE,
     "Britannica timeline: Edison's carbon-filament bulb burned 13.5 hours in 1879; Joseph Swan independently produced a practical incandescent lamp in Britain at about the same time.",
     0.95,

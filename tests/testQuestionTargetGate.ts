@@ -11,14 +11,19 @@ import {
   resetTargetGateMetricsForTest,
 } from "../server/questionTargetGateMetrics";
 
-function gate(question: string, answer: string, modelUsed = "local-knowledge-engine") {
+function gate(
+  question: string,
+  answer: string,
+  modelUsed = "local-knowledge-engine",
+  options: { includeExpected?: boolean } = {},
+) {
   const target = parseQuestionTarget(question);
   return evaluateLocalAnswerGate({
     question,
     target,
     answer,
     modelUsed,
-    expectedAnswer: lookupFactBankAnswerForGate(question, target),
+    expectedAnswer: options.includeExpected === false ? undefined : lookupFactBankAnswerForGate(question, target),
   });
 }
 
@@ -42,12 +47,14 @@ test("gerbang menerima jawaban lokal benar fact bank dan deterministik", () => {
     ["Berapa hasil 25% dari 800?", "200", "instant-advanced-math"],
     ["Turunan 3x²+2x pada x=2 berapa?", "14", "local-derivative-solver"],
     ["Apa ibu kota Jepang?", "Tokyo"],
+    ["Siapa presiden pertama Republik Indonesia?", "Soekarno", "fact-bank"],
   ];
   for (const [q, a, m] of right) assert.equal(gate(q, a, m).allowed, true, q);
-  // v1.4.38: FIRST_OFFICE_HOLDER berisiko; tanpa fact bank/kontrak
-  // dieskalasi (sibling entitas baru tidak boleh dijawab Soekarno).
-  assert.equal(gate("Siapa presiden pertama Indonesia?", "Soekarno").allowed, false);
+  // v1.4.38 / v1.4.46: FIRST_OFFICE_HOLDER berisiko; tanpa expectedAnswer/kontrak
+  // tetap dieskalasi (sibling entitas baru dan jabatan berbeda tidak boleh bocor).
+  assert.equal(gate("Siapa presiden pertama Indonesia?", "Soekarno", "local-knowledge-engine", { includeExpected: false }).allowed, false);
   assert.equal(gate("Siapa presiden pertama negara Zarnia?", "Soekarno").allowed, false);
+  assert.equal(gate("Siapa wakil presiden pertama Indonesia?", "Mohammad Hatta").allowed, false);
 });
 
 test("ambigu, negasi, temporal live, follow-up tanpa jangkar dieskalasi", () => {

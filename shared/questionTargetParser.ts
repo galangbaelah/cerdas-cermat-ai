@@ -92,6 +92,52 @@ function entityBefore(stem: string, pattern: RegExp): string | undefined {
   return cleanEntity(match?.[1]);
 }
 
+function extractFirstOfficeEntity(stem: string): string | undefined {
+  const cleaned = normalizeSpaces(stem).replace(/[?.!,;:]+$/g, "").trim();
+  if (!cleaned) return undefined;
+  // Restrictive relative clauses ("presiden pertama yang bergigi") and IKN
+  // milestone queries must not collapse to the plain inaugural officeholder.
+  if (/\bpertama\s+yang\b/i.test(cleaned)) return undefined;
+  if (/\b(?:ikn|ibu\s*kota\s+nusantara|ibu\s*kota\s+baru)\b/i.test(cleaned)) return undefined;
+
+  const officeAlternation = "(wakil\\s+presiden|wapres|perdana\\s+menteri|presiden|kapolri|menteri|gubernur|raja|sultan)";
+  const canonicalRole = (rawRole: string): string => {
+    const lower = normalizeSpaces(rawRole).toLowerCase();
+    if (lower === "wakil presiden" || lower === "wapres") return "Wakil Presiden";
+    if (lower === "perdana menteri") return "Perdana Menteri";
+    return lower.replace(/\b\p{L}/gu, (ch) => ch.toUpperCase());
+  };
+  const cleanPolity = (rawPolity: string | undefined): string | undefined => {
+    if (!rawPolity) return undefined;
+    let polity = normalizeSpaces(rawPolity)
+      .replace(/^(?:di|dari|untuk|pada|oleh)\s+/i, "")
+      .replace(/\s+(?:pertama|adalah|merupakan|ialah|dulu|sekarang|saat ini|itu|tersebut|siapa|siapakah)$/i, "")
+      .replace(/\s+(?:yang\s+)?pertama$/i, "")
+      .trim();
+    if (/^negara\s+(?!kesatuan\b)/i.test(polity)) {
+      polity = polity.replace(/^negara\s+/i, "").trim();
+    }
+    if (!polity || QUESTION_WORDS.has(polity.toLowerCase())) return undefined;
+    return polity;
+  };
+
+  // Pattern A: "<office> pertama [di/dari] <polity>"
+  const pA = cleaned.match(new RegExp(`\\b${officeAlternation}\\s+pertama\\s+(?:di\\s+|dari\\s+)?(.+?)(?:\\s+(?:adalah|merupakan|ialah|siapa|siapakah))?$`, "i"));
+  if (pA) {
+    const polity = cleanPolity(pA[2]);
+    if (polity) return `${canonicalRole(pA[1])} ${polity}`;
+  }
+
+  // Pattern B: "<office> [di/dari] <polity> [yang] pertama"
+  const pB = cleaned.match(new RegExp(`\\b${officeAlternation}\\s+(?:di\\s+|dari\\s+)?(.+?)\\s+(?:yang\\s+)?pertama\\b`, "i"));
+  if (pB) {
+    const polity = cleanPolity(pB[2]);
+    if (polity) return `${canonicalRole(pB[1])} ${polity}`;
+  }
+
+  return undefined;
+}
+
 function temporalFor(q: string): QuestionTarget["temporal"] {
   const year = q.match(/\b(?:tahun|pada)\s+((?:1[0-9]{3}|20[0-9]{2}))\b/);
   if (year) return { asOf: year[1], freshness: "dated" };
@@ -358,7 +404,7 @@ export function parseQuestionTarget(
   // Inventor: invention -> person. The reverse (person -> invention) is not
   // a fact-bank relation because one person may have many inventions.
   const inventorEntity =
-    entityAfter(stem, /\bsiapa(?:kah)?\s+(?:yang\s+)?(?:menemukan|menciptakan|menemu)\s+(.+?)(?:\?|$)/i) ??
+    entityAfter(stem, /\bsiapa(?:kah)?\s+(?:yang\s+)?(?:(?:bukan|tidak)\s+)?(?:menemukan|menciptakan|menemu)\s+(.+?)(?:\?|$)/i) ??
     entityAfter(stem, /\bpenemu\s+(.+?)(?:\s+adalah|\s+ialah|\?|$)/i) ??
     entityBefore(stem, /^(.+?)\s+(?:ditemukan|diciptakan|ditemu)\s+oleh\s+siapa/i);
   if (inventorEntity && !/\blagu\b/.test(q) && /\b(?:penemu|menemukan|menciptakan|ditemukan|diciptakan)\b/.test(q)) {
@@ -655,7 +701,14 @@ export function parseQuestionTarget(
   const office = /\b(?:presiden|wakil presiden|wapres|kapolri|menteri|perdana menteri|gubernur|raja|sultan)\b/.test(q);
   if (office && /\b(?:siapa|siapakah)\b/.test(q)) {
     if (/\bpertama\b/.test(q)) {
-      return make({ relation: "FIRST_OFFICE_HOLDER", relationOwner: "entity", answerType: "PERSON", confidence: 0.92 });
+      return make({
+        entityText: extractFirstOfficeEntity(stem),
+        entityType: "OFFICE",
+        relation: "FIRST_OFFICE_HOLDER",
+        relationOwner: "entity",
+        answerType: "PERSON",
+        confidence: 0.92,
+      });
     }
     if (temporal?.freshness === "dated") {
       return make({ relation: "OFFICE_HOLDER_AT", relationOwner: "entity", answerType: "PERSON", confidence: 0.92 });

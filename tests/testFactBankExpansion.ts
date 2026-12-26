@@ -47,6 +47,7 @@ import {
   ANIMAL_CLASS_FACTS,
   WORLD_EVENT_YEAR_FACTS,
   INVENTOR2_FACTS,
+  FIRST_OFFICE_FACTS,
   FACT_BANK_FACTS,
   HISTORICAL_POLITY_FACTS,
   LANDMARK_FACTS,
@@ -112,11 +113,12 @@ test("expanded fact bank schema stays auditable", () => {
       CONTINENT2_FACTS.length +
       ANIMAL_CLASS_FACTS.length +
       WORLD_EVENT_YEAR_FACTS.length +
-      INVENTOR2_FACTS.length,
+      INVENTOR2_FACTS.length +
+      FIRST_OFFICE_FACTS.length,
   );
   for (const fact of FACT_BANK_FACTS) {
     assert.match(fact.source, /^https:\/\//, fact.entityId);
-    assert.equal(fact.verifiedAt, "2026-12-24", fact.entityId);
+    assert.match(fact.verifiedAt, /^\d{4}-\d{2}-\d{2}$/, fact.entityId);
     assert.ok(fact.confidence >= 0.9 && fact.confidence <= 1, fact.entityId);
     assert.ok(fact.aliases.length >= 1, fact.entityId);
   }

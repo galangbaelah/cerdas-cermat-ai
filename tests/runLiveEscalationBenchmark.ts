@@ -37,9 +37,9 @@ const DEFAULT_CASES: EscalationCase[] = [
   },
   {
     id: "#26",
-    question: "Apa bahasa resmi dari Jepang dan Korea Selatan secara berurutan?",
-    expected: /jepang.*korea|korea.*jepang/i,
-    note: "2-slot entity question",
+    question: "Siapa presiden pertama Republik Indonesia?",
+    expected: /\bsoekarno\b|\bsukarno\b/i,
+    note: "FIRST_OFFICE_HOLDER FactBank statis bersumber",
   },
   {
     id: "#30",
@@ -61,9 +61,9 @@ const DEFAULT_CASES: EscalationCase[] = [
   },
   {
     id: "#39",
-    question: "Siapa menteri luar negeri Republik Indonesia pada Kabinet Merah Putih?",
-    expected: /sugiono/i,
-    note: "Pejabat aktif (grounding web/Wiki)",
+    question: "Siapa yang bukan penemu bola lampu? A. Thomas Edison B. Albert Einstein",
+    expected: /^B\.\s*Albert\s+Einstein\b/i,
+    note: "Eliminasi negasi MCQ umum via INVENTOR_FACTS",
   },
   {
     id: "#40",

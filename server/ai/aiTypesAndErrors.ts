@@ -7,6 +7,7 @@ import type { GoogleGenAI } from "@google/genai";
 import type { QuizExecutionPipe } from "../fourPipeRouter";
 import type { parseUniversalQuestionIR } from "../universalQuestionParser";
 import type { validateSmartAnswer } from "../answerReliabilityAndValidator";
+import type { SolverContract } from "../../shared/solverContract";
 
 export const PRIMARY_MODEL = "gemini-3.5-flash-lite";
 export const FALLBACK_MODELS = [
@@ -232,6 +233,7 @@ export interface EngineAnswerResult {
   validationModified?: boolean;
   intentCategory?: ExplicitIntentCategory;
   stageTimingsMs?: StageTimingsMs;
+  contract?: SolverContract;
 }
 
 export interface StageTimingsMs {

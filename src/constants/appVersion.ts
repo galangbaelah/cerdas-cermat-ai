@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.45';
+export const APP_VERSION_NUMBER = '1.4.46';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '26 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.46',
+    date: '26 Desember 2026',
+    title: 'Akurasi FactBank: FIRST_OFFICE_HOLDER, Eliminasi Negasi MCQ & Verifikator Benar/Salah',
+    highlights: [
+      'Menambahkan fakta statis bersumber FIRST_OFFICE_HOLDER (Presiden Republik Indonesia = Soekarno, Presiden Amerika Serikat = George Washington) dengan ekstraksi peran+negara yang membedakan Presiden dari Wakil Presiden serta tetap menjaga Target Gate dan milestone IKN.',
+      'Menambahkan eliminasi negasi MCQ umum berbasis FactBank (INVENTOR_FACTS dll.) dengan pencocokan nama tokoh aman dan abstain otomatis bila opsi ambigu atau tanpa opsi.',
+      'Menambahkan verifikator pernyataan Benar/Salah umum berbasis FactBank/KnowledgeGraph di browser dan server (cocok -> Benar, bertentangan -> Salah, entitas luar FactBank tetap eskalasi) serta mencegah semanticVerifier menimpa jawaban boolean/multi-slot AI.',
+    ],
+  },
   {
     version: 'v1.4.45',
     date: '26 Desember 2026',

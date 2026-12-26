@@ -29,6 +29,7 @@ import {
 } from "./semanticTranslation";
 import { detectRiddle, solveRiddle } from "./riddleEngine";
 import { classifyTemporal, resolveTemporalFact, getReferenceDate } from "./temporalEngine";
+import { requiredAnswerSlots } from "./hedgedExternal";
 
 export interface SemanticVerificationInput {
   question: string;
@@ -1069,8 +1070,19 @@ export function verifyAnswer(input: SemanticVerificationInput): SemanticVerifica
     }
 
     // 10b. Local Math solver verification (handles pure numbers, unit-tagged numbers like "1800 derajat", and non-numeric math answers)
+    // Note: solveLocalMath falls back to solveLocalGeneralKnowledge, so never let a non-boolean
+    // or single-slot GK fallback override an explicit boolean or multi-slot AI answer.
     const mathSol = solveLocalMath(rawQ);
-    if (mathSol) {
+    const isExplicitBoolQ =
+      /\b(?:benar|betul)\s+atau\s+salah\b|\bya\s+atau\s+tidak\b|\btrue\s*(?:or|\/)\s*false\b|\b(?:benarkah|betulkah)\b|\bapakah\s+(?:benar|betul)\b/i.test(
+        rawQ
+      );
+    const mathSolSafeForQuestion =
+      Boolean(mathSol) &&
+      (!isExplicitBoolQ ||
+        /^(?:benar|salah|betul|ya|tidak|true|false)$/i.test(mathSol!.answer.trim())) &&
+      (requiredAnswerSlots(rawQ) < 2 || /\bdan\b|,|;|&|\+|\//i.test(mathSol!.answer));
+    if (mathSol && mathSolSafeForQuestion) {
       const verifiedMath = verifyAnswer({
         question: rawQ,
         answer: cleanAns,

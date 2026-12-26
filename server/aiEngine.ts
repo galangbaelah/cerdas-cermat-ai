@@ -98,11 +98,16 @@ import { knowledgeGraphStore } from "./knowledgeGraphStore";
 import { classifyExecutionPipe, runParallelSearchFirstGrounding } from "./fourPipeRouter";
 import { executeSerperSearch, isSerperAvailable } from "./serperSearch";
 import { maybeEnqueueFactCandidate } from "./factCurationQueue";
-import { raceHedged, validateExternalAnswer, hedgeDelayMs, externalDeadlineMs, getHedgeMetrics } from "./hedgedExternal";
+import { raceHedged, validateExternalAnswer, requiredAnswerSlots, hedgeDelayMs, externalDeadlineMs, getHedgeMetrics } from "./hedgedExternal";
 import {
   canUncontractedLegacySolverPassGate,
   evaluateLocalAnswerGate,
 } from "../shared/questionTargetGate";
+import {
+  inferFactBankCategory,
+  solveFactBankNegatedMcq,
+  verifyFactBankBooleanStatement,
+} from "../shared/factBank/factBankReasoning";
 import {
   classifyFallbackReason,
   getTargetGateMetrics,
@@ -407,11 +412,24 @@ async function processCerdasCermatQueryWithoutTargetShadow(
     });
 
     const isOptionFormat = /^[A-H]\.\s+/i.test(result.answer.trim());
+    const isExplicitBoolPrompt =
+      /\b(?:benar|betul)\s+atau\s+salah\b|\bya\s+atau\s+tidak\b|\btrue\s*(?:or|\/)\s*false\b|\b(?:benarkah|betulkah)\b|\bapakah\s+(?:benar|betul)\b/i.test(
+        rawQuestionTrimmed
+      );
+    const verifiedAnswerText = (verification.finalAnswer || "").trim();
+    const isSafeBoolRectify =
+      !isExplicitBoolPrompt ||
+      /^(?:benar|salah|betul|ya|tidak|true|false)$/i.test(verifiedAnswerText);
+    const isSafeSlotRectify =
+      requiredAnswerSlots(rawQuestionTrimmed) < 2 ||
+      /\bdan\b|,|;|&|\+|\//i.test(verifiedAnswerText);
     if (
       verification.verified &&
       verification.finalAnswer &&
       verification.finalAnswer !== result.answer &&
-      (!isOptionFormat || /^[A-H]\.\s+/i.test(verification.finalAnswer.trim()))
+      (!isOptionFormat || /^[A-H]\.\s+/i.test(verification.finalAnswer.trim())) &&
+      isSafeBoolRectify &&
+      isSafeSlotRectify
     ) {
       console.log(`[SEMANTIC VERIFIER] Rectified answer (${verification.reason})`);
       result.answer = verification.finalAnswer;
@@ -728,6 +746,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         modelUsed: result.modelUsed,
         cached: result.cached,
         expectedAnswer,
+        contract: result.contract,
       });
       recordTargetGateDecision({
         allowed: decision.allowed,
@@ -935,29 +954,41 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       precomputedCleanQuestion = cleanQuestion;
       precomputedTarget = parseQuestionTarget(cleanQuestion, { previousEntityText });
       const isExplicitBooleanStatement =
-        /\b(?:benar|betul)\s+atau\s+salah\b|\bya\s+atau\s+tidak\b|\btrue\s*(?:or|\/)\s*false\b|\b(?:benarkah|betulkah)\b|\bapakah\s+benar\b/i.test(cleanQuestion);
+        /\b(?:benar|betul)\s+atau\s+salah\b|\bya\s+atau\s+tidak\b|\btrue\s*(?:or|\/)\s*false\b|\b(?:benarkah|betulkah)\b|\bapakah\s+(?:benar|betul)\b/i.test(cleanQuestion);
+      if (isExplicitBooleanStatement) {
+        const boolHit = verifyFactBankBooleanStatement(cleanQuestion, (t) => knowledgeGraphStore.lookup(t));
+        if (boolHit) {
+          const latencyMs = Date.now() - startTime;
+          const finalResult: EngineAnswerResult = {
+            answer: boolHit.answer,
+            category: boolHit.category,
+            confidence: 100,
+            explanation: boolHit.explanation,
+            mode: selectedMode,
+            detectedType: boolHit.detectedType,
+            question: cleanQuestion,
+            latencyMs,
+            timestamp: new Date().toISOString(),
+            modelUsed: "local-fact-bank-engine",
+            engine: "LOCAL",
+            fallbackUsed: false,
+            cached: false,
+            knowledgeGapStatus: "SOLVED_LOCALLY",
+            gapReason: "Diselesaikan via verifikasi boolean fact bank terstruktur.",
+            contract: boolHit.contract,
+          };
+          if (gateLocalResult(finalResult)) {
+            setInCache(cacheKey, finalResult);
+            return finalResult;
+          }
+        }
+      }
       const fact = isExplicitBooleanStatement ? null : knowledgeGraphStore.lookup(precomputedTarget);
       if (fact) {
         const latencyMs = Date.now() - startTime;
         const finalResult: EngineAnswerResult = {
           answer: fact.answer,
-          category:
-            fact.entityType === "ORGANELLE" || fact.entityType === "ORGAN" ||
-            fact.entityType === "CELL_FUNCTION" || fact.entityType === "BODY_FUNCTION"
-              ? "BIOLOGI"
-              : fact.entityType === "ELEMENT" || fact.entityType === "ELEMENT_SYMBOL" ||
-                  fact.entityType === "QUANTITY" || fact.entityType === "SUBSTANCE" ||
-                  fact.entityType === "ATMOSPHERE_LAYER" || fact.entityType === "PLANET" ||
-                  fact.entityType === "CELESTIAL_BODY"
-                ? "IPA"
-                : fact.entityType === "COUNTRY" || fact.entityType === "PROVINCE" ||
-                    fact.entityType === "RIVER" || fact.entityType === "MOUNTAIN" ||
-                    fact.entityType === "LAKE" || fact.entityType === "REGION" ||
-                    fact.entityType === "MUSICAL_INSTRUMENT" || fact.entityType === "DISH"
-                  ? "GEOGRAFI"
-                  : fact.entityType === "INVENTION"
-                    ? "TEKNOLOGI"
-                    : "SEJARAH",
+          category: inferFactBankCategory(fact),
           confidence: 100,
           explanation: `Fakta terstruktur ${fact.entityName} (${fact.relation}), terverifikasi ${fact.verifiedAt}.`,
           mode: selectedMode,
@@ -975,6 +1006,43 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         if (gateLocalResult(finalResult)) {
           setInCache(cacheKey, finalResult);
           return finalResult;
+        }
+      }
+      if (!isExplicitBooleanStatement && precomputedTarget.negated) {
+        const optStruct = detectOptionStructure(cleanQuestion);
+        const optRecord: Record<string, string> | undefined =
+          optStruct.hasOptions && optStruct.options.size >= 2
+            ? Object.fromEntries(optStruct.options.entries())
+            : undefined;
+        const negHit = solveFactBankNegatedMcq(
+          cleanQuestion,
+          (t) => knowledgeGraphStore.lookup(t),
+          optRecord
+        );
+        if (negHit) {
+          const latencyMs = Date.now() - startTime;
+          const finalResult: EngineAnswerResult = {
+            answer: negHit.answer,
+            category: negHit.category,
+            confidence: 100,
+            explanation: negHit.explanation,
+            mode: selectedMode,
+            detectedType: negHit.detectedType,
+            question: cleanQuestion,
+            latencyMs,
+            timestamp: new Date().toISOString(),
+            modelUsed: "local-fact-bank-engine",
+            engine: "LOCAL",
+            fallbackUsed: false,
+            cached: false,
+            knowledgeGapStatus: "SOLVED_LOCALLY",
+            gapReason: "Diselesaikan via eliminasi negasi MCQ fact bank terstruktur.",
+            contract: negHit.contract,
+          };
+          if (gateLocalResult(finalResult)) {
+            setInCache(cacheKey, finalResult);
+            return finalResult;
+          }
         }
       }
       precomputedExpectedGateAnswer = knowledgeGraphStore.lookupExpectedForGate(cleanQuestion, precomputedTarget);
