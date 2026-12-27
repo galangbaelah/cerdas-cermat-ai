@@ -192,4 +192,4 @@ async function main() {
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }
-main();
+await main();
