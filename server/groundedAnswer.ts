@@ -167,6 +167,21 @@ function parseAnswerNumber(answer: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+/**
+ * Situs kurs menulis "18.419,57" atau "18,360.00" tanpa "Rp". Angka seperti itu hanya
+ * membenarkan jawaban kurs dolar bila persis sama (bagian bulat) dan sumbernya memuat
+ * dolar serta rupiah; tidak pernah dipakai untuk mengganti jawaban.
+ */
+function isRateQuotedVerbatim(question: string, value: number, results: TavilySearchResultItem[]): boolean {
+  if (!/\b(?:kurs|nilai\s+tukar|dolar|dollar|usd)\b/i.test(question) || /\b(?:emas|perak|saham|bitcoin|btc)\b/i.test(question)) return false;
+  return results.some((r) => {
+    const text = `${r.title || ""} ${r.content || ""}`;
+    if (!/\b(?:dolar|dollar|usd)\b/i.test(text) || !/\b(?:rupiah|idr|kurs)\b/i.test(text)) return false;
+    return [...text.matchAll(/(?<![\d.,])(\d{1,3}(?:[.,]\d{3})+)(?:[.,]\d{1,2})?(?![\d]|[.,]\d)/g)]
+      .some((m) => Number(m[1].replace(/[.,]/g, "")) === Math.floor(value));
+  });
+}
+
 function formatRupiah(value: number): string {
   return `Rp${Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 }
@@ -193,7 +208,9 @@ export function applyGroundedGuards(
   if (isDynamicPriceQuery(question)) {
     const refs = extractPriceReferences(question, results);
     if (!refs.length) {
-      if (parseAnswerNumber(answer) !== null && results !== undefined) {
+      const stated = parseAnswerNumber(answer);
+      if (stated !== null && results !== undefined) {
+        if (isRateQuotedVerbatim(question, stated, results)) return { ...unchanged, decision: "PRICE_OK", supportingSources: 1 };
         return { answer: "Tidak Dapat Dipastikan", changed: true, decision: "ABSTAIN_NO_REFERENCE", supportingSources: 0, hasRival: false };
       }
       return unchanged;
