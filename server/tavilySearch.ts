@@ -11,6 +11,7 @@
  */
 
 import "./envLoader";
+import { pickRelevantSnippet, sourceDomain } from "./searchSnippet";
 
 export interface TavilySearchResultItem {
   title: string;
@@ -51,6 +52,7 @@ const STATIC_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const FRESHNESS_CACHE_TTL_MS = 15 * 60 * 1000;   // 15 minutes
 
 export const MAX_SEARCH_CACHE_SIZE = 1000;
+const MAX_SNIPPET_CHARS = 220;
 
 // In-memory search cache (keyed by normalized query)
 const searchCache = new Map<string, SearchCacheEntry>();
@@ -154,10 +156,7 @@ function normalizeQueryForCache(rawQuery: string): string {
 export function formatTavilyContext(query: string, results: TavilySearchResultItem[], asOf?: Date): string {
   if (!results || results.length === 0) return "";
 
-  const lines: string[] = [
-    `FAKTA DARI PENCARIAN WEB TEPERCAYA (TAVILY):`,
-    `Pertanyaan: "${query}"`,
-  ];
+  const lines: string[] = [`FAKTA DARI PENCARIAN WEB TEPERCAYA (TAVILY):`];
   if (asOf) {
     const today = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(asOf);
     lines.push(`Hari ini: ${today}. Pakai angka dari kutipan bertanggal paling baru; abaikan kutipan bertanggal lama.`);
@@ -165,17 +164,9 @@ export function formatTavilyContext(query: string, results: TavilySearchResultIt
 
   results.slice(0, 3).forEach((item, idx) => {
     const cleanTitle = (item.title || "").trim();
-    const cleanContent = (item.content || "").replace(/\s+/g, " ").trim();
-    const cleanUrl = (item.url || "").trim();
-
-    // Limit snippet to 250 characters to keep Groq prompt ultra-compact
-    const truncatedContent = cleanContent.length > 250
-      ? cleanContent.slice(0, 247) + "..."
-      : cleanContent;
-
-    lines.push(`[${idx + 1}] ${cleanTitle}`);
-    if (cleanUrl) lines.push(`Sumber: ${cleanUrl}`);
-    lines.push(`Kutipan: "${truncatedContent}"`);
+    const domain = sourceDomain(item.url || "");
+    const snippet = pickRelevantSnippet(item.content || "", query, MAX_SNIPPET_CHARS);
+    lines.push(`[${idx + 1}] ${cleanTitle}${domain ? ` (${domain})` : ""}: ${snippet}`);
   });
 
   return lines.join("\n");

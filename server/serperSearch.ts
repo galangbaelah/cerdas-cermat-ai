@@ -8,13 +8,26 @@
  * Strictly zero Q/A content in console logs.
  */
 import "./envLoader";
-import { isFreshnessQuery, type TavilySearchResultItem, type WebSearchExecutionResult } from "./tavilySearch";
+import { isDailyVolatileQuery, isFreshnessQuery, type TavilySearchResultItem, type WebSearchExecutionResult } from "./tavilySearch";
+import { pickRelevantSnippet } from "./searchSnippet";
 
 const SERPER_ENDPOINT = "https://google.serper.dev/search";
 const DEFAULT_SERPER_TIMEOUT_MS = 1600;
 const STATIC_TTL_MS = 10 * 60 * 1000;
 const FRESH_TTL_MS = 2 * 60 * 1000;
 const MAX_SERPER_CACHE = 150;
+
+interface SerperResponse {
+  answerBox?: { answer?: string; snippet?: string; title?: string; link?: string };
+  knowledgeGraph?: {
+    title?: string;
+    type?: string;
+    description?: string;
+    descriptionLink?: string;
+    attributes?: Record<string, string>;
+  };
+  organic?: Array<{ title?: string; link?: string; snippet?: string; date?: string }>;
+}
 
 interface SerperCacheEntry {
   results: TavilySearchResultItem[];
@@ -85,7 +98,7 @@ export async function executeSerperSearch(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const response = await fetch(SERPER_ENDPOINT, {
+      const search = (recency?: "qdr:d" | "qdr:w") => fetch(SERPER_ENDPOINT, {
         method: "POST",
         headers: {
           "X-API-KEY": apiKey,
@@ -96,9 +109,19 @@ export async function executeSerperSearch(
           gl: "id",
           hl: "id",
           num: 4,
+          ...(recency ? { tbs: recency } : {}),
         }),
         signal: controller.signal,
       });
+
+      const isDaily = isDailyVolatileQuery(cleanQuery);
+      let response = await search(isDaily ? "qdr:d" : undefined);
+      let data: SerperResponse = response.ok ? await response.json() : {};
+      // Same policy as Tavily: widen an empty day to a week, never to undated results.
+      if (isDaily && response.ok && !data.answerBox && !data.organic?.length) {
+        response = await search("qdr:w");
+        if (response.ok) data = await response.json();
+      }
 
       const latencyMs = Date.now() - startTime;
       if (!response.ok) {
@@ -112,18 +135,6 @@ export async function executeSerperSearch(
           error: `Serper HTTP ${response.status}`,
         };
       }
-
-      const data = (await response.json()) as {
-        answerBox?: { answer?: string; snippet?: string; title?: string; link?: string };
-        knowledgeGraph?: {
-          title?: string;
-          type?: string;
-          description?: string;
-          descriptionLink?: string;
-          attributes?: Record<string, string>;
-        };
-        organic?: Array<{ title?: string; link?: string; snippet?: string; date?: string }>;
-      };
 
       const results: TavilySearchResultItem[] = [];
       const contextLines: string[] = ["[FAKTA INDEKS GOOGLE SEARCH TERVERIFIKASI]"];
@@ -177,7 +188,7 @@ export async function executeSerperSearch(
           content: (item.date ? `[${item.date}] ${snippet}` : snippet).slice(0, 320),
           score: 0.9,
         });
-        contextLines.push(`- ${title}${item.date ? ` [${item.date}]` : ""}: ${snippet.slice(0, 260)}`);
+        contextLines.push(`- ${title}${item.date ? ` [${item.date}]` : ""}: ${pickRelevantSnippet(snippet, cleanQuery, 220)}`);
       }
 
       const formattedContext = results.length > 0 ? contextLines.join("\n") : "";
