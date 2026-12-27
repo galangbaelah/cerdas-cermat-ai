@@ -32,6 +32,17 @@ const STOPWORDS = new Set([
 
 const NEGATION_WORDS = /\b(bukan|kecuali|selain|tidak|jangan|tanpa|salah)\b/i;
 
+/** Kata yang menentukan arah hubungan, walaupun diabaikan saat menghitung kemiripan token. */
+const DIRECTION_WORDS = new Set(['dari', 'ke', 'oleh']);
+
+/** Jenis pertanyaan yang jawabannya pasti berbeda untuk subjek yang sama. */
+const QUESTION_KINDS: [string, RegExp][] = [
+  ['mengapa', /\b(?:mengapa|kenapa)(?:kah)?\b/],
+  ['bagaimana', /\bbagaimana(?:kah)?\b/],
+  ['kapan', /\bkapan(?:kah)?\b/],
+  ['dimana', /\bdi ?mana(?:kah)?\b/],
+];
+
 export function normalizeCustomKey(text: string): string {
   return (text || '')
     .trim()
@@ -196,6 +207,31 @@ function extractNumericSignature(text: string): string {
   return nums ? nums.join('|') : '';
 }
 
+const questionKinds = (norm: string): string =>
+  QUESTION_KINDS.filter(([, pattern]) => pattern.test(norm)).map(([kind]) => kind).join('|');
+
+/** Tanpa kata tanya: "Mengapa X runtuh?" dan "X runtuh mengapa?" adalah soal yang sama. */
+const orderedWords = (norm: string): string[] =>
+  QUESTION_KINDS.reduce((text, [, pattern]) => text.replace(pattern, ' '), norm)
+    .split(' ')
+    .filter((word) => word && (DIRECTION_WORDS.has(word) || !STOPWORDS.has(word)));
+
+/**
+ * Kemiripan token dan ejaan tidak melihat susunan kalimat. Tolak bila kata yang sama muncul
+ * dalam urutan berbeda ("Belanda menjajah Indonesia" dan kebalikannya), atau bila kata arah
+ * atau jenis pertanyaannya berbeda.
+ */
+function hasSameStructure(a: string, b: string): boolean {
+  if (questionKinds(a) !== questionKinds(b)) return false;
+  const wordsA = orderedWords(a);
+  const wordsB = orderedWords(b);
+  const directions = (words: string[]) => words.filter((word) => DIRECTION_WORDS.has(word)).join(' ');
+  if (directions(wordsA) !== directions(wordsB)) return false;
+  const sharedA = wordsA.filter((word) => wordsB.includes(word));
+  const sharedB = wordsB.filter((word) => wordsA.includes(word));
+  return sharedA.join(' ') === sharedB.join(' ');
+}
+
 function normalizedLevenshteinSimilarity(a: string, b: string): number {
   const maxLen = Math.max(a.length, b.length);
   if (maxLen === 0) return 1;
@@ -237,7 +273,7 @@ function matchEntryList(
     if (NEGATION_WORDS.test(entry.question) !== queryNeg) return false;
     // Never match "presiden ke 7" with "presiden ke 6" or "1945" with "1946"
     if (extractNumericSignature(entry.normalizedKey) !== queryNumSig) return false;
-    return true;
+    return hasSameStructure(entry.normalizedKey, queryNorm);
   });
 
   if (safeCandidates.length === 0) return null;

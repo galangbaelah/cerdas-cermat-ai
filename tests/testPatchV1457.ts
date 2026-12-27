@@ -35,6 +35,7 @@ async function main(): Promise<void> {
   const client = await import("../src/utils/instantClientSolver");
   const { INSTANT_CACHE_STORAGE_KEY } = await import("../src/utils/instantCacheVersion");
   const { isAnswerBackedBySource } = await import("../shared/answerEvidence");
+  const custom = await import("../src/utils/customKnowledgeStore");
   const { clearRaceLog } = await import("../src/utils/raceLog");
 
   const key = (question: string, mode = "AUTO") => semantic.buildSemanticCacheKey({ mode, question });
@@ -158,6 +159,44 @@ async function main(): Promise<void> {
   assert.equal(solve(qBacked), "Mirel", "soal lain tidak tersentuh");
   assert.ok(!store.get(INSTANT_CACHE_STORAGE_KEY)!.includes("Tovan"), "localStorage ikut bersih");
   assert.equal(client.forgetInstantAnswer("Soal yang tidak pernah ada?"), 0);
+
+  // --- Koreksi tersimpan: susunan kalimat ikut menentukan kecocokan ---
+  const recall = (question: string) => custom.lookupCustomKnowledge(question)?.answer ?? null;
+  const corrections: { saved: string; match: string[]; reject: string[] }[] = [
+    {
+      saved: "Apakah Belanda pernah menjajah Indonesia?",
+      match: ["Apakah Belanda pernah menjajah Indonesia?", "apakah  BELANDA pernah menjajah indonesia", "Belanda pernah menjajah Indonesia?", "Apakah Belanda pernah menjajah Indonesa?"],
+      reject: ["Apakah Indonesia pernah menjajah Belanda?", "Apakah Indonesa pernah menjajah Belanda?", "Apakah Belanda tidak pernah menjajah Indonesia?"],
+    },
+    {
+      saved: "Siapa yang hijrah dari Mekkah ke Madinah?",
+      match: ["siapakah yang hijrah dari Mekkah ke Madinah"],
+      reject: ["Siapa yang hijrah ke Mekkah dari Madinah?", "Siapa yang hijrah dari Madinah ke Mekkah?"],
+    },
+    {
+      saved: "Mengapa kerajaan Majapahit runtuh?",
+      match: ["Kenapa kerajaan Majapahit runtuh?", "Kerajaan Majapahit runtuh mengapa?"],
+      reject: ["Bagaimana kerajaan Majapahit runtuh?", "Kapan kerajaan Majapahit runtuh?", "Di mana kerajaan Majapahit runtuh?"],
+    },
+    {
+      saved: "Siapa yang dikalahkan oleh Demak?",
+      match: ["Siapakah yang dikalahkan oleh Demak"],
+      reject: ["Siapa yang dikalahkan Demak?"],
+    },
+    { saved: "Siapa penemu lampu pijar?", match: ["siapa penmu lampu pijarr", "Penemu lampu pijar adalah?"], reject: [] },
+  ];
+  const stores: [string, (question: string) => void][] = [
+    ["koreksi", (question) => { custom.clearCustomKisiKisi(); custom.clearLearnedCorrections(); custom.saveLearnedCorrection(question, "Jawaban"); }],
+    ["kisi-kisi", (question) => { custom.clearCustomKisiKisi(); custom.clearLearnedCorrections(); custom.addCustomKisiKisiItems([{ question, answer: "Jawaban" }]); }],
+  ];
+  for (const [name, save] of stores) {
+    for (const { saved, match, reject } of corrections) {
+      save(saved);
+      for (const question of match) assert.equal(recall(question), "Jawaban", `${name} harus cocok: ${question}`);
+      for (const question of reject) assert.equal(recall(question), null, `${name} harus ditolak: ${question}`);
+    }
+  }
+  custom.clearCustomKisiKisi();
 
   (globalThis as any).localStorage.removeItem = () => { throw new Error("diblokir"); };
   assert.doesNotThrow(clearRaceLog);
