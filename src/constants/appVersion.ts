@@ -5,11 +5,20 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.57';
+export const APP_VERSION_NUMBER = '1.4.58';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.58',
+    date: '27 Desember 2026',
+    title: 'Koreksi Soal Hitungan Tidak Tertukar',
+    highlights: [
+      'Koreksi untuk "12 + 4" tidak lagi muncul di "12 - 4", dan menyimpan yang satu tidak menghapus yang lain.',
+      'Koreksi untuk soal "siapa" tidak lagi muncul di soal "berapa".',
+    ],
+  },
   {
     version: 'v1.4.57',
     date: '27 Desember 2026',

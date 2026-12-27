@@ -48,11 +48,26 @@ const QUESTION_KINDS: [string, RegExp][] = [
   ['dimana', /\bdi ?mana(?:kah)?\b/],
 ];
 
+/**
+ * Samakan penulisan tanda hitung dan pisahkan dengan spasi. Tanda yang juga dipakai sebagai
+ * tanda baca (- : / x) hanya dihitung bila mengapit angka, jadi "ke-4" dan "kupu-kupu" aman.
+ */
+function spaceOutMath(text: string): string {
+  return text
+    .replace(/[–—−]/g, '-')
+    .replace(/(?<=[\d)]\s*)[x×*·](?=\s*[\d(√-])/g, ' × ')
+    .replace(/(?<=[\d)]\s*)[:/÷](?=\s*[\d(√-])/g, ' ÷ ')
+    .replace(/(?<=[\d)%]\s*|(?<!\p{L})\p{L}\s+)-(?=\s*[\d(√]|\s+\p{L}(?!\p{L}))/gu, ' − ')
+    .replace(/(?<=^|[\s(])-(?=\d)/g, ' − ')
+    .replace(/(?<=\d)!/g, ' ! ')
+    .replace(/=(?=[\s?.…_]*$)/, ' ')
+    .replace(/[+^√%=<>≤≥]/g, ' $& ')
+    .replace(/\(([^()]*[+−×÷^][^()]*)\)/g, ' ( $1 ) ');
+}
+
 export function normalizeCustomKey(text: string): string {
-  return (text || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+  return spaceOutMath((text || '').trim().toLowerCase())
+    .replace(/\((?! )|(?<! )\)|[^\p{L}\p{N}\s+−×÷^√%=<>≤≥!()]|(?<!\d\s*)!/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -73,7 +88,9 @@ function readList(key: string): CustomQAEntry[] {
     const raw = localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    // Kunci dihitung ulang supaya data lama mengikuti aturan normalisasi terbaru.
+    return parsed.map((entry) => ({ ...entry, normalizedKey: normalizeCustomKey(entry?.question) }));
   } catch {
     return [];
   }
@@ -212,6 +229,13 @@ function extractNumericSignature(text: string): string {
   return nums ? nums.join('|') : '';
 }
 
+/** "Siapa" dan "berapa" boleh dihilangkan, tetapi tidak boleh saling menggantikan. */
+function asksDifferentThing(a: string, b: string): boolean {
+  const asked = (norm: string) => (norm.match(/\b(?:siapa|berapa)(?=(?:kah)?\b)/g) || []).sort().join('|');
+  const [askedA, askedB] = [asked(a), asked(b)];
+  return Boolean(askedA && askedB && askedA !== askedB);
+}
+
 const questionKinds = (norm: string): string =>
   QUESTION_KINDS.filter(([, pattern]) => pattern.test(norm)).map(([kind]) => kind).join('|');
 
@@ -260,7 +284,7 @@ function isTypoOf(a: string, b: string): boolean {
  * dan setiap kata penting harus sama atau salah ketik murni, di urutan yang sama.
  */
 function isSameQuestion(a: string, b: string): boolean {
-  if (questionKinds(a) !== questionKinds(b)) return false;
+  if (questionKinds(a) !== questionKinds(b) || asksDifferentThing(a, b)) return false;
   const wordsA = orderedWords(a);
   const wordsB = orderedWords(b);
   return wordsA.length === wordsB.length && wordsA.every((word, i) => word === wordsB[i] || isTypoOf(word, wordsB[i]));

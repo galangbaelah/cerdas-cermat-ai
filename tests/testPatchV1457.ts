@@ -238,6 +238,7 @@ async function main(): Promise<void> {
   console.log("ALL v1.4.57 REGRESSION TESTS PASSED");
 }
 
-main()
+// Ditunggu agar runner cepat tidak keluar sebelum suite selesai.
+await main()
   .then(() => 0, (err) => { console.error(err); return 1; })
   .then((code) => { fs.rmSync(dataDir, { recursive: true, force: true }); process.exit(code); });
