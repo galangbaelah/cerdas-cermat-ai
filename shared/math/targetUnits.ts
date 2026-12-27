@@ -294,7 +294,7 @@ export function convertUnitValue(
  * Parses a candidate answer into numeric value + unit (if any).
  * Only matches single clean value outputs like "144 jam", "2,5 km", "6", "Rp 25.000", "25%".
  */
-function parseNumericAnswerWithUnit(rawAns: string): {
+export function parseNumericAnswerWithUnit(rawAns: string): {
   numValue: number;
   rawNumStr: string;
   unitDef: UnitDefinition | null;

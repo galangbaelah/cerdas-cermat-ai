@@ -7,12 +7,14 @@
  * (gkNegationMembership.ts): tabel NEGARA_INFO-nya sekitar 74 KB.
  */
 
+import { isMetaOption } from "../metaOption";
+
 export const CATEGORY_BANKS: Record<string, string[]> = {
   buah: ["mangga", "pisang", "apel", "jeruk", "semangka", "melon", "anggur", "nanas", "pepaya", "durian", "rambutan", "manggis", "salak", "alpukat", "pir", "stroberi", "leci", "kelengkeng", "jambu", "belimbing", "sawo", "duku", "sirsak", "markisa", "kiwi", "persik", "plum", "ceri", "kelapa", "lemon", "delima"],
   sayuran: ["wortel", "bayam", "kangkung", "brokoli", "kembang kol", "kubis", "sawi", "selada", "kentang", "ubi", "singkong", "labu", "terong", "buncis", "kacang panjang", "seledri", "daun bawang", "lobak", "bit", "asparagus", "pare", "oyong", "gambas"],
   mamalia: ["sapi", "kambing", "domba", "kuda", "kerbau", "kucing", "anjing", "kelinci", "tikus", "gajah", "singa", "harimau", "beruang", "rusa", "kijang", "monyet", "gorila", "orangutan", "paus", "lumba-lumba", "kelelawar", "kanguru", "koala", "panda", "zebra", "jerapah", "badak", "kuda nil", "unta", "serigala", "rubah", "landak", "babi", "musang", "tupai"],
   burung: ["ayam", "bebek", "angsa", "merpati", "elang", "gagak", "burung hantu", "penguin", "burung unta", "kasuari", "merak", "kakaktua", "kenari", "pipit", "walet", "bangau", "flamingo", "kiwi", "cendrawasih", "jalak", "kutilang", "perkutut"],
-  ikan: ["lele", "nila", "mas", "gurame", "bandeng", "tuna", "salmon", "sarden", "makarel", "tongkol", "kakap", "kerapu", "hiu", "pari", "belut", "patin", "mujair", "teri", "kembung", "cakalang", "baronang", "bawel", "bawal"],
+  ikan: ["lele", "nila", "mas", "gurame", "bandeng", "tuna", "salmon", "sarden", "makarel", "tongkol", "kakap", "kerapu", "hiu", "pari", "belut", "patin", "mujair", "teri", "kembung", "cakalang", "baronang", "bawal"],
   logam: ["besi", "tembaga", "aluminium", "emas", "perak", "timah", "seng", "nikel", "baja", "kuningan", "perunggu", "platina", "titanium", "kromium", "mangan", "kobalt", "tungsten", "merkuri", "raksa", "litium", "natrium", "kalium", "kalsium", "magnesium"],
   warna: ["merah", "biru", "kuning", "hijau", "ungu", "jingga", "oranye", "cokelat", "hitam", "putih", "abu-abu", "merah muda", "pink", "toska", "krem", "emas", "perak", "nila", "violet", "magenta", "sian"],
   planet: ["merkurius", "venus", "bumi", "mars", "jupiter", "saturnus", "uranus", "neptunus"],
@@ -97,7 +99,7 @@ export function solveLetteredCategoryNegation(
   options: Readonly<Record<string, string>>
 ): NegatedCategoryHit | null {
   const entries = Object.entries(options);
-  if (entries.length < 3) return null;
+  if (entries.length < 3 || entries.some(([, value]) => isMetaOption(value))) return null;
   const lower = (stem || "").toLowerCase().replace(/\s+/g, " ").trim();
   if ((lower.match(new RegExp(`\\b${NEGATION}\\b`, "g")) || []).length !== 1) return null;
   const match = lower.match(NEGATED_CATEGORY_RE);

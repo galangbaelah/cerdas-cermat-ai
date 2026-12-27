@@ -870,7 +870,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                   type="button"
                   onClick={onCycleDiscordCopyFormat}
                   className="px-2 py-1 rounded-lg text-xs font-medium border bg-[var(--surface)] hover:bg-[var(--surface-3)] border-[var(--border)] text-[var(--text)] transition-colors cursor-pointer"
-                  title="Ubah format teks saat disalin ke Discord (Normal / KAPITAL / A-E)"
+                  title="Ubah format teks saat disalin ke Discord (Normal / KAPITAL / A-E / Angka)"
                 >
                   Salin:{' '}
                   <span className="text-[var(--accent)] font-semibold">
@@ -878,6 +878,8 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
                       ? 'KAPITAL'
                       : discordCopyFormat === 'LETTER_ONLY'
                       ? 'A-E'
+                      : discordCopyFormat === 'CLEAN_NUMBER'
+                      ? 'Angka'
                       : 'Normal'}
                   </span>
                 </button>

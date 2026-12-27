@@ -15,6 +15,7 @@
  *    from FactBank, ambiguous, negated, or mentioned in caveat notes.
  */
 
+import { isMetaOption } from "../metaOption";
 import { parseQuestionTarget, type QuestionTarget } from "../questionTargetParser";
 import type { SolverContract } from "../solverContract";
 import type { FactRecord } from "./factBank";
@@ -274,6 +275,8 @@ export function solveFactBankNegatedMcq(
 
   const { stem, options } = getOrderedOptions(question, rawOptions);
   if (options.length < 2) return null;
+
+  if (options.some((o) => isMetaOption(o.text))) return null;
 
   // Reject boolean option sets (handled by verifyFactBankBooleanStatement)
   const isBooleanChoiceSet =

@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.49';
+export const APP_VERSION_NUMBER = '1.4.50';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.50',
+    date: '27 Desember 2026',
+    title: 'Bahasa Inggris Seragam, Opsi Meta & Tab Latensi',
+    highlights: [
+      'Soal negasi yang memuat opsi seperti "Semua benar" atau "A dan B" tidak lagi dijawab dengan opsi itu; soal diteruskan ke AI.',
+      'Kata kerja V1-V3, bentuk jamak, perbandingan, antonim, sinonim, dan Simple Present kini dijawab lokal oleh solver yang sama di browser dan server.',
+      'Panel Diagnostik punya tab Latensi (p50/p95 per jalur), dan format salin baru "Angka" menyalin 80 dari "80 km" atau "Rp 80".',
+    ],
+  },
   {
     version: 'v1.4.49',
     date: '27 Desember 2026',

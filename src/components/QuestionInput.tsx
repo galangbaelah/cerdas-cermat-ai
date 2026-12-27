@@ -710,12 +710,13 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                   {onSelectDiscordCopyFormat && (
                     <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
                       <div className="text-xs font-medium text-[var(--muted-2)]">Format Salin Discord</div>
-                      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--surface-2)]">
+                      <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[var(--surface-2)]">
                         {(
                           [
                             { id: 'NORMAL', label: 'Normal' },
                             { id: 'UPPERCASE', label: 'KAPITAL' },
                             { id: 'LETTER_ONLY', label: 'A-E' },
+                            { id: 'CLEAN_NUMBER', label: 'Angka' },
                           ] as const
                         ).map((fmt) => (
                           <button

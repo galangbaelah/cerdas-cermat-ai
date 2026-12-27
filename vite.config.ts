@@ -125,6 +125,7 @@ export default defineConfig(() => {
             }
             if (
               norm.includes('/shared/math/') ||
+              norm.includes('/shared/english/') ||
               norm.includes('/src/utils/mathSolver') ||
               norm.includes('/src/utils/advancedLocalMath') ||
               norm.includes('/src/utils/browserWordMath') ||
