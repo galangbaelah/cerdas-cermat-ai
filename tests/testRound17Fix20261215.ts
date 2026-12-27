@@ -88,4 +88,4 @@ async function main() {
   console.log(`round17: ${pass} PASS, ${fail} FAIL`);
   if (fail) process.exit(1);
 }
-main();
+await main();

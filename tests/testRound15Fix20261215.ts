@@ -205,4 +205,4 @@ async function main() {
   console.log(`\nRound15: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }
-main();
+await main();

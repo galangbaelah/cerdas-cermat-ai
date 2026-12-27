@@ -120,7 +120,7 @@ async function main() {
   console.log(`\nALL ${passed} v1.4.45 REGRESSION TESTS PASSED`);
 }
 
-main().catch((err) => {
+await main().catch((err) => {
   console.error("FAIL:", err);
   process.exit(1);
 });
