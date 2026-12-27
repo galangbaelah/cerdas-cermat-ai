@@ -36,22 +36,44 @@ function extractBasePrice(rawText: string, cleanLower: string): number {
   return price;
 }
 
-function extractPercentages(cleanLower: string): number[] {
-  const percentages: number[] = [];
+interface PercentStep {
+  value: number;
+  isIncrease: boolean;
+}
+
+const PERCENT_DIRECTION_RE =
+  /\b(?:(naik(?:kan|an)?|(?:di|me)naik(?:kan|an)|kenaikan|meningkat|(?:di|me)ningkatkan|bertambah|ppn|pajak)|((?:di|men)?diskon|potongan|(?:di|me)?potong|rabat|(?:di|me)?turun(?:kan)?|menurun|penurunan|(?:ber|di)?kurang(?:i)?))\b/g;
+
+/** Arah tiap persen = kata kerja terakhir sebelum angkanya; "50% + 20%" / "50% ditambah 20%" mewarisi arah sebelumnya. */
+function extractPercentSteps(cleanLower: string): PercentStep[] {
+  const steps: PercentStep[] = [];
   const pctRegex = /(\d+(?:[.,]\d+)?)\s*%/g;
+  let isIncrease = false;
+  let segmentStart = 0;
   let m: RegExpExecArray | null;
   while ((m = pctRegex.exec(cleanLower)) !== null) {
-    const val = parseFloat(m[1].replace(",", "."));
-    if (!Number.isNaN(val) && val > 0 && val <= 100) {
-      percentages.push(val);
+    const direction = [...cleanLower.slice(segmentStart, m.index).matchAll(PERCENT_DIRECTION_RE)].pop();
+    if (direction) isIncrease = Boolean(direction[1]);
+    segmentStart = pctRegex.lastIndex;
+    const value = parseFloat(m[1].replace(",", "."));
+    if (!Number.isNaN(value) && value > 0 && value <= 100) {
+      steps.push({ value, isIncrease });
     }
   }
-  return percentages;
+  return steps;
 }
+
+function extractPercentages(cleanLower: string): number[] {
+  return extractPercentSteps(cleanLower).map((step) => step.value);
+}
+
+const REVERSE_ASK_RE =
+  /\b(?:berapa(?:kah)?|tentukan|hitung(?:lah)?|carilah|cari|mencari|besar(?:nya)?)\s+(?:harga\s+awal(?:nya)?|harga\s+sebelum\s+(?:diskon|didiskon)|sebelum\s+diskon|harga\s+asli(?:nya)?|harga\s+mula-?mula|harga\s+semula)\b[^.?]*/i;
 
 /**
  * Canonical discount solver supporting:
- * 1. Stacked/cascading discounts (e.g. "diskon 20% lalu 15%" / "50% + 20%")
+ * 1. Stacked/cascading discounts (e.g. "diskon 20% lalu 15%" / "50% + 20%"),
+ *    including mixed directions ("naik 20% lalu diskon 20%")
  * 2. Reverse discount ("harga setelah diskon 25% adalah Rp150.000, berapa harga awalnya?")
  * 3. Savings-only discount ("berapa besar potongan/diskon?")
  * 4. Standard single discount ("harga awalnya Rp200.000 mendapat diskon 25%, berapa harga yang harus dibayar?")
@@ -70,7 +92,8 @@ export function solveSharedDiscount(
   const isDiscountContext = /\b(?:(?:di|men)?diskon|potongan(?:\s+harga)?|rabat)\b/i.test(clean);
   if (!isDiscountContext) return null;
 
-  const percentages = extractPercentages(clean);
+  const percentSteps = extractPercentSteps(clean);
+  const percentages = percentSteps.map((step) => step.value);
   if (percentages.length === 0) return null;
 
   const basePrice = extractBasePrice(rawText, clean);
@@ -82,14 +105,19 @@ export function solveSharedDiscount(
   // 1. Sequential / stacked discounts
   if (percentages.length >= 2) {
     if (options?.allowStacked === false) return null;
+    // "setelah naik 20% lalu diskon 20% jadi Rp96.000, berapa harga awalnya?"
+    // butuh hitung mundur berantai yang belum dimodelkan: eskalasi.
+    if (REVERSE_ASK_RE.test(clean)) return null;
     let current = basePrice;
     const steps: string[] = [];
-    for (let i = 0; i < percentages.length; i++) {
-      const p = percentages[i];
-      if (p >= 100) return null;
+    const hasIncrease = percentSteps.some((step) => step.isIncrease);
+    for (let i = 0; i < percentSteps.length; i++) {
+      const { value: p, isIncrease } = percentSteps[i];
+      if (p >= 100 && !isIncrease) return null;
       const prev = current;
-      current = current * (1 - p / 100);
-      steps.push(`Diskon ke-${i + 1} ${formatMathNumber(p)}%: ${fmtRp(prev)} → ${fmtRp(current)}`);
+      current = current * (isIncrease ? 1 + p / 100 : 1 - p / 100);
+      const label = hasIncrease ? (isIncrease ? "Naik" : "Turun/diskon") : `Diskon ke-${i + 1}`;
+      steps.push(`${label} ${formatMathNumber(p)}%: ${fmtRp(prev)} → ${fmtRp(current)}`);
     }
     const finalAmount = Math.round(current);
     return {
@@ -104,9 +132,7 @@ export function solveSharedDiscount(
   const diskonPersen = percentages[0];
   if (diskonPersen <= 0 || diskonPersen >= 100) return null;
 
-  const reverseAskClause = clean.match(
-    /\b(?:berapa(?:kah)?|tentukan|hitung(?:lah)?|carilah|cari|mencari|besar(?:nya)?)\s+(?:harga\s+awal(?:nya)?|harga\s+sebelum\s+(?:diskon|didiskon)|sebelum\s+diskon|harga\s+asli(?:nya)?|harga\s+mula-?mula|harga\s+semula)\b[^.?]*/i
-  );
+  const reverseAskClause = clean.match(REVERSE_ASK_RE);
   const asksOriginalPrice =
     Boolean(reverseAskClause) &&
     !/\b(?:harus\s+dibayar|yang\s+dibayar|harga\s+akhir|harga\s+setelah\s+diskon|bayar(?:nya)?)\b/i.test(

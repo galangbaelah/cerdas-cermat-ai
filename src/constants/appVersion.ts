@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.46';
+export const APP_VERSION_NUMBER = '1.4.47';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '26 Desember 2026';
+export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.47',
+    date: '27 Desember 2026',
+    title: 'Keamanan Berkas PIN, Naik-lalu-Diskon & Pecahan Berantai',
+    highlights: [
+      'Berkas privat server (.data, .env, .git, server/data) tidak lagi bisa diunduh lewat URL, dan npm start otomatis berjalan dalam mode produksi.',
+      'Soal harga naik lalu diskon (atau sebaliknya) mengikuti arah tiap persen; sebelumnya semua persen dihitung sebagai diskon.',
+      'Pecahan berantai seperti 2/3 dari 3/4 dari 80 dihitung penuh, bukan mengembalikan pecahan pertama.',
+    ],
+  },
   {
     version: 'v1.4.46',
     date: '26 Desember 2026',

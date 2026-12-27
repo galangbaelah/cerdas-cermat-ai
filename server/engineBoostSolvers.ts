@@ -892,6 +892,8 @@ export function validateAnswerTarget(question: string, answer: string): boolean 
 
 /** "seharga Rp180.000 didiskon 25 persen. Berapa yang harus dibayar?" */
 export function solveDiscountPrice(text: string): MathResult | null {
+  // Persen bertingkat milik solveSharedDiscount; di sini hanya satu persen.
+  if ((text.match(/\d\s*(?:%|persen\b)/gi) || []).length > 1) return null;
   const clean = text.toLowerCase();
   if (!/\b(?:didiskon|diskon|potongan(?:\s+harga)?|rabat)\b/.test(clean)) return null;
   // Reverse questions (harga awal/semula) belong to solveReversePercentage.

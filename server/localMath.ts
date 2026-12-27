@@ -39,6 +39,7 @@ import {
   solveSharedAgeRatioAndLinear,
   solveSharedBasicStatistics,
   solveSharedDiscount,
+  solveSharedFractionOfChain,
   solveSharedFpbKpk,
   solveSharedSequentialNumberPuzzle,
   type MultipleChoiceParsed,
@@ -5259,6 +5260,20 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   const boolEq = solveBooleanEquality(targetQuestion);
   if (boolEq) return boolEq;
 
+  // 0a2. "2/3 dari 3/4 dari 80": sebelum aritmetika umum mengambil pecahan
+  // pertama saja dan menjawab "2/3".
+  const fractionChain = solveSharedFractionOfChain(targetQuestion);
+  if (fractionChain && Object.keys(options).length === 0) {
+    return {
+      answer: fractionChain.answer,
+      category: "MATEMATIKA",
+      confidence: 1,
+      explanation: fractionChain.explanation,
+      engine: "LOCAL",
+      latencyMs: 0,
+    };
+  }
+
   // 0b. Chained Percentage Calculation:
   // Pattern 1: "40% × 750 + 15%", "40% * 750 + 15%", "40% dari 750 lalu ditambah 15%"
   const pctChainMatch = targetQuestion.trim().match(/^(\d+(?:[.,]\d+)?)\s*%\s*(?:dari|[×x*])\s*(\d+(?:[.,]\d+)?)\s*(?:,\s*)?(?:lalu|kemudian|terus)?\s*(ditambah|dikurangi|dijumlahkan|[+\-])\s*(\d+(?:[.,]\d+)?)\s*%$/i);
@@ -5364,7 +5379,12 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   // 5. Core Arithmetic, Fractions, Roots, Factorials in Expressions (-1x8!, 5! + 3!, 2,5 + 3,5)
   if (!res) {
     const expr = extractMathExpression(targetQuestion);
-    if (expr) {
+    // Pecahan tunggal yang masih punya "dari <angka>" baru sebagian soal.
+    const isPartialFractionOf =
+      Boolean(expr) &&
+      /^\(?\s*\d+\s*\/\s*\d+\s*\)?$/.test(expr!) &&
+      /\d+\s*\/\s*\d+\s+dari\s+(?:rp\.?\s*)?\d/i.test(targetQuestion);
+    if (expr && !isPartialFractionOf) {
       try {
         const frac = evaluateArithmeticToFraction(expr);
         if (frac !== null) {

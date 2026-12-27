@@ -13,6 +13,7 @@
  * 6. Compound time arithmetic (jam/menit/detik) & speed unit conversions (km/jam <-> m/s)
  */
 
+import { solveSharedFractionOfChain } from '../../shared/math';
 import { extractRequestedTargetUnit, convertUnitValue } from './questionTargetGuard';
 
 export interface AdvancedMathHit {
@@ -212,6 +213,9 @@ function formatFrac(f: Frac): string {
 }
 
 function solveFractions(raw: string, lower: string): AdvancedMathHit | null {
+  const chain = solveSharedFractionOfChain(raw);
+  if (chain) return { answer: chain.answer, explanation: chain.explanation, category: 'MATEMATIKA' };
+
   // 2a. Word/fraction of number: "3/4 dari 120" or "dua per tiga dari 90"
   const wordFracMap: Array<[RegExp, number, number, string]> = [
     [/^(?:seperdua|satu\s+per\s*dua|setengah)$/i, 1, 2, '1/2'],
