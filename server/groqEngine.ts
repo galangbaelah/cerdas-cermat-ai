@@ -200,13 +200,19 @@ ATURAN WAJIB:
   return instruction;
 }
 
+/** Without this rule the model answers "Salah" about names it has never seen. */
+const UNKNOWN_NAME_RULE =
+  'Bila nama di soal tidak ada pada fakta ini dan Anda tidak mengenalnya, isi "TIDAK PASTI", termasuk untuk soal Benar/Salah.';
+
 function buildCompactGroqUserContext(
   question: string,
   ir?: UniversalQuestionIR | null,
   retrievedContext?: string | null
 ): string {
+  const facts = retrievedContext?.trim();
+  const factBlock = facts ? `\n[Fakta tepercaya: ${facts}]\n[${UNKNOWN_NAME_RULE}]` : "";
   if (!ir) {
-    return question;
+    return question + factBlock;
   }
 
   const hints: string[] = [];
@@ -230,10 +236,7 @@ function buildCompactGroqUserContext(
   if (hints.length > 0) {
     out += `\n[Petunjuk: ${hints.join(" | ")}]`;
   }
-  if (retrievedContext && retrievedContext.trim().length > 0) {
-    out += `\n[Fakta: ${retrievedContext.trim()}]`;
-  }
-  return out;
+  return out + factBlock;
 }
 
 // Target-unit attachment & cross-unit mismatch conversion handled by enforceRequestedTargetUnit in questionTargetGuard.ts
@@ -407,7 +410,9 @@ export async function processGroqQuery(options: {
   }
 
   const selectedMode = (mode || "AUTO").toUpperCase();
-  const systemPrompt = buildGroqSystemInstruction(selectedMode, retrievedContext, questionIR);
+  // Context goes only into the user message: sending it here too doubled the input tokens
+  // per search question, and a constant system prompt stays cacheable.
+  const systemPrompt = buildGroqSystemInstruction(selectedMode, undefined, questionIR);
   const allGroqModels = allowWeakFallback
     ? [GROQ_PRIMARY_MODEL, ...GROQ_FALLBACK_MODELS]
     : [GROQ_PRIMARY_MODEL, ...GROQ_FALLBACK_MODELS.filter((m) => m !== "openai/gpt-oss-20b")];

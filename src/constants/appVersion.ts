@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.51';
+export const APP_VERSION_NUMBER = '1.4.52';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.52',
+    date: '27 Desember 2026',
+    title: 'Groq Dulu & Kuota Lebih Hemat',
+    highlights: [
+      'Soal umum yang lolos dari solver lokal kini dijawab Groq dulu; DeepSeek menjadi cadangan otomatis bila Groq gagal atau kena limit.',
+      'Pencarian web hanya dipakai untuk fakta terbaru dan nama yang tidak dikenal, sehingga soal umum lebih cepat.',
+      'Konteks pencarian dikirim sekali saja dan dipilih kalimat paling relevan, jadi kuota token per soal lebih hemat.',
+    ],
+  },
   {
     version: 'v1.4.51',
     date: '27 Desember 2026',

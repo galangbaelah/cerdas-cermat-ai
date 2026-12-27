@@ -5,8 +5,8 @@
  * Categorizes every Cerdas Cermat question into one of 4 strict pipes:
  * 1. PIPE_1_DETERMINISTIC_MATH       -> Math, formulas, conversions, sequences (0-3 ms)
  * 2. PIPE_2_VERIFIED_KNOWLEDGE_GRAPH -> O(1) Knowledge Graph / FactBank (0-2 ms)
- * 3. PIPE_3_SEARCH_FIRST_GROUNDED    -> Parallel Serper/Tavily + Wikipedia ID/EN at t=0ms + DeepSeek extraction
- * 4. PIPE_4_COMPLEX_REASONING        -> Multi-step word stories, complex negation MCQs -> Direct DeepSeek V4 Flash
+ * 3. PIPE_3_SEARCH_FIRST_GROUNDED    -> Fresh facts & unfamiliar entities: Serper/Tavily + Wikipedia, then Groq
+ * 4. PIPE_4_COMPLEX_REASONING        -> Everything else: direct to the model (Groq first, DeepSeek backup)
  */
 import type { QuestionTarget } from "../shared/questionTargetParser";
 import { executeSerperSearch, isSerperAvailable } from "./serperSearch";
@@ -28,6 +28,10 @@ export interface PipeClassificationInput {
   isRiddle: boolean;
   hasImage: boolean;
   hasKnowledgeGraphHit: boolean;
+  /** All entities appear in local knowledge: the model answers these without a search. */
+  onlyFamiliarEntities?: boolean;
+  /** A capitalised name is absent from local knowledge (possibly fictional). */
+  hasUnfamiliarName?: boolean;
 }
 
 const FACTUAL_ENTITY_CUE_RE =
@@ -58,6 +62,10 @@ export function classifyExecutionPipe(input: PipeClassificationInput): QuizExecu
   // Open-ended factual/entity questions outside Knowledge Graph benefit hugely from
   // parallel Wikipedia/Search grounding so DeepSeek reads evidence rather than guessing.
   // Skip explicit boolean verification queries and negated queries.
+  if (input.hasUnfamiliarName && !input.hasOptions && BOOLEAN_STATEMENT_CUE_RE.test(input.question)) {
+    return "PIPE_3_SEARCH_FIRST_GROUNDED";
+  }
+  if (input.onlyFamiliarEntities) return "PIPE_4_COMPLEX_REASONING";
   if (
     !input.hasOptions &&
     !input.target?.negated &&

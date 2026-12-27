@@ -325,7 +325,7 @@ async function run() {
     assert.equal(classifyExplicitIntent({ question: "Aku punya leher tapi tidak punya kepala. Apakah aku?" }), "RIDDLE");
   });
 
-  await test("P0-3.2: routeQuestionWithIntent preserves DeepSeek-first priority in AUTO", () => {
+  await test("P0-3.2: routeQuestionWithIntent uses Groq-first priority in AUTO (v1.4.52)", () => {
     const decision = routeQuestionWithIntent({
       question: "Apa nama bangunan kuno di Verona yang terkenal?",
       mode: "AUTO",
@@ -333,7 +333,7 @@ async function run() {
       groqAvailable: true,
       skipLocalChecks: true,
     });
-    assert.equal(decision.engine, "DEEPSEEK");
+    assert.equal(decision.engine, "GROQ");
     assert.equal(MAX_LIVE_LLM_PROVIDERS_PER_QUERY, 2);
   });
 

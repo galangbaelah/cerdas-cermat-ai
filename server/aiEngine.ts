@@ -99,6 +99,7 @@ import {
 import { lookupFactBankAnswerForGate } from "../shared/factBank/factBank";
 import { knowledgeGraphStore } from "./knowledgeGraphStore";
 import { classifyExecutionPipe, runParallelSearchFirstGrounding } from "./fourPipeRouter";
+import { findUnfamiliarNames, hasOnlyFamiliarEntities } from "./entityFamiliarity";
 import { executeSerperSearch, isSerperAvailable } from "./serperSearch";
 import { maybeEnqueueFactCandidate } from "./factCurationQueue";
 import { raceHedged, validateExternalAnswer, requiredAnswerSlots, hedgeDelayMs, externalDeadlineMs, getHedgeMetrics } from "./hedgedExternal";
@@ -2471,6 +2472,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         /^tidak\s+pasti$/i.test(trimmedCurrent) ||
         currentConfidence < 75;
       if (!isUncertain) return null;
+      // Abstaining on a negated option set is the right answer when no option (or more than
+      // one) deviates; a second model would only pick one of them.
+      if (currentEngine === "GROQ" && hasOptionsCached && universalIR?.constraints.negated) return null;
+      // Same for a name nobody knows: Groq already saw the search evidence and abstained.
+      if (currentEngine === "GROQ" && searchEngineUsed !== "NONE" && findUnfamiliarNames(cleanQuestion).length > 0) return null;
 
       uncertaintyRecoveryAttempted = true;
       let recoveredResults: TavilySearchResultItem[] | undefined = undefined;
@@ -2790,8 +2796,9 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       }
     } else if (!image && !simulateApiFailure && !simulateGroqError) {
       // Pillar 2 & 4: 4-Pipe Zero-Steal Router — Search-First Parallel Grounding
-      // For open-ended factual/entity questions outside Knowledge Graph, query Serper (when
-      // configured) + Wikipedia ID/EN concurrently at t=0ms so DeepSeek reads verified evidence.
+      // Entities absent from local knowledge are searched first (Serper or Tavily + Wikipedia),
+      // since that is where models invent answers. Familiar ones go straight to the model.
+      const hasUnfamiliarName = findUnfamiliarNames(cleanQuestion).length > 0;
       const executionPipe = classifyExecutionPipe({
         question: cleanQuestion,
         target: precomputedTarget,
@@ -2801,6 +2808,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         isRiddle: isRiddleCached,
         hasImage: Boolean(image),
         hasKnowledgeGraphHit: false,
+        hasUnfamiliarName,
+        onlyFamiliarEntities: hasOnlyFamiliarEntities(cleanQuestion),
       });
       const canRunLiveSearchGrounding =
         isSerperAvailable() ||
@@ -2810,8 +2819,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       if (executionPipe === "PIPE_3_SEARCH_FIRST_GROUNDED" && canRunLiveSearchGrounding) {
         const tSearch0 = performance.now();
         const grounded = await runParallelSearchFirstGrounding(cleanQuestion, {
-          isFreshFact: false,
-          budgetMs: 850,
+          isFreshFact: hasUnfamiliarName,
+          budgetMs: hasUnfamiliarName ? 1600 : 850,
           signal,
         });
         if (timingBag) {
@@ -2829,10 +2838,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       }
     }
 
-    // SMART DIFFICULTY ROUTER (DeepSeek-first since 2026-12-15):
-    // All external AUTO questions go to DeepSeek V4 Flash first (50/50, 1.91s avg,
-    // 940 tok in the 50-question A/B vs v4.1); Groq is fallback on failure/timeout.
-    // Simple tier timeout is capped at 4.2s (when Groq fallback is healthy) so DeepSeek finishes cleanly while keeping fast fallback headroom.
+    // Groq-first since v1.4.52 (see autoRouter). DeepSeek runs first only for riddles, for
+    // specialised modes, or while Groq is unavailable; otherwise it is the backup after Groq.
     const hasOptionsInQuery = hasOptionsCached;
     const difficulty = classifyQuestionDifficulty(cleanQuestion, selectedMode, hasOptionsInQuery, Boolean(image));
 
@@ -2933,18 +2940,26 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       try { return lookupFactBankAnswerForGate(cleanQuestion, parseQuestionTarget(cleanQuestion)); }
       catch { return null; }
     })();
-    const isGroqCooldownFailoverToDeepSeek =
-      difficulty.tier !== "SMART_COMPLEX" && areStrongGroqModelsRateLimited();
-    if (
-      !image &&
-      !simulateGroqError &&
-      !simulateApiFailure &&
-      !preferGeminiGoogleSearchForFreshness &&
-      (difficulty.tier === "SMART_COMPLEX" || isGroqCooldownFailoverToDeepSeek || decidedEngine === "DEEPSEEK" || searchEngineUsed === "TAVILY" || isUnseenRiddleQuery) &&
-      isBangunWebAvailable() &&
-      isProviderHealthy("DEEPSEEK")
-    ) {
-      const groqReadyFallback = !simulateGroqError && isGroqAvailable() && isProviderHealthy("GROQ");
+    const isGroqCooldownFailoverToDeepSeek = isGroqAvailable() && areStrongGroqModelsRateLimited();
+    const groqFirst =
+      decidedEngine === "GROQ" &&
+      !isSpecializedAiMode &&
+      !isUnseenRiddleQuery &&
+      isGroqAvailable() &&
+      isProviderHealthy("GROQ") &&
+      !areStrongGroqModelsRateLimited();
+    const tryDeepSeekPath = async (): Promise<EngineAnswerResult | null> => {
+      if (
+        image ||
+        simulateGroqError ||
+        simulateApiFailure ||
+        preferGeminiGoogleSearchForFreshness ||
+        !isBangunWebAvailable() ||
+        !isProviderHealthy("DEEPSEEK")
+      ) return null;
+      const isBackupForGroq = attemptedLiveProviders.has("GROQ");
+      const nextProvider = isBackupForGroq ? "GEMINI" : "GROQ";
+      const groqReadyFallback = !isBackupForGroq && isGroqAvailable() && isProviderHealthy("GROQ");
       // v1.4.45: hedging default mati; sisihkan reserve budget untuk fallback Groq
       // agar bila DeepSeek timeout, Groq tetap punya waktu cukup untuk menjawab.
       const totalRemaining = MAX_TOTAL_EXTERNAL_BUDGET_MS - (Date.now() - startTime);
@@ -3154,8 +3169,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
               modelUsed: finalDsModel,
               providerDisplay: "DEEPSEEK V4 FLASH",
               engine: "DEEPSEEK",
-              fallbackUsed: isGroqCooldownFailoverToDeepSeek,
-              ...(isGroqCooldownFailoverToDeepSeek ? { fallbackFrom: "GROQ" as EngineType } : {}),
+              fallbackUsed: isBackupForGroq || isGroqCooldownFailoverToDeepSeek,
+              ...(isBackupForGroq || isGroqCooldownFailoverToDeepSeek ? { fallbackFrom: "GROQ" as EngineType } : {}),
               cached: false,
               knowledgeGapStatus: "NEEDS_AI_FALLBACK",
               gapReason:
@@ -3164,7 +3179,9 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
                   : searchEngineUsed === "WEB_SEARCH" || searchEngineUsed === "TAVILY"
                   ? `Diselesaikan via DeepSeek dengan referensi web (${searchEngineUsed}).`
                   : difficulty.reason,
-              routingReason: isGroqCooldownFailoverToDeepSeek
+              routingReason: isBackupForGroq
+                ? "Groq gagal — dijawab DeepSeek sebagai cadangan."
+                : isGroqCooldownFailoverToDeepSeek
                 ? "Model utama Groq dalam cooldown 429 — dialihkan langsung ke DeepSeek."
                 : difficulty.reason,
               webSearchResults,
@@ -3229,8 +3246,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             errorType: dsResult.httpStatus === 429 ? "RATE_LIMIT" : dsResult.error,
             isSimulated: simulateGroqError || simulateApiFailure,
           });
-          recordFallbackReason({ from: "DEEPSEEK", to: "GROQ", reason: classifyFallbackReason(dsResult.error || "empty_response") });
-          console.warn(`[SMART ROUTER] DeepSeek returned empty/error (${dsResult.error}). Falling back to GROQ...`);
+          recordFallbackReason({ from: "DEEPSEEK", to: nextProvider, reason: classifyFallbackReason(dsResult.error || "empty_response") });
+          console.warn(`[SMART ROUTER] DeepSeek returned empty/error (${dsResult.error}). Falling back to ${nextProvider}...`);
         } catch (dsErr: any) {
           if (dsErr?.message === "HEDGED_GROQ_WON") {
             // DeepSeek dibatalkan karena hedge menang: bukan kegagalan provider,
@@ -3243,14 +3260,23 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             errorType: dsErr?.message || "DEEPSEEK_EXCEPTION",
             isSimulated: simulateGroqError || simulateApiFailure,
           });
-          recordFallbackReason({ from: "DEEPSEEK", to: "GROQ", reason: classifyFallbackReason(dsErr) });
-          console.warn(`[SMART ROUTER] DeepSeek failed (${dsErr?.message}). Falling back to GROQ...`);
+          recordFallbackReason({ from: "DEEPSEEK", to: nextProvider, reason: classifyFallbackReason(dsErr) });
+          console.warn(`[SMART ROUTER] DeepSeek failed (${dsErr?.message}). Falling back to ${nextProvider}...`);
           }
         }
       }
+      return null;
+    };
+
+    if (
+      !groqFirst &&
+      (difficulty.tier === "SMART_COMPLEX" || isGroqCooldownFailoverToDeepSeek || decidedEngine === "DEEPSEEK" || searchEngineUsed === "TAVILY" || isUnseenRiddleQuery)
+    ) {
+      const dsAnswer = await tryDeepSeekPath();
+      if (dsAnswer) return dsAnswer;
     }
 
-    // JALUR 2: GROQ (Ultra-fast ~0.25s path for simple factual trivia or fallback from DeepSeek)
+    // JALUR 2: GROQ (first for general questions, or fallback from DeepSeek)
     const canTryGroq =
       !image &&
       !preferGeminiGoogleSearchForFreshness &&
@@ -3504,7 +3530,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             searchEngineUsed === "NONE",
           verifyProvider: verifyProviderFor(groqFinalEngine) || undefined,
           ...(preFiredVerifyJobId && groqFinalEngine === "GROQ" ? { verifyJobId: preFiredVerifyJobId } : {}),
-          routingReason: difficulty.reason,
+          routingReason: !groqFirst
+            ? difficulty.reason
+            : searchEngineUsed === "NONE"
+            ? "Groq langsung: soal umum tidak perlu pencarian."
+            : "Pencarian dulu, lalu Groq: fakta dinamis atau entitas yang tidak dikenal.",
         };
 
         if (universalIR?.entities && universalIR.entities.length > 0) {
@@ -3546,13 +3576,22 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
           engine: "GROQ",
           latencyMs: Date.now() - groqCallStart,
           success: false,
-          errorType: groqErr?.message || "GROQ_FAILURE",
+          errorType: groqErr?.type === "RATE_LIMIT" ? "RATE_LIMIT" : groqErr?.message || "GROQ_FAILURE",
           isSimulated: simulateGroqError || simulateApiFailure,
         });
-        recordFallbackReason({ from: "GROQ", to: "GEMINI", reason: classifyFallbackReason(groqErr) });
-        console.warn(`[AUTO ROUTER] Groq failed (${groqErr?.message}). Falling back to GEMINI for text question...`);
+        const deepSeekIsBackup =
+          !attemptedLiveProviders.has("DEEPSEEK") &&
+          attemptedLiveProviders.size < MAX_LIVE_LLM_PROVIDERS_PER_QUERY &&
+          isBangunWebAvailable() &&
+          isProviderHealthy("DEEPSEEK");
+        recordFallbackReason({ from: "GROQ", to: deepSeekIsBackup ? "DEEPSEEK" : "GEMINI", reason: classifyFallbackReason(groqErr) });
+        console.warn(`[AUTO ROUTER] Groq failed (${groqErr?.message}). Falling back to ${deepSeekIsBackup ? "DEEPSEEK" : "GEMINI"} for text question...`);
         fallbackUsed = true;
         fallbackFrom = "GROQ";
+        if (deepSeekIsBackup) {
+          const dsAnswer = await tryDeepSeekPath();
+          if (dsAnswer) return dsAnswer;
+        }
       }
       }
     }

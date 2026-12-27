@@ -1,5 +1,6 @@
 /**
- * Round16 (2026-12-15): DeepSeek V4 Flash priority over Groq.
+ * Round16 (2026-12-15), kebijakan diganti v1.4.52: Groq dulu untuk soal umum (benchmark live
+ * 28/32 vs DeepSeek 19/32); tebak-tebakan tetap DeepSeek dulu karena tidak ikut diukur.
  * Pure-local: no paid API calls. Routing decisions are injected via
  * deepseekAvailable/groqAvailable flags so no provider is contacted.
  */
@@ -17,11 +18,11 @@ function check(name: string, got: unknown, want: unknown) {
 // Model default
 check("model default v4-flash", DEFAULT_BANGUNWEB_MODEL, "deepseek-v4-flash");
 
-// DeepSeek-first routing (AUTO external questions)
+// Groq-first routing (AUTO external questions)
 const ds = { deepseekAvailable: true, groqAvailable: true, skipLocalChecks: true };
-check("faktual -> DEEPSEEK", routeQuestion({ question: "Siapa komponis opera Carmen?", ...ds }), "DEEPSEEK");
-check("faktual variasi -> DEEPSEEK", routeQuestion({ question: "Kapan festival film Cannes pertama diadakan?", ...ds }), "DEEPSEEK");
-check("MCQ -> DEEPSEEK", routeQuestion({ question: "Ibu kota negara bagian Queensland adalah? A. Brisbane B. Cairns C. Townsville D. Toowoomba", ...ds }), "DEEPSEEK");
+check("faktual -> GROQ", routeQuestion({ question: "Siapa komponis opera Carmen?", ...ds }), "GROQ");
+check("faktual variasi -> GROQ", routeQuestion({ question: "Kapan festival film Cannes pertama diadakan?", ...ds }), "GROQ");
+check("MCQ -> GROQ", routeQuestion({ question: "Ibu kota negara bagian Queensland adalah? A. Brisbane B. Cairns C. Townsville D. Toowoomba", ...ds }), "GROQ");
 check("riddle -> DEEPSEEK", routeQuestion({ question: "Aku punya leher tapi tidak punya kepala, apakah aku?", ...ds }), "DEEPSEEK");
 
 // Fallback: DeepSeek unavailable -> Groq; both unavailable -> Gemini

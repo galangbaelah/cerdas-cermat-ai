@@ -1,5 +1,5 @@
 import { isMathQuestion } from "./localMath";
-import { isGroqAvailable } from "./groqEngine";
+import { areStrongGroqModelsRateLimited, isGroqAvailable } from "./groqEngine";
 import { hasLocalKnowledgeAnswer } from "./knowledgeEngine";
 import { parseOptionsFromQuestion, detectOptionStructure, solveLocalOptions } from "./quizUtils";
 import { solveLocalGeneralKnowledge } from "./localGeneralKnowledge";
@@ -43,7 +43,7 @@ export interface RouteQuestionInput {
   mode?: string;
   image?: { mimeType: string; data: string } | null;
   groqAvailable?: boolean;
-  /** DeepSeek (BangunWeb) reachable & healthy; when true it outranks Groq in AUTO. */
+  /** DeepSeek (BangunWeb) reachable & healthy: first for riddles, otherwise the backup for Groq. */
   deepseekAvailable?: boolean;
   skipLocalChecks?: boolean;
 }
@@ -216,13 +216,23 @@ export function isBooleanLiteral(input: string | null | undefined): "TRUE" | "FA
  * 3. Option Structure Detected (A, B, C, D...) ->
  *      - If local deterministic option solver matches -> LOCAL
  *      - If valid math expression with options -> LOCAL
- *      - Else -> GROQ (with GEMINI fallback) - NEVER allow direct-fact knowledge base to hijack options!
+ *      - Else -> GROQ (DeepSeek fallback, GEMINI terakhir) - NEVER allow direct-fact knowledge base to hijack options!
  * 4. Valid math expression -> LOCAL
  * 5. Direct Fact (verified local knowledge answer) -> LOCAL
  * 6. Riddle detected -> DEEPSEEK (Groq fallback)
  * 7. Cultural / Regional Indonesian Languages -> GEMINI
- * 8. Default Faktual -> DEEPSEEK (Groq fallback, GEMINI terakhir)
+ * 8. Default Faktual -> GROQ (DeepSeek fallback, GEMINI terakhir)
+ *
+ * Groq-first sejak v1.4.52: benchmark live 32 soal memberi Groq 28/32 (p50 269 ms) dan
+ * DeepSeek 19/32 (p50 2317 ms). Tebak-tebakan tidak ikut diukur, jadi tetap DeepSeek dulu.
  */
+function pickTextProvider(input: RouteQuestionInput): EngineType {
+  const groqReady =
+    input.groqAvailable ?? (isGroqAvailable() && isProviderHealthy("GROQ") && !areStrongGroqModelsRateLimited());
+  if (groqReady) return "GROQ";
+  return input.deepseekAvailable ? "DEEPSEEK" : "GEMINI";
+}
+
 export function routeQuestion(input: RouteQuestionInput): EngineType {
   // 1. IF image exists -> GEMINI
   if (input.image) {
@@ -290,10 +300,7 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
         }
       }
       // 1c.3 Option-aware LLM routing (never route options to direct-fact knowledge base)
-      // DeepSeek-first (user decision 2026-12-15): Groq is fallback only.
-      if (input.deepseekAvailable) return "DEEPSEEK";
-      const groqAvailable = input.groqAvailable !== undefined ? input.groqAvailable : isGroqAvailable();
-      return groqAvailable ? "GROQ" : "GEMINI";
+      return pickTextProvider(input);
     }
   }
 
@@ -309,13 +316,9 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
     }
   }
 
-  const groqAvailable = input.groqAvailable !== undefined ? input.groqAvailable : isGroqAvailable();
-  const groqHealthy = input.groqAvailable !== undefined ? groqAvailable : groqAvailable && isProviderHealthy("GROQ");
-
   // 3. ELSE IF riddle detected -> DeepSeek first, Groq fallback
   if (cleanQuestion && isRiddleQuestion(cleanQuestion)) {
-    if (input.deepseekAvailable) return "DEEPSEEK";
-    return groqHealthy ? "GROQ" : "GEMINI";
+    return input.deepseekAvailable ? "DEEPSEEK" : pickTextProvider(input);
   }
 
   // 4. Cultural / Regional Indonesian Languages -> GEMINI
@@ -323,16 +326,8 @@ export function routeQuestion(input: RouteQuestionInput): EngineType {
     return "GEMINI";
   }
 
-  // 5. ELSE (Faktual / Pilihan Ganda non-math) -> DeepSeek first (2026-12-15),
-  // Groq fallback bila DeepSeek gagal/timeout, Gemini terakhir.
-  if (input.deepseekAvailable) {
-    return "DEEPSEEK";
-  }
-  if (groqHealthy) {
-    return "GROQ";
-  }
-
-  return "GEMINI";
+  // 5. ELSE (Faktual / Pilihan Ganda non-math)
+  return pickTextProvider(input);
 }
 
 export function routeQuestionWithIntent(input: RouteQuestionInput): RouteDecision {

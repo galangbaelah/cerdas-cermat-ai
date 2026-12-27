@@ -8,6 +8,7 @@
 
 import "./envLoader";
 import { TavilySearchResultItem } from "./tavilySearch";
+import { pickRelevantSnippet } from "./searchSnippet";
 import { recordHandledCatch } from "../shared/catchTelemetry";
 
 interface MediaWikiPage {
@@ -48,6 +49,7 @@ const DEFAULT_WIKI_TIMEOUT_MS = 2200;
 const STATIC_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const FRESHNESS_CACHE_TTL_MS = 15 * 60 * 1000;   // 15 minutes
 const MAX_WIKI_CACHE_SIZE = 500;
+const MAX_WIKI_SNIPPET_CHARS = 240;
 
 const wikiCache = new Map<string, WikiCacheEntry>();
 const inflightWikiSearches = new Map<string, Promise<WikiSearchExecutionResult>>();
@@ -116,11 +118,10 @@ export function shouldAttemptWikiLookup(question: string): boolean {
 function formatWikiContext(query: string, results: TavilySearchResultItem[], lang: "id" | "en"): string {
   if (!results.length) return "";
   const header = lang === "id" ? "FAKTA WIKIPEDIA INDONESIA:" : "FAKTA WIKIPEDIA:";
-  const lines: string[] = [header, `Topik: "${query}"`];
+  const lines: string[] = [header];
 
   results.slice(0, 3).forEach((item, idx) => {
-    const cleanContent = (item.content || "").replace(/\s+/g, " ").trim();
-    const snippet = cleanContent.length > 320 ? `${cleanContent.slice(0, 317)}...` : cleanContent;
+    const snippet = pickRelevantSnippet(item.content || "", query, MAX_WIKI_SNIPPET_CHARS);
     lines.push(`[${idx + 1}] ${item.title}: ${snippet}`);
   });
 
