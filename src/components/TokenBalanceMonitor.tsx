@@ -201,9 +201,9 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
   const statusLabelColor = isConnected
     ? 'text-[var(--accent-text)]'
     : isWarning
-    ? 'text-amber-300'
+    ? 'text-[var(--status-warn-fg)]'
     : isAuthOrForbidden
-    ? 'text-rose-300'
+    ? 'text-[var(--danger)]'
     : 'text-[var(--muted)]';
 
   const hasRemaining = Boolean(balance?.available && balance.tokensRemaining !== null);
@@ -243,7 +243,7 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               type="button"
               disabled={isRefreshing}
               onClick={fetchBalance}
-              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer disabled:opacity-50"
+              className="min-w-[44px] min-h-[44px] -my-2.5 inline-flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer disabled:opacity-50"
               title="Perbarui saldo token"
               aria-label="Perbarui saldo token"
             >
@@ -254,7 +254,7 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               type="button"
               onClick={toggleCollapsed}
               aria-expanded={!isCollapsed}
-              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] -my-2.5 inline-flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer"
               title={isCollapsed ? 'Lihat detail token' : 'Ringkas'}
               aria-label={isCollapsed ? 'Lihat detail token' : 'Ringkas detail token'}
             >
@@ -329,7 +329,7 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
               <span className="text-[var(--muted-2)] truncate">{formatLastUpdated(balance?.fetchedAt)}</span>
             </div>
             {clientError && (
-              <div id="balance-error-notice" className="pt-1 text-xs text-rose-300 leading-snug">
+              <div id="balance-error-notice" className="pt-1 text-xs text-[var(--danger)] leading-snug">
                 {clientError}
               </div>
             )}
@@ -516,9 +516,9 @@ export const TokenBalanceMonitor: React.FC<TokenBalanceMonitorProps> = ({ varian
           {clientError && (
             <div
               id="balance-error-notice"
-              className="px-3.5 py-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300 flex items-center gap-2"
+              className="px-3.5 py-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-[var(--danger)] flex items-center gap-2"
             >
-              <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              <AlertCircle className="w-3.5 h-3.5 text-[var(--danger)] shrink-0" />
               <span>{clientError}</span>
             </div>
           )}

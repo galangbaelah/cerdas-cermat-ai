@@ -67,7 +67,7 @@ export const PipeMetricsTab: React.FC = () => {
       </div>
 
       {failed && (
-        <p role="alert" className="text-xs text-rose-300">
+        <p role="alert" className="text-xs text-[var(--danger)]">
           Metrik latensi gagal dimuat. Coba muat ulang.
         </p>
       )}

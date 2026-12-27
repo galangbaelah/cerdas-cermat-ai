@@ -1019,7 +1019,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
                       {matched && (
                         <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-[var(--accent-text)] shrink-0">
                           <Check className="w-4 h-4" />
-                          <span>BENAR</span>
+                          <span>DIPILIH</span>
                         </span>
                       )}
                     </div>

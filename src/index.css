@@ -46,7 +46,8 @@
 }
 
 .answer-hero-text-long {
-  font-size: clamp(2.15rem, 8.5vw, 3.75rem);
+  /* 5.5vh: di laptop pendek, jawaban panjang tidak mendorong tombol Salin ke bawah kolom soal */
+  font-size: clamp(2.15rem, min(8.5vw, 5.5vh), 3.75rem);
   line-height: 1.12;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;

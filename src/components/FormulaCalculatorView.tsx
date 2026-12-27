@@ -669,7 +669,7 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
               onClick={() => setCategory(cat.id)}
               className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 category === cat.id
-                  ? 'bg-[var(--accent)] text-white border-[var(--accent)] font-semibold'
+                  ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-[var(--accent)] font-semibold'
                   : 'bg-[var(--surface)] border-[var(--border)] text-[var(--muted-2)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
               }`}
             >
@@ -1270,7 +1270,7 @@ export const FormulaCalculatorView: React.FC<FormulaCalculatorViewProps> = ({
               type="button"
               disabled={!computed}
               onClick={() => void handleCopyAnswer()}
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-white font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-[var(--accent-fg)] font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? 'Tersalin' : 'Salin Hasil'}</span>

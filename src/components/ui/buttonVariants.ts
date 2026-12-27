@@ -5,13 +5,13 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white',
+        primary: 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)]',
         secondary:
           'bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text-strong)] border border-[var(--border)]',
         ghost:
           'bg-transparent hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text-strong)] border border-transparent',
         danger:
-          'bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/35',
+          'bg-rose-500/15 hover:bg-rose-500/25 text-[var(--danger)] border border-rose-500/35',
       },
       size: {
         sm: 'px-2.5 text-xs',
