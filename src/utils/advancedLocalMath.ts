@@ -13,7 +13,7 @@
  * 6. Compound time arithmetic (jam/menit/detik) & speed unit conversions (km/jam <-> m/s)
  */
 
-import { solveSharedFractionOfChain } from '../../shared/math';
+import { solveSharedFractionOfChain, solveSharedPercentRatio, solveSharedProfitLossAndTax, solveSharedSequence } from '../../shared/math';
 import { extractRequestedTargetUnit, convertUnitValue } from './questionTargetGuard';
 
 export interface AdvancedMathHit {
@@ -103,59 +103,6 @@ function solvePercentAndFinance(raw: string, lower: string): AdvancedMathHit | n
         return {
           answer,
           explanation: `${chainLabel} × ${chainMatch[3]} = ${answer}.`,
-          category: 'MATEMATIKA',
-        };
-      }
-    }
-  }
-
-  // 1b. Profit / Loss percentage: "Beli Rp 100.000 jual Rp 125.000, berapa persen untung/rugi?"
-  if (/\b(persen|%)\b/.test(lower) && /\b(untung|keuntungan|laba|rugi|kerugian)\b/.test(lower)) {
-    const buyMatch = lower.match(
-      /(?:harga\s+beli|membeli|dibeli|beli|modal)(?:\s+(?:seharga|senilai|sebesar|dengan\s+harga))?\s*(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)/i
-    );
-    const sellMatch = lower.match(
-      /(?:harga\s+jual|menjual|dijual|jual)(?:\s+(?:seharga|senilai|sebesar|dengan\s+harga|kembali\s+seharga))?\s*(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)/i
-    );
-    if (buyMatch && sellMatch) {
-      const buy = parseIndoNum(buyMatch[1]);
-      const sell = parseIndoNum(sellMatch[1]);
-      if (buy > 0 && Number.isFinite(sell)) {
-        const diff = Math.abs(sell - buy);
-        const pct = (diff / buy) * 100;
-        const status = sell >= buy ? 'Untung' : 'Rugi';
-        return {
-          answer: `${fmtNum(pct)}%`,
-          explanation: `${status} = |${fmtRupiah(sell)} - ${fmtRupiah(buy)}| ÷ ${fmtRupiah(buy)} × 100% = ${fmtNum(pct)}%.`,
-          category: 'MATEMATIKA',
-        };
-      }
-    }
-  }
-
-  // 1c. Simple savings interest (bunga tunggal)
-  if (/\bbunga\b/.test(lower) && /\b(tabung|menabung|simpan|modal|bank|pinjam)\b/.test(lower)) {
-    if (/\bmajemuk\b/.test(lower)) return null; // guard compound interest
-    const principalMatch = lower.match(/(?:rp\.?\s*)(\d{1,3}(?:\.\d{3})+|\d{4,}(?:[.,]\d+)?)/i);
-    const rateMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:per\s*tahun|\/tahun|setahun|pertahun)/i);
-    const monthsMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*bulan\b/i);
-    const yearsMatch = lower.match(/(?:selama|waktu|setelah)\s+(\d+(?:[.,]\d+)?)\s*tahun\b/i);
-
-    if (principalMatch && rateMatch && (monthsMatch || yearsMatch)) {
-      const p = parseIndoNum(principalMatch[1]);
-      const r = parseIndoNum(rateMatch[1]);
-      const years = monthsMatch ? parseIndoNum(monthsMatch[1]) / 12 : parseIndoNum(yearsMatch![1]);
-      if (p > 0 && r > 0 && years > 0) {
-        const interest = p * (r / 100) * years;
-        const asksTotal = /\b(total\s+tabungan|jumlah\s+tabungan|seluruh\s+tabungan|tabungan\s+akhir|jumlah\s+uang\s+(?:akhir|seluruhnya)|menjadi)\b/.test(
-          lower
-        );
-        const total = p + interest;
-        return {
-          answer: asksTotal ? fmtRupiah(total) : fmtRupiah(interest),
-          explanation: asksTotal
-            ? `Bunga = ${fmtRupiah(interest)}, Total tabungan = ${fmtRupiah(p)} + ${fmtRupiah(interest)} = ${fmtRupiah(total)}.`
-            : `Bunga = ${fmtRupiah(p)} × ${fmtNum(r)}% × ${fmtNum(years)} tahun = ${fmtRupiah(interest)}.`,
           category: 'MATEMATIKA',
         };
       }
@@ -324,97 +271,6 @@ function solveFractions(raw: string, lower: string): AdvancedMathHit | null {
 // ---------------------------------------------------------------------------
 // 3. ARITHMETIC & GEOMETRIC SEQUENCES (Un & Sn)
 // ---------------------------------------------------------------------------
-function solveSequencesUnSn(lower: string): AdvancedMathHit | null {
-  if (!/\b(barisan|deret|aritmatika|aritmetika|geometri|suku\s+ke|suku\s+pertama)\b/.test(lower)) {
-    return null;
-  }
-
-  const asksSum = /\b(jumlah\s+\d+\s+suku\s+pertama|jumlah\s+dari\s+\d+\s+suku)\b/.test(lower);
-  const asksUn = /\bsuku\s+ke[\s-]*(\d+)\b/.test(lower);
-  if (!asksSum && !asksUn) return null;
-
-  const targetMatch = asksSum
-    ? lower.match(/jumlah\s+(?:dari\s+)?(\d+)\s+suku/)
-    : lower.match(/suku\s+ke[\s-]*(\d+)/);
-  if (!targetMatch) return null;
-
-  const n = parseInt(targetMatch[1], 10);
-  if (!Number.isFinite(n) || n < 1 || n > 1000) return null;
-
-  // Extract the trailing sequence part after target mention or explicit list of 3+ numbers
-  // Prefer isolating the series fragment from text
-  const cleanedForSeq = lower
-    .replace(/(?:jumlah\s+(?:dari\s+)?\d+\s+suku(?:\s+pertama)?|suku\s+ke[\s-]*\d+)/g, ' ');
-  const seqMatches = cleanedForSeq.match(/(?:^|\s|,|:|\+)(-?\d+(?:[.,]\d+)?)/g);
-  if (!seqMatches || seqMatches.length < 3) return null;
-
-  const terms = seqMatches
-    .map((t) => parseIndoNum(t.replace(/^[\s,:+]+/, '')))
-    .filter((v) => Number.isFinite(v));
-
-  if (terms.length < 3 || terms.length > 10) return null;
-
-  const a = terms[0];
-  const d1 = terms[1] - terms[0];
-  const isArith = terms.every((val, idx) => idx === 0 || Math.abs(val - terms[idx - 1] - d1) < 1e-6);
-
-  const isGeo =
-    !isArith &&
-    terms[0] !== 0 &&
-    terms.every((val) => val !== 0) &&
-    (() => {
-      const r = terms[1] / terms[0];
-      if (!Number.isFinite(r) || r === 1) return false;
-      return terms.every((val, idx) => idx === 0 || Math.abs(val / terms[idx - 1] - r) < 1e-6);
-    })();
-
-  if (/\bgeometri\b/.test(lower) && !isGeo) return null;
-  if (/\b(aritmatika|aritmetika)\b/.test(lower) && !isArith) return null;
-
-  if (isArith) {
-    if (asksSum) {
-      const sn = (n / 2) * (2 * a + (n - 1) * d1);
-      return {
-        answer: fmtNum(sn),
-        explanation: `Deret aritmatika (a = ${fmtNum(a)}, b = ${fmtNum(d1)}): S_${n} = (${n}/2)(2(${fmtNum(a)}) + ${n - 1}(${fmtNum(d1)})) = ${fmtNum(sn)}.`,
-        category: 'MATEMATIKA',
-      };
-    }
-    const un = a + (n - 1) * d1;
-    return {
-      answer: fmtNum(un),
-      explanation: `Barisan aritmatika (a = ${fmtNum(a)}, b = ${fmtNum(d1)}): U_${n} = ${fmtNum(a)} + (${n}-1)×${fmtNum(d1)} = ${fmtNum(un)}.`,
-      category: 'MATEMATIKA',
-    };
-  }
-
-  if (isGeo) {
-    const r = terms[1] / terms[0];
-    // Prevent astronomical overflow beyond safe integer range
-    const estPow = Math.pow(Math.abs(r), n);
-    if (!Number.isFinite(estPow) || estPow > 1e12) return null;
-
-    if (asksSum) {
-      const sn = (a * (Math.pow(r, n) - 1)) / (r - 1);
-      if (!Number.isFinite(sn)) return null;
-      return {
-        answer: fmtNum(sn),
-        explanation: `Deret geometri (a = ${fmtNum(a)}, r = ${fmtNum(r)}): S_${n} = ${fmtNum(sn)}.`,
-        category: 'MATEMATIKA',
-      };
-    }
-    const un = a * Math.pow(r, n - 1);
-    if (!Number.isFinite(un)) return null;
-    return {
-      answer: fmtNum(un),
-      explanation: `Barisan geometri (a = ${fmtNum(a)}, r = ${fmtNum(r)}): U_${n} = ${fmtNum(a)} × ${fmtNum(r)}^${n - 1} = ${fmtNum(un)}.`,
-      category: 'MATEMATIKA',
-    };
-  }
-
-  return null;
-}
-
 // ---------------------------------------------------------------------------
 // 4. DIRECT & INVERSE PROPORTION (PERBANDINGAN SENILAI & BERBALIK NILAI)
 // ---------------------------------------------------------------------------
@@ -855,8 +711,10 @@ export function solveAdvancedLocalMath(question: string): AdvancedMathHit | null
 
   return (
     solvePercentAndFinance(raw, lower) ||
+    solveSharedPercentRatio(raw) ||
+    (/\bbunga\b/.test(lower) ? solveSharedProfitLossAndTax(raw) : null) ||
     solveFractions(raw, lower) ||
-    solveSequencesUnSn(lower) ||
+    solveSharedSequence(raw) ||
     solveProportion(lower) ||
     solveKpkFpbWordProblems(lower) ||
     solveTimeAndSpeedConversions(lower)

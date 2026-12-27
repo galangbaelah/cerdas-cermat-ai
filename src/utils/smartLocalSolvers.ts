@@ -10,6 +10,7 @@
  *  #16 Decoder Sandi (Morse, Sandi Angka A=1..Z=26, Sandi AZ/AN) & Konversi Biner/Desimal/Oktal/Heksadesimal
  *  #17 Penyusun Kata Acak / Anagram (kamus kata kuis Indonesia terindeks signature huruf)
  */
+import { parseExplicitPi } from '../../shared/math/mathPrimitives';
 
 export interface SmartSolverHit {
   answer: string;
@@ -1239,14 +1240,7 @@ function solveSyllogism(raw: string, lower: string): SmartSolverHit | null {
 // targetnya langsung; guard di mathSolver/localMath menolak sisanya.
 // ============================================================================
 
-export function parseExplicitPi(lower: string): number | 'unparsed' | null {
-  const m = lower.match(/(?:π|\bpi\b)\s*(?:=|≈|~|sama\s+dengan|adalah|sebesar|bernilai|:)?\s*(\d+)\s*\/\s*(\d+)/)
-    || lower.match(/(?:π|\bpi\b)\s*(?:=|≈|~|sama\s+dengan|adalah|sebesar|bernilai|:)\s*(\d+(?:[.,]\d+)?)/);
-  if (m) return m[2] ? Number(m[1]) / Number(m[2]) : parseNum(m[1]);
-  // π mentioned together with a fraction/decimal nearby but not parseable above
-  if (/(?:π|\bpi\b)/.test(lower) && /\d+\s*\/\s*\d+|\d+[.,]\d+/.test(lower)) return 'unparsed';
-  return null;
-}
+export { parseExplicitPi };
 
 export function solveFractionComparison(raw: string, lower: string): SmartSolverHit | null {
   if (!/\b(?:lebih\s+(?:besar|kecil|banyak|sedikit)|paling\s+(?:besar|kecil)|mana(?:kah)?\s+yang|bandingkan|terbesar|terkecil)\b/.test(lower)) return null;

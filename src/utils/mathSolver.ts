@@ -23,6 +23,7 @@ import {
   lcm,
   normalizeIndonesianNumbers,
   replaceLatexFractions,
+  solveSharedSequence,
 } from "../../shared/math";
 
 export {
@@ -1001,46 +1002,10 @@ export function solveMath(rawQuestion: string): MathSolverResult | null {
 
   let res: MathSolverResult | null = null;
 
-  // 1. Suku ke-n / Sequences
-  const sukuKeMatch = target.match(/(?:suku\s+ke-(\d+)|u_?(\d+))\s+(?:dari\s+)?(?:barisan|deret)?\s*[:\s]?\s*([-\d\s,\.]+)/i);
-  if (sukuKeMatch) {
-    const n = parseInt(sukuKeMatch[1] || sukuKeMatch[2], 10);
-    const nums = sukuKeMatch[3]
-      .replace(/\.{2,}/g, " ")
-      .split(/[\s,]+/)
-      .filter((t) => t.length > 0)
-      .map(Number)
-      .filter((v) => !isNaN(v));
-    if (nums.length >= 2 && n > 0) {
-      const a = nums[0];
-      const diff = nums[1] - nums[0];
-      const isArith = nums.slice(1).every((val, idx) => Math.abs(val - nums[idx] - diff) < 1e-9);
-      if (isArith) {
-        const un = a + (n - 1) * diff;
-        res = {
-          answer: un.toString(),
-          category: "MATEMATIKA",
-          confidence: 1,
-          explanation: `Barisan aritmatika a = ${a}, b = ${diff}, Un = ${un}`,
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
-      } else if (nums[0] !== 0 && nums.slice(0, -1).every((v) => v !== 0)) {
-        const r = nums[1] / nums[0];
-        const isGeo = nums.slice(1).every((val, idx) => Math.abs(val / nums[idx] - r) < 1e-9);
-        if (isGeo && n <= 30) {
-          const un = a * Math.pow(r, n - 1);
-          res = {
-            answer: un.toString(),
-            category: "MATEMATIKA",
-            confidence: 1,
-            explanation: `Barisan geometri a = ${a}, r = ${r}, Un = ${un}`,
-            engine: "LOCAL",
-            latencyMs: 0,
-          };
-        }
-      }
-    }
+  // 1. Barisan & deret: sumber tunggal di shared/math
+  const sequenceHit = solveSharedSequence(target);
+  if (sequenceHit) {
+    res = { answer: sequenceHit.answer, category: "MATEMATIKA", confidence: 1, explanation: sequenceHit.explanation, engine: "LOCAL", latencyMs: 0 };
   }
 
   // 2. Core Arithmetic, Exact Fractions, Roots, Factorials (-1x8!, etc.)

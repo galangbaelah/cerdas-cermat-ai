@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.48';
+export const APP_VERSION_NUMBER = '1.4.49';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.49',
+    date: '27 Desember 2026',
+    title: 'Satu Inti Matematika & Korpus Uji Baku',
+    highlights: [
+      'Untung/rugi, bunga, perbandingan, skala, kecepatan, deret, dan geometri dasar kini dihitung oleh satu inti yang sama di browser dan server.',
+      'Memperbaiki harga beli dari harga jual, hasil bunga majemuk "menjadi berapa", waktu tempuh jam + menit, dan perbandingan yang sebelumnya terbaca sebagai pembagian.',
+      'Soal negasi kategori seperti "Manakah yang bukan planet?" kini bisa dijawab offline di browser bila tepat satu opsi terbukti di luar kategori.',
+    ],
+  },
   {
     version: 'v1.4.48',
     date: '27 Desember 2026',

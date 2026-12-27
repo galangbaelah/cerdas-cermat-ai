@@ -13,6 +13,7 @@ import { QuizMode, QuizResult } from '../types';
 import { solveMath, extractMultipleChoice } from './mathSolver';
 import {
   tryLoadedKnowledgeBank,
+  tryLoadedNegationBank,
   tryLoadedRiddleBank,
   ensureLazyClientBanksLoaded,
   areLazyClientBanksLoaded,
@@ -402,6 +403,24 @@ function tryInstantClientSolveUngated(question: string, mode: QuizMode): Instant
           cached: false,
         });
       }
+    }
+  }
+
+  // 0c. Eliminasi negasi kategori pada pilihan ganda berhuruf ("Manakah yang bukan planet? A. ...")
+  if (!isSpecializedAiMode && mode !== 'TEBAK-TEBAKAN') {
+    const { cleanQuestion: stem, options } = extractMultipleChoice(clean);
+    const negationHit = tryLoadedNegationBank(stem, options);
+    if (negationHit) {
+      return {
+        answer: negationHit.answer,
+        explanation: negationHit.explanation,
+        category: negationHit.category,
+        detectedType: 'PILIHAN GANDA',
+        confidence: 100,
+        engine: 'LOCAL',
+        modelUsed: 'local-option-engine',
+        cached: false,
+      };
     }
   }
 

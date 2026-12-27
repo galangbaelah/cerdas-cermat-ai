@@ -87,7 +87,5 @@ async function main(): Promise<void> {
   console.log(`\nALL ${passed} v1.4.47 REGRESSION TESTS PASSED`);
 }
 
-main().catch((err) => {
-  console.error("FAIL:", err);
-  process.exit(1);
-});
+// Ditunggu agar runner cepat tidak keluar sebelum suite selesai.
+await main();

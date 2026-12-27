@@ -108,6 +108,9 @@ export default defineConfig(() => {
               }
               return 'vendor';
             }
+            if (norm.includes('/shared/knowledge/categoryMembership')) {
+              return 'lazy-negation-bank';
+            }
             if (norm.includes('/shared/factBank/')) {
               return 'fact-bank';
             }
