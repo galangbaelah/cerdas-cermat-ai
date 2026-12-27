@@ -109,7 +109,11 @@ export function markRaceLogWrong(resultId: string): void {
 }
 
 export function clearRaceLog(): void {
-  localStorage.removeItem(RACE_LOG_KEY);
+  try {
+    localStorage.removeItem(RACE_LOG_KEY);
+  } catch (err) {
+    recordHandledCatch('src.raceLog.clear', err);
+  }
 }
 
 export interface RaceSummary {

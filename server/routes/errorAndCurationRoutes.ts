@@ -25,6 +25,7 @@ import {
   importPersistenceSnapshot,
 } from "../persistenceSnapshot";
 import { knowledgeGraphStore } from "../knowledgeGraphStore";
+import { forgetReportedAnswer } from "../semanticCache";
 import { getGenAI, rejectInvalid } from "../serverHelpers";
 import { getErrorMessage, recordHandledCatch } from "../../shared/catchTelemetry";
 
@@ -63,6 +64,7 @@ app.post("/api/cerdas-cermat/errors/report", (req, res) => {
   const { question, aiAnswer, expectedAnswer, userExpected, route, engine, model, category, parsedQuestion, latencyMs, metadata } = parsed.data;
 
   try {
+    forgetReportedAnswer(question, aiAnswer);
     const metaRoute = typeof metadata?.route === "string" ? metadata.route : undefined;
     const record = addErrorRecord({
       question,

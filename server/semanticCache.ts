@@ -10,6 +10,7 @@
 
 import crypto from "crypto";
 import type { EngineAnswerResult } from "./aiEngine";
+import { isAnswerBackedBySource, UNSOURCED_ANSWER_TTL_MS } from "../shared/answerEvidence";
 import { detectOptionStructure, extractRequestedCardinality } from "./quizUtils";
 import { classifyTemporal, isSimulationActive } from "./temporalEngine";
 import { resolveAllEntities } from "./entityResolver";
@@ -25,6 +26,7 @@ import {
   getLearnedCache,
   setLearnedCache,
   invalidateLearnedCache,
+  invalidateLearnedCacheWhere,
   clearLearnedCacheInMemory,
   getLearnedCacheSize,
 } from "./learnedCache";
@@ -97,12 +99,13 @@ const PHRASE_SYNONYMS: Array<[RegExp, string]> = [
   [/\bmata\s+uang\b/gi, "mata_uang"],
 ];
 
+// Kata yang membalik makna (dari/ke/oleh, mengapa/bagaimana) sengaja tidak ada di sini.
 const QUESTION_FILLER_WORDS = new Set([
   "apa", "apakah", "siapa", "siapakah", "dimana", "di", "mana", "dimanakah",
-  "kapan", "kapankah", "berapa", "berapakah", "bagaimana", "bagaimanakah",
-  "mengapa", "kenapa", "manakah", "sebutkan", "sebutkanlah", "jelaskan",
+  "kapan", "kapankah", "berapa", "berapakah",
+  "manakah", "sebutkan", "sebutkanlah", "jelaskan",
   "tolong", "jawab", "jawablah", "yang", "yg", "adalah", "ialah", "merupakan",
-  "itu", "ini", "dari", "ke", "pada", "untuk", "dengan", "oleh", "sebuah",
+  "itu", "ini", "pada", "untuk", "dengan", "sebuah",
   "suatu", "sang", "si", "ya", "dong", "kah", "lah", "nama", "namanya", "negara", "kota",
   "terletak", "berada", "bernama", "disebut",
 ]);
@@ -261,7 +264,7 @@ function buildSemanticCacheKeyUnversioned(params: {
     return `${normMode}:MATH:${reqType}:${constraintSig}:${mathQuant}:${unitSig}:${orderedMath}${ctxSig}`;
   }
 
-  // Semantic Factual Query Key: canonicalize phrase variants + entities + sorted unique content tokens
+  // Semantic Factual Query Key: canonicalize phrase variants + entities + ordered content tokens
   let canonical = qLower.replace(/[?!.,;:'"()[\]{}]/g, " ");
   for (const [pattern, replacement] of PHRASE_SYNONYMS) {
     canonical = canonical.replace(pattern, ` ${replacement} `);
@@ -278,15 +281,15 @@ function buildSemanticCacheKeyUnversioned(params: {
     .map((t) => t.trim())
     .filter((t) => t.length > 0 && !QUESTION_FILLER_WORDS.has(t));
 
-  // Keep unique sorted content lemmas (order-invariant for paraphrased factual questions!)
-  const sortedTokens = Array.from(new Set(contentTokens)).sort().join("+");
+  // Urutan kata dipertahankan: "Belanda menjajah Indonesia" bukan "Indonesia menjajah Belanda".
+  const orderedTokens = contentTokens.join("+");
 
   // Guard: if canonicalized tokens became empty/too short, fall back to safe trimmed string
-  if (!sortedTokens || sortedTokens.length < 3) {
+  if (!orderedTokens || orderedTokens.length < 3) {
     return `${normMode}:RAW:${qLower}:${tempSig}${ctxSig}`;
   }
 
-  return `${normMode}:SEM:${reqType}:${constraintSig}:${unitSig}:E[${uniqueEntities}]:T[${sortedTokens}]:${tempSig}${ctxSig}`;
+  return `${normMode}:SEM:${reqType}:${constraintSig}:${unitSig}:E[${uniqueEntities}]:T[${orderedTokens}]:${tempSig}${ctxSig}`;
 }
 
 export function isEligibleForPersistentCache(
@@ -476,7 +479,7 @@ export function setSemanticCache(
     data: { ...data, cached: false },
     rawQuestion: rawQuestion || data.question || "",
     timestamp: Date.now(),
-    ttlMs,
+    ttlMs: isAnswerBackedBySource(data) ? ttlMs : Math.min(ttlMs, UNSOURCED_ANSWER_TTL_MS),
   });
   return true;
 }
@@ -522,6 +525,7 @@ export function cacheWithSemanticTtl(
     !hasContextDependency &&
     ttlMs >= 24 * 60 * 60 * 1000 &&
     data.engine !== "LOCAL" &&
+    isAnswerBackedBySource(data) &&
     isEligibleForPersistentCache(data, questionText, key)
   ) {
     setLearnedCache(key, data);
@@ -542,6 +546,36 @@ export function invalidateSemanticCache(questionOrKey: string, mode = "AUTO"): b
   if (removed) {
     cacheInvalidations++;
   }
+  return removed;
+}
+
+const sameText = (text: string | undefined): string => (text || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Kunci tanpa mode dan konteks sesi, supaya satu soal cocok di semua mode. */
+const bareKey = (key: string): string =>
+  key.slice(ENGINE_CACHE_KEY_PREFIX.length).replace(/^[^:]*:/, "").replace(/:CTX_.*$/s, "");
+
+/**
+ * Lupakan satu soal yang dilaporkan salah, di memori maupun disk. Soal bergambar sering
+ * bertanya sama persis ("Siapa ini?"), jadi di sana jawabannya juga harus sama.
+ */
+export function forgetReportedAnswer(question: string, wrongAnswer: string): number {
+  const text = sameText(question);
+  if (!text) return 0;
+  const reportedKey = bareKey(buildSemanticCacheKey({ mode: "AUTO", question }));
+  const matches = (key: string, data: EngineAnswerResult, rawQuestion?: string): boolean => {
+    const asked = [rawQuestion, data.question, data.originalQuery].some((q) => sameText(q) === text);
+    if (/^IMG:/.test(bareKey(key))) return asked && sameText(data.answer) === sameText(wrongAnswer);
+    return asked || bareKey(key) === reportedKey;
+  };
+  let removed = invalidateLearnedCacheWhere(matches);
+  for (const [key, entry] of [...localSemanticCache]) {
+    if (matches(key, entry.data, entry.rawQuestion)) {
+      localSemanticCache.delete(key);
+      removed++;
+    }
+  }
+  if (removed > 0) cacheInvalidations++;
   return removed;
 }
 

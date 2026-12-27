@@ -12,6 +12,7 @@ import { recordHandledCatch } from "../shared/catchTelemetry";
 import fs from "fs";
 import path from "path";
 import type { EngineAnswerResult } from "./aiEngine";
+import { isAnswerBackedBySource, UNSOURCED_ANSWER_TTL_MS } from "../shared/answerEvidence";
 import { getPersistentDataDir, resolveSafeDataPath } from "./dataDir";
 
 /**
@@ -30,12 +31,20 @@ import { getPersistentDataDir, resolveSafeDataPath } from "./dataDir";
  * checked before the backend, so server-only versioning is not enough —
  * that gap is exactly why stale answers survived the 20261214.1 bump.
  */
-export const ENGINE_CACHE_VERSION = "20261227.76";
+export const ENGINE_CACHE_VERSION = "20261227.77";
 export const ENGINE_CACHE_KEY_PREFIX = `ENG:${ENGINE_CACHE_VERSION}:`;
 
 const MAX_LEARNED_ENTRIES = 1500;
 const LEARNED_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 const FLUSH_DEBOUNCE_MS = 800;
+
+/**
+ * Umur dihitung dari isi jawaban, bukan disimpan sebagai kolom baru, jadi format
+ * learned_answers.json dan berkas backup lama tetap sama.
+ */
+function isRecordAlive(rec: LearnedCacheRecord, now: number): boolean {
+  return now - rec.timestamp <= (isAnswerBackedBySource(rec.data) ? LEARNED_TTL_MS : UNSOURCED_ANSWER_TTL_MS);
+}
 
 function getLearnedCacheFile(): string {
   return resolveSafeDataPath("learned_answers.json");
@@ -74,7 +83,7 @@ function initOnce(): void {
         typeof rec.data.answer === "string" &&
         rec.data.answer.trim().length > 0 &&
         typeof rec.timestamp === "number" &&
-        now - rec.timestamp <= LEARNED_TTL_MS
+        isRecordAlive(rec, now)
       ) {
         learnedMap.set(k, rec);
       }
@@ -113,7 +122,7 @@ export function getLearnedCache(key: string): EngineAnswerResult | null {
   initOnce();
   const entry = learnedMap.get(key);
   if (!entry) return null;
-  if (Date.now() - entry.timestamp > LEARNED_TTL_MS) {
+  if (!isRecordAlive(entry, Date.now())) {
     learnedMap.delete(key);
     scheduleFlush();
     return null;
@@ -170,6 +179,15 @@ export function invalidateLearnedCache(key: string): boolean {
   return existed;
 }
 
+/** Hapus hanya entri yang cocok; mengembalikan jumlah yang terhapus. */
+export function invalidateLearnedCacheWhere(matches: (key: string, data: EngineAnswerResult) => boolean): number {
+  initOnce();
+  const doomed = [...learnedMap].filter(([key, rec]) => matches(key, rec.data)).map(([key]) => key);
+  for (const key of doomed) learnedMap.delete(key);
+  if (doomed.length > 0) scheduleFlush();
+  return doomed.length;
+}
+
 export function updateLearnedCache(key: string, data: EngineAnswerResult): boolean {
   if (!key || !data?.answer) return false;
   invalidateLearnedCache(key);
@@ -219,7 +237,7 @@ export async function importLearnedCacheEntries(
       typeof rec.data.answer === "string" &&
       rec.data.answer.trim().length > 0 &&
       typeof rec.timestamp === "number" &&
-      now - rec.timestamp <= LEARNED_TTL_MS
+      isRecordAlive(rec, now)
     ) {
       if (learnedMap.size >= MAX_LEARNED_ENTRIES) {
         const oldestKey = learnedMap.keys().next().value;
