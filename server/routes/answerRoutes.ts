@@ -1,4 +1,4 @@
-import { recordHandledCatch } from "../../shared/catchTelemetry";
+import { getErrorMessage, recordHandledCatch } from "../../shared/catchTelemetry";
 import type { Express, Request, Response } from "express";
 import { Type } from "@google/genai";
 import {
@@ -9,33 +9,13 @@ import {
   PRIMARY_MODEL,
   FALLBACK_MODELS,
 } from "../aiEngine";
-import { processGroqQuery, isGroqAvailable, getGroqClient, GROQ_PRIMARY_MODEL, GROQ_FALLBACK_MODELS } from "../groqEngine";
+import { processGroqQuery, isGroqAvailable, getGroqClient } from "../groqEngine";
 import { maybeEnqueueFactCandidate } from "../factCurationQueue";
-import { isTavilyAvailable, isFreshnessQuery, type TavilySearchResultItem } from "../tavilySearch";
+import type { TavilySearchResultItem } from "../tavilySearch";
 import { executeWikiSearch, shouldAttemptWikiLookup } from "../wikiSearch";
-import { searchWebForUnseenRiddle, searchWebContextForQuery } from "../riddleWebSearch";
-import { retrieveLocalContext } from "../localRAG";
-import { isRiddleQuestion } from "../autoRouter";
-import {
-  queryBangunWebDeepSeek,
-  isBangunWebAvailable,
-  getBangunWebConfig,
-  computeDeepSeekMaxTokens,
-  getBangunWebTokensForRequest,
-} from "../bangunWebEngine";
+import { queryBangunWebDeepSeek, isBangunWebAvailable } from "../bangunWebEngine";
 import { areQuizAnswersEquivalent } from "../smartDifficultyRouter";
 import { resolveVerifyOutcome, verifyProviderFor } from "../selectiveVerify";
-import { normalizeDiscordInput } from "../inputNormalizer";
-import { detectChatChallenge } from "../chatChallengeDetector";
-import { parseUniversalQuestionIR } from "../universalQuestionParser";
-import {
-  parseOptionsFromQuestion,
-  normalizeMultipleChoiceAnswer,
-  sanitizeFinalAnswer,
-  isGenuineUncertainty,
-} from "../quizUtils";
-import { detectTrapQuestion } from "../trapDetector";
-import { enforceRequestedTargetUnit } from "../../src/utils/questionTargetGuard";
 import { validateQueryInput } from "../requestGuards";
 import {
   parseImageData,
@@ -44,44 +24,6 @@ import {
   rejectInvalid,
   geminiWithTimeout,
 } from "../serverHelpers";
-
-// Ensure unused helper imports do not break strict readers if referenced only in conditional blocks
-void Type;
-void GROQ_PRIMARY_MODEL;
-void GROQ_FALLBACK_MODELS;
-void isTavilyAvailable;
-void isFreshnessQuery;
-void searchWebForUnseenRiddle;
-void searchWebContextForQuery;
-void retrieveLocalContext;
-void isRiddleQuestion;
-void getBangunWebConfig;
-void computeDeepSeekMaxTokens;
-void getBangunWebTokensForRequest;
-void normalizeDiscordInput;
-void detectChatChallenge;
-void parseUniversalQuestionIR;
-void parseOptionsFromQuestion;
-void normalizeMultipleChoiceAnswer;
-void detectTrapQuestion;
-void enforceRequestedTargetUnit;
-void PRIMARY_MODEL;
-void FALLBACK_MODELS;
-void geminiWithTimeout;
-void getGenAI;
-void processGroqQuery;
-void areQuizAnswersEquivalent;
-void resolveVerifyOutcome;
-void verifyProviderFor;
-void sanitizeFinalAnswer;
-void isGenuineUncertainty;
-void executeWikiSearch;
-void shouldAttemptWikiLookup;
-void consumePreFiredVerification;
-void queryBangunWebDeepSeek;
-void isBangunWebAvailable;
-void isGroqAvailable;
-void (undefined as unknown as TavilySearchResultItem);
 
 export async function handleVerifyRoute(
   req: Request,
@@ -131,8 +73,8 @@ export async function handleVerifyRoute(
         latencyMs: Date.now() - groqStart,
         promptTokens: g.promptTokens, completionTokens: g.completionTokens, totalTokens: g.totalTokens,
       };
-    } catch (e: any) {
-      dsResult = { success: false, error: e?.message || "Groq verifier gagal." };
+    } catch (e: unknown) {
+      dsResult = { success: false, error: getErrorMessage(e, "Groq verifier gagal.") };
     }
   } else {
     dsResult = preFiredPromise
@@ -375,8 +317,8 @@ Pilih kandidat mana yang paling akurat secara faktual/matematis ("A" atau "B"), 
         if (jReason) judgeExplanation = jReason;
       }
     }
-  } catch (judgeErr: any) {
-    console.warn(`[CONSENSUS JUDGE] Tie-breaker skipped/timed out: ${judgeErr?.message}`);
+  } catch (judgeErr: unknown) {
+    console.warn(`[CONSENSUS JUDGE] Tie-breaker skipped/timed out: ${getErrorMessage(judgeErr)}`);
   }
 
   if (consensusStatus === "SPLIT") {

@@ -36,6 +36,7 @@ import {
 } from '../../shared/factBank/factBank';
 import {
   inferFactBankCategory,
+  findFactChoiceIndexes,
   solveFactBankNegatedMcq,
   verifyFactBankBooleanStatement,
 } from '../../shared/factBank/factBankReasoning';
@@ -172,7 +173,8 @@ export function saveToInstantCache(question: string, mode: QuizMode, result: Qui
       cached: result.cached,
     });
     if (!decision.allowed && result.engine === 'LOCAL') return;
-  } catch {
+  } catch (err) {
+    recordHandledCatch("src.utils.instantClientSolver.cacheGate", err);
     return;
   }
   const trimmedAns = result.answer.trim();
@@ -286,17 +288,21 @@ function tryInstantClientSolveUngated(question: string, mode: QuizMode): Instant
           const { options } = extractMultipleChoice(clean);
           const optionEntries = Object.entries(options);
           if (optionEntries.length >= 2) {
+            const exactIndexes = findFactChoiceIndexes(optionEntries.map(([, val]) => val), fact);
+            if (exactIndexes.length > 1) return null;
             const candidates = fact.answer
               .toLowerCase()
               .split(/\s*\/\s*|\s+atau\s+/i)
               .map((part) => part.replace(/\([^)]*\)/g, '').trim())
               .filter(Boolean);
-            const matchedOption = optionEntries.find(([, val]) => {
-              const vLower = val.toLowerCase().trim();
-              return candidates.some(
-                (cand) => vLower === cand || vLower.includes(cand) || cand.includes(vLower)
-              );
-            });
+            const matchedOption = exactIndexes.length === 1
+              ? optionEntries[exactIndexes[0]]
+              : optionEntries.find(([, val]) => {
+                  const vLower = val.toLowerCase().trim();
+                  return candidates.some(
+                    (cand) => vLower === cand || vLower.includes(cand) || cand.includes(vLower)
+                  );
+                });
             if (matchedOption) {
               return {
                 answer: `${matchedOption[0]}. ${matchedOption[1]}`,
@@ -778,7 +784,8 @@ export function tryInstantClientSolve(question: string, mode: QuizMode): Instant
     const unverifiedModel = /instant-knowledge-bank|instant-riddle-bank/.test(hit.modelUsed) || hit.cached;
     const userOwned = /learned-correction|personal-kisikisi/.test(hit.modelUsed);
     if (riskyRelation && unverifiedModel && !userOwned && !expectedAnswer) return null;
-  } catch {
+  } catch (err) {
+    recordHandledCatch("src.utils.instantClientSolver.gate", err);
     return null;
   }
   return hit;

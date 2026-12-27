@@ -10,19 +10,13 @@ import {
   classifyGeminiError,
 } from "../aiEngine";
 import { maybeEnqueueFactCandidate } from "../factCurationQueue";
-import { processGroqQuery, isGroqAvailable, getGroqClient, GROQ_PRIMARY_MODEL, GROQ_FALLBACK_MODELS } from "../groqEngine";
+import { processGroqQuery, isGroqAvailable, getGroqClient } from "../groqEngine";
 import { isFreshnessQuery, type TavilySearchResultItem } from "../tavilySearch";
 import { executeWikiSearch, shouldAttemptWikiLookup } from "../wikiSearch";
 import { searchWebForUnseenRiddle, searchWebContextForQuery } from "../riddleWebSearch";
 import { retrieveLocalContext } from "../localRAG";
 import { isRiddleQuestion } from "../autoRouter";
-import {
-  queryBangunWebDeepSeek,
-  isBangunWebAvailable,
-  getBangunWebConfig,
-  computeDeepSeekMaxTokens,
-  getBangunWebTokensForRequest,
-} from "../bangunWebEngine";
+import { queryBangunWebDeepSeek, isBangunWebAvailable, computeDeepSeekMaxTokens } from "../bangunWebEngine";
 import { areQuizAnswersEquivalent } from "../smartDifficultyRouter";
 import { normalizeDiscordInput } from "../inputNormalizer";
 import { detectChatChallenge } from "../chatChallengeDetector";
@@ -43,12 +37,6 @@ import {
   rejectInvalid,
   geminiWithTimeout,
 } from "../serverHelpers";
-
-void getGroqClient;
-void GROQ_PRIMARY_MODEL;
-void GROQ_FALLBACK_MODELS;
-void getBangunWebConfig;
-void (undefined as unknown as TavilySearchResultItem);
 
 async function queryGeminiDuelFallback(
   cleanQuestion: string,
@@ -111,7 +99,6 @@ Kembalikan JSON valid: {"answer":"<jawaban singkat tepat>","explanation":"<penje
   }
   return null;
 }
-
 
 export function registerDuelRoutes(app: Express): void {
 // Menjalankan Groq dan DeepSeek V4 Flash secara paralel lalu membandingkan hasilnya.
@@ -351,7 +338,8 @@ app.post("/api/cerdas-cermat/duel", async (req, res) => {
             completionTokens: gRes.completionTokens,
             totalTokens: gRes.totalTokens,
           };
-        } catch {
+        } catch (err) {
+          recordHandledCatch("server.routes.duelRoutes.groq", err);
           return null;
         }
       })()

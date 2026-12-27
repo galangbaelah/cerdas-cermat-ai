@@ -48,6 +48,8 @@ import {
   WORLD_EVENT_YEAR_FACTS,
   INVENTOR2_FACTS,
   FIRST_OFFICE_FACTS,
+  PAINTING_FACTS,
+  ATMOSPHERE_GAS_FACTS,
   FACT_BANK_FACTS,
   HISTORICAL_POLITY_FACTS,
   LANDMARK_FACTS,
@@ -73,6 +75,8 @@ test("expanded fact bank schema stays auditable", () => {
       PROVINCE_FACTS.length +
       COUNTRY_EXPANSION_FACTS.length +
       INVENTOR_FACTS.length +
+      PAINTING_FACTS.length +
+      ATMOSPHERE_GAS_FACTS.length +
       INSTRUMENT_FACTS.length +
       REGIONAL_CULTURE_FACTS.length +
       ELEMENT_FACTS.length +

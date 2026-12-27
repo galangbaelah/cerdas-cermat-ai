@@ -11,12 +11,7 @@ import {
   diagnoseRealWorldFailure,
   sanitizeDiagnosticText,
 } from "../errorFeedback";
-import {
-  approveFactCandidate,
-  listFactCandidates,
-  maybeEnqueueFactCandidate,
-  removeFactCandidate,
-} from "../factCurationQueue";
+import { approveFactCandidate, listFactCandidates, removeFactCandidate } from "../factCurationQueue";
 import {
   ApproveFactCandidateSchema,
   ErrorRecordIdSchema,
@@ -29,14 +24,9 @@ import {
   exportPersistenceSnapshot,
   importPersistenceSnapshot,
 } from "../persistenceSnapshot";
-import { MAX_QUESTION_CHARS } from "../requestGuards";
 import { knowledgeGraphStore } from "../knowledgeGraphStore";
 import { getGenAI, rejectInvalid } from "../serverHelpers";
-import { getErrorMessage } from "../../shared/catchTelemetry";
-
-void getErrorCount;
-void maybeEnqueueFactCandidate;
-void MAX_QUESTION_CHARS;
+import { getErrorMessage, recordHandledCatch } from "../../shared/catchTelemetry";
 
 export function registerErrorAndCurationRoutes(app: Express): void {
 // ERROR FEEDBACK & DIAGNOSTIC ENDPOINTS (Patch #12)
@@ -184,7 +174,8 @@ app.post("/api/cerdas-cermat/curation/candidates/:id/approve", async (req, res) 
         stats: knowledgeGraphStore.getStats(),
       },
     });
-  } catch {
+  } catch (err: unknown) {
+    recordHandledCatch("routes.curation.approve", err);
     return res.status(500).json({
       success: false,
       error: "Gagal menyimpan fakta terkurasi.",
@@ -226,7 +217,7 @@ app.post("/api/cerdas-cermat/errors/analyze", async (_req, res) => {
     console.error("[ERROR ANALYZE ENDPOINT] Analysis failed:", err instanceof Error ? err.name : typeof err);
     return res.status(500).json({
       success: false,
-      error: getErrorMessage(err, "Failed to analyze error queue with Google AI."),
+      error: sanitizeDiagnosticText(getErrorMessage(err, "Failed to analyze error queue with Google AI.")),
     });
   }
 });

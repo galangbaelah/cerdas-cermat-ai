@@ -446,8 +446,53 @@ export const REGIONAL_CULTURE_FACTS: FactRecord[] = [
     `Kerambit (Minangkabau: karambiak/kurambiak) is the curved hand-knife traditional to Minangkabau, West Sumatra. ${WEAPON_NOTE}`, 0.93),
 ];
 
+function painting(
+  entityId: string,
+  entityName: string,
+  answer: string,
+  aliases: string[],
+  source: string,
+  notes: string,
+): FactRecord {
+  return {
+    entityId: `painting-${entityId}`,
+    entityName,
+    entityType: "PAINTING",
+    relation: "PAINTED_BY",
+    answer,
+    answerType: "PERSON",
+    aliases,
+    source,
+    verifiedAt: "2026-12-27",
+    confidence: 0.99,
+    temporalScope: "historical",
+    notes,
+  };
+}
+
+// Hanya karya yang atribusinya dibaca langsung di laman museum pemiliknya.
+export const PAINTING_FACTS: FactRecord[] = [
+  painting("mona-lisa", "Mona Lisa", "Leonardo da Vinci", ["Mona Lisa", "Monalisa", "La Gioconda"],
+    "https://www.louvre.fr/en/explore/the-palace/from-the-mona-lisa-to-the-wedding-feast-at-cana",
+    "Louvre: Leonardo da Vinci, Portrait of Lisa Gherardini, known as the Mona Lisa."),
+  painting("perjamuan-terakhir", "Perjamuan Terakhir", "Leonardo da Vinci",
+    ["Perjamuan Terakhir", "The Last Supper", "Il Cenacolo"],
+    "https://cenacolovinciano.org/en/museum/the-works/the-last-supper-leonardo-da-vinci-1452-1519/",
+    "Museo del Cenacolo Vinciano: The Last Supper, Leonardo da Vinci. Other artists painted the same theme."),
+  painting("jeritan", "Jeritan", "Edvard Munch", ["Jeritan", "The Scream"],
+    "https://www.nasjonalmuseet.no/en/collection/object/NG.M.00939",
+    "Nasjonalmuseet: The Scream, painting, 1893, artist Edvard Munch."),
+  painting("kelahiran-venus", "Kelahiran Venus", "Sandro Botticelli", ["Kelahiran Venus", "The Birth of Venus"],
+    "https://www.uffizi.it/en/artworks/birth-of-venus",
+    "Uffizi Galleries: Birth of Venus, Sandro Botticelli, about 1485."),
+  painting("bunga-matahari", "Bunga Matahari", "Vincent van Gogh", ["Bunga Matahari", "Sunflowers"],
+    "https://www.nationalgallery.org.uk/paintings/vincent-van-gogh-sunflowers",
+    "National Gallery London: Vincent van Gogh, Sunflowers (NG3863), one of a series by the same artist."),
+];
+
 export const CULTURE_FACTS: FactRecord[] = [
   ...INVENTOR_FACTS,
   ...INSTRUMENT_FACTS,
   ...REGIONAL_CULTURE_FACTS,
+  ...PAINTING_FACTS,
 ];
