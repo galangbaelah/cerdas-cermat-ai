@@ -46,7 +46,7 @@ export function useQuizPreferences(isLoading: boolean) {
   const [discordCopyFormat, setDiscordCopyFormat] = useState<DiscordCopyFormat>(() => {
     try {
       const saved = localStorage.getItem(DISCORD_COPY_FORMAT_STORAGE_KEY);
-      if (saved === 'UPPERCASE' || saved === 'LETTER_ONLY' || saved === 'NORMAL') {
+      if (saved === 'UPPERCASE' || saved === 'LETTER_ONLY' || saved === 'CLEAN_NUMBER' || saved === 'NORMAL') {
         return saved;
       }
       return 'NORMAL';
@@ -124,7 +124,7 @@ export function useQuizPreferences(isLoading: boolean) {
   };
 
   const handleCycleDiscordCopyFormat = () => {
-    const order: DiscordCopyFormat[] = ['NORMAL', 'UPPERCASE', 'LETTER_ONLY'];
+    const order: DiscordCopyFormat[] = ['NORMAL', 'UPPERCASE', 'LETTER_ONLY', 'CLEAN_NUMBER'];
     const idx = order.indexOf(discordCopyFormatRef.current);
     handleSelectDiscordCopyFormat(order[(idx + 1) % order.length]);
   };

@@ -1675,6 +1675,7 @@ export default function App() {
           formatAnswerForDiscord(cleanAns, 'NORMAL', category),
           formatAnswerForDiscord(cleanAns, 'UPPERCASE', category),
           formatAnswerForDiscord(cleanAns, 'LETTER_ONLY', category),
+          formatAnswerForDiscord(cleanAns, 'CLEAN_NUMBER', category),
         ];
         return variants.some((v) => {
           const nv = v.trim().toLowerCase().replace(/\s+/g, ' ');

@@ -9,6 +9,8 @@
  * 4. Safe Clipboard Writer (auto-copy on/off with fallback and non-destructive clipboard safety)
  */
 
+import { parseNumericAnswerWithUnit } from '../../shared/math/targetUnits';
+
 export const BANNED_FAIL_SAFE_PHRASES: string[] = [
   "tidak dapat ditentukan",
   "tidak diketahui",
@@ -97,7 +99,7 @@ export function validateFinalOutput(
   return { isValid: true, sanitizedAnswer: trimmed };
 }
 
-export type DiscordCopyFormat = 'NORMAL' | 'UPPERCASE' | 'LETTER_ONLY';
+export type DiscordCopyFormat = 'NORMAL' | 'UPPERCASE' | 'LETTER_ONLY' | 'CLEAN_NUMBER';
 
 /**
  * Formats a validated answer for Discord chat rules while protecting case-sensitive typing challenges.
@@ -125,6 +127,12 @@ export function formatAnswerForDiscord(
       return exactLetter[1].toUpperCase();
     }
     return text;
+  }
+
+  if (format === 'CLEAN_NUMBER') {
+    // Hanya "angka + satuan yang dikenal"; tanggal, rasio, dan nama tetap utuh.
+    const withoutLetter = text.replace(/^[A-E][.):]\s+/i, '');
+    return parseNumericAnswerWithUnit(withoutLetter)?.rawNumStr ?? text;
   }
 
   if (format === 'UPPERCASE') {

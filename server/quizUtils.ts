@@ -10,6 +10,7 @@
  */
 
 import { solveLetteredCategoryNegation } from "../shared/knowledge/categoryMembership";
+import { isMetaOption } from "../shared/metaOption";
 import { extractMultipleChoice } from "../shared/math/mathPrimitives";
 
 export function asksForDynasty(question: string): boolean {
@@ -414,6 +415,9 @@ export function solveLocalOptions(
     /\b(?:bukan|tidak|tak|bukanlah|kecuali|selain|tanpa)\b/i.test(qLower) ||
     /\b(?:yang\s+(?:bukan|tidak|tak)|manakah\s+yang\s+(?:bukan|tidak|tak)|siapa\s+yang\s+(?:bukan|tidak|tak))\b/i.test(qLower)
   );
+
+  // "Semua benar"/"Tidak ada" bukan entitas: eliminasi lewat negasi tidak bisa menilainya.
+  if ((isNegated || isDoubleNegated) && [...options.values()].some(isMetaOption)) return null;
 
   // Helper to test options text
   const matchOptionLetters = (predicate: (optText: string, letter: string) => boolean): string[] => {

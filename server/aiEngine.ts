@@ -1,5 +1,7 @@
 import "./envLoader";
 import { recordHandledCatch } from "../shared/catchTelemetry";
+import { solveEnglishQuiz } from "../shared/english/englishQuickSolver";
+import { extractMultipleChoice } from "../shared/math/mathPrimitives";
 import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import crypto from "crypto";
 import { solveLocalMath, solveDeterministicMath, isMathQuestion } from "./localMath";
@@ -286,7 +288,7 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       completionTokens: (result as { completionTokens?: number }).completionTokens,
       reasoningTokens: (result as { reasoningTokens?: number }).reasoningTokens,
     });
-  } catch { /* ledger metadata best-effort */ }
+  } catch (err) { recordHandledCatch("server.aiEngine.tokenLedger", err); }
   return result;
 }
 
@@ -1605,6 +1607,47 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       };
       cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
       if (gateLocalResult(finalResult)) return finalResult;
+    }
+  }
+
+  // 2d.245 BAHASA INGGRIS CEPAT: solver yang sama dengan browser (V1-V3, jamak,
+  // perbandingan, antonim/sinonim, Simple Present). Negasi, jebakan, dan soal
+  // banyak jawaban dilewati; hasilnya tetap wajib lolos Target Gate.
+  if (
+    !image &&
+    !isSpecializedAiMode &&
+    selectedMode !== "TEBAK-TEBAKAN" &&
+    cleanQuestion &&
+    !/\b(bukan|kecuali|selain|tidak|jebakan|tebak|pilih\s+(?:tepat|semua)|sebutkan\s+semua|lebih\s+dari\s+satu|pernyataan)\b/i.test(cleanQuestion) &&
+    !isRiddleQuestion(cleanQuestion)
+  ) {
+    const { cleanQuestion: stem, options } = extractMultipleChoice(cleanQuestion);
+    const englishHit = solveEnglishQuiz(stem || cleanQuestion, options);
+    if (englishHit) {
+      const latencyMs = Date.now() - startTime;
+      const finalResult: EngineAnswerResult = {
+        answer: englishHit.answer,
+        category: englishHit.category,
+        confidence: englishHit.confidence,
+        explanation: englishHit.explanation,
+        mode: selectedMode,
+        detectedType: englishHit.detectedType,
+        question: cleanQuestion,
+        latencyMs,
+        providerLatencyMs: latencyMs,
+        timestamp: new Date().toISOString(),
+        modelUsed: "local-english-solver",
+        engine: "LOCAL",
+        fallbackUsed: false,
+        cached: false,
+        knowledgeGapStatus: "SOLVED_LOCALLY",
+        gapReason: "Diselesaikan via solver Bahasa Inggris lokal.",
+        parsedQuestion: parsedQuestion || undefined,
+      };
+      if (gateLocalResult(finalResult)) {
+        cacheWithTemporalTtl(cacheKey, finalResult, cleanQuestion);
+        return finalResult;
+      }
     }
   }
 
