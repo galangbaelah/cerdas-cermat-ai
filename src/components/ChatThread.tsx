@@ -46,6 +46,7 @@ import { getExecutionSourceLabel, getProviderDisplayName } from '../utils/respon
 import { authFetch } from '../utils/authSession';
 import { buildWrongAnswerChatReport, buildErrorChatReport } from '../utils/chatDiagnosticReport';
 import { saveLearnedCorrection } from '../utils/customKnowledgeStore';
+import { forgetInstantAnswer } from '../utils/instantClientSolver';
 import { markRaceLogWrong } from '../utils/raceLog';
 import { AI_SPECIALIZED_PRESETS } from '../constants/modePresets';
 import { BrandLockup } from './BrandMark';
@@ -398,6 +399,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
     setShowCorrectionBox(true);
     if (errorReported) return;
     markRaceLogWrong(displayedResult.id);
+    forgetInstantAnswer(displayedResult.question);
     setReportingError(true);
     try {
       await authFetch('/api/cerdas-cermat/errors/report', {

@@ -30,6 +30,7 @@ import { stripIrrelevantMisconception } from './trapWarningGuard';
 import { parseQuestionTarget } from '../../shared/questionTargetParser';
 import { evaluateLocalAnswerGate } from '../../shared/questionTargetGate';
 import type { SolverContract } from '../../shared/solverContract';
+import { isAnswerBackedBySource, UNSOURCED_ANSWER_TTL_MS } from '../../shared/answerEvidence';
 import {
   lookupFactBank,
   lookupFactBankChainForGate,
@@ -62,6 +63,9 @@ interface CachedEntry {
   modelUsed: string;
   timestamp: number;
   engineCacheVersion: string;
+  /** Soal seperti yang tampil di layar; bisa berbeda dari teks yang diketik. */
+  question: string;
+  ttlMs: number;
 }
 
 const memoryCache = new Map<string, CachedEntry>();
@@ -118,6 +122,12 @@ export function normalizeInstantCacheKey(question: string, mode: QuizMode): stri
   return `${versionPrefix}${normMode}:${stripped.length >= 4 ? stripped : base}`;
 }
 
+/** Tanpa umur tercatat, anggap jawabannya tidak bersumber. */
+function entryTtlMs(entry: unknown): number {
+  const ttlMs = (entry as CachedEntry | null)?.ttlMs;
+  return typeof ttlMs === 'number' ? Math.min(ttlMs, INSTANT_CACHE_TTL_MS) : UNSOURCED_ANSWER_TTL_MS;
+}
+
 function hydrateCacheOnce() {
   if (cacheHydrated) return;
   cacheHydrated = true;
@@ -133,7 +143,7 @@ function hydrateCacheOnce() {
     if (parsed && typeof parsed === 'object') {
       const now = Date.now();
       for (const [k, v] of Object.entries(parsed)) {
-        if (isCurrentInstantCacheEntry(v, now, INSTANT_CACHE_TTL_MS)) {
+        if (isCurrentInstantCacheEntry(v, now, entryTtlMs(v))) {
           memoryCache.set(k, v as CachedEntry);
         }
       }
@@ -196,8 +206,27 @@ export function saveToInstantCache(question: string, mode: QuizMode, result: Qui
     modelUsed: result.modelUsed || 'instant-cache',
     timestamp: Date.now(),
     engineCacheVersion: CLIENT_ENGINE_CACHE_VERSION,
+    question: result.question || question,
+    ttlMs: isAnswerBackedBySource(result) ? INSTANT_CACHE_TTL_MS : UNSOURCED_ANSWER_TTL_MS,
   });
   persistCache();
+}
+
+/** Lupakan satu soal yang ditandai salah, di semua mode; soal lain tidak tersentuh. */
+export function forgetInstantAnswer(question: string): number {
+  if (!question?.trim()) return 0;
+  hydrateCacheOnce();
+  const bareKey = (key: string) => key.replace(/^ENG:[^:]*:[^:]*:/, '');
+  const reported = bareKey(normalizeInstantCacheKey(question, 'AUTO'));
+  let removed = 0;
+  for (const [key, entry] of [...memoryCache]) {
+    if (bareKey(key) === reported || bareKey(normalizeInstantCacheKey(entry.question, 'AUTO')) === reported) {
+      memoryCache.delete(key);
+      removed++;
+    }
+  }
+  if (removed > 0) persistCache();
+  return removed;
 }
 
 export interface InstantSolveHit {
@@ -716,7 +745,7 @@ function matchMathAnswerToOptions(
     const key = normalizeInstantCacheKey(clean, mode);
     const cached = isContextDependentQuestion(clean) ? undefined : memoryCache.get(key);
     if (cached) {
-      if (isCurrentInstantCacheEntry(cached, Date.now(), INSTANT_CACHE_TTL_MS)) {
+      if (isCurrentInstantCacheEntry(cached, Date.now(), entryTtlMs(cached))) {
         return finalizeLocalHit({
           answer: cached.answer,
           explanation: cached.explanation,

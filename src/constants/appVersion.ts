@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.56';
+export const APP_VERSION_NUMBER = '1.4.57';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.57',
+    date: '27 Desember 2026',
+    title: 'Jawaban Salah Tidak Diingat Lagi',
+    highlights: [
+      'Soal yang ditandai "Salah?" langsung dihapus dari ingatan server dan browser, tanpa mengganggu soal lain.',
+      'Soal dengan subjek dan objek terbalik tidak lagi memakai jawaban yang sama.',
+      'Jawaban AI yang tidak tertulis di sumber web hanya diingat 30 menit, bukan 14 hari.',
+    ],
+  },
   {
     version: 'v1.4.56',
     date: '27 Desember 2026',
