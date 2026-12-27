@@ -5,11 +5,23 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.55';
+export const APP_VERSION_NUMBER = '1.4.56';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.56',
+    date: '27 Desember 2026',
+    title: 'Tombol & Teks Lebih Mudah Dibaca',
+    highlights: [
+      'Teks tombol kuning kini gelap sehingga terbaca jelas. Pesan error di tema terang juga lebih tegas.',
+      'Warna latar pesan error, titik status, dan mode aktif yang selama ini tidak muncul kini tampil.',
+      'Label "BENAR" pada pilihan ganda diganti "DIPILIH", karena itu pilihan AI dan belum tentu benar.',
+      'Jawaban panjang mengecil di layar laptop pendek agar tombol Salin tetap terlihat.',
+      'Tombol Mode Mini dan menu samping lebih besar. Judul di ponsel tidak lagi menabrak tombol mode.',
+    ],
+  },
   {
     version: 'v1.4.55',
     date: '27 Desember 2026',

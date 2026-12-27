@@ -230,7 +230,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
               id="btn-clear-bank"
               type="button"
               onClick={onClearHistory}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-300 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-[var(--danger)] transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Hapus Semua</span>
@@ -247,7 +247,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
           onClick={() => setSubTab('riwayat')}
           className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
             subTab === 'riwayat'
-              ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-[var(--accent)]'
               : 'bg-[var(--surface-2)] text-[var(--muted-2)] border-[var(--border)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
           }`}
         >
@@ -264,7 +264,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
           }}
           className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
             subTab === 'kisikisi'
-              ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-[var(--accent)]'
               : 'bg-[var(--surface-2)] text-[var(--muted-2)] border-[var(--border)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
           }`}
         >
@@ -294,7 +294,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                     clearCustomKisiKisi();
                     refreshCustomStores();
                   }}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-300 cursor-pointer shrink-0 transition-colors"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-[var(--danger)] cursor-pointer shrink-0 transition-colors"
                 >
                   Hapus Kisi-Kisi
                 </button>
@@ -319,7 +319,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                 type="button"
                 onClick={handleBulkImportKisi}
                 disabled={!bulkInput.trim()}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Plus className="w-4 h-4" />
                 <span>Simpan Kisi-Kisi (0 ms)</span>
@@ -346,7 +346,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                         deleteCustomKisiKisiItem(entry.id);
                         refreshCustomStores();
                       }}
-                      className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl text-[var(--muted)] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[var(--muted)] hover:text-[var(--danger)] hover:bg-rose-500/10 cursor-pointer transition-colors"
                       title="Hapus"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -376,7 +376,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                     clearLearnedCorrections();
                     refreshCustomStores();
                   }}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-300 cursor-pointer shrink-0 transition-colors"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-[var(--danger)] cursor-pointer shrink-0 transition-colors"
                 >
                   Hapus Koreksi
                 </button>
@@ -402,7 +402,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                 type="button"
                 onClick={handleAddQuickCorrection}
                 disabled={!quickCorrQ.trim() || !quickCorrA.trim()}
-                className="sm:col-span-2 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-40 transition-colors"
+                className="sm:col-span-2 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer disabled:opacity-40 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Kunci</span>
@@ -430,7 +430,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                         deleteLearnedCorrection(entry.id);
                         refreshCustomStores();
                       }}
-                      className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl text-[var(--muted)] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[var(--muted)] hover:text-[var(--danger)] hover:bg-rose-500/10 cursor-pointer transition-colors"
                       title="Hapus"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -451,7 +451,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             onClick={() => setFilterTag('all')}
             className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer border tabular-nums ${
               filterTag === 'all'
-                ? 'bg-[var(--accent)] text-white border-[var(--accent)] font-semibold'
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-[var(--accent)] font-semibold'
                 : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--muted-2)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
             }`}
           >
@@ -463,8 +463,8 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             onClick={() => setFilterTag('favorite')}
             className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer border tabular-nums ${
               filterTag === 'favorite'
-                ? 'bg-amber-400 text-[var(--surface)] border-amber-400 font-semibold'
-                : 'bg-[var(--surface-2)] border-[var(--border)] text-amber-300 hover:border-amber-400/40'
+                ? 'bg-[var(--warn)] text-[var(--bg)] border-[var(--warn)] font-semibold'
+                : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--status-warn-fg)] hover:border-amber-400/40'
             }`}
           >
             <Star className="w-3.5 h-3.5 fill-current" />
@@ -476,7 +476,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             onClick={() => setFilterTag('passed')}
             className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer border tabular-nums ${
               filterTag === 'passed'
-                ? 'bg-[var(--accent)] text-white border-[var(--accent)] font-semibold'
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-[var(--accent)] font-semibold'
                 : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--accent)] hover:border-[var(--accent)]/40'
             }`}
           >
@@ -489,8 +489,8 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
             onClick={() => setFilterTag('review')}
             className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer border tabular-nums ${
               filterTag === 'review'
-                ? 'bg-rose-500 text-white border-rose-500 font-semibold'
-                : 'bg-[var(--surface-2)] border-[var(--border)] text-rose-300 hover:border-rose-400/40'
+                ? 'bg-[var(--danger)] text-[var(--bg)] border-[var(--danger)] font-semibold'
+                : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--danger)] hover:border-rose-400/40'
             }`}
           >
             <AlertTriangle className="w-3.5 h-3.5" />
@@ -576,10 +576,10 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onToggleTag(item.id, 'favorite')}
-                          className={`min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                          className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
                             isFav
-                              ? 'bg-amber-400/20 text-amber-300 border-amber-400/50'
-                              : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-amber-300 hover:border-amber-400/40'
+                              ? 'bg-amber-400/20 text-[var(--status-warn-fg)] border-amber-400/50'
+                              : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--status-warn-fg)] hover:border-amber-400/40'
                           }`}
                           title="Tandai Favorit"
                           aria-label="Tandai Favorit"
@@ -590,7 +590,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onToggleTag(item.id, 'passed')}
-                          className={`min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                          className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
                             isPass
                               ? 'bg-[var(--accent)]/20 text-[var(--accent)] border-[var(--accent)]/50'
                               : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--accent)] hover:border-[var(--accent)]/40'
@@ -604,10 +604,10 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onToggleTag(item.id, 'review')}
-                          className={`min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                          className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
                             isRev
-                              ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
-                              : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-rose-300 hover:border-rose-400/40'
+                              ? 'bg-rose-500/20 text-[var(--danger)] border-rose-500/50'
+                              : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--danger)] hover:border-rose-400/40'
                           }`}
                           title="Tandai Perlu Review"
                           aria-label="Tandai Perlu Review"
@@ -618,7 +618,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteHistoryItem(item.id)}
-                          className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--muted)] border border-[var(--border)] hover:text-rose-300 hover:border-rose-500/40 transition-colors cursor-pointer ml-1"
+                          className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--muted)] border border-[var(--border)] hover:text-[var(--danger)] hover:border-rose-500/40 transition-colors cursor-pointer ml-1"
                           title="Hapus soal ini"
                           aria-label="Hapus soal ini"
                         >
@@ -643,7 +643,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopyAnswer(item.id, item.answer)}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] hover:border-[var(--border-strong)] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border)] hover:border-[var(--border-strong)] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer"
                         >
                           {copiedId === item.id ? (
                             <>
@@ -658,7 +658,7 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onSelectQuestion(item.question, item.mode)}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-xs font-semibold text-white transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-xs font-semibold text-[var(--accent-fg)] transition-colors cursor-pointer"
                         >
                           <span>Uji Ulang</span>
                           <ArrowRight className="w-3.5 h-3.5" />

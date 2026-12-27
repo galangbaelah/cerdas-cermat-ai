@@ -323,7 +323,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 id="btn-clear-history"
                 type="button"
                 onClick={onClearHistory}
-                className="min-h-[36px] px-2 rounded-lg text-xs font-medium text-[var(--muted-2)] hover:text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
+                className="min-h-[44px] px-2 rounded-lg text-xs font-medium text-[var(--muted-2)] hover:text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
                 title="Hapus seluruh riwayat soal"
               >
                 Bersihkan

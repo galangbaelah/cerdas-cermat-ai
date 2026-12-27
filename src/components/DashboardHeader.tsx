@@ -147,10 +147,10 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             title="Kembali ke panggung utama"
           >
             <BrandMark size={26} />
-            <span className="font-extrabold text-xs sm:text-sm tracking-[0.02em] sm:tracking-[0.04em] text-[var(--text-strong)] whitespace-nowrap">
+            <span className="font-extrabold text-xs sm:text-sm tracking-[0.02em] sm:tracking-[0.04em] text-[var(--text-strong)] text-left leading-tight min-[360px]:whitespace-nowrap">
               CERDAS CERMAT
             </span>
-            <span className="inline-flex font-mono text-xs font-extrabold tracking-wider px-1.5 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-fg)] shrink-0">
+            <span className="hidden min-[420px]:inline-flex font-mono text-xs font-extrabold tracking-wider px-1.5 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-fg)] shrink-0">
               AI
             </span>
           </button>

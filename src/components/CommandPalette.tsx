@@ -160,7 +160,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 className={itemClass}
               >
                 <span className="inline-flex items-center gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
+                  <AlertTriangle className="w-4 h-4 text-[var(--danger)] shrink-0" />
                   <span>Buka Antrean Error</span>
                 </span>
               </Command.Item>

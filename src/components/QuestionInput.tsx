@@ -465,7 +465,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
             }
             rows={1}
             aria-busy={isLoading}
-            className="w-full bg-transparent border-none text-sm sm:text-[15px] font-normal outline-none focus:ring-0 focus:outline-none focus-visible:outline-none focus-visible:ring-0 placeholder:text-[var(--muted-2)] text-[var(--text-strong)] resize-none leading-relaxed max-h-[160px] overflow-y-auto py-2"
+            className="w-full bg-transparent border-none text-base sm:text-[15px] font-normal outline-none focus:ring-0 focus:outline-none focus-visible:outline-none focus-visible:ring-0 placeholder:text-[var(--muted-2)] text-[var(--text-strong)] resize-none leading-relaxed max-h-[160px] overflow-y-auto py-2"
           />
 
           {(question.trim() || selectedImage) && !isLoading && (
@@ -495,7 +495,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               type="button"
               disabled={isLoading}
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl hover:bg-[var(--surface-2)] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer"
+              className="min-h-[44px] min-w-[40px] min-[360px]:min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl hover:bg-[var(--surface-2)] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer"
               title="Upload gambar soal"
               aria-label="Upload gambar soal"
             >
@@ -509,7 +509,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={onScreenCapture}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl hover:bg-[var(--surface-2)] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer"
+                className="min-h-[44px] min-w-[40px] min-[360px]:min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl hover:bg-[var(--surface-2)] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer"
                 title="Tangkap layar soal 1-klik"
                 aria-label="Tangkap layar soal"
               >
@@ -522,7 +522,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               id="btn-paste-and-blitz"
               type="button"
               onClick={handlePasteAndBlitz}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl hover:bg-[var(--surface-2)] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer"
+              className="min-h-[44px] min-w-[40px] min-[360px]:min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl hover:bg-[var(--surface-2)] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer"
               title="Tempel dari clipboard & langsung jawab"
               aria-label="Tempel dan jawab"
             >
@@ -535,7 +535,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
               type="button"
               disabled={isLoading || !voiceSupported}
               onClick={handleToggleVoice}
-              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+              className={`min-h-[44px] min-w-[40px] min-[360px]:min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
                 isListening
                   ? 'bg-[var(--danger-bg)] text-[var(--danger)]'
                   : !voiceSupported
@@ -564,7 +564,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 aria-haspopup="dialog"
                 aria-expanded={settingsOpen}
                 onClick={() => setSettingsOpen((prev) => !prev)}
-                className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                className={`min-h-[44px] min-w-[40px] min-[360px]:min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
                   settingsOpen
                     ? 'bg-[var(--surface-3)] text-[var(--text-strong)]'
                     : 'hover:bg-[var(--surface-2)] text-[var(--muted-2)] hover:text-[var(--text-strong)]'
@@ -774,7 +774,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 type="button"
                 onClick={() => onSubmit()}
                 disabled={!canSubmit}
-                className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 sm:px-5 rounded-xl text-xs font-bold transition-colors select-none cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 min-[360px]:px-4 sm:px-5 rounded-xl text-xs font-bold transition-colors select-none cursor-pointer whitespace-nowrap ${
                   !canSubmit
                     ? 'bg-[var(--surface-3)] text-[var(--muted-2)] cursor-not-allowed'
                     : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)]'
@@ -782,7 +782,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 title={duelMode && !deepSeekOnlyMode && !selectedImage ? 'Adu 2 AI (Enter)' : 'Jawab Kilat (Enter)'}
                 aria-label="Kirim pertanyaan"
               >
-                <Zap className="w-3.5 h-3.5 fill-current" />
+                <Zap className="hidden min-[360px]:block w-3.5 h-3.5 fill-current" />
                 <span>{duelMode && !deepSeekOnlyMode && !selectedImage ? 'Adu 2 AI' : 'Jawab'}</span>
               </button>
             )}
