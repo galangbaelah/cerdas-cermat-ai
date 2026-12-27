@@ -24,6 +24,7 @@ import {
   parseTrustProxySetting,
 } from "./server/pinAuth";
 import { expensiveRateLimit } from "./server/requestGuards";
+import { blockPrivatePaths, defaultBundledServerToProduction, VITE_FS_DENY } from "./server/privatePathGuard";
 import { clientDisconnectSignal } from "./server/serverHelpers";
 import { getPipeLatencyMetrics } from "./server/pipeLatencyMetrics";
 import { getHandledCatchSummary, recordHandledCatch } from "./shared/catchTelemetry";
@@ -33,6 +34,7 @@ import { registerErrorAndCurationRoutes } from "./server/routes/errorAndCuration
 import { registerDeepseekAndBalanceRoutes } from "./server/routes/deepseekAndBalanceRoutes";
 
 dotenv.config();
+defaultBundledServerToProduction();
 
 const app = express();
 const PORT = 3000;
@@ -42,6 +44,9 @@ const PORT = 3000;
 // the socket address, so clients cannot spoof x-forwarded-for to bypass
 // the PIN lockout. See parseTrustProxySetting in server/pinAuth.ts.
 app.set("trust proxy", parseTrustProxySetting());
+
+// Berkas privat (.data/pin-auth.json, .env, server/data) tidak pernah tersaji.
+app.use(blockPrivatePaths);
 
 // Body limits split by route: image-bearing answer routes may carry base64
 // photos; everything else stays small so a huge JSON body cannot be used to
@@ -137,7 +142,7 @@ registerDeepseekAndBalanceRoutes(app);
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false, ws: false },
+      server: { middlewareMode: true, hmr: false, ws: false, fs: { deny: VITE_FS_DENY } },
       appType: "spa",
     });
     // Vite 6 middlewareMode with hmr:false still injects /@vite/client with
