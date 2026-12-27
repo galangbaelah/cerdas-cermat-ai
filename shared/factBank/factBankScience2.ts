@@ -324,3 +324,34 @@ export const PLANET_FACTS: FactRecord[] = [
     notes: "NASA Science: Triton is Neptune's largest moon.",
   }),
 ];
+
+// Gas utama atmosfer planet; hanya planet yang halaman NASA-nya menyebut
+// satu gas dominan secara tegas (Merkurius/planet raksasa sengaja tidak ada).
+function mainAtmosphereGas(id: string, name: string, aliases: string[], gas: string, source: string, notes: string): FactRecord {
+  return {
+    entityId: `planet-${id}`,
+    entityName: name,
+    entityType: "PLANET",
+    relation: "ATMOSPHERE_MAIN_GAS",
+    answer: gas,
+    answerType: "GAS",
+    aliases,
+    source,
+    verifiedAt: "2026-12-27",
+    confidence: 0.99,
+    temporalScope: "static",
+    notes,
+  };
+}
+
+export const ATMOSPHERE_GAS_FACTS: FactRecord[] = [
+  mainAtmosphereGas("bumi", "Bumi", ["Bumi", "Earth"], "Nitrogen",
+    "https://science.nasa.gov/earth/facts/",
+    "NASA: near the surface, Earth's atmosphere consists of 78% nitrogen, 21% oxygen and 1% other gases."),
+  mainAtmosphereGas("mars", "Mars", ["Mars"], "Karbon dioksida",
+    "https://science.nasa.gov/mars/facts/",
+    "NASA: Mars has a thin atmosphere made up mostly of carbon dioxide, nitrogen and argon."),
+  mainAtmosphereGas("venus", "Venus", ["Venus"], "Karbon dioksida",
+    "https://science.nasa.gov/venus/venus-facts/",
+    "NASA: the atmosphere of Venus is mostly carbon dioxide."),
+];

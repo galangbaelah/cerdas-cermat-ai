@@ -14,11 +14,12 @@
  */
 
 import type { QuestionTarget } from "../questionTargetParser";
+import { expectedAnswerForGate, findFactChoiceIndexes } from "./factBankReasoning";
 import { PROVINCE_FACTS, COUNTRY_EXPANSION_FACTS } from "./factBankProvincesCountries";
-import { INVENTOR_FACTS, INSTRUMENT_FACTS, REGIONAL_CULTURE_FACTS } from "./factBankCulture";
+import { INVENTOR_FACTS, PAINTING_FACTS, INSTRUMENT_FACTS, REGIONAL_CULTURE_FACTS } from "./factBankCulture";
 import { ELEMENT_FACTS, SI_UNIT_FACTS, GEOGRAPHY_FACTS } from "./factBankScienceGeo";
 import { SONG_FACTS, NOVEL_FACTS, PANCASILA_FACTS, COMMEMORATION_FACTS, KINGDOM_FOUNDER_FACTS, EVENT_YEAR_FACTS, FIRST_OFFICE_FACTS } from "./factBankHistory";
-import { CHEMICAL_FORMULA_FACTS, ATMOSPHERE_FACTS, PLANET_FACTS } from "./factBankScience2";
+import { CHEMICAL_FORMULA_FACTS, ATMOSPHERE_FACTS, PLANET_FACTS, ATMOSPHERE_GAS_FACTS } from "./factBankScience2";
 import { STANDARD_FORM_FACTS, SYNONYM_FACTS, ANTONYM_FACTS, PROVERB_FACTS, DISH_FACTS } from "./factBankLanguage";
 import { CITY_PROVINCE_FACTS } from "./factBankCities";
 import { COUNTRY_EXPANSION2_FACTS, CONTINENT_FACTS } from "./factBankCountries2";
@@ -33,7 +34,7 @@ import { ANIMAL_CLASS_FACTS, WORLD_EVENT_YEAR_FACTS, INVENTOR2_FACTS } from "./f
 export {
   PROVINCE_FACTS,
   COUNTRY_EXPANSION_FACTS,
-  INVENTOR_FACTS,
+  INVENTOR_FACTS, PAINTING_FACTS,
   INSTRUMENT_FACTS,
   REGIONAL_CULTURE_FACTS,
   ELEMENT_FACTS,
@@ -48,7 +49,7 @@ export {
   FIRST_OFFICE_FACTS,
   CHEMICAL_FORMULA_FACTS,
   ATMOSPHERE_FACTS,
-  PLANET_FACTS,
+  PLANET_FACTS, ATMOSPHERE_GAS_FACTS,
   STANDARD_FORM_FACTS,
   SYNONYM_FACTS,
   ANTONYM_FACTS,
@@ -641,6 +642,7 @@ export const FACT_BANK_FACTS: FactRecord[] = [
   ...INVENTOR_FACTS,
   ...INSTRUMENT_FACTS,
   ...REGIONAL_CULTURE_FACTS,
+  ...PAINTING_FACTS,
   ...ELEMENT_FACTS,
   ...SI_UNIT_FACTS,
   ...GEOGRAPHY_FACTS,
@@ -654,6 +656,7 @@ export const FACT_BANK_FACTS: FactRecord[] = [
   ...CHEMICAL_FORMULA_FACTS,
   ...ATMOSPHERE_FACTS,
   ...PLANET_FACTS,
+  ...ATMOSPHERE_GAS_FACTS,
   ...STANDARD_FORM_FACTS,
   ...SYNONYM_FACTS,
   ...ANTONYM_FACTS,
@@ -911,11 +914,8 @@ export function lookupFactBank(
   if (new Set(matches.map((fact) => getFactKeys(fact).normAnswer)).size !== 1) return null;
   const fact = matches[0];
 
-  if (target.choices?.length) {
-    const answerKey = getFactKeys(fact).normAnswer;
-    const choiceKeys = target.choices.map(normalizeEntity);
-    if (!choiceKeys.includes(answerKey)) return null;
-  }
+  // Tepat satu opsi harus cocok; nol atau lebih dari satu berarti abstain.
+  if (target.choices?.length && findFactChoiceIndexes(target.choices, fact).length !== 1) return null;
   return fact;
 }
 
@@ -929,7 +929,7 @@ export function lookupFactBankAnswerForGate(
   target: QuestionTarget,
 ): string | undefined {
   const direct = lookupFactBank(target);
-  if (direct) return direct.answer;
+  if (direct) return expectedAnswerForGate(direct, target.choices);
   if (!target.relation || target.negated || target.ambiguities.length > 0) return undefined;
   const relationMap: Record<string, string> = {
     ORGANELLE: "PERFORMED_BY_ORGANELLE",

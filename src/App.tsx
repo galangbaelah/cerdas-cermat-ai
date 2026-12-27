@@ -591,7 +591,10 @@ export default function App() {
     // INSTANT 0-2ms BROWSER FAST PATH (active in AUTO & Duel Mode; skipped in isolated DeepSeek Only or image queries)
     if (!deepSeekOnlyMode && !activeImage && queryToSubmit && mode !== 'LOKAL KETAT') {
       if (!areLazyClientBanksLoaded()) {
-        await ensureLazyClientBanksLoaded();
+        // Bank lokal gagal dimuat (mis. jaringan putus): lanjut ke server.
+        try {
+          await ensureLazyClientBanksLoaded();
+        } catch (err) { recordHandledCatch("src.App.lazyBanks", err); }
       }
       const instantHit = tryInstantClientSolve(queryToSubmit, mode);
       if (instantHit) {

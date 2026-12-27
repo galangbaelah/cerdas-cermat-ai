@@ -61,6 +61,9 @@ export function inferFactBankCategory(fact: FactRecord): string {
   ) {
     return "GEOGRAFI";
   }
+  if (fact.entityType === "PAINTING") {
+    return "SENI";
+  }
   if (fact.entityType === "INVENTION") {
     return "TEKNOLOGI";
   }
@@ -152,6 +155,28 @@ export function doesTextMatchFactAnswer(candidateText: string, fact: FactRecord)
     .filter(Boolean);
   if (answerParts.length === 0) return false;
   return answerParts.some((part) => matchesSingleCandidate(cleanedCand, part, fact));
+}
+
+/**
+ * Indeks semua opsi yang menyebut jawaban fakta (persis atau varian nama sah).
+ * Pemanggil wajib abstain bila hasilnya bukan tepat satu.
+ */
+export function findFactChoiceIndexes(choices: readonly string[], fact: FactRecord): number[] {
+  const answerNorm = normalizeText(fact.answer);
+  return choices.flatMap((choice, index) =>
+    normalizeText(choice) === answerNorm || doesTextMatchFactAnswer(choice, fact) ? [index] : [],
+  );
+}
+
+/**
+ * Jawaban pembanding Target Gate. Untuk PG, opsi tunggal yang terbukti cocok
+ * ("Thomas Edison") sah di samping nama kanonik; opsi lain tetap ditolak.
+ */
+export function expectedAnswerForGate(fact: FactRecord, choices: readonly string[] = []): string {
+  const indexes = findFactChoiceIndexes(choices, fact);
+  if (indexes.length !== 1) return fact.answer;
+  const choice = choices[indexes[0]];
+  return normalizeText(choice) === normalizeText(fact.answer) ? fact.answer : `${fact.answer} atau ${choice}`;
 }
 
 export function isMentionedInFactNotes(candidateText: string, fact: FactRecord): boolean {
@@ -386,8 +411,8 @@ function parseBooleanPrompt(question: string): BooleanPromptStyle | null {
 
   // Pattern 6: Statement with explicit A. Benar B. Salah options
   if (validOptions.length === 2) {
-    const hasTrueFalse = validOptions.some((o) => /^true|false$/i.test(o.text));
-    const hasYaTidak = validOptions.some((o) => /^ya|tidak$/i.test(o.text));
+    const hasTrueFalse = validOptions.some((o) => /^(?:true|false)$/i.test(o.text));
+    const hasYaTidak = validOptions.some((o) => /^(?:ya|tidak)$/i.test(o.text));
     return {
       statement: cleanStatement(activeText),
       positiveLabel: hasTrueFalse ? "True" : hasYaTidak ? "Ya" : "Benar",

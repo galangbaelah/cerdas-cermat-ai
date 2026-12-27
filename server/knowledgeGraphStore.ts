@@ -19,6 +19,7 @@ import {
   lookupFactBankChainForGate,
   type FactRecord,
 } from "../shared/factBank/factBank";
+import { expectedAnswerForGate, findFactChoiceIndexes } from "../shared/factBank/factBankReasoning";
 import { getPersistentDataDir, resolveSafeDataPath } from "./dataDir";
 
 function getPacksDir(): string {
@@ -330,17 +331,13 @@ class IndexedKnowledgeGraphStore {
     if (distinctAnswers.size !== 1) return null;
 
     const chosen = topMatches[0];
-    if (target.choices?.length) {
-      const ansKey = normalizeKgEntity(chosen.answer);
-      const choiceKeys = target.choices.map(normalizeKgEntity);
-      if (!choiceKeys.includes(ansKey)) return null;
-    }
+    if (target.choices?.length && findFactChoiceIndexes(target.choices, chosen).length !== 1) return null;
     return chosen;
   }
 
   lookupExpectedForGate(question: string, target: QuestionTarget): string | undefined {
     const direct = this.lookup(target);
-    if (direct) return direct.answer;
+    if (direct) return expectedAnswerForGate(direct, target.choices);
     return lookupFactBankChainForGate(question, target);
   }
 }

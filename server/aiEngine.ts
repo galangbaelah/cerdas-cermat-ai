@@ -1,4 +1,5 @@
 import "./envLoader";
+import { recordHandledCatch } from "../shared/catchTelemetry";
 import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import crypto from "crypto";
 import { solveLocalMath, solveDeterministicMath, isMathQuestion } from "./localMath";
@@ -105,6 +106,7 @@ import {
 } from "../shared/questionTargetGate";
 import {
   inferFactBankCategory,
+  findFactChoiceIndexes,
   solveFactBankNegatedMcq,
   verifyFactBankBooleanStatement,
 } from "../shared/factBank/factBankReasoning";
@@ -253,7 +255,8 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
   let target: ReturnType<typeof parseQuestionTarget> | null = null;
   try {
     target = parseQuestionTarget(question, { previousEntityText });
-  } catch {
+  } catch (err) {
+    recordHandledCatch("server.aiEngine.shadowParser", err);
     // Shadow instrumentation must never break answering. A parser failure is
     // represented as an unknown target in aggregate metadata, without text.
     target = {
@@ -272,7 +275,8 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       { engine: result.engine, confidence: result.confidence, cached: result.cached },
       parserLatencyMs,
     );
-  } catch {
+  } catch (err) {
+    recordHandledCatch("server.aiEngine.shadowMetrics", err);
     // Aggregate shadow metrics are best-effort and must not alter answers.
   }
   try {
@@ -759,7 +763,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         console.warn(`[TARGET GATE] Local answer rejected (${decision.reason}); escalating.`);
       }
       return decision.allowed;
-    } catch {
+    } catch (err) {
+      recordHandledCatch("server.aiEngine.targetGate", err);
       // Fondasi v1.4.36: server fail-closed sama seperti client.
       return false;
     }
@@ -986,8 +991,17 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       const fact = isExplicitBooleanStatement ? null : knowledgeGraphStore.lookup(precomputedTarget);
       if (fact) {
         const latencyMs = Date.now() - startTime;
+        // Opsi varian nama ("Thomas Edison") ditampilkan sebagai opsi soal,
+        // bukan nama kanonik yang tidak ada di daftar pilihan.
+        const choices = precomputedTarget.choices ?? [];
+        const [choiceIndex] = findFactChoiceIndexes(choices, fact);
+        const isChoiceVariant =
+          choiceIndex !== undefined &&
+          choices[choiceIndex].trim().toLowerCase() !== fact.answer.trim().toLowerCase();
         const finalResult: EngineAnswerResult = {
-          answer: fact.answer,
+          answer: isChoiceVariant
+            ? `${String.fromCharCode(65 + choiceIndex)}. ${choices[choiceIndex]}`
+            : fact.answer,
           category: inferFactBankCategory(fact),
           confidence: 100,
           explanation: `Fakta terstruktur ${fact.entityName} (${fact.relation}), terverifikasi ${fact.verifiedAt}.`,
@@ -2578,8 +2592,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
               providerDisplay: "GROQ",
             };
           }
-        } catch {
-          // Ignore recovery Groq failure
+        } catch (err) {
+          recordHandledCatch("server.aiEngine.groqRecovery", err);
         }
       }
 
@@ -2850,7 +2864,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             cacheWithTemporalTtl(cacheKey, fastRiddleResult, cleanQuestion);
             return fastRiddleResult;
           }
-        } catch {
+        } catch (err) {
+          recordHandledCatch("server.aiEngine.groqFallthrough", err);
           // Fall through seamlessly to DeepSeek below
         }
       }

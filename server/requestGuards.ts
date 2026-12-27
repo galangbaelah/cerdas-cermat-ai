@@ -50,16 +50,17 @@ export type QueryInputValidation =
 const BASE64_RE = /^[A-Za-z0-9+/=_-]+$/;
 
 export function validateQueryInput(
-  body: any,
+  rawBody: unknown,
   image: { mimeType: string; data: string } | null,
   env: NodeJS.ProcessEnv = process.env
 ): QueryInputValidation {
-  const question = typeof body?.question === "string" ? body.question : "";
+  const body = (rawBody && typeof rawBody === "object" ? rawBody : {}) as Record<string, unknown>;
+  const question = typeof body.question === "string" ? body.question : "";
   if (question.length > MAX_QUESTION_CHARS) {
     return { ok: false, error: `Pertanyaan terlalu panjang (maks ${MAX_QUESTION_CHARS} karakter).` };
   }
 
-  const rawMode = typeof body?.mode === "string" && body.mode.trim() ? body.mode.trim().toUpperCase() : "AUTO";
+  const rawMode = typeof body.mode === "string" && body.mode.trim() ? body.mode.trim().toUpperCase() : "AUTO";
   if (!ALLOWED_MODES.has(rawMode)) {
     return { ok: false, error: "Mode tidak dikenal." };
   }
@@ -77,7 +78,7 @@ export function validateQueryInput(
   }
 
   const simAllowed = simulationFlagsAllowed(env);
-  const rawSession = typeof body?.sessionId === "string" ? body.sessionId.trim() : "";
+  const rawSession = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
   // Bound session ids so clients cannot grow server-side session maps with
   // arbitrary huge keys; fall back to the shared default when absent/invalid.
   const sessionId = /^[A-Za-z0-9_-]{8,128}$/.test(rawSession) ? rawSession : "default";
@@ -85,14 +86,17 @@ export function validateQueryInput(
   // Bounded client turn sync: at most 4 recent Q/A pairs, each truncated.
   // Anything malformed is dropped, never an error — context sync is a
   // best-effort hint, not part of the question contract.
-  const clientTurns: Array<{ question: string; answer: string }> = Array.isArray(body?.clientTurns)
+  const clientTurns: Array<{ question: string; answer: string }> = Array.isArray(body.clientTurns)
     ? body.clientTurns
-        .filter((t: any) => t && typeof t.question === "string" && typeof t.answer === "string")
-        .map((t: any) => ({
+        .filter((t: unknown): t is { question: string; answer: string } => {
+          const turn = t as { question?: unknown; answer?: unknown } | null | undefined;
+          return typeof turn?.question === "string" && typeof turn.answer === "string";
+        })
+        .map((t) => ({
           question: t.question.trim().slice(0, 500),
           answer: t.answer.trim().slice(0, 300),
         }))
-        .filter((t: { question: string; answer: string }) => t.question.length > 0 && t.answer.length > 0)
+        .filter((t) => t.question.length > 0 && t.answer.length > 0)
         .slice(-4)
     : [];
 
@@ -100,12 +104,12 @@ export function validateQueryInput(
     ok: true,
     value: {
       mode: rawMode,
-      simulateGroqError: simAllowed && Boolean(body?.simulateGroqError),
-      simulateApiFailure: simAllowed && Boolean(body?.simulateApiFailure),
-      simulatedDate: simAllowed && body?.simulatedDate ? String(body.simulatedDate) : undefined,
+      simulateGroqError: simAllowed && Boolean(body.simulateGroqError),
+      simulateApiFailure: simAllowed && Boolean(body.simulateApiFailure),
+      simulatedDate: simAllowed && body.simulatedDate ? String(body.simulatedDate) : undefined,
       sessionId,
       clientTurns,
-      fastAnswerOnly: Boolean(body?.fastAnswerOnly),
+      fastAnswerOnly: Boolean(body.fastAnswerOnly),
     },
   };
 }

@@ -3,37 +3,14 @@ import crypto from "crypto";
 import {
   queryBangunWebDeepSeek,
   queryBangunWebAccountBalance,
-  isBangunWebAvailable,
-  getBangunWebConfig,
-  computeDeepSeekMaxTokens,
   getBangunWebTokenLedgerSummary,
   getBangunWebTokensForRequest,
 } from "../bangunWebEngine";
-import { isFreshnessQuery } from "../tavilySearch";
-import { executeWikiSearch, shouldAttemptWikiLookup } from "../wikiSearch";
 import { searchWebForUnseenRiddle } from "../riddleWebSearch";
 import { isRiddleQuestion } from "../autoRouter";
-import { detectChatChallenge } from "../chatChallengeDetector";
-import { normalizeDiscordInput } from "../inputNormalizer";
-import { parseOptionsFromQuestion, normalizeMultipleChoiceAnswer, sanitizeFinalAnswer, isGenuineUncertainty } from "../quizUtils";
-import { detectTrapQuestion } from "../trapDetector";
+import { parseOptionsFromQuestion, normalizeMultipleChoiceAnswer, isGenuineUncertainty } from "../quizUtils";
 import { validateQueryInput, MAX_QUESTION_CHARS } from "../requestGuards";
-import { parseImageData, clientDisconnectSignal, rejectInvalid } from "../serverHelpers";
-
-void crypto;
-void isFreshnessQuery;
-void executeWikiSearch;
-void shouldAttemptWikiLookup;
-void searchWebForUnseenRiddle;
-void isRiddleQuestion;
-void detectChatChallenge;
-void normalizeDiscordInput;
-void parseOptionsFromQuestion;
-void normalizeMultipleChoiceAnswer;
-void sanitizeFinalAnswer;
-void detectTrapQuestion;
-void computeDeepSeekMaxTokens;
-void parseImageData;
+import { clientDisconnectSignal, rejectInvalid } from "../serverHelpers";
 
 export function registerDeepseekAndBalanceRoutes(app: Express): void {
 // ============================================================================

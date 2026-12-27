@@ -526,6 +526,21 @@ export function parseQuestionTarget(
   if (atmosphereEntity) {
     return make({ entityText: atmosphereEntity, entityType: "ATMOSPHERE_LAYER", relation: "ATMOSPHERE_FUNCTION", relationOwner: "entity", answerType: "FUNCTION", confidence: 0.95 });
   }
+  // Gas utama atmosfer: seluruh kalimat harus cocok, sehingga "gas rumah kaca
+  // terbanyak" atau "terbanyak kedua" tidak ikut terbaca sebagai target ini.
+  const mainGas = stem.match(
+    /^(?:apa(?:kah)?\s+)?gas\s+(?:apa(?:kah)?\s+)?(?:yang\s+)?(?:paling\s+(?:banyak|melimpah|dominan)|terbanyak)\s+(?:terdapat\s+|terkandung\s+|ada\s+)?(?:di\s+dalam|di|dalam|pada)\s+atmosfer(?:\s+(?:planet\s+)?(?!adalah\b|ialah\b)([a-z]+))?(?:\s+(?:adalah|ialah))?\s*[?.:]*$/i,
+  );
+  if (mainGas) {
+    return make({ entityText: mainGas[1] ?? "Bumi", entityType: "PLANET", relation: "ATMOSPHERE_MAIN_GAS", relationOwner: "entity", answerType: "GAS", confidence: 0.95 });
+  }
+  const paintingEntity =
+    entityAfter(stem, /\bmelukis\s+(?:lukisan\s+)?(.+?)(?:\?|$)/i) ??
+    entityBefore(stem, /^(?:lukisan\s+)?(.+?)\s+dilukis\s+oleh\s+siapa/i) ??
+    entityAfter(stem, /\bpelukis\s+(?:dari\s+)?(?:lukisan\s+)?(.+?)(?:\s+adalah|\s+ialah|\?|$)/i);
+  if (paintingEntity && (/\bsiapa(?:kah)?\b/.test(q) || /^pelukis\b/.test(q))) {
+    return make({ entityText: paintingEntity, entityType: "PAINTING", relation: "PAINTED_BY", relationOwner: "entity", answerType: "PERSON", confidence: 0.95 });
+  }
   const orbitEntity =
     entityAfter(stem, /\bplanet\s+(.+?)\s+mengelilingi\s+apa\b/i) ??
     entityBefore(stem, /^(.+?)\s+mengelilingi\s+apa\b/i);

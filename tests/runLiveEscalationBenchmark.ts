@@ -16,6 +16,10 @@ import { isGroqAvailable } from "../server/groqEngine";
 import { GoogleGenAI } from "@google/genai";
 
 interface EscalationCase {
+  /**
+   * ID stabil: nomor asal soal di set audit 50 soal, bukan urutan di berkas ini.
+   * Jangan dipakai ulang atau dinomori ulang; soal baru memakai nomor baru.
+   */
   id: string;
   question: string;
   expected: RegExp;
@@ -78,6 +82,9 @@ function getGenAI(): GoogleGenAI {
   if (!apiKey) throw new Error("GEMINI_API_KEY missing");
   return new GoogleGenAI({ apiKey });
 }
+
+const duplicateId = DEFAULT_CASES.find((tc, i) => DEFAULT_CASES.findIndex((o) => o.id === tc.id) !== i);
+if (duplicateId) throw new Error(`Duplicate benchmark id ${duplicateId.id}`);
 
 async function main() {
   const hasAnyKey =

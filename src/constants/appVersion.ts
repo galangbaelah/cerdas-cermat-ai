@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.47';
+export const APP_VERSION_NUMBER = '1.4.48';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.48',
+    date: '27 Desember 2026',
+    title: 'Pilihan Ganda Varian Nama, Pelukis & Gas Atmosfer',
+    highlights: [
+      'Soal pilihan ganda kini mengenali varian nama sah (Thomas Edison = Thomas Alva Edison) dan tetap abstain bila lebih dari satu opsi cocok.',
+      'Menambah fakta bersumber resmi: pelukis karya terkenal (laman museum) dan gas utama atmosfer Bumi, Mars, dan Venus (NASA).',
+      'Bank soal lokal yang gagal dimuat dicoba lagi otomatis, dan soal tetap diteruskan ke server tanpa perlu memuat ulang halaman.',
+    ],
+  },
   {
     version: 'v1.4.47',
     date: '27 Desember 2026',

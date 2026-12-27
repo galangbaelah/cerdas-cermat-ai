@@ -3,54 +3,76 @@
  * Splits ~3,300 lines of static trivia/riddle tables out of the initial browser JS bundle
  * while warming them asynchronously on idle (or on-demand before submit).
  */
+import { recordHandledCatch } from '../../shared/catchTelemetry';
 import type { solveInstantKnowledgeBank } from './instantKnowledgeBank';
 import type { solveInstantRiddleBank } from './knowledge/riddleAndTrickBank';
 
 type RiddleSolverFn = typeof solveInstantRiddleBank;
 type KnowledgeSolverFn = typeof solveInstantKnowledgeBank;
 
-let loadedRiddleSolver: RiddleSolverFn | null = null;
-let loadedKnowledgeSolver: KnowledgeSolverFn | null = null;
-let riddleLoadPromise: Promise<RiddleSolverFn> | null = null;
-let knowledgeLoadPromise: Promise<KnowledgeSolverFn> | null = null;
+export interface RetryableLoader<T> {
+  /** Modul yang sudah siap, atau null bila belum/gagal dimuat. */
+  current: () => T | null;
+  load: () => Promise<T>;
+}
+
+/**
+ * Memuat sekali dan berbagi Promise yang sedang berjalan. Promise gagal tidak
+ * disimpan, jadi pemanggilan berikutnya mencoba lagi tanpa reload halaman.
+ */
+export function createRetryableLoader<T>(importer: () => Promise<T>): RetryableLoader<T> {
+  let loaded: T | null = null;
+  let pending: Promise<T> | null = null;
+  return {
+    current: () => loaded,
+    load: () => {
+      if (loaded !== null) return Promise.resolve(loaded);
+      pending ??= importer()
+        .then((value) => (loaded = value))
+        .catch((err: unknown) => {
+          pending = null;
+          throw err;
+        });
+      return pending;
+    },
+  };
+}
+
+const riddleBank = createRetryableLoader<RiddleSolverFn>(() =>
+  import('./knowledge/riddleAndTrickBank').then((mod) => mod.solveInstantRiddleBank),
+);
+const knowledgeBank = createRetryableLoader<KnowledgeSolverFn>(() =>
+  import('./instantKnowledgeBank').then((mod) => mod.solveInstantKnowledgeBank),
+);
 let idleWarmupScheduled = false;
 
 export function areLazyClientBanksLoaded(): boolean {
-  return loadedRiddleSolver !== null && loadedKnowledgeSolver !== null;
+  return riddleBank.current() !== null && knowledgeBank.current() !== null;
 }
 
 export function tryLoadedRiddleBank(question: string): ReturnType<RiddleSolverFn> {
-  return loadedRiddleSolver ? loadedRiddleSolver(question) : null;
+  return riddleBank.current()?.(question) ?? null;
 }
 
 export function tryLoadedKnowledgeBank(question: string): ReturnType<KnowledgeSolverFn> {
-  return loadedKnowledgeSolver ? loadedKnowledgeSolver(question) : null;
+  return knowledgeBank.current()?.(question) ?? null;
 }
 
-export async function ensureRiddleBankLoaded(): Promise<RiddleSolverFn> {
-  if (loadedRiddleSolver) return loadedRiddleSolver;
-  if (!riddleLoadPromise) {
-    riddleLoadPromise = import('./knowledge/riddleAndTrickBank').then((mod) => {
-      loadedRiddleSolver = mod.solveInstantRiddleBank;
-      return loadedRiddleSolver;
-    });
-  }
-  return await riddleLoadPromise;
+export function ensureRiddleBankLoaded(): Promise<RiddleSolverFn> {
+  return riddleBank.load();
 }
 
-export async function ensureKnowledgeBankLoaded(): Promise<KnowledgeSolverFn> {
-  if (loadedKnowledgeSolver) return loadedKnowledgeSolver;
-  if (!knowledgeLoadPromise) {
-    knowledgeLoadPromise = import('./instantKnowledgeBank').then((mod) => {
-      loadedKnowledgeSolver = mod.solveInstantKnowledgeBank;
-      return loadedKnowledgeSolver;
-    });
-  }
-  return await knowledgeLoadPromise;
+export function ensureKnowledgeBankLoaded(): Promise<KnowledgeSolverFn> {
+  return knowledgeBank.load();
 }
 
 export async function ensureLazyClientBanksLoaded(): Promise<void> {
   await Promise.all([ensureRiddleBankLoaded(), ensureKnowledgeBankLoaded()]);
+}
+
+/** Pemanasan best-effort: kegagalan dicatat, lalu dicoba lagi saat submit. */
+function warmUpInBackground(): void {
+  ensureLazyClientBanksLoaded().catch((err: unknown) => recordHandledCatch('client.lazyBanks.warmup', err));
 }
 
 export function scheduleIdleClientBanksWarmup(): void {
@@ -58,7 +80,7 @@ export function scheduleIdleClientBanksWarmup(): void {
   idleWarmupScheduled = true;
 
   if (typeof window === 'undefined') {
-    void ensureLazyClientBanksLoaded();
+    warmUpInBackground();
     return;
   }
 
@@ -67,16 +89,16 @@ export function scheduleIdleClientBanksWarmup(): void {
   };
   if (typeof w.requestIdleCallback === 'function') {
     w.requestIdleCallback(() => {
-      void ensureLazyClientBanksLoaded();
+      warmUpInBackground();
     }, { timeout: 1500 });
   } else {
     window.setTimeout(() => {
-      void ensureLazyClientBanksLoaded();
+      warmUpInBackground();
     }, 900);
   }
 }
 
 // In Node test runners (no browser window), start loading immediately so subsequent tests hit local banks.
 if (typeof window === 'undefined') {
-  void ensureLazyClientBanksLoaded();
+  warmUpInBackground();
 }
