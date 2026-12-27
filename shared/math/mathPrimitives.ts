@@ -305,3 +305,14 @@ export function replaceLatexFractions(text: string): string {
   }
   return result;
 }
+
+/** Nilai π yang ditulis di soal; "unparsed" bila disebut tetapi tidak terbaca pasti. */
+export function parseExplicitPi(lower: string): number | 'unparsed' | null {
+  const m = lower.match(/(?:π|\bpi\b)\s*(?:=|≈|~|sama\s+dengan|adalah|sebesar|bernilai|:)?\s*(\d+)\s*\/\s*(\d+)/)
+    || lower.match(/(?:π|\bpi\b)\s*(?:=|≈|~|sama\s+dengan|adalah|sebesar|bernilai|:)\s*(\d+(?:[.,]\d+)?)/)
+    || lower.match(/(?:π|\bpi\b)\s+(3[.,]1\d*)/);
+  if (m) return m[2] ? Number(m[1]) / Number(m[2]) : parseIndoNumber(m[1]);
+  // π mentioned together with a fraction/decimal nearby but not parseable above
+  if (/(?:π|\bpi\b)/.test(lower) && /\d+\s*\/\s*\d+|\d+[.,]\d+/.test(lower)) return 'unparsed';
+  return null;
+}

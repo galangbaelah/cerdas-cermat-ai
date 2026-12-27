@@ -9,6 +9,9 @@
  * - Protection for legitimate answers containing "/" or "atau" (e.g. 5/8, A/B, Indonesia atau Malaysia)
  */
 
+import { solveLetteredCategoryNegation } from "../shared/knowledge/categoryMembership";
+import { extractMultipleChoice } from "../shared/math/mathPrimitives";
+
 export function asksForDynasty(question: string): boolean {
   return /\b(?:dinasti|wangsa)\s+(?:apa(?:kah)?|mana(?:kah)?)\b/i.test(question) ||
     /\b(?:nama|sebutkan|tuliskan)\s+(?:dinasti|wangsa)\b/i.test(question) ||
@@ -1436,7 +1439,9 @@ export function solveLocalOptions(
     }
   }
 
-  return null;
+  // Kategori umum lain: bank yang sama dengan eliminasi negasi offline di browser.
+  if (choiceType === "MULTIPLE_CHOICE") return null;
+  return solveLetteredCategoryNegation(extractMultipleChoice(question).cleanQuestion, Object.fromEntries(options));
 }
 
 /**

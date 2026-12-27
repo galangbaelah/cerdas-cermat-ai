@@ -3,12 +3,12 @@
  * Single canonical source of truth for discount (single, reverse, savings-only, stacked),
  * profit/loss, PPN/tax, and simple interest word problems across server and browser.
  */
-import { formatMathNumber, formatRupiah, normalizeIndonesianNumbers } from "./mathPrimitives";
+import { formatMathNumber, formatRupiah, normalizeIndonesianNumbers, parseIndoNumber } from "./mathPrimitives";
 
 export interface SharedMathHit {
   answer: string;
   explanation: string;
-  category: "MATEMATIKA";
+  category: "MATEMATIKA" | "FISIKA";
   numericValue?: number;
 }
 
@@ -174,6 +174,46 @@ export function solveSharedDiscount(
   };
 }
 
+const TRADE_PRICE = "(?:\\s+(?!harga|dijual|menjual)[a-z]+){0,4}?\\s*(?:rp\\.?\\s*)?(\\d{1,3}(?:\\.\\d{3})+|\\d+(?:[.,]\\d+)?)";
+const BUY_RE = new RegExp(`(?:harga\\s+beli(?:nya)?|membeli|dibeli|beli|modal(?:nya)?)${TRADE_PRICE}`);
+const SELL_RE = new RegExp(`(?:harga\\s+jual(?:nya)?|menjual(?:nya)?|dijual|jual)${TRADE_PRICE}`);
+
+/** Persentase: untung/rugi dari harga beli & jual, dan "A adalah berapa persen dari B". */
+export function solveSharedPercentRatio(rawQuestion: string): SharedMathHit | null {
+  const lower = (rawQuestion || "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (!/\b(?:persen|persentase)\b/.test(lower)) return null;
+  // Tepat dua bilangan; jumlah barang, biaya tambahan, dsb. butuh langkah lain.
+  if ((lower.match(/\d+(?:[.,]\d+)*/g) || []).length !== 2) return null;
+
+  const partOf = lower.match(
+    /^(\d+(?:[.,]\d+)*)\s+(?:adalah\s+|itu\s+)?berapa\s+persen(?:nya)?\s+dari\s+(\d+(?:[.,]\d+)*)\s*\??$/
+  );
+  if (partOf) {
+    const part = parseIndoNumber(partOf[1]);
+    const whole = parseIndoNumber(partOf[2]);
+    if (!(whole > 0)) return null;
+    const answer = `${formatMathNumber((part / whole) * 100)}%`;
+    return { answer, explanation: `${partOf[1]} ÷ ${partOf[2]} × 100% = ${answer}.`, category: "MATEMATIKA" };
+  }
+
+  // Default persentase untung/rugi adalah terhadap harga beli.
+  if (/\bdari\s+(?:harga\s+(?:jual|penjualan)|penjualan)\b/.test(lower)) return null;
+  if (!/\b(?:(?:ke)?untung(?:an)?|laba|(?:ke)?rugi(?:an)?)(?:nya)?\b/.test(lower)) return null;
+  const buyMatch = lower.match(BUY_RE);
+  const sellMatch = lower.match(SELL_RE);
+  if (!buyMatch || !sellMatch) return null;
+  const buy = parseIndoNumber(buyMatch[1]);
+  const sell = parseIndoNumber(sellMatch[1]);
+  if (!(buy > 0) || !Number.isFinite(sell)) return null;
+  const pct = (Math.abs(sell - buy) / buy) * 100;
+  const answer = `${formatMathNumber(pct)}%`;
+  return {
+    answer,
+    explanation: `${sell >= buy ? "Untung" : "Rugi"} = |${formatRupiah(sell)} − ${formatRupiah(buy)}| ÷ ${formatRupiah(buy)} × 100% = ${answer}.`,
+    category: "MATEMATIKA",
+  };
+}
+
 /**
  * Unambiguous profit/loss (untung/rugi), PPN/tax, and simple-interest solver.
  */
@@ -193,15 +233,17 @@ export function solveSharedProfitLossAndTax(
   const fmtRp = (v: number) => formatRupiah(v, { compactPrefix });
 
   // Simple / compound (annual) bank interest
-  const bulanMatch = clean.match(/(\d+)\s*bulan/i);
-  const tahunMatch = clean.match(/(\d+)\s*tahun/i);
+  const bulanMatch = clean.match(/(\d+(?:\.\d+)?)\s*bulan/i);
+  const tahunMatch = clean.match(/(\d+(?:\.\d+)?)\s*tahun/i);
   const isBunga = clean.includes("bunga") || clean.includes("tabungan") || clean.includes("pinjaman");
   if (isBunga && percentages.length >= 1 && (bulanMatch || tahunMatch)) {
+    // Yang ditanya lama atau suku bunganya, bukan nominal.
+    if (/\bberapa(?:kah)?\s+(?:lama|bulan|tahun|persen|%)|\bsuku\s+bunga(?:nya)?\s+(?:adalah\s+)?berapa/.test(clean)) return null;
     const bungaPct = percentages[0];
     const isMajemuk = /\bmajemuk\b/.test(clean);
-    if (isMajemuk && bulanMatch && !tahunMatch) return null;
+    if (isMajemuk && bulanMatch) return null;
     const durasiTahun =
-      bulanMatch && !tahunMatch ? parseInt(bulanMatch[1], 10) / 12 : parseInt(tahunMatch![1], 10);
+      (tahunMatch ? parseFloat(tahunMatch[1]) : 0) + (bulanMatch ? parseFloat(bulanMatch[1]) / 12 : 0);
     const totalAkhir = isMajemuk
       ? Math.round(basePrice * Math.pow(1 + bungaPct / 100, durasiTahun))
       : Math.round(basePrice + basePrice * (bungaPct / 100) * durasiTahun);
@@ -213,7 +255,7 @@ export function solveSharedProfitLossAndTax(
       /\bbunga(?:nya)?\s+(?:yang\s+)?(?:diperoleh|didapat|diterima)\b/.test(clean);
     const asksFinalTotal =
       !asksInterestOnly &&
-      /\b(?:total|jumlah(?:nya|\s+uang|\s+akhir)?|seluruhnya|akhir(?:nya)?|tabungan(?:nya)?|modal(?:nya)?\s+setelah|setelah\s+\d+\s+(?:tahun|bulan))\b/.test(
+      /\b(?:total|jumlah(?:nya|\s+uang|\s+akhir)?|seluruhnya|akhir(?:nya)?|tabungan(?:nya)?|menjadi|modal(?:nya)?\s+setelah|setelah\s+\d+\s+(?:tahun|bulan))\b/.test(
         clean
       );
 
@@ -237,8 +279,30 @@ export function solveSharedProfitLossAndTax(
     };
   }
 
-  // Profit (untung / laba)
   const isUntung = clean.includes("untung") || clean.includes("laba") || clean.includes("profit");
+  const isRugi = clean.includes("rugi") || clean.includes("kerugian");
+
+  // Harga beli/modal yang ditanya: harga jual = (100% ± p) dari harga beli.
+  if (
+    isUntung !== isRugi &&
+    /\bberapa(?:kah)?\s+(?:besar\s+)?(?:harga\s+(?:beli|pokok|pembelian)|modal)|\b(?:harga\s+(?:beli|pokok|pembelian)|modal)(?:nya)?\s+(?:adalah\s+)?berapa|\b(?:tentukan|hitung(?:lah)?)\s+(?:harga\s+(?:beli|pokok|pembelian)|modal)/.test(clean)
+  ) {
+    // Tepat satu nominal, yaitu harga jual; bila ada nominal lain, abstain.
+    const amounts = clean.replace(/\d+(?:\.\d+)?\s*%/g, " ").match(/\d+(?:\.\d+)?/g) || [];
+    if (!/\b(?:harga\s+jual|dijual|menjual)/.test(clean) || amounts.length !== 1 || percentages.length !== 1) return null;
+    const sellPrice = parseFloat(amounts[0]!);
+    const factor = 1 + ((isUntung ? 1 : -1) * percentages[0]) / 100;
+    if (factor <= 0) return null;
+    const buy = sellPrice / factor;
+    return {
+      answer: fmtRp(buy),
+      explanation: `Harga jual = ${formatMathNumber(factor * 100)}% dari harga beli. Harga beli = ${fmtRp(sellPrice)} ÷ ${formatMathNumber(factor * 100)}% = ${fmtRp(buy)}.`,
+      category: "MATEMATIKA",
+      numericValue: buy,
+    };
+  }
+
+  // Profit (untung / laba)
   if (isUntung && percentages.length === 1 && (clean.includes("harga jual") || clean.includes("dijual"))) {
     const untungPct = percentages[0];
     const nilaiUntung = (untungPct / 100) * basePrice;
@@ -252,7 +316,6 @@ export function solveSharedProfitLossAndTax(
   }
 
   // Loss (rugi)
-  const isRugi = clean.includes("rugi") || clean.includes("kerugian");
   if (isRugi && percentages.length === 1 && (clean.includes("harga jual") || clean.includes("dijual"))) {
     const rugiPct = percentages[0];
     const nilaiRugi = (rugiPct / 100) * basePrice;

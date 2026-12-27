@@ -5,10 +5,12 @@
  */
 import { recordHandledCatch } from '../../shared/catchTelemetry';
 import type { solveInstantKnowledgeBank } from './instantKnowledgeBank';
+import type { solveLetteredCategoryNegation } from '../../shared/knowledge/categoryMembership';
 import type { solveInstantRiddleBank } from './knowledge/riddleAndTrickBank';
 
 type RiddleSolverFn = typeof solveInstantRiddleBank;
 type KnowledgeSolverFn = typeof solveInstantKnowledgeBank;
+type NegationSolverFn = typeof solveLetteredCategoryNegation;
 
 export interface RetryableLoader<T> {
   /** Modul yang sudah siap, atau null bila belum/gagal dimuat. */
@@ -44,10 +46,13 @@ const riddleBank = createRetryableLoader<RiddleSolverFn>(() =>
 const knowledgeBank = createRetryableLoader<KnowledgeSolverFn>(() =>
   import('./instantKnowledgeBank').then((mod) => mod.solveInstantKnowledgeBank),
 );
+const negationBank = createRetryableLoader<NegationSolverFn>(() =>
+  import('../../shared/knowledge/categoryMembership').then((mod) => mod.solveLetteredCategoryNegation),
+);
 let idleWarmupScheduled = false;
 
 export function areLazyClientBanksLoaded(): boolean {
-  return riddleBank.current() !== null && knowledgeBank.current() !== null;
+  return riddleBank.current() !== null && knowledgeBank.current() !== null && negationBank.current() !== null;
 }
 
 export function tryLoadedRiddleBank(question: string): ReturnType<RiddleSolverFn> {
@@ -56,6 +61,10 @@ export function tryLoadedRiddleBank(question: string): ReturnType<RiddleSolverFn
 
 export function tryLoadedKnowledgeBank(question: string): ReturnType<KnowledgeSolverFn> {
   return knowledgeBank.current()?.(question) ?? null;
+}
+
+export function tryLoadedNegationBank(...args: Parameters<NegationSolverFn>): ReturnType<NegationSolverFn> {
+  return negationBank.current()?.(...args) ?? null;
 }
 
 export function ensureRiddleBankLoaded(): Promise<RiddleSolverFn> {
@@ -67,7 +76,7 @@ export function ensureKnowledgeBankLoaded(): Promise<KnowledgeSolverFn> {
 }
 
 export async function ensureLazyClientBanksLoaded(): Promise<void> {
-  await Promise.all([ensureRiddleBankLoaded(), ensureKnowledgeBankLoaded()]);
+  await Promise.all([ensureRiddleBankLoaded(), ensureKnowledgeBankLoaded(), negationBank.load()]);
 }
 
 /** Pemanasan best-effort: kegagalan dicatat, lalu dicoba lagi saat submit. */

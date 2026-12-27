@@ -38,7 +38,7 @@ import {
   replaceLatexFractions,
   solveSharedAgeRatioAndLinear,
   solveSharedBasicStatistics,
-  solveSharedDiscount,
+  solveSharedCoreMath,
   solveSharedFractionOfChain,
   solveSharedFpbKpk,
   solveSharedSequentialNumberPuzzle,
@@ -570,103 +570,6 @@ function evaluateArithmeticToFraction(expr: string): Fraction | null {
 function solveSequencesAndSeries(text: string): MathResult | null {
   const clean = text.trim();
 
-  // Suku ke-n barisan aritmatika / geometri
-  const sukuKeMatch = clean.match(/(?:suku\s+ke-(\d+)|u_?(\d+))\s+(?:dari\s+)?(?:barisan|deret)?\s*[:\s]?\s*([-\d\s,\.]+)/i);
-  if (sukuKeMatch) {
-    const n = parseInt(sukuKeMatch[1] || sukuKeMatch[2], 10);
-    const nums = sukuKeMatch[3]
-      .replace(/\.{2,}/g, " ")
-      .trim()
-      .split(/[\s,]+/)
-      .filter((t) => t.length > 0)
-      .map(Number)
-      .filter((v) => !isNaN(v));
-
-    if (nums.length >= 2 && n > 0) {
-      const a = nums[0];
-      const diff = nums[1] - nums[0];
-      // Check if arithmetic
-      let isArith = true;
-      for (let i = 1; i < nums.length; i++) {
-        if (Math.abs(nums[i] - nums[i - 1] - diff) > 1e-9) {
-          isArith = false;
-          break;
-        }
-      }
-
-      if (isArith) {
-        const un = a + (n - 1) * diff;
-        return {
-          answer: un.toString(),
-          category: "MATEMATIKA",
-          confidence: 1,
-          explanation: `Barisan aritmatika a = ${a}, b = ${diff}. Suku ke-${n} (Un) = a + (n-1)b = ${a} + ${n - 1} * ${diff} = ${un}`,
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
-      }
-
-      // Check if geometric
-      if (nums[0] !== 0 && nums.slice(0, -1).every((v) => v !== 0)) {
-        const r = nums[1] / nums[0];
-        let isGeo = true;
-        for (let i = 1; i < nums.length; i++) {
-          if (nums[i - 1] === 0 || Math.abs(nums[i] / nums[i - 1] - r) > 1e-9) {
-            isGeo = false;
-            break;
-          }
-        }
-        if (isGeo && n <= 30) {
-          const un = a * Math.pow(r, n - 1);
-          return {
-            answer: un.toString(),
-            category: "MATEMATIKA",
-            confidence: 1,
-            explanation: `Barisan geometri a = ${a}, r = ${r}. Suku ke-${n} (Un) = a * r^(n-1) = ${a} * ${r}^${n - 1} = ${un}`,
-            engine: "LOCAL",
-            latencyMs: 0,
-          };
-        }
-      }
-    }
-  }
-
-  // Jumlah n suku pertama (Sn)
-  const sumNMatch = clean.match(/jumlah\s+(\d+)\s+suku\s+pertama.*(?:barisan|deret)\s*[:\s]?\s*([-\d\s,\.]+)/i);
-  if (sumNMatch) {
-    const n = parseInt(sumNMatch[1], 10);
-    const nums = sumNMatch[2]
-      .replace(/\.{2,}/g, " ")
-      .trim()
-      .split(/[\s,]+/)
-      .filter((t) => t.length > 0)
-      .map(Number)
-      .filter((v) => !isNaN(v));
-
-    if (nums.length >= 2 && n > 0) {
-      const a = nums[0];
-      const diff = nums[1] - nums[0];
-      let isArith = true;
-      for (let i = 1; i < nums.length; i++) {
-        if (nums[i] - nums[i - 1] !== diff) {
-          isArith = false;
-          break;
-        }
-      }
-      if (isArith) {
-        const sn = (n / 2) * (2 * a + (n - 1) * diff);
-        return {
-          answer: sn.toString(),
-          category: "MATEMATIKA",
-          confidence: 1,
-          explanation: `Deret aritmatika a = ${a}, b = ${diff}. Sn = n/2 * (2a + (n-1)b) = ${sn}`,
-          engine: "LOCAL",
-          latencyMs: 0,
-        };
-      }
-    }
-  }
-
   // Angka berikutnya dalam pola bilangan: "angka berikutnya dari 1, 4, 9, 16, ..."
   const nextNumberMatch = clean.match(/(?:angka|bilangan|suku)\s+berikutnya\s+(?:dari\s+)?(?:barisan|pola)?\s*[:\s]?\s*([-\d\s,\.]+)/i);
   if (nextNumberMatch) {
@@ -969,43 +872,6 @@ function solveFunctionAndSubstitution(text: string): MathResult | null {
 // ============================================================================
 function solveScaleAndRatio(text: string): MathResult | null {
   const clean = normalizeIndonesianNumbers(text).toLowerCase().trim();
-
-  // Skala peta: jarak peta cm -> jarak sebenarnya km (supports both "skala ... jarak peta" and "jarak pada peta berskala 1 : N adalah M cm")
-  const mapDistMatch =
-    clean.match(/skala\s+(?:peta\s+)?1\s*:\s*(\d+).*jarak\s+(?:pada\s+)?peta\s+(\d+(?:\.\d+)?)\s*cm.*jarak\s+sebenarnya/i) ||
-    clean.match(/jarak.*peta.*(?:berskala|skala)\s+1\s*:\s*(\d+).*?(?:adalah|=|:)?\s*(\d+(?:\.\d+)?)\s*cm.*jarak\s+sebenarnya/i);
-  if (mapDistMatch) {
-    const scale = parseFloat(mapDistMatch[1]);
-    const mapCm = parseFloat(mapDistMatch[2]);
-    const realCm = mapCm * scale;
-    const realKm = realCm / 100000;
-    const ans = realKm >= 1 ? `${realKm} km` : `${realCm / 100} m`;
-    return {
-      answer: ans,
-      category: "MATEMATIKA",
-      confidence: 1,
-      explanation: `Jarak sebenarnya = ${mapCm} cm * ${scale} = ${realCm} cm = ${ans}`,
-      engine: "LOCAL",
-      latencyMs: 0,
-    };
-  }
-
-  // Jarak sebenarnya km + jarak peta cm -> skala
-  const findScaleMatch = clean.match(/jarak\s+sebenarnya\s+(\d+(?:\.\d+)?)\s*km.*jarak\s+(?:pada\s+)?peta\s+(\d+(?:\.\d+)?)\s*cm.*skala/i);
-  if (findScaleMatch) {
-    const realKm = parseFloat(findScaleMatch[1]);
-    const mapCm = parseFloat(findScaleMatch[2]);
-    const realCm = realKm * 100000;
-    const scale = Math.round(realCm / mapCm);
-    return {
-      answer: `1 : ${scale.toLocaleString("id-ID")}`,
-      category: "MATEMATIKA",
-      confidence: 1,
-      explanation: `Skala = ${mapCm} cm : ${realCm} cm = 1 : ${scale}`,
-      engine: "LOCAL",
-      latencyMs: 0,
-    };
-  }
 
   // Perbandingan senilai: strictly skip sum/difference ratio word problems (jumlah/selisih/total/beda)
   // and use non-greedy number capture so multi-digit values like 80000 or 24 are never truncated to last digit
@@ -3408,82 +3274,6 @@ function solveMathWordProblem(text: string): MathResult | null {
   return null;
 }
 
-function solveSpeedDistanceTime(text: string): MathResult | null {
-  const clean = normalizeIndonesianNumbers(text).toLowerCase().trim();
-
-  // Guard: multi-segment journeys ("lalu melaju...", multiple speeds/durations) or clock arrival ("berangkat pukul 08.00, pukul berapa sampai?")
-  const allSpeeds = clean.match(/\d+(?:[.,]\d+)?\s*(?:km\/jam|km\/h|kph|kmh)/gi) || [];
-  if (
-    allSpeeds.length > 1 ||
-    /\b(pukul|jam\s+\d{1,2}[:.]\d{2}|berangkat|tiba|sampai|istirahat|lalu\s+melaju|kemudian\s+melaju|berpapasan|menyusul)\b/i.test(
-      clean
-    )
-  ) {
-    return null;
-  }
-
-  // Guard: never coerce m/s or detik-based speeds into km/jam here
-  if (/\b(?:m\/s|meter\/detik|meter\s+per\s+detik|m\/detik|detik)\b/i.test(clean)) {
-    return null;
-  }
-
-  // Extract speed (v) in km/jam or km/h
-  const speedMatch = clean.match(/(\d+(?:[.,]\d+)?)\s*(?:km\/jam|km\/h|kph|kmh)/i) ||
-                     clean.match(/kecepatan(?:\s+rata-rata)?\s*[:=]?\s*(\d+(?:[.,]\d+)?)(?!\s*(?:m\/s|meter|cm\/s))/i);
-
-  // Extract duration (t) in hours and minutes
-  const hrMinMatch = clean.match(/(\d+(?:[.,]\d+)?)\s*jam\s*(?:(?:dan|,)?\s*(\d+(?:[.,]\d+)?)\s*menit)?/i);
-  const minOnlyMatch = clean.match(/(?:selama|dalam|waktu)?\s*(\d+(?:[.,]\d+)?)\s*menit/i);
-
-  let tHours: number | null = null;
-  let durationDesc = "";
-  if (hrMinMatch) {
-    const hr = parseFloat(hrMinMatch[1].replace(",", "."));
-    const min = hrMinMatch[2] ? parseFloat(hrMinMatch[2].replace(",", ".")) : 0;
-    tHours = hr + min / 60;
-    durationDesc = min > 0 ? `${hr} jam ${min} menit` : `${hr} jam`;
-  } else if (minOnlyMatch && !clean.includes("jam")) {
-    const min = parseFloat(minOnlyMatch[1].replace(",", "."));
-    tHours = min / 60;
-    durationDesc = `${min} menit`;
-  }
-
-  // Extract distance (s) in km
-  const distExplicitMatch = clean.match(/(\d+(?:[.,]\d+)?)\s*km\b(?!\/)/i) ||
-                            clean.match(/jarak\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*km/i);
-
-  // Case 1: Given speed (v) and time (t), calculate distance (s)
-  if (speedMatch && tHours !== null && tHours > 0) {
-    const v = parseFloat(speedMatch[1].replace(",", "."));
-    const s = Math.round(v * tHours * 1000) / 1000;
-    const sFormatted = Number.isInteger(s) ? `${s}` : `${parseFloat(s.toFixed(2))}`;
-    return {
-      answer: `${sFormatted} km`,
-      category: "MATEMATIKA",
-      confidence: 1,
-      explanation: `Jarak = Kecepatan × Waktu = ${v} km/jam × ${durationDesc} = ${sFormatted} km`,
-      engine: "LOCAL",
-      latencyMs: 0,
-    };
-  }
-
-  // Case 2: Given distance (s) and time (t), calculate speed (v)
-  if (distExplicitMatch && tHours !== null && tHours > 0 && (clean.includes("kecepatan") || clean.includes("km/jam"))) {
-    const s = parseFloat(distExplicitMatch[1].replace(",", "."));
-    const v = Math.round((s / tHours) * 100) / 100;
-    const vFormatted = Number.isInteger(v) ? `${v}` : `${parseFloat(v.toFixed(2))}`;
-    return {
-      answer: `${vFormatted} km/jam`,
-      category: "MATEMATIKA",
-      confidence: 1,
-      explanation: `Kecepatan = Jarak ÷ Waktu = ${s} km ÷ ${durationDesc} = ${vFormatted} km/jam`,
-      engine: "LOCAL",
-      latencyMs: 0,
-    };
-  }
-
-  return null;
-}
 
 export function parseIndonesianWordNumber(text: string): number | null {
   const clean = text.toLowerCase().trim().replace(/[?!.,]/g, "");
@@ -3656,130 +3446,6 @@ function solveSocialArithmetic(text: string): MathResult | null {
       category: "MATEMATIKA",
       confidence: 1,
       explanation: `Tara = ${taraPct}% × ${bruto} kg = ${taraBerat} kg. Netto = Bruto - Tara = ${bruto} - ${taraBerat} = ${netto} kg.`,
-      engine: "LOCAL",
-      latencyMs: 0,
-    };
-  }
-
-  // 3. Extract base price / modal / tabungan
-  const rawText = text.trim();
-  const rawPriceMatch = rawText.match(/(?:seharga|membeli.*?seharga)\s*(?:sebesar)?\s*(?:rp\.?|rupiah)?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?!\s*[%])/i) ||
-                        rawText.match(/(?:modal|harga(?:\s+beli)?|tabungan|menabung|meminjam|pinjaman)\s*(?:sebesar)?\s*(?:rp\.?|rupiah)?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?!\s*[%])/i) ||
-                        rawText.match(/(?:rp\.?)\s*(\d{1,3}(?:\.\d{3})+|\d+)(?!\s*[%])/i);
-  let hargaAwal = rawPriceMatch ? parseFloat(rawPriceMatch[1].replace(/\./g, "").replace(",", ".")) : NaN;
-
-  if (isNaN(hargaAwal)) {
-    const cleanPriceMatch = clean.match(/(?:seharga|membeli.*?seharga)\s*(?:sebesar)?\s*(?:rp\.?|rupiah)?\s*(\d+(?:[.,]\d+)?)(?!\s*[%])/i) ||
-                            clean.match(/(?:modal|harga(?:\s+beli)?|tabungan|menabung|meminjam|pinjaman)\s*(?:sebesar)?\s*(?:rp\.?|rupiah)?\s*(\d+(?:[.,]\d+)?)(?!\s*[%])/i) ||
-                            clean.match(/(?:rp\.?)\s*(\d+(?:[.,]\d+)?)(?!\s*[%])/i) ||
-                            clean.match(/^(\d+)\s*(?:diskon|potongan|rabat|,)/i) ||
-                            clean.match(/(\d+)\s*(?:diskon|potongan|rabat)/i);
-    if (cleanPriceMatch) {
-      hargaAwal = parseFloat(cleanPriceMatch[1].replace(/\./g, "").replace(",", "."));
-    }
-  }
-  if (isNaN(hargaAwal) || hargaAwal <= 0) return null;
-
-  // Determine formatting prefix preference: e.g. "Rp1.250.000" -> "Rp" vs "Rp 1.250.000" -> "Rp "
-  const hasRpPrefixWithoutSpace = /rp\d/i.test(rawText);
-  const formatRp = (val: number) => {
-    const formatted = Math.round(val).toLocaleString("id-ID");
-    return hasRpPrefixWithoutSpace ? `Rp${formatted}` : `Rp ${formatted}`;
-  };
-
-  // Extract percentages
-  const discountPercentages: number[] = [];
-  const pctRegex = /(\d+(?:[.,]\d+)?)\s*%/g;
-  let m: RegExpExecArray | null;
-  while ((m = pctRegex.exec(clean)) !== null) {
-    const val = parseFloat(m[1].replace(",", "."));
-    if (!isNaN(val) && val > 0 && val <= 100) {
-      discountPercentages.push(val);
-    }
-  }
-
-  // 4. Bunga Tunggal Bank (Simple Interest)
-  // Contoh: "Menabung Rp 2.000.000 bunga 6% per tahun selama 10 bulan, berapa total tabungan?"
-  const bulanMatch = clean.match(/(\d+)\s*bulan/i);
-  const tahunMatch = clean.match(/(\d+)\s*tahun/i);
-  const isBunga = clean.includes("bunga") || clean.includes("tabungan") || clean.includes("pinjaman");
-  if (isBunga && discountPercentages.length >= 1 && (bulanMatch || tahunMatch)) {
-    const bungaPct = discountPercentages[0];
-    const isMajemuk = /\bmajemuk\b/.test(clean);
-    // Majemuk per bulan tanpa frekuensi kapitalisasi eksplisit: tolak, jangan
-    // pakai rumus tunggal diam-diam.
-    if (isMajemuk && bulanMatch && !tahunMatch) return null;
-    const durasiTahun = bulanMatch && !tahunMatch ? parseInt(bulanMatch[1]) / 12 : parseInt(tahunMatch![1]);
-    const totalAkhir = isMajemuk
-      ? Math.round(hargaAwal * Math.pow(1 + bungaPct / 100, durasiTahun))
-      : Math.round(hargaAwal + hargaAwal * (bungaPct / 100) * durasiTahun);
-    const nilaiBunga = totalAkhir - Math.round(hargaAwal);
-    const asksInterestOnly = /\b(?:besar|jumlah)\s+bunga(?:nya)?\b/.test(clean) || /\bbunganya\s+(?:adalah\s+)?berapa\b/.test(clean) || /\bberapa(?:kah)?\s+(?:besar\s+)?bunga(?:nya)?\b/.test(clean) || /\bbunga(?:nya)?\s+(?:yang\s+)?(?:diperoleh|didapat|diterima)\b/.test(clean);
-    const asksFinalTotal = !asksInterestOnly && /\b(?:total|jumlah(?:nya|\s+uang|\s+akhir)?|seluruhnya|akhir(?:nya)?|tabungan(?:nya)?|modal(?:nya)?\s+setelah|setelah\s+\d+\s+(?:tahun|bulan))\b/.test(clean);
-
-    if (asksFinalTotal) {
-      return {
-        answer: formatRp(totalAkhir),
-        category: "MATEMATIKA",
-        confidence: 1,
-        explanation: isMajemuk ? `Jumlah akhir bunga majemuk = Rp ${hargaAwal.toLocaleString("id-ID")} × (1 + ${bungaPct}%)^${durasiTahun} = Rp ${totalAkhir.toLocaleString("id-ID")}.` : `Bunga = Rp ${hargaAwal.toLocaleString("id-ID")} × ${bungaPct}% × ${durasiTahun * 12} bulan / 12 = Rp ${nilaiBunga.toLocaleString("id-ID")}. Total tabungan akhir = Rp ${totalAkhir.toLocaleString("id-ID")}.`,
-        engine: "LOCAL",
-        latencyMs: 0,
-      };
-    } else {
-      return {
-        answer: formatRp(nilaiBunga),
-        category: "MATEMATIKA",
-        confidence: 1,
-        explanation: isMajemuk ? `Besar bunga majemuk = jumlah akhir Rp ${totalAkhir.toLocaleString("id-ID")} − modal Rp ${hargaAwal.toLocaleString("id-ID")} = Rp ${nilaiBunga.toLocaleString("id-ID")}.` : `Besar bunga = Rp ${hargaAwal.toLocaleString("id-ID")} × ${bungaPct}% × ${durasiTahun * 12} bulan / 12 = Rp ${nilaiBunga.toLocaleString("id-ID")}.`,
-        engine: "LOCAL",
-        latencyMs: 0,
-      };
-    }
-  }
-
-  // 5. Untung / Keuntungan (Profit)
-  // Contoh: "Pedagang membeli barang Rp 100.000 ingin untung 20%, berapa harga jual?"
-  const isUntung = clean.includes("untung") || clean.includes("laba") || clean.includes("profit");
-  if (isUntung && discountPercentages.length === 1 && (clean.includes("harga jual") || clean.includes("dijual"))) {
-    const untungPct = discountPercentages[0];
-    const nilaiUntung = (untungPct / 100) * hargaAwal;
-    const hargaJual = hargaAwal + nilaiUntung;
-    return {
-      answer: formatRp(hargaJual),
-      category: "MATEMATIKA",
-      confidence: 1,
-      explanation: `Modal = Rp ${hargaAwal.toLocaleString("id-ID")}. Keuntungan ${untungPct}% = Rp ${nilaiUntung.toLocaleString("id-ID")}. Harga jual = Rp ${hargaJual.toLocaleString("id-ID")}.`,
-      engine: "LOCAL",
-      latencyMs: 0,
-    };
-  }
-
-  // 6. Rugi (Loss)
-  // Contoh: "Barang dibeli Rp 80.000 dijual rugi 15%, berapa harga jual?"
-  const isRugi = clean.includes("rugi") || clean.includes("kerugian");
-  if (isRugi && discountPercentages.length === 1 && (clean.includes("harga jual") || clean.includes("dijual"))) {
-    const rugiPct = discountPercentages[0];
-    const nilaiRugi = (rugiPct / 100) * hargaAwal;
-    const hargaJual = hargaAwal - nilaiRugi;
-    return {
-      answer: formatRp(hargaJual),
-      category: "MATEMATIKA",
-      confidence: 1,
-      explanation: `Modal = Rp ${hargaAwal.toLocaleString("id-ID")}. Kerugian ${rugiPct}% = Rp ${nilaiRugi.toLocaleString("id-ID")}. Harga jual = Rp ${hargaJual.toLocaleString("id-ID")}.`,
-      engine: "LOCAL",
-      latencyMs: 0,
-    };
-  }
-
-  // 7 & 8. Stacked & Single Discounts (delegated to shared/math so server & browser stay 100% synced)
-  const sharedDiscountHit = solveSharedDiscount(text, { preserveCompactPrefix: true });
-  if (sharedDiscountHit) {
-    return {
-      answer: sharedDiscountHit.answer,
-      category: sharedDiscountHit.category,
-      confidence: 1,
-      explanation: sharedDiscountHit.explanation,
       engine: "LOCAL",
       latencyMs: 0,
     };
@@ -5334,6 +5000,19 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   // generic arithmetic extraction can hijack the number list.
   res = solveParityListSelection(targetQuestion);
 
+  // 0c2. Inti bersama server-browser (persen, untung/rugi, bunga, deret, skala,
+  // perbandingan, geometri, kecepatan) sebelum solver khusus server.
+  if (!res) {
+    const core = solveSharedCoreMath(targetQuestion);
+    if (core) {
+      // Bila soal menulis satuannya dengan kata ("sentimeter persegi"), server menjawab dengan kata juga.
+      const answer = /\b(?:senti|mili|desi|kilo)?meter\s+persegi\b/i.test(targetQuestion)
+        ? core.answer.replace(/²$/, " persegi")
+        : core.answer;
+      res = { answer, category: core.category, confidence: 1, explanation: core.explanation, engine: "LOCAL", latencyMs: 0 };
+    }
+  }
+
   // 0d0. Round-9 strict deterministic solvers (syllogism, price percent
   // change, median/nilai tengah, plane figures) before looser patterns.
   if (!res) res = solveRound9Deterministic(targetQuestion);
@@ -5384,7 +5063,10 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
       Boolean(expr) &&
       /^\(?\s*\d+\s*\/\s*\d+\s*\)?$/.test(expr!) &&
       /\d+\s*\/\s*\d+\s+dari\s+(?:rp\.?\s*)?\d/i.test(targetQuestion);
-    if (expr && !isPartialFractionOf) {
+    // "Perbandingan umur A dan B 3:4 ..." memakai ":" sebagai notasi rasio, bukan pembagian.
+    const isRatioNotation =
+      /\b(?:perbandingan|rasio)\b/i.test(targetQuestion) && /\d\s*:\s*\d/.test(targetQuestion);
+    if (expr && !isPartialFractionOf && !isRatioNotation) {
       try {
         const frac = evaluateArithmeticToFraction(expr);
         if (frac !== null) {
@@ -5469,7 +5151,6 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   if (!res) res = solveMathUnitsAndQuantities(targetQuestion);
 
   // 13. Speed, Distance, Time (s = v * t)
-  if (!res) res = solveSpeedDistanceTime(targetQuestion);
 
   // 14. Social Arithmetic (Diskon, Untung/Rugi)
   if (!res) res = solveSocialArithmetic(targetQuestion);

@@ -153,10 +153,7 @@ async function main() {
   });
 
   console.log(`\nALL ${passed} v1.4.48 REGRESSION TESTS PASSED`);
-  process.exit(0);
 }
 
-main().catch((err) => {
-  console.error("FAIL:", err);
-  process.exit(1);
-});
+// Ditunggu agar runner cepat tidak keluar sebelum suite selesai.
+await main();
