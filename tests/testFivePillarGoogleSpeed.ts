@@ -1,3 +1,4 @@
+import { getPersistentDataDir } from "../server/dataDir";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -145,8 +146,8 @@ test("Pilar 3: Mode Kilat Answer-Only First memangkas budget token ~50%", () => 
 });
 
 test("Pilar 5: Siklus Auto-Curation menangkap kandidat grounded & 1-klik approve langsung aktif 0ms", async () => {
-  const approvedFile = path.resolve(process.cwd(), "server/data/approved_facts.json");
-  const candidatesFile = path.resolve(process.cwd(), "server/data/fact_candidates.json");
+  const approvedFile = path.join(getPersistentDataDir(), "approved_facts.json");
+  const candidatesFile = path.join(getPersistentDataDir(), "fact_candidates.json");
   const prevApproved = fs.existsSync(approvedFile) ? fs.readFileSync(approvedFile, "utf8") : null;
   const prevCandidates = fs.existsSync(candidatesFile) ? fs.readFileSync(candidatesFile, "utf8") : null;
 

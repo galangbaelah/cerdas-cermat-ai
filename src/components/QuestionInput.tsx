@@ -43,7 +43,9 @@ interface QuestionInputProps {
   selectedImageFile: File | null;
   onSelectImage: (file: File, options?: { autoSubmit?: boolean }) => void;
   onRemoveImage: () => void;
-  onSubmit: (overrideQuestion?: string) => void;
+  /** `draft`: tampilkan di kolom input, atau antrekan bila sedang sibuk, tanpa mengirim. */
+  onSubmit: (overrideQuestion?: string, options?: { draft?: boolean }) => void;
+  queueNotice?: React.ReactNode;
   onCancel?: () => void;
   isLoading: boolean;
   error?: string | null;
@@ -84,6 +86,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
   onSelectImage,
   onRemoveImage,
   onSubmit,
+  queueNotice,
   onCancel,
   isLoading,
   error,
@@ -243,7 +246,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
       }
     }
 
-    if (!handledImage && !isLoading) {
+    if (!handledImage) {
       const pastedText = e.clipboardData?.getData('text/plain') || '';
       const trimmed = pastedText.trim();
       if (trimmed.length >= 2) {
@@ -251,11 +254,10 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
         const finalText = cleaned || trimmed;
         if (autoSubmitOnPaste) {
           e.preventDefault();
-          setQuestion(finalText);
           onSubmit(finalText);
-        } else if (hadDiscordNoise) {
+        } else if (hadDiscordNoise || isLoading) {
           e.preventDefault();
-          setQuestion(finalText);
+          onSubmit(finalText, { draft: true });
         }
       }
     }
@@ -267,7 +269,6 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
       if (text && text.trim().length > 0) {
         const { cleaned } = cleanDiscordPaste(text);
         const finalText = cleaned || text.trim();
-        setQuestion(finalText);
         onSubmit(finalText);
       } else {
         textareaRef.current?.focus();
@@ -294,6 +295,8 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
         onChange={handleFileChange}
         className="hidden"
       />
+
+      {queueNotice}
 
       {/* Instant 0ms Preview Strip — sits cleanly ABOVE bottom-docked input */}
       {instantPreview && !isLoading && (
@@ -461,7 +464,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
                 : 'Ketik atau tempel soal di sini…'
             }
             rows={1}
-            disabled={isLoading}
+            aria-busy={isLoading}
             className="w-full bg-transparent border-none text-sm sm:text-[15px] font-normal outline-none focus:ring-0 focus:outline-none focus-visible:outline-none focus-visible:ring-0 placeholder:text-[var(--muted-2)] text-[var(--text-strong)] resize-none leading-relaxed max-h-[160px] overflow-y-auto py-2"
           />
 
@@ -518,7 +521,6 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
             <button
               id="btn-paste-and-blitz"
               type="button"
-              disabled={isLoading}
               onClick={handlePasteAndBlitz}
               className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-xl hover:bg-[var(--surface-2)] text-xs font-medium text-[var(--muted-2)] hover:text-[var(--text-strong)] transition-colors cursor-pointer"
               title="Tempel dari clipboard & langsung jawab"

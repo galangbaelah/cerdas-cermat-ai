@@ -12,19 +12,27 @@
  * 5. First-time PIN setup is disabled in production unless ALLOW_PIN_SETUP.
  * 6. The auth rate limiter rejects floods from one client.
  *
- * The suite runs against a temporary .data directory under the current
- * working directory and restores the environment it touched.
+ * The suite loads its own copy of pinAuth against a temporary directory, so
+ * the owner's real .data/pin-auth.json is never deleted or rewritten.
  */
 
 import crypto from "crypto";
 import fs from "fs";
+import os from "os";
 import path from "path";
-import {
-  authRateLimit,
-  handleSetupFirstPin,
-  handleVerifyPin,
-  __pinAuthTestUtils,
-} from "../server/pinAuth";
+
+const realPinStoreFile = path.resolve(".data", "pin-auth.json");
+const pinStoreStamp = () => fs.statSync(realPinStoreFile, { throwIfNoEntry: false })?.mtimeMs ?? null;
+const realPinStoreStamp = pinStoreStamp();
+
+// pinAuth resolves its store from cwd at load time; the query gives a fresh module.
+const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cerdas-pin-test-"));
+const pinAuthUrl = `${new URL("../server/pinAuth.ts", import.meta.url).href}?isolated=${Date.now()}`;
+const originalCwd = process.cwd();
+process.chdir(testRoot);
+const { authRateLimit, handleSetupFirstPin, handleVerifyPin, __pinAuthTestUtils } = await (
+  import(pinAuthUrl) as Promise<typeof import("../server/pinAuth")>
+).finally(() => process.chdir(originalCwd));
 
 let passed = 0;
 let failed = 0;
@@ -98,10 +106,8 @@ const ENV_KEYS = [
 const savedEnv = new Map<string, string | undefined>(
   ENV_KEYS.map((key) => [key, process.env[key]]),
 );
-const dataDir = path.resolve(process.cwd(), ".data");
+const dataDir = path.join(testRoot, ".data");
 const pinStoreFile = path.join(dataDir, "pin-auth.json");
-const hadPinStore = fs.existsSync(pinStoreFile);
-const savedPinStore = hadPinStore ? fs.readFileSync(pinStoreFile, "utf8") : null;
 
 function clearPinStore(): void {
   try {
@@ -248,6 +254,8 @@ async function run(): Promise<void> {
     `nextCount=${nextCount}`,
   );
 
+  check("berkas PIN asli tidak tersentuh", pinStoreStamp() === realPinStoreStamp);
+
   console.log(`\nPIN AUTH SECURITY RESULTS: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;
 }
@@ -258,21 +266,11 @@ await run()
     process.exitCode = 1;
   })
   .finally(() => {
-    // Restore environment and any pre-existing PIN store.
+    // Restore environment and drop the temporary PIN store.
     for (const key of ENV_KEYS) {
       const value = savedEnv.get(key);
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
-    try {
-      if (savedPinStore !== null) {
-        fs.mkdirSync(dataDir, { recursive: true });
-        fs.writeFileSync(pinStoreFile, savedPinStore, "utf8");
-      } else {
-        fs.rmSync(pinStoreFile, { force: true });
-        fs.rmdirSync(dataDir);
-      }
-    } catch {
-      // Best effort cleanup only.
-    }
+    fs.rmSync(testRoot, { recursive: true, force: true });
   });

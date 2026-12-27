@@ -53,6 +53,9 @@ import {
   AUTO_FOCUS_CLIPBOARD_STORAGE_KEY,
 } from './hooks/useQuizPreferences';
 import { useMiniPipMode } from './hooks/useMiniPipMode';
+import { useQuestionQueue } from './hooks/useQuestionQueue';
+import { QueueNotice } from './components/QueueNotice';
+import { appendRaceLog, buildRaceLogEntry, type RaceSubmission } from './utils/raceLog';
 
 const STORAGE_KEY = 'cerdas_cermat_ai_history_v1';
 const CLIENT_REQUEST_TIMEOUT_MS = 15000;
@@ -188,6 +191,38 @@ export default function App() {
   const resultRef = useRef<HTMLDivElement>(null);
   // Duplicate request protection guard
   const isSubmittingRef = useRef(false);
+  const handleSubmitRef = useRef<(overrideQuestion?: string, overrideImage?: string) => Promise<void>>(async () => {});
+  const activeSubmissionRef = useRef<RaceSubmission | null>(null);
+  const queueWaitMsRef = useRef(0);
+
+  // Satu catatan per permintaan yang selesai, apa pun hasilnya. Harus di atas
+  // useQuestionQueue: efeknya memulai soal berikutnya dan mengganti activeSubmissionRef.
+  const lastLoggedTimingRef = useRef<RequestTimingState | null>(null);
+  useEffect(() => {
+    if (!requestTiming || lastLoggedTimingRef.current === requestTiming || !activeSubmissionRef.current) return;
+    const entry = buildRaceLogEntry(requestTiming, activeSubmissionRef.current, currentResult);
+    if (!entry) return;
+    lastLoggedTimingRef.current = requestTiming;
+    appendRaceLog(entry);
+  }, [requestTiming, currentResult]);
+
+  const { queue: questionQueue, enqueue, clearQueue, isBusy } = useQuestionQueue({
+    ready: isUnlocked,
+    isLoading,
+    isSubmittingRef,
+    activeQuestionRef: activeSubmissionRef,
+    inputHasDraft: Boolean(question.trim() || selectedImage),
+    submit: (item) => {
+      queueWaitMsRef.current = Date.now() - item.enqueuedAt;
+      // Kolom yang masih berisi (soal gagal atau ketikan baru) tidak ditimpa.
+      setQuestion((prev) => (prev.trim() ? prev : item.question));
+      return handleSubmitRef.current(item.question, item.image ?? '');
+    },
+    showDraft: (item) => {
+      setQuestion(item.question);
+      if (item.image) setSelectedImage(item.image);
+    },
+  });
 
   // Google-Instant 0ms Live Preview while typing (strictly production mode, text-only)
   const instantPreview = useMemo(() => {
@@ -387,6 +422,7 @@ export default function App() {
     prefetchRef.current?.controller.abort();
     prefetchRef.current = null;
     isSubmittingRef.current = false;
+    clearQueue();
     setIsLoading(false);
     setStreamingPreview(null);
     stopSpeaking();
@@ -428,25 +464,32 @@ export default function App() {
       return;
     }
 
-    setError(null);
-    setQuotaError(null);
-    setSelectedImageFile(file);
+    const autoSubmit = Boolean(options?.autoSubmit && !deepSeekOnlyMode);
+    const wasBusy = isBusy();
+    if (!wasBusy) {
+      setError(null);
+      setQuotaError(null);
+      setSelectedImageFile(file);
+    }
+    const deliverImage = (dataUrl: string) => {
+      if (wasBusy || isBusy()) {
+        // Teks di kolom input milik soal yang sedang diproses, jadi tidak ikut dibawa.
+        enqueue({ question: '', image: dataUrl, autoSubmit });
+        return;
+      }
+      setSelectedImage(dataUrl);
+      if (autoSubmit) void handleSubmitRef.current(question, dataUrl);
+    };
 
     try {
       const optimized = await optimizeImageForQuiz(file);
-      setSelectedImage(optimized.dataUrl);
-      if (options?.autoSubmit && !deepSeekOnlyMode && !isSubmittingRef.current) {
-        handleSubmitRef.current(question, optimized.dataUrl);
-      }
+      deliverImage(optimized.dataUrl);
     } catch (err: any) {
       console.warn('Image optimization fallback:', err);
       const reader = new FileReader();
       reader.onload = (e) => {
         const dataUrl = e.target?.result as string;
-        setSelectedImage(dataUrl);
-        if (options?.autoSubmit && dataUrl && !deepSeekOnlyMode && !isSubmittingRef.current) {
-          handleSubmitRef.current(question, dataUrl);
-        }
+        if (dataUrl) deliverImage(dataUrl);
       };
       reader.readAsDataURL(file);
     }
@@ -557,6 +600,8 @@ export default function App() {
   const handleSubmit = async (overrideQuestion?: string, overrideImage?: string) => {
     const queryToSubmit = (typeof overrideQuestion === 'string' ? overrideQuestion : question).trim();
     const activeImage = typeof overrideImage === 'string' ? overrideImage : selectedImage;
+    const queueMs = queueWaitMsRef.current;
+    queueWaitMsRef.current = 0;
     if (!queryToSubmit && !activeImage) return;
 
     if (deepSeekOnlyMode && activeImage) {
@@ -578,10 +623,15 @@ export default function App() {
     verifyAbortControllerRef.current?.abort();
     verifyAbortControllerRef.current = null;
 
+    activeSubmissionRef.current = { question: queryToSubmit, image: activeImage || undefined, mode, queueMs };
+
     // Record submitted query so Focus Auto-Solve won't re-trigger on the same clipboard text
     if (queryToSubmit) {
       lastProcessedClipboardRef.current = queryToSubmit;
     }
+
+    // Teks baru yang diketik selama proses (atau soal gagal sebelumnya) tetap di kolom input.
+    const clearSubmittedQuestion = () => setQuestion((prev) => (prev.trim() === queryToSubmit ? '' : prev));
 
     // Reset & start high-precision client timer right at submission
     const requestStartPerf = performance.now();
@@ -637,7 +687,7 @@ export default function App() {
           setCurrentResult(instantResult);
           setThreadMessages((prev) => [...prev, instantResult].slice(-50));
           saveHistory([instantResult, ...history]);
-          setQuestion('');
+          clearSubmittedQuestion();
           soundEffects.playSuccessDing();
           if (autoSpeak) {
             speakText(validation.sanitizedAnswer);
@@ -975,7 +1025,7 @@ export default function App() {
         setCurrentResult(dsResult);
         setThreadMessages((prev) => [...prev, dsResult].slice(-50));
         setDeepSeekHistory((prev) => [dsResult, ...prev].slice(0, 50));
-        setQuestion('');
+        clearSubmittedQuestion();
         soundEffects.playSuccessDing();
 
         if (dsResult.answer && dsResult.answer.trim().length > 0) {
@@ -1167,7 +1217,7 @@ export default function App() {
       ) {
         saveToInstantCache(queryToSubmit, mode, result);
       }
-      setQuestion('');
+      clearSubmittedQuestion();
       setSelectedImage(null);
       setSelectedImageFile(null);
 
@@ -1562,12 +1612,23 @@ export default function App() {
   };
 
   // Global Ctrl+V Paste Listener on Console tab so users can paste anywhere without clicking the textarea first
-  const handleSubmitRef = useRef(handleSubmit);
   handleSubmitRef.current = handleSubmit;
+
+  /** Untuk tempel, suara, dan tombol: soal baru saat sibuk masuk antrean, bukan hilang. */
+  const handleSubmitOrQueue = (overrideQuestion?: string, options?: { draft?: boolean }) => {
+    if (isBusy()) {
+      if (typeof overrideQuestion === 'string') {
+        enqueue({ question: overrideQuestion, autoSubmit: !options?.draft });
+      }
+      return;
+    }
+    if (typeof overrideQuestion === 'string') setQuestion(overrideQuestion);
+    if (!options?.draft) void handleSubmit(overrideQuestion);
+  };
 
   useEffect(() => {
     const onGlobalPaste = (e: ClipboardEvent) => {
-      if (activeTab !== 'console' || isErrorPanelOpen || commandPaletteOpen || isLoading) return;
+      if (activeTab !== 'console' || isErrorPanelOpen || commandPaletteOpen) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -1597,9 +1658,13 @@ export default function App() {
         e.preventDefault();
         const { cleaned } = cleanDiscordPaste(pastedText);
         const finalText = cleaned || pastedText;
+        if (isBusy()) {
+          enqueue({ question: finalText, autoSubmit: autoSubmitOnPaste });
+          return;
+        }
         setQuestion(finalText);
         if (autoSubmitOnPaste) {
-          handleSubmitRef.current(finalText);
+          void handleSubmitRef.current(finalText);
         }
       }
     };
@@ -1708,7 +1773,7 @@ export default function App() {
 
     let retryTimer: number | null = null;
     const tryAutoReadOnFocus = async (sourceDoc?: Document, allowRetry = false) => {
-      if (isErrorPanelOpen || isLoading || isSubmittingRef.current) return;
+      if (isErrorPanelOpen) return;
       if (activeTab !== 'console' && !miniMode) return;
       if (isRecentAppClipboardActivity(2000)) return;
 
@@ -1759,8 +1824,12 @@ export default function App() {
         }
 
         lastProcessedClipboardRef.current = rawClip;
+        if (isBusy()) {
+          enqueue({ question: finalText, autoSubmit: true });
+          return;
+        }
         setQuestion(finalText);
-        handleSubmitRef.current(finalText);
+        void handleSubmitRef.current(finalText);
       } catch (err: any) {
         if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError') {
           setFocusClipboardError(
@@ -1879,7 +1948,8 @@ export default function App() {
           setMode(newMode);
           if (quotaError) setQuotaError(null);
         }}
-        onSubmit={handleSubmit}
+        onSubmit={handleSubmitOrQueue}
+        queueNotice={<QueueNotice queue={questionQueue} onClear={clearQueue} />}
         onCancel={handleCancelRequest}
         isLoading={isLoading}
         liveElapsedMs={liveElapsedMs}
@@ -2088,7 +2158,8 @@ export default function App() {
                 selectedImageFile={selectedImageFile}
                 onSelectImage={handleSelectImage}
                 onRemoveImage={handleRemoveImage}
-                onSubmit={handleSubmit}
+                onSubmit={handleSubmitOrQueue}
+                queueNotice={<QueueNotice queue={questionQueue} onClear={clearQueue} />}
                 onCancel={handleCancelRequest}
                 isLoading={isLoading}
                 error={error}

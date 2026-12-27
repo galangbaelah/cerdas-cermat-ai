@@ -1,3 +1,4 @@
+import { getPersistentDataDir } from "../server/dataDir";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -80,7 +81,7 @@ async function main() {
   });
 
   await test("KnowledgeGraphStore prioritizes owner-approved facts over built-in facts", async () => {
-    const approvedPath = path.resolve(process.cwd(), "server/data/approved_facts.json");
+    const approvedPath = path.join(getPersistentDataDir(), "approved_facts.json");
     const existed = fs.existsSync(approvedPath);
     const backup = existed ? fs.readFileSync(approvedPath, "utf8") : "";
     try {

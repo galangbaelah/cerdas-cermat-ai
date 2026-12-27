@@ -7,10 +7,16 @@
  * sequentially inside a single `tsx` process cuts startup & JIT overhead by ~10x
  * while keeping full per-suite isolation and exit-code checking.
  */
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { clearCache } from "../server/aiEngine";
+
+// Suites clear and rewrite the learned cache, so never point them at the real server/data.
+const isolatedDataDir = mkdtempSync(path.join(os.tmpdir(), "cerdas-tests-"));
+process.env.CERDAS_DATA_DIR = isolatedDataDir;
+process.on("exit", () => rmSync(isolatedDataDir, { recursive: true, force: true }));
 
 const pkg = JSON.parse(readFileSync(path.resolve("package.json"), "utf8")) as {
   scripts: Record<string, string>;
