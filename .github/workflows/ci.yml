@@ -3,7 +3,7 @@ name: Cerdas Cermat AI - CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, ci/cek-v1457-sementara]
   pull_request:
     branches: [main]
 
@@ -31,7 +31,12 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Local Test Suite
-        run: bun run test:local-all
+        run: |
+          node -v
+          bun run test:local-all > /tmp/t.log 2>&1 && exit 0
+          M=$(grep -vE '^\[STAGE' /tmp/t.log | tail -40 | cut -c1-260 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')
+          echo "::error title=Ujung log $(node -v)::$M"
+          exit 1
 
       - name: TypeScript Check
         run: bun run lint
