@@ -385,8 +385,23 @@ export function solveTravelTime(text: string): MathResult | null {
   if (!/\bkecepatan\b/.test(clean)) return null;
   const speedMatch = clean.match(new RegExp(`kecepatan(?:\\s+rata-rata)?\\s+(?:sebesar\\s+)?${NUM}\\s*(km\\/jam|km per jam|m\\/detik|meter per detik)`, "i"));
   if (!speedMatch) return null;
+  const statedDist = clean.match(new RegExp(`(?:menempuh|jarak(?:nya)?|sejauh)\\s+(?:jarak\\s+)?${NUM}\\s*(km|kilometer|m|meter)\\b`, "i"));
+  const lengths = statedDist
+    ? []
+    : [...clean.matchAll(new RegExp(`${NUM}\\s*(km|kilometer|m|meter)\\b(?!\\s*(?:\\/|per\\b))`, "gi"))].map((m) =>
+        m[2] === "m" || m[2] === "meter" ? parseIdNumber(m[1]) / 1000 : parseIdNumber(m[1])
+      );
+  // Two or more lengths without a stated distance: only a body fully crossing a
+  // structure has a known answer (own length + structure length). Otherwise abstain.
+  const crossesFully =
+    lengths.length === 2 &&
+    /\b(?:melintasi|melewati|melalui|menyeberangi)\b/.test(clean) &&
+    /\b(?:jembatan|terowongan|peron)\b/.test(clean) &&
+    /\b(?:sepanjang|panjang(?:nya)?)\b/.test(clean) &&
+    !/\b(?:di\s+dalam|berpapasan|menyusul|menyalip|berlawanan)\b/.test(clean);
+  if (lengths.length > 1 && !crossesFully) return null;
   const distMatch =
-    clean.match(new RegExp(`(?:menempuh|jarak(?:nya)?|sejauh)\\s+(?:jarak\\s+)?${NUM}\\s*(km|kilometer|m|meter)\\b`, "i")) ||
+    statedDist ||
     clean.match(new RegExp(`${NUM}\\s*(km|kilometer|m|meter)\\b[^?]*?kecepatan`, "i"));
   if (!distMatch) return null;
   // Must actually ask for time.
@@ -396,6 +411,7 @@ export function solveTravelTime(text: string): MathResult | null {
 
   let distKm = parseIdNumber(distMatch[1]);
   if (distMatch[2] === "m" || distMatch[2] === "meter") distKm /= 1000;
+  if (crossesFully) distKm = lengths[0] + lengths[1];
   let speedKmh = parseIdNumber(speedMatch[1]);
   if (speedMatch[2].startsWith("m/") || speedMatch[2].startsWith("meter")) speedKmh *= 3.6;
   if (speedKmh <= 0) return null;

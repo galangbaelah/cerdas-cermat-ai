@@ -177,7 +177,7 @@ export async function executeSerperSearch(
           content: (item.date ? `[${item.date}] ${snippet}` : snippet).slice(0, 320),
           score: 0.9,
         });
-        contextLines.push(`- ${title}: ${snippet.slice(0, 260)}`);
+        contextLines.push(`- ${title}${item.date ? ` [${item.date}]` : ""}: ${snippet.slice(0, 260)}`);
       }
 
       const formattedContext = results.length > 0 ? contextLines.join("\n") : "";

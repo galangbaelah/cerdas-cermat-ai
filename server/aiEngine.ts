@@ -2968,6 +2968,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             maxTokens: computeDeepSeekMaxTokens(cleanQuestion, selectedMode, hasOptionsInQuery, fastAnswerOnly),
             promptVariant: "optimized",
             reasoningEffort: "none",
+            retryOnEmpty: !groqReadyFallback || areStrongGroqModelsRateLimited(),
             signal: signal ? AbortSignal.any([signal, dsSignal]) : dsSignal,
             requestId: queryRequestId,
             precomputed: { universalIR, isChatChallenge: false, isRiddle: isRiddleCached },

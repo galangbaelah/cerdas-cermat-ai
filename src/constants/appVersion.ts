@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.50';
+export const APP_VERSION_NUMBER = '1.4.51';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.51',
+    date: '27 Desember 2026',
+    title: 'Harga Hari Ini Lebih Segar & DeepSeek Lebih Tahan Kosong',
+    highlights: [
+      'Harga emas, kurs, dan cuaca hari ini kini dicari dari sumber terbaru, dan kurs yang dikutip persis dari sumber tidak lagi ditolak.',
+      'Bila DeepSeek membalas kosong dan Groq tidak siap, soal dicoba ulang sekali dalam batas waktu yang sama.',
+      'Soal kereta melintasi jembatan atau terowongan kini memakai panjang kereta ditambah panjang jembatan.',
+    ],
+  },
   {
     version: 'v1.4.50',
     date: '27 Desember 2026',

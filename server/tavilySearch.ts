@@ -99,6 +99,15 @@ export function isFreshnessQuery(query: string): boolean {
 }
 
 /**
+ * Values that change every day (rates, commodity prices, weather, "hari ini").
+ * An explicit year means a historical value, which must not be date-filtered.
+ */
+export function isDailyVolatileQuery(query: string): boolean {
+  if (!isFreshnessQuery(query) || /\b(?:19|20)\d{2}\b/.test(query)) return false;
+  return /\b(hari\s+ini|kurs|nilai\s+tukar|cuaca|harga\s+(?:emas|perak|saham|bitcoin|dolar|minyak))\b/i.test(query);
+}
+
+/**
  * Determines whether Tavily web search should be invoked.
  * Strictly prevents searching if query is already solved by LOCAL, or is pure math,
  * riddle, or unanchored anaphora.
@@ -142,13 +151,17 @@ function normalizeQueryForCache(rawQuery: string): string {
 /**
  * Formats raw search results into concise context for Groq/Gemini
  */
-export function formatTavilyContext(query: string, results: TavilySearchResultItem[]): string {
+export function formatTavilyContext(query: string, results: TavilySearchResultItem[], asOf?: Date): string {
   if (!results || results.length === 0) return "";
 
   const lines: string[] = [
     `FAKTA DARI PENCARIAN WEB TEPERCAYA (TAVILY):`,
     `Pertanyaan: "${query}"`,
   ];
+  if (asOf) {
+    const today = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(asOf);
+    lines.push(`Hari ini: ${today}. Pakai angka dari kutipan bertanggal paling baru; abaikan kutipan bertanggal lama.`);
+  }
 
   results.slice(0, 3).forEach((item, idx) => {
     const cleanTitle = (item.title || "").trim();
@@ -314,7 +327,7 @@ export async function executeTavilySearch(
     try {
       console.log(`[TAVILY SEARCH] Executing web search (freshness=${isFresh})...`);
 
-      const response = await fetch(TAVILY_SEARCH_ENDPOINT, {
+      const search = (timeRange?: "day" | "week") => fetch(TAVILY_SEARCH_ENDPOINT, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -327,9 +340,19 @@ export async function executeTavilySearch(
           include_images: false,
           include_raw_content: false,
           max_results: 3,
+          ...(timeRange ? { time_range: timeRange } : {}),
         }),
         signal: controller.signal,
       });
+
+      const isDaily = isDailyVolatileQuery(cleanQuery);
+      let response = await search(isDaily ? "day" : undefined);
+      let data: TavilySearchApiResponse = response.ok ? await response.json() : { query: cleanQuery };
+      // Nothing indexed today yet: widen to a week, never to undated old articles.
+      if (isDaily && response.ok && !data.results?.length) {
+        response = await search("week");
+        if (response.ok) data = await response.json();
+      }
 
       clearTimeout(timeoutId);
 
@@ -348,7 +371,6 @@ export async function executeTavilySearch(
         };
       }
 
-      const data: TavilySearchApiResponse = await response.json();
       const tavilyAnswer = typeof data.answer === "string" ? data.answer.trim() : "";
       const results = (data.results || []).map((r) => ({
         title: r.title || "",
@@ -357,7 +379,7 @@ export async function executeTavilySearch(
         score: r.score,
       }));
 
-      const formattedContext = formatTavilyContext(cleanQuery, results);
+      const formattedContext = formatTavilyContext(cleanQuery, results, isFresh ? new Date() : undefined);
       const latencyMs = Date.now() - startTime;
 
       // LRU Eviction & Cache insertion

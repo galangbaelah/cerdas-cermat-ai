@@ -32,6 +32,13 @@ export const DEFAULT_BANGUNWEB_BASE_URL = "https://router.bangunweb.com/v1";
 export const DEFAULT_BANGUNWEB_MODEL = "deepseek-v4-flash";
 export const DEFAULT_BANGUNWEB_TIMEOUT_MS = 8000;
 export const MAX_BANGUNWEB_RETRIES = 1;
+/**
+ * deepseek-v4-flash at times reasons even with `reasoning_effort: "none"` and spends the
+ * whole token cap on `reasoning_content`, leaving `content` empty (HTTP 200). No request
+ * parameter prevents it, so one retry gets room for both the reasoning and the answer.
+ */
+export const DEEPSEEK_EMPTY_RETRY_MAX_TOKENS = 400;
+const MIN_EMPTY_RETRY_BUDGET_MS = 1000;
 
 export interface BangunWebConfig {
   baseURL: string;
@@ -64,6 +71,11 @@ export interface BangunWebQueryOptions {
   signal?: AbortSignal;
   /** Round17: opaque per-request id for token reconciliation (no question content). */
   requestId?: string;
+  /**
+   * Retry once, within the same `timeoutMs`, when reasoning used up the token cap.
+   * Defaults to true; pass false when a faster provider is ready to take over.
+   */
+  retryOnEmpty?: boolean;
   /** Optional precomputed analysis hints from aiEngine to skip redundant parsing. */
   precomputed?: {
     universalIR?: ReturnType<typeof parseUniversalQuestionIR> | null;
@@ -869,8 +881,10 @@ export async function queryBangunWebDeepSeek(
     promptChars: systemPrompt.length + userMessageContent.length,
     contextChars: (options.retrievedContext || "").trim().length,
   };
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+  let emptyRetryUsed = false;
+  for (let attempt = 0; attempt <= maxRetries + (emptyRetryUsed ? 1 : 0); attempt++) {
     const attemptStart = Date.now();
+    const attemptTimeoutMs = emptyRetryUsed ? Math.max(1, timeoutMs - (attemptStart - startTime)) : timeoutMs;
     if (options.signal?.aborted) {
       recordBangunWebTokenUsage({
         requestId,
@@ -896,7 +910,7 @@ export async function queryBangunWebDeepSeek(
       };
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), attemptTimeoutMs);
     const onExternalAbort = () => controller.abort();
     options.signal?.addEventListener("abort", onExternalAbort, { once: true });
 
@@ -909,7 +923,7 @@ export async function queryBangunWebDeepSeek(
           { role: "user", content: userMessageContent },
         ],
         temperature: 0.1,
-        max_tokens: maxTokens,
+        max_tokens: emptyRetryUsed ? Math.max(maxTokens, DEEPSEEK_EMPTY_RETRY_MAX_TOKENS) : maxTokens,
         ...(useStreaming ? { stream: true, stream_options: { include_usage: true } } : {}),
       };
       if (effectiveReasoningEffort) {
@@ -966,6 +980,8 @@ export async function queryBangunWebDeepSeek(
 
       let rawContent = "";
       let data: any = null;
+      let sawReasoning = false;
+      let finishReason: string | undefined;
 
       const contentTypeHeader = (response.headers.get("content-type") || "").toLowerCase();
       const isEventStreamResponse =
@@ -1006,7 +1022,10 @@ export async function queryBangunWebDeepSeek(
                 if (parsedChunk?.usage) {
                   streamUsage = parsedChunk.usage;
                 }
-                const deltaContent = parsedChunk?.choices?.[0]?.delta?.content;
+                const chunkChoice = parsedChunk?.choices?.[0];
+                if (chunkChoice?.delta?.reasoning_content) sawReasoning = true;
+                if (typeof chunkChoice?.finish_reason === "string") finishReason = chunkChoice.finish_reason;
+                const deltaContent = chunkChoice?.delta?.content;
                 if (typeof deltaContent === "string" && deltaContent.length > 0) {
                   rawContent += deltaContent;
                   const extracted = extractStreamingJsonAnswer(rawContent);
@@ -1090,6 +1109,8 @@ export async function queryBangunWebDeepSeek(
 
         // Strictly read final message.content only; never expose reasoning_content as answer
         rawContent = data?.choices?.[0]?.message?.content;
+        sawReasoning = Boolean(data?.choices?.[0]?.message?.reasoning_content);
+        finishReason = data?.choices?.[0]?.finish_reason;
       }
 
       const usageNums = extractBangunWebUsageNumbers(data?.usage);
@@ -1098,6 +1119,7 @@ export async function queryBangunWebDeepSeek(
       const actualModel = typeof data?.model === "string" && data.model.trim() ? data.model.trim() : config.model;
 
       if (typeof rawContent !== "string" || rawContent.trim().length === 0) {
+        const reasoningExhausted = sawReasoning && finishReason === "length";
         recordBangunWebTokenUsage({
           requestId,
           model: actualModel,
@@ -1108,9 +1130,19 @@ export async function queryBangunWebDeepSeek(
           latencyMs: Date.now() - attemptStart,
           httpStatus: response.status,
           caller: "deepseek",
-          errorCode: "EMPTY_CONTENT",
+          errorCode: reasoningExhausted ? "EMPTY_REASONING_EXHAUSTED" : "EMPTY_CONTENT",
           at: new Date().toISOString(),
         });
+        if (
+          reasoningExhausted &&
+          !emptyRetryUsed &&
+          options.retryOnEmpty !== false &&
+          !options.signal?.aborted &&
+          timeoutMs - (Date.now() - startTime) >= MIN_EMPTY_RETRY_BUDGET_MS
+        ) {
+          emptyRetryUsed = true;
+          continue;
+        }
         return {
           answer: "",
           model: actualModel,
