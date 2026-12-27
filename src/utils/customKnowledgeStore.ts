@@ -10,6 +10,8 @@
  */
 
 import Fuse from 'fuse.js';
+import { FACT_BANK_FACTS } from '../../shared/factBank/factBank';
+import { CATEGORY_BANKS } from '../../shared/knowledge/categoryMembership';
 
 const CORRECTIONS_KEY = 'cerdas_cermat_learned_corrections_v1';
 const CUSTOM_BANK_KEY = 'cerdas_cermat_custom_kisikisi_v1';
@@ -34,6 +36,9 @@ const NEGATION_WORDS = /\b(bukan|kecuali|selain|tidak|jangan|tanpa|salah)\b/i;
 
 /** Kata yang menentukan arah hubungan, walaupun diabaikan saat menghitung kemiripan token. */
 const DIRECTION_WORDS = new Set(['dari', 'ke', 'oleh']);
+
+/** Di bawah panjang ini beda satu huruf hampir selalu kata lain: A/C, Fe/Co, Iran/Irak. */
+const MIN_TYPO_WORD_LENGTH = 5;
 
 /** Jenis pertanyaan yang jawabannya pasti berbeda untuk subjek yang sama. */
 const QUESTION_KINDS: [string, RegExp][] = [
@@ -216,20 +221,49 @@ const orderedWords = (norm: string): string[] =>
     .split(' ')
     .filter((word) => word && (DIRECTION_WORDS.has(word) || !STOPWORDS.has(word)));
 
+let knownWords: Set<string> | null = null;
+
+/** Kata yang ada di FactBank dan bank kategori; dibangun saat pertama kali dibutuhkan. */
+function isKnownWord(word: string): boolean {
+  if (!knownWords) {
+    const texts = [
+      ...FACT_BANK_FACTS.flatMap((f) => [f.entityName, f.answer, f.notes ?? '', ...f.aliases]),
+      ...Object.entries(CATEGORY_BANKS).flat(2),
+    ];
+    knownWords = new Set(texts.flatMap((text) => normalizeCustomKey(text).split(' ')));
+  }
+  return knownWords.has(word);
+}
+
 /**
- * Kemiripan token dan ejaan tidak melihat susunan kalimat. Tolak bila kata yang sama muncul
- * dalam urutan berbeda ("Belanda menjajah Indonesia" dan kebalikannya), atau bila kata arah
- * atau jenis pertanyaannya berbeda.
+ * True bila dua kata berbeda hanya karena salah ketik: satu huruf kurang, lebih, atau tertukar
+ * dengan sebelahnya. Huruf yang diganti (Iran/Irak, sulfat/sulfit), huruf awal (etanol/metanol),
+ * kata pendek, dan dua kata yang sama-sama dikenal (darah/daerah) dianggap kata berbeda.
  */
-function hasSameStructure(a: string, b: string): boolean {
+function isTypoOf(a: string, b: string): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (short.length < MIN_TYPO_WORD_LENGTH || /\d/.test(a + b)) return false;
+  let i = 0;
+  while (i < short.length && short[i] === long[i]) i++;
+  if (i === 0) return false;
+  const missingLetter = long.length === short.length + 1 && short.slice(i) === long.slice(i + 1);
+  const swappedLetters =
+    long.length === short.length &&
+    short[i] === long[i + 1] &&
+    short[i + 1] === long[i] &&
+    short.slice(i + 2) === long.slice(i + 2);
+  return (missingLetter || swappedLetters) && !(isKnownWord(a) && isKnownWord(b));
+}
+
+/**
+ * Koreksi menimpa FactBank dan AI, jadi ragu berarti tidak cocok. Jenis pertanyaan harus sama,
+ * dan setiap kata penting harus sama atau salah ketik murni, di urutan yang sama.
+ */
+function isSameQuestion(a: string, b: string): boolean {
   if (questionKinds(a) !== questionKinds(b)) return false;
   const wordsA = orderedWords(a);
   const wordsB = orderedWords(b);
-  const directions = (words: string[]) => words.filter((word) => DIRECTION_WORDS.has(word)).join(' ');
-  if (directions(wordsA) !== directions(wordsB)) return false;
-  const sharedA = wordsA.filter((word) => wordsB.includes(word));
-  const sharedB = wordsB.filter((word) => wordsA.includes(word));
-  return sharedA.join(' ') === sharedB.join(' ');
+  return wordsA.length === wordsB.length && wordsA.every((word, i) => word === wordsB[i] || isTypoOf(word, wordsB[i]));
 }
 
 function normalizedLevenshteinSimilarity(a: string, b: string): number {
@@ -273,7 +307,7 @@ function matchEntryList(
     if (NEGATION_WORDS.test(entry.question) !== queryNeg) return false;
     // Never match "presiden ke 7" with "presiden ke 6" or "1945" with "1946"
     if (extractNumericSignature(entry.normalizedKey) !== queryNumSig) return false;
-    return hasSameStructure(entry.normalizedKey, queryNorm);
+    return isSameQuestion(entry.normalizedKey, queryNorm);
   });
 
   if (safeCandidates.length === 0) return null;

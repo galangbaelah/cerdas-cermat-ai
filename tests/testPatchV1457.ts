@@ -166,7 +166,7 @@ async function main(): Promise<void> {
     {
       saved: "Apakah Belanda pernah menjajah Indonesia?",
       match: ["Apakah Belanda pernah menjajah Indonesia?", "apakah  BELANDA pernah menjajah indonesia", "Belanda pernah menjajah Indonesia?", "Apakah Belanda pernah menjajah Indonesa?"],
-      reject: ["Apakah Indonesia pernah menjajah Belanda?", "Apakah Indonesa pernah menjajah Belanda?", "Apakah Belanda tidak pernah menjajah Indonesia?"],
+      reject: ["Apakah Belanda pernah menjajah Malaysia?", "Apakah Indonesia pernah menjajah Belanda?", "Apakah Indonesa pernah menjajah Belanda?", "Apakah Belanda tidak pernah menjajah Indonesia?"],
     },
     {
       saved: "Siapa yang hijrah dari Mekkah ke Madinah?",
@@ -182,6 +182,41 @@ async function main(): Promise<void> {
       saved: "Siapa yang dikalahkan oleh Demak?",
       match: ["Siapakah yang dikalahkan oleh Demak"],
       reject: ["Siapa yang dikalahkan Demak?"],
+    },
+    {
+      saved: "Apa fungsi vitamin A bagi tubuh?",
+      match: ["apa fungsi VITAMIN a bagi tubuh", "Apa fungsi vitamn A bagi tubuh?"],
+      reject: ["Apa fungsi vitamin C bagi tubuh?", "Apa fungsi vitamin bagi tubuh?"],
+    },
+    {
+      saved: "Apa ibu kota negara Austria?",
+      match: ["Ibu kota negara AUSTRIA adalah?"],
+      reject: ["Apa ibu kota negara Australia?"],
+    },
+    {
+      saved: "Apa ibu kota negara Iran?",
+      match: ["apa ibu kota negara iran"],
+      reject: ["Apa ibu kota negara Irak?"],
+    },
+    {
+      saved: "Unsur dengan simbol kimia Fe adalah?",
+      match: ["unsur dengan simbol kimia fe"],
+      reject: ["Unsur dengan simbol kimia Co adalah?"],
+    },
+    {
+      saved: "Siapa pemimpin Perang Dunia II dari Jerman?",
+      match: ["siapa pemimpin perang dunia ii dari jerman"],
+      reject: ["Siapa pemimpin Perang Dunia I dari Jerman?"],
+    },
+    {
+      saved: "Apa kegunaan unsur kalium dalam tubuh manusia?",
+      match: ["Apa kegunaan unsur kalum dalam tubuh manusia?", "Apa kegunaan unsur kailum dalam tubuh manusia?"],
+      reject: ["Apa kegunaan unsur kalsium dalam tubuh manusia?"],
+    },
+    {
+      saved: "Apa rumus kimia senyawa etanol murni?",
+      match: [],
+      reject: ["Apa rumus kimia senyawa metanol murni?", "Apa rumus kimia senyawa etanal murni?"],
     },
     { saved: "Siapa penemu lampu pijar?", match: ["siapa penmu lampu pijarr", "Penemu lampu pijar adalah?"], reject: [] },
   ];
