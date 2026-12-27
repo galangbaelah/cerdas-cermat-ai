@@ -53,7 +53,8 @@ interface MiniSplitModeProps {
   setQuestion: (val: string) => void;
   mode: QuizMode;
   onSelectMode: (mode: QuizMode) => void;
-  onSubmit: (overrideQuestion?: string) => void;
+  onSubmit: (overrideQuestion?: string, options?: { draft?: boolean }) => void;
+  queueNotice?: React.ReactNode;
   onCancel: () => void;
   isLoading: boolean;
   liveElapsedMs: number;
@@ -113,6 +114,7 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
   mode,
   onSelectMode,
   onSubmit,
+  queueNotice,
   onCancel,
   isLoading,
   liveElapsedMs,
@@ -251,7 +253,6 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
   };
 
   const handlePasteAndSolve = async () => {
-    if (isLoading) return;
     try {
       const { clip } = getActiveClipboard();
       const clipText = await clip.readText();
@@ -261,7 +262,6 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
       }
       const { cleaned } = cleanDiscordPaste(clipText);
       const target = cleaned || clipText.trim();
-      setQuestion(target);
       onSubmit(target);
     } catch {
       textareaRef.current?.focus();
@@ -274,13 +274,12 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
     const { cleaned, hadDiscordNoise } = cleanDiscordPaste(raw);
     const finalText = cleaned || raw.trim();
 
-    if (autoSubmitOnPaste && !isLoading) {
+    if (autoSubmitOnPaste) {
       e.preventDefault();
-      setQuestion(finalText);
       onSubmit(finalText);
-    } else if (hadDiscordNoise) {
+    } else if (hadDiscordNoise || isLoading) {
       e.preventDefault();
-      setQuestion(finalText);
+      onSubmit(finalText, { draft: true });
     }
   };
 
@@ -498,7 +497,6 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
           </div>
           <button
             type="button"
-            disabled={isLoading}
             onClick={handlePasteAndSolve}
             className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
           >
@@ -949,6 +947,8 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               </div>
             )}
 
+            {queueNotice}
+
             <div className="relative">
               <textarea
                 id="question-textarea"
@@ -981,7 +981,6 @@ export const MiniSplitMode: React.FC<MiniSplitModeProps> = ({
               <button
                 id="btn-mini-paste-blitz"
                 type="button"
-                disabled={isLoading}
                 onClick={handlePasteAndSolve}
                 className="h-10 px-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 text-white font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >

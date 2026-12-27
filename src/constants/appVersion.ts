@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.52';
+export const APP_VERSION_NUMBER = '1.4.53';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.53',
+    date: '27 Desember 2026',
+    title: 'Antrean Soal & Log Lomba',
+    highlights: [
+      'Soal atau gambar yang ditempel saat soal lain masih diproses kini masuk antrean dan dijawab berurutan, tidak lagi hilang.',
+      'Teks yang diketik saat menunggu jawaban tidak lagi terhapus.',
+      'Tab Log Lomba di panel Diagnostik mencatat hasil, mesin, dan waktu tiap soal di browser ini saja; bisa diunduh atau dihapus.',
+    ],
+  },
   {
     version: 'v1.4.52',
     date: '27 Desember 2026',

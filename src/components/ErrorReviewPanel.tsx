@@ -2,11 +2,12 @@ import { recordHandledCatch } from "../../shared/catchTelemetry";
 import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { ErrorRecord, ErrorReportAnalysis } from '../types';
-import { AlertOctagon, Brain, Copy, Trash2, X, Check, RefreshCw, Cpu, Zap, Landmark, Download, Upload, Gauge } from 'lucide-react';
+import { AlertOctagon, Brain, Copy, Trash2, X, Check, RefreshCw, Cpu, Zap, Landmark, Download, Upload, Gauge, ClipboardList } from 'lucide-react';
 import { saveLearnedCorrection } from '../utils/customKnowledgeStore';
 import { authFetch } from '../utils/authSession';
 import { safeCopyToClipboard } from '../utils/clipboardOutput';
 import { PipeMetricsTab } from './PipeMetricsTab';
+import { RaceLogTab } from './RaceLogTab';
 
 interface FactCurationCandidateItem {
   id: string;
@@ -48,7 +49,7 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
   const [editingExpected, setEditingExpected] = useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
-  const [panelTab, setPanelTab] = useState<'errors' | 'curation' | 'latency'>('errors');
+  const [panelTab, setPanelTab] = useState<'errors' | 'curation' | 'latency' | 'race'>('errors');
   const [candidates, setCandidates] = useState<FactCurationCandidateItem[]>([]);
   const [kgStats, setKgStats] = useState<KnowledgeGraphStatsSummary | null>(null);
   const [curationLoading, setCurationLoading] = useState(false);
@@ -396,6 +397,19 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
               <Gauge className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               <span>Latensi</span>
             </button>
+            <button
+              id="btn-tab-race-log"
+              type="button"
+              onClick={() => setPanelTab('race')}
+              className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                panelTab === 'race'
+                  ? 'bg-[var(--surface)] border-[var(--accent)] text-[var(--text-strong)]'
+                  : 'border-transparent text-[var(--muted-2)] hover:text-[var(--text-strong)]'
+              }`}
+            >
+              <ClipboardList className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+              <span>Log Lomba</span>
+            </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -436,7 +450,9 @@ export const ErrorReviewPanel: React.FC<ErrorReviewPanelProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[var(--surface)]">
-          {panelTab === 'latency' ? (
+          {panelTab === 'race' ? (
+            <RaceLogTab />
+          ) : panelTab === 'latency' ? (
             <PipeMetricsTab />
           ) : panelTab === 'curation' ? (
             curationLoading ? (
