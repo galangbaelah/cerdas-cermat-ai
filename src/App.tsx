@@ -2042,7 +2042,6 @@ export default function App() {
         errorCount={errorCount}
         onOpenErrorPanel={() => setIsErrorPanelOpen(true)}
         deepSeekOnlyMode={deepSeekOnlyMode}
-        onToggleDeepSeekOnly={handleToggleDeepSeekOnly}
         miniMode={miniMode}
         onToggleMiniMode={handleToggleMiniMode}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
@@ -2131,9 +2130,7 @@ export default function App() {
                 }}
                 onSelectResult={handleSelectHistoryItem}
                 onOpenHistoryDrawer={() => setIsSidebarOpen(true)}
-                onEnableVerify={() => {
-                  if (!autoVerifyDeepSeek) handleToggleAutoVerifyDeepSeek();
-                }}
+                onEnableVerify={autoVerifyDeepSeek ? undefined : handleToggleAutoVerifyDeepSeek}
                 isLoading={isLoading}
                 liveElapsedMs={liveElapsedMs}
                 streamingPreview={streamingPreview}

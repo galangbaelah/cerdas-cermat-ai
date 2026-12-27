@@ -422,7 +422,6 @@ async function run() {
     "src/components/ChatThread.tsx",
     "src/components/ChatSidebar.tsx",
     "src/components/TokenBalanceMonitor.tsx",
-    "src/components/BuzzerTrainer.tsx",
     "src/components/DashboardHeader.tsx",
     "src/components/QuestionInput.tsx",
     "src/components/AppErrorBoundary.tsx",

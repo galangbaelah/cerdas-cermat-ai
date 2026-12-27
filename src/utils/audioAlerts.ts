@@ -119,46 +119,6 @@ class SoundEffects {
   }
 
   /**
-   * Loud Classic Cerdas Cermat Buzzer Sound (Rebutan / Time's up)
-   */
-  public playBuzzer() {
-    if (!this.enabled) return;
-    try {
-      const chain = this.getOutputChain();
-      if (!chain) return;
-      const { ctx, destination } = chain;
-      const now = ctx.currentTime;
-
-      const osc = ctx.createOscillator();
-      const subOsc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(340, now);
-      osc.frequency.setValueAtTime(270, now + 0.16);
-
-      subOsc.type = 'square';
-      subOsc.frequency.setValueAtTime(170, now);
-      subOsc.frequency.setValueAtTime(135, now + 0.16);
-
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.75, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.005, now + 0.5);
-
-      osc.connect(gain);
-      subOsc.connect(gain);
-      gain.connect(destination);
-
-      osc.start(now);
-      subOsc.start(now);
-      osc.stop(now + 0.52);
-      subOsc.stop(now + 0.52);
-    } catch {
-      // Ignore
-    }
-  }
-
-  /**
    * Loud Warning chime for Trap / Trick Question
    */
   public playTrapAlert() {
