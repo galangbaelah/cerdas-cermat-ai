@@ -5,11 +5,20 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.53';
+export const APP_VERSION_NUMBER = '1.4.54';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.54',
+    date: '27 Desember 2026',
+    title: 'Auto-Baca Tidak Melewatkan Soal',
+    highlights: [
+      'Soal yang disalin tepat setelah jawaban keluar kini tetap terbaca. Sebelumnya diabaikan selama 2 detik.',
+      'Auto-Baca tidak lagi mengirim soal saat aplikasi masih terkunci PIN.',
+    ],
+  },
   {
     version: 'v1.4.53',
     date: '27 Desember 2026',

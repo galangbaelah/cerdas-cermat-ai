@@ -30,7 +30,8 @@ import {
   safeCopyToClipboard,
   getLastCopiedByApp,
   isAppCopiedText,
-  isRecentAppClipboardActivity,
+  isAppClipboardWriteInFlight,
+  isJustAnsweredQuestion,
   DiscordCopyFormat,
   formatAnswerForDiscord,
 } from './utils/clipboardOutput';
@@ -160,6 +161,9 @@ export default function App() {
 
   const lastProcessedClipboardRef = useRef<string>('');
   const lastFocusCheckAtRef = useRef<number>(0);
+  // Di ref, bukan di dalam efek: jawaban yang tiba tidak boleh membatalkan baca ulang yang tertunda.
+  const autoReadRetryTimerRef = useRef<number | null>(null);
+  const autoReadRef = useRef<(sourceDoc?: Document) => void>(() => {});
 
   const [deepSeekHistory, setDeepSeekHistory] = useState<QuizResult[]>([]);
 
@@ -1721,7 +1725,7 @@ export default function App() {
   // Focus-Triggered Auto-Solve: when returning from Discord (Alt+Tab or clicking Pop-out),
   // read new clipboard text automatically, clean Discord noise, solve, and Auto-Copy answer back!
   useEffect(() => {
-    if (!autoFocusClipboard) return;
+    if (!autoFocusClipboard || !isUnlocked) return;
 
     const isKnownGeneratedAnswer = (rawClip: string, finalText: string): boolean => {
       const normRaw = rawClip.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -1771,20 +1775,24 @@ export default function App() {
       return false;
     };
 
-    let retryTimer: number | null = null;
+    const retryAutoRead = (targetDoc: Document, delayMs: number) => {
+      if (autoReadRetryTimerRef.current !== null) return;
+      autoReadRetryTimerRef.current = window.setTimeout(() => {
+        autoReadRetryTimerRef.current = null;
+        autoReadRef.current(targetDoc);
+      }, delayMs);
+    };
     const tryAutoReadOnFocus = async (sourceDoc?: Document, allowRetry = false) => {
       if (isErrorPanelOpen) return;
       if (activeTab !== 'console' && !miniMode) return;
-      if (isRecentAppClipboardActivity(2000)) return;
-
       const targetDoc = sourceDoc || getPreferredClipboardDoc();
       if (!targetDoc.hasFocus()) {
-        if (allowRetry && retryTimer === null) {
-          retryTimer = window.setTimeout(() => {
-            retryTimer = null;
-            void tryAutoReadOnFocus(targetDoc, false);
-          }, 120);
-        }
+        if (allowRetry) retryAutoRead(targetDoc, 120);
+        return;
+      }
+      if (isAppClipboardWriteInFlight()) {
+        // Penulisan jawaban dibatasi 450 ms; baca lagi sesudahnya.
+        if (allowRetry) retryAutoRead(targetDoc, 500);
         return;
       }
 
@@ -1823,6 +1831,8 @@ export default function App() {
           return;
         }
 
+        if (isJustAnsweredQuestion(finalText, activeSubmissionRef.current?.question)) return;
+
         lastProcessedClipboardRef.current = rawClip;
         if (isBusy()) {
           enqueue({ question: finalText, autoSubmit: true });
@@ -1838,6 +1848,8 @@ export default function App() {
         }
       }
     };
+
+    autoReadRef.current = (sourceDoc) => void tryAutoReadOnFocus(sourceDoc, false);
 
     const onMainFocus = () => {
       void tryAutoReadOnFocus(document, true);
@@ -1860,12 +1872,12 @@ export default function App() {
     pipWin?.addEventListener('focus', onPipFocus);
 
     return () => {
-      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      autoReadRef.current = () => {};
       window.removeEventListener('focus', onMainFocus);
       document.removeEventListener('visibilitychange', onVisibility);
       pipWin?.removeEventListener('focus', onPipFocus);
     };
-  }, [autoFocusClipboard, activeTab, miniMode, isErrorPanelOpen, isLoading, currentResult, history, deepSeekHistory, pipState]);
+  }, [autoFocusClipboard, isUnlocked, activeTab, miniMode, isErrorPanelOpen, isLoading, currentResult, history, deepSeekHistory, pipState]);
 
   // #20 Global Competition Keyboard Shortcuts:
   // '/' focuses question input, 'Escape' cancels inflight request, 'Alt+C' copies latest answer, 'Alt+M' toggles Mode Mini
