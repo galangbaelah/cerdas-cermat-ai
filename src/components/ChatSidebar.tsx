@@ -10,7 +10,6 @@ import {
   Lock,
   History,
   X,
-  Zap,
   Columns2,
   Search,
   Palette,
@@ -45,7 +44,6 @@ interface ChatSidebarProps {
   errorCount: number;
   onOpenErrorPanel: () => void;
   deepSeekOnlyMode: boolean;
-  onToggleDeepSeekOnly: () => void;
   miniMode?: boolean;
   onToggleMiniMode?: () => void;
   onOpenCommandPalette?: () => void;
@@ -70,7 +68,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   errorCount,
   onOpenErrorPanel,
   deepSeekOnlyMode,
-  onToggleDeepSeekOnly,
   miniMode = false,
   onToggleMiniMode,
   onOpenCommandPalette,
@@ -399,7 +396,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           )}
         </div>
 
-        {/* Bottom Drawer Footer: Provider Status + Token + PWA + DeepSeek Only + Version + Lock */}
+        {/* Bottom Drawer Footer: Provider Status + Token + PWA + Version + Lock */}
         <div className="p-2.5 border-t border-[var(--border)] space-y-2 shrink-0 bg-[var(--surface)]">
           {providerStatus && (
             <div
@@ -466,28 +463,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           )}
           <TokenBalanceMonitor variant="sidebar" />
           <PWAInstallButton />
-
-          <button
-            id="btn-toggle-deepseek-only"
-            type="button"
-            disabled={disabled}
-            onClick={onToggleDeepSeekOnly}
-            aria-pressed={deepSeekOnlyMode}
-            className={`w-full min-h-[44px] flex items-center justify-between gap-2 px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
-              deepSeekOnlyMode
-                ? 'bg-[var(--accent-soft)] border-[var(--accent)]/60 text-[var(--text-strong)]'
-                : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-2)] hover:text-[var(--text-strong)] hover:border-[var(--border-strong)]'
-            }`}
-            title="Mode pengujian terisolasi menggunakan DeepSeek V4 Flash saja"
-          >
-            <span className="inline-flex items-center gap-2 truncate">
-              <Zap className={`w-3.5 h-3.5 shrink-0 ${deepSeekOnlyMode ? 'text-[var(--accent-text)]' : 'text-[var(--muted-2)]'}`} />
-              <span className="truncate">DeepSeek Only</span>
-            </span>
-            <span className={`text-xs font-mono font-bold ${deepSeekOnlyMode ? 'text-[var(--accent-text)]' : 'text-[var(--muted-2)]'}`}>
-              {deepSeekOnlyMode ? 'ON' : 'OFF'}
-            </span>
-          </button>
 
           <div className="flex items-center justify-between gap-2 pt-0.5">
             <div ref={versionContainerRef} className="relative">

@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.54';
+export const APP_VERSION_NUMBER = '1.4.55';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '27 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.55',
+    date: '27 Desember 2026',
+    title: 'Tampilan Lebih Ringkas',
+    highlights: [
+      'Verify DeepSeek dan DeepSeek Only disembunyikan karena hanya alat uji. Verify yang pernah dinyalakan otomatis mati.',
+      'Untuk pengujian, buka aplikasi dengan ?verify=1 atau ?deepseekOnly=1 di alamatnya.',
+      'Latihan Bel yang tidak pernah tampil dihapus dari kode.',
+    ],
+  },
   {
     version: 'v1.4.54',
     date: '27 Desember 2026',

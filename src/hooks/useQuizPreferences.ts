@@ -28,6 +28,14 @@ function writeBoolPref(key: string, value: boolean): void {
   } catch (err) { recordHandledCatch("src.hooks.useQuizPreferences.1", err); }
 }
 
+/**
+ * Verify DeepSeek adalah alat uji: hanya aktif lewat ?verify=1. Tanpa itu pilihan lama yang
+ * tersimpan diabaikan, supaya tidak terus menyala tanpa tombol untuk mematikannya.
+ */
+export function isVerifyToolEnabled(search: string): boolean {
+  return new URLSearchParams(search).get('verify') === '1';
+}
+
 export function useQuizPreferences(isLoading: boolean) {
   const [theme, setTheme] = useState<AppThemeId>(() => getSavedTheme());
   const handleSelectTheme = (nextTheme: AppThemeId) => {
@@ -37,7 +45,10 @@ export function useQuizPreferences(isLoading: boolean) {
 
   const [autoCopy, setAutoCopy] = useState<boolean>(() => readBoolPref(AUTO_COPY_STORAGE_KEY, true));
   const [autoSubmitOnPaste, setAutoSubmitOnPaste] = useState<boolean>(() => readBoolPref(AUTO_PASTE_STORAGE_KEY, true));
-  const [autoVerifyDeepSeek, setAutoVerifyDeepSeek] = useState<boolean>(() => readBoolPref(AUTO_VERIFY_STORAGE_KEY, false));
+  const [verifyToolEnabled] = useState(() => isVerifyToolEnabled(window.location.search));
+  const [autoVerifyDeepSeek, setAutoVerifyDeepSeek] = useState<boolean>(
+    () => verifyToolEnabled && readBoolPref(AUTO_VERIFY_STORAGE_KEY, false)
+  );
   const [duelMode, setDuelMode] = useState<boolean>(() => readBoolPref(DUEL_MODE_STORAGE_KEY, false));
   const [autoSpeak, setAutoSpeak] = useState<boolean>(() => readBoolPref(AUTO_SPEAK_STORAGE_KEY, false));
   const [autoFocusClipboard, setAutoFocusClipboard] = useState<boolean>(() => readBoolPref(AUTO_FOCUS_CLIPBOARD_STORAGE_KEY, false));
@@ -139,7 +150,7 @@ export function useQuizPreferences(isLoading: boolean) {
     setAutoSubmitOnPaste,
     handleToggleAutoSubmitOnPaste,
     autoVerifyDeepSeek,
-    handleToggleAutoVerifyDeepSeek,
+    handleToggleAutoVerifyDeepSeek: verifyToolEnabled ? handleToggleAutoVerifyDeepSeek : undefined,
     duelMode,
     handleToggleDuelMode,
     autoSpeak,
