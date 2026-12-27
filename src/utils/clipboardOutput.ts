@@ -214,10 +214,17 @@ export function isAppCopiedText(text: string): boolean {
   return appCopiedNormalizedHistory.includes(norm);
 }
 
-export function isRecentAppClipboardActivity(withinMs = 2000): boolean {
-  if (isAppCopyingNow) return true;
-  if (!lastAppCopyTimestamp) return false;
-  return Date.now() - lastAppCopyTimestamp < withinMs;
+export function isAppClipboardWriteInFlight(): boolean {
+  return isAppCopyingNow;
+}
+
+/**
+ * True bila clipboard masih berisi soal yang baru saja dijawab (salinan jawaban gagal atau
+ * terlambat). Teks lain selalu soal baru, walau aplikasi baru saja menyalin jawaban.
+ */
+export function isJustAnsweredQuestion(clipText: string, lastQuestion: string | undefined, withinMs = 2000): boolean {
+  if (!lastQuestion || Date.now() - lastAppCopyTimestamp >= withinMs) return false;
+  return normalizeClipCompare(clipText) === normalizeClipCompare(lastQuestion);
 }
 
 export async function safeCopyToClipboard(text: string, targetDoc?: Document): Promise<boolean> {
