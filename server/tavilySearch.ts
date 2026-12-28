@@ -11,6 +11,7 @@
  */
 
 import "./envLoader";
+import { asksChangingFact, toCurrentSearchQuery } from "../shared/changingFact";
 import { pickRelevantSnippet, sourceDomain } from "./searchSnippet";
 
 export interface TavilySearchResultItem {
@@ -73,6 +74,7 @@ export function isTavilyAvailable(): boolean {
  */
 export function isFreshnessQuery(query: string): boolean {
   if (!query) return false;
+  if (asksChangingFact(query)) return true;
   const q = query.toLowerCase();
   const isClearlyHistorical = /\b(pertama|ke-?1|kedua|ketiga|terdahulu|zaman\s+dulu|orde\s+baru|soekarno|soeharto|19\d{2})\b/i.test(q);
   if (
@@ -159,7 +161,7 @@ export function formatTavilyContext(query: string, results: TavilySearchResultIt
   const lines: string[] = [`FAKTA DARI PENCARIAN WEB TEPERCAYA (TAVILY):`];
   if (asOf) {
     const today = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(asOf);
-    lines.push(`Hari ini: ${today}. Pakai angka dari kutipan bertanggal paling baru; abaikan kutipan bertanggal lama.`);
+    lines.push(`Hari ini: ${today}. Pakai nama dan angka dari kutipan bertanggal paling baru; abaikan kutipan bertanggal lama.`);
   }
 
   results.slice(0, 3).forEach((item, idx) => {
@@ -325,7 +327,7 @@ export async function executeTavilySearch(
         },
         body: JSON.stringify({
           api_key: apiKey.trim(),
-          query: cleanQuery,
+          query: toCurrentSearchQuery(cleanQuery),
           search_depth: "basic",
           include_answer: options.includeAnswer ? "basic" : false,
           include_images: false,

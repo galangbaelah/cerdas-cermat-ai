@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.60';
+export const APP_VERSION_NUMBER = '1.4.61';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '29 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.61',
+    date: '29 Desember 2026',
+    title: 'Fakta Terbaru Selalu Dicari Dulu',
+    highlights: [
+      'Soal yang jawabannya bisa berganti, seperti "Siapa CEO Apple?" atau "Siapa pelatih timnas Indonesia?", kini dicari di web walaupun soalnya tidak menyebut "saat ini".',
+      '"Siapa Paus saat ini?" kembali terjawab. Sebelumnya jawaban benar dibuang karena dikira ikan paus.',
+      'Perdana Menteri Inggris dan Ketua Komisi Yudisial diperbarui.',
+    ],
+  },
   {
     version: 'v1.4.60',
     date: '29 Desember 2026',

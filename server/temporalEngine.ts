@@ -1173,6 +1173,19 @@ export const DATED_STATE_OFFICIALS: DatedOfficeholderRecord[] = [
     source: "Pemilihan Ketua BPK RI (21 April 2022)",
   },
   {
+    id: "ketua-ky-2025",
+    officeName: "Ketua Komisi Yudisial RI",
+    roleMatchers: [
+      /\bketua\s+(?:komisi\s+yudisial|ky)(?:\s+ri|\s+republik\s+indonesia|\s+indonesia)?\b/i,
+    ],
+    holder: "Abdul Chair Ramadhan",
+    aliases: ["Abdul Chair Ramadhan", "Dr. Abdul Chair Ramadhan"],
+    startedAt: "2025-12-19",
+    termEndYear: 2028,
+    category: "PEMERINTAHAN INDONESIA",
+    source: "Ketua KY Paruh I 2025–2028; anggota KY 2025–2030 disumpah 19 Desember 2025 (Keppres No. 132/P Tahun 2025)",
+  },
+  {
     id: "ketua-ky-2023",
     officeName: "Ketua Komisi Yudisial RI",
     roleMatchers: [
@@ -1181,9 +1194,22 @@ export const DATED_STATE_OFFICIALS: DatedOfficeholderRecord[] = [
     holder: "Amzulian Rifai",
     aliases: ["Amzulian Rifai", "Prof. Amzulian Rifai"],
     startedAt: "2023-07-03",
-    termEndYear: 2028,
+    endedAt: "2025-12-18",
     category: "PEMERINTAHAN INDONESIA",
     source: "Pemilihan Pimpinan Komisi Yudisial RI (Juli 2023)",
+  },
+  {
+    id: "pm-uk-2026",
+    officeName: "Perdana Menteri Inggris (Britania Raya)",
+    roleMatchers: [
+      /\b(?:perdana\s+menteri\s+(?:inggris|britania\s+raya)|pm\s+inggris|prime\s+minister\s+uk)\b/i,
+    ],
+    holder: "Andy Burnham",
+    aliases: ["Andy Burnham"],
+    startedAt: "2026-07-20",
+    termEndYear: 2029,
+    category: "TOKOH DUNIA & POLITIK",
+    source: "Pelantikan PM Britania Raya menggantikan Keir Starmer (20 Juli 2026)",
   },
   {
     id: "pm-uk-2024",
@@ -1194,7 +1220,7 @@ export const DATED_STATE_OFFICIALS: DatedOfficeholderRecord[] = [
     holder: "Keir Starmer",
     aliases: ["Keir Starmer", "Sir Keir Starmer"],
     startedAt: "2024-07-05",
-    termEndYear: 2029,
+    endedAt: "2026-07-19",
     category: "TOKOH DUNIA & POLITIK",
     source: "Pemilihan Umum Britania Raya (5 Juli 2024)",
   },
@@ -1486,7 +1512,7 @@ export function resolveDatedOfficialFact(
     if (!record.roleMatchers.some((rx) => rx.test(q))) continue;
 
     // For foreign officials (e.g. UK PM), require current/recent temporal anchor
-    if (record.id === "pm-uk-2024" && !/\b(saat\s+ini|sekarang|kini|terbaru|sedang\s+menjabat|menjabat\s+pada|2024|2025|2026)\b/i.test(q)) {
+    if (record.id.startsWith("pm-uk-") && !/\b(saat\s+ini|sekarang|kini|terbaru|sedang\s+menjabat|menjabat\s+pada|2024|2025|2026)\b/i.test(q)) {
       continue;
     }
 

@@ -49,7 +49,8 @@ test("dated officials dalam jendela tetap menjawab, termasuk redaksi wapres", ()
   assert.match(resolveTemporalFact("Siapa wakil presiden Indonesia saat ini?", at("2026-12-25"))?.answer ?? "", /Gibran/);
   assert.match(resolveTemporalFact("Wapres saat ini siapa?", at("2026-12-25"))?.answer ?? "", /Gibran/);
   assert.match(resolveTemporalFact("Siapa presiden Indonesia sekarang?", at("2026-12-25"))?.answer ?? "", /Prabowo/);
-  assert.match(resolveTemporalFact("Siapa perdana menteri Inggris sekarang?", at("2026-12-25"))?.answer ?? "", /Keir Starmer/);
+  assert.match(resolveTemporalFact("Siapa perdana menteri Inggris sekarang?", at("2026-12-25"))?.answer ?? "", /Andy Burnham/);
+  assert.match(resolveTemporalFact("Siapa perdana menteri Inggris sekarang?", at("2026-06-01"))?.answer ?? "", /Keir Starmer/);
 });
 
 test("juara terbaru kedaluwarsa abstain, bertahun eksplisit tetap historis", () => {
