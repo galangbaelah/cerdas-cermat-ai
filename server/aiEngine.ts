@@ -96,6 +96,7 @@ import {
   recordQuestionTargetShadow,
   setQuestionTargetShadowEnabled,
 } from "./questionTargetShadow";
+import { recordQuestionIdentityShadow } from "./questionIdentityShadow";
 import { lookupFactBankAnswerForGate } from "../shared/factBank/factBank";
 import { knowledgeGraphStore } from "./knowledgeGraphStore";
 import { classifyExecutionPipe, runParallelSearchFirstGrounding } from "./fourPipeRouter";
@@ -278,6 +279,7 @@ export async function processCerdasCermatQuery(options: ProcessQueryOptions): Pr
       { engine: result.engine, confidence: result.confidence, cached: result.cached },
       parserLatencyMs,
     );
+    recordQuestionIdentityShadow(question, result.answer);
   } catch (err) {
     recordHandledCatch("server.aiEngine.shadowMetrics", err);
     // Aggregate shadow metrics are best-effort and must not alter answers.

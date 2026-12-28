@@ -11,6 +11,7 @@
 
 import Fuse from 'fuse.js';
 import { FACT_BANK_FACTS } from '../../shared/factBank/factBank';
+import { normalizeQuestionText } from '../../shared/questionText';
 import { CATEGORY_BANKS } from '../../shared/knowledge/categoryMembership';
 
 const CORRECTIONS_KEY = 'cerdas_cermat_learned_corrections_v1';
@@ -48,32 +49,8 @@ const QUESTION_KINDS: [string, RegExp][] = [
   ['dimana', /\bdi ?mana(?:kah)?\b/],
 ];
 
-/**
- * Samakan penulisan tanda hitung dan pisahkan dengan spasi. Tanda yang juga dipakai sebagai
- * tanda baca (- : / x) hanya dihitung bila mengapit angka, jadi "ke-4" dan "kupu-kupu" aman.
- */
-function spaceOutMath(text: string): string {
-  return text
-    .replace(/[–—−]/g, '-')
-    .replace(/(?<=[\d)]\s*)[x×*·](?=\s*[\d(√-])/g, ' × ')
-    .replace(/(?<=[\d)]\s*)[:/÷](?=\s*[\d(√-])/g, ' ÷ ')
-    .replace(/(?<=[\d)%]\s*|(?<!\p{L})\p{L}\s+)-(?=\s*[\d(√]|\s+\p{L}(?!\p{L}))/gu, ' − ')
-    .replace(/(?<=^|[\s(])-(?=\d)/g, ' − ')
-    .replace(/(?<=\d)!/g, ' ! ')
-    .replace(/=(?=[\s?.…_]*$)/, ' ')
-    .replace(/[+^√%=<>≤≥]/g, ' $& ')
-    .replace(/\(([^()]*[+−×÷^][^()]*)\)/g, ' ( $1 ) ');
-}
-
-export function normalizeCustomKey(text: string): string {
-  return spaceOutMath((text || '').trim().toLowerCase())
-    .replace(/\((?! )|(?<! )\)|[^\p{L}\p{N}\s+−×÷^√%=<>≤≥!()]|(?<!\d\s*)!/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 export function extractSignificantTokens(text: string): string[] {
-  const norm = normalizeCustomKey(text);
+  const norm = normalizeQuestionText(text);
   return Array.from(
     new Set(
       norm
@@ -90,7 +67,7 @@ function readList(key: string): CustomQAEntry[] {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     // Kunci dihitung ulang supaya data lama mengikuti aturan normalisasi terbaru.
-    return parsed.map((entry) => ({ ...entry, normalizedKey: normalizeCustomKey(entry?.question) }));
+    return parsed.map((entry) => ({ ...entry, normalizedKey: normalizeQuestionText(entry?.question) }));
   } catch {
     return [];
   }
@@ -117,7 +94,7 @@ export function saveLearnedCorrection(question: string, answer: string): CustomQ
   const cleanA = (answer || '').trim();
   if (!cleanQ || !cleanA) return null;
 
-  const normKey = normalizeCustomKey(cleanQ);
+  const normKey = normalizeQuestionText(cleanQ);
   const existing = getLearnedCorrections().filter((e) => e.normalizedKey !== normKey);
   const entry: CustomQAEntry = {
     id: `corr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -151,7 +128,7 @@ export function addCustomKisiKisiItems(
     const cleanQ = (pair.question || '').trim();
     const cleanA = (pair.answer || '').trim();
     if (!cleanQ || !cleanA) continue;
-    const normKey = normalizeCustomKey(cleanQ);
+    const normKey = normalizeQuestionText(cleanQ);
     if (!normKey) continue;
     byKey.set(normKey, {
       id: `kk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -254,7 +231,7 @@ function isKnownWord(word: string): boolean {
       ...FACT_BANK_FACTS.flatMap((f) => [f.entityName, f.answer, f.notes ?? '', ...f.aliases]),
       ...Object.entries(CATEGORY_BANKS).flat(2),
     ];
-    knownWords = new Set(texts.flatMap((text) => normalizeCustomKey(text).split(' ')));
+    knownWords = new Set(texts.flatMap((text) => normalizeQuestionText(text).split(' ')));
   }
   return knownWords.has(word);
 }
@@ -315,7 +292,7 @@ function matchEntryList(
   fuseMaxScore: number
 ): CustomQAEntry | null {
   if (entries.length === 0) return null;
-  const queryNorm = normalizeCustomKey(query);
+  const queryNorm = normalizeQuestionText(query);
   if (!queryNorm) return null;
 
   // 1. Exact normalized match

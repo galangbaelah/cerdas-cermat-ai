@@ -5,11 +5,19 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.59';
+export const APP_VERSION_NUMBER = '1.4.60';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '28 Desember 2026';
+export const APP_RELEASE_DATE = '29 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.60',
+    date: '29 Desember 2026',
+    title: 'Uji Coba Pengenal Soal Sama',
+    highlights: [
+      'Server mulai belajar mengenali soal yang sama walaupun kalimatnya berbeda. Masih uji coba di latar belakang, jawaban belum berubah.',
+    ],
+  },
   {
     version: 'v1.4.59',
     date: '28 Desember 2026',
