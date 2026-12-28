@@ -30,6 +30,7 @@ import { getPipeLatencyMetrics } from "./server/pipeLatencyMetrics";
 import { getHandledCatchSummary, recordHandledCatch } from "./shared/catchTelemetry";
 import { registerAnswerRoutes, handleVerifyRoute } from "./server/routes/answerRoutes";
 import { registerDuelRoutes } from "./server/routes/duelRoutes";
+import { getQuestionIdentityShadowMetrics } from "./server/questionIdentityShadow";
 import { registerErrorAndCurationRoutes } from "./server/routes/errorAndCurationRoutes";
 import { registerDeepseekAndBalanceRoutes } from "./server/routes/deepseekAndBalanceRoutes";
 
@@ -122,7 +123,7 @@ app.get("/api/cerdas-cermat/target-gate-metrics", (_req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
   return res.json({
     success: true,
-    data: { gate: getTargetGateMetrics(), shadow: getQuestionTargetShadowMetrics() },
+    data: { gate: getTargetGateMetrics(), shadow: getQuestionTargetShadowMetrics(), identity: getQuestionIdentityShadowMetrics() },
   });
 });
 
