@@ -9,6 +9,7 @@
  */
 import "./envLoader";
 import { isDailyVolatileQuery, isFreshnessQuery, type TavilySearchResultItem, type WebSearchExecutionResult } from "./tavilySearch";
+import { toCurrentSearchQuery } from "../shared/changingFact";
 import { pickRelevantSnippet } from "./searchSnippet";
 
 const SERPER_ENDPOINT = "https://google.serper.dev/search";
@@ -105,7 +106,7 @@ export async function executeSerperSearch(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          q: cleanQuery,
+          q: toCurrentSearchQuery(cleanQuery),
           gl: "id",
           hl: "id",
           num: 4,

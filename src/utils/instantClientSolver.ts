@@ -31,6 +31,7 @@ import { parseQuestionTarget } from '../../shared/questionTargetParser';
 import { evaluateLocalAnswerGate } from '../../shared/questionTargetGate';
 import type { SolverContract } from '../../shared/solverContract';
 import { isAnswerBackedBySource, UNSOURCED_ANSWER_TTL_MS } from '../../shared/answerEvidence';
+import { asksChangingFact } from '../../shared/changingFact';
 import {
   lookupFactBank,
   lookupFactBankChainForGate,
@@ -190,7 +191,7 @@ export function saveToInstantCache(question: string, mode: QuizMode, result: Qui
   }
   const trimmedAns = result.answer.trim();
   if (!trimmedAns || /^tidak\s+pasti$/i.test(trimmedAns)) return;
-  if (TEMPORAL_SENSITIVE_REGEX.test(question)) return;
+  if (TEMPORAL_SENSITIVE_REGEX.test(question) || asksChangingFact(question)) return;
   if (isContextDependentQuestion(question)) return;
 
   hydrateCacheOnce();
@@ -741,7 +742,7 @@ function matchMathAnswerToOptions(
   }
 
   // 5. Normalized Browser Cache (after deterministic solvers so updates override stale AI answers)
-  if (!TEMPORAL_SENSITIVE_REGEX.test(clean)) {
+  if (!TEMPORAL_SENSITIVE_REGEX.test(clean) && !asksChangingFact(clean)) {
     const key = normalizeInstantCacheKey(clean, mode);
     const cached = isContextDependentQuestion(clean) ? undefined : memoryCache.get(key);
     if (cached) {

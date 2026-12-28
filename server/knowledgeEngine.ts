@@ -280,7 +280,9 @@ export function isIntentCompatible(rawQuestion: string, answer: string, category
     if (a.match(/\b(troposfer|stratosfer|mesosfer|termosfer|eksosfer|atmosfer)\b/i)) {
       return false;
     }
-    if (category === "FAUNA" || category === "BIOLOGI" || a.match(/\b(paus|gajah|burung|ikan|buaya|kucing|anjing|komodo)\b/i)) {
+    // "Paus Leo XIV" adalah orang; "paus biru" adalah hewan.
+    const namesPope = /\bpaus\b/i.test(q) && /^(?:sri\s+)?paus\s+(?!biru|orca|pembunuh|sperma|bungkuk|beluga|sirip|abu|sikat|pilot|minke|sei\b)\p{L}/iu.test(a.trim());
+    if (!namesPope && (category === "FAUNA" || category === "BIOLOGI" || a.match(/\b(paus|gajah|burung|ikan|buaya|kucing|anjing|komodo)\b/i))) {
       return false;
     }
     const isRoleDescription = /^(?:penemu|pencipta|perancang|pembuat|ilmuwan|tokoh|pelopor|bapak|ibu|penulis|pengarang|presiden|raja|kaisar|sultan)\b/i.test(a.trim());
