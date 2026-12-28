@@ -1228,9 +1228,11 @@ export function resolveFollowUpQuery(
   const hasMcqOptions = /\bA[\.\)\:]\s+[\s\S]*\bB[\.\)\:]\s+/i.test(q);
   const hasSelfContainedSubject =
     /\b(?:benua|samudra|laut|sungai|gunung|danau|planet|presiden|wakil\s+presiden|raja|kaisar|menteri|negara|kota|provinsi|pulau|hewan|tumbuhan|unsur|organ|suku|abad|dekade|hukum|newton|perang|sila|pancasila|pasal|ayat|bab|bagian|juara|olimpiade|piala\s+dunia|peringkat|barisan|deret|tanggal|bulan|hari|kecepatan|jarak|luas|volume|keliling|harga|nilai|orang|anak|saudara|telur)\b/i.test(lower);
+  const isEllipticalRankFollowUp =
+    /^(?:(?:kalau|kalo|trus|terus|lalu|nah|dan|lantas)\s+)?(?:(?:yang|yg|urutan|nomor|no\.?|posisi|peringkat)\s+)?(?:(?:terbesar|terkecil|tertinggi|terpanjang|terluas|terdekat|terjauh|tercepat|terlambat)\s+)?(?:ke-?\d+|pertama|kedua|ketiga|keempat|kelima|keenam|ketujuh|kedelapan|kesembilan|kesepuluh|selanjutnya|berikutnya|setelahnya|setelah\s+itu)(?:\s+(?:siapa|siapakah|apa|apakah|mana|manakah|berapa|di\s*mana|dimana|kapan|ya|dong|nya|itu))?\s*[?!.]*$/i.test(lower);
   const rankMatch = lower.match(/\b(?:yang\s+)?(?:ke-?(\d+)|kedua|ketiga|keempat|kelima)\b/i);
   const isEllipticalContinuation = /\b(?:setelah\s+itu(?:\s+apa)?|berikutnya(?:\s+apa)?)\b/i.test(lower);
-  if (!hasMcqOptions && !hasSelfContainedSubject && q.split(/\s+/).length <= 10 && (rankMatch || isEllipticalContinuation)) {
+  if (!hasMcqOptions && !hasSelfContainedSubject && isEllipticalRankFollowUp && q.split(/\s+/).length <= 10 && (rankMatch || isEllipticalContinuation)) {
     let rankNum = rankMatch?.[1] || "2";
     if (!rankMatch?.[1]) {
       if (/ketiga|ke-?3/i.test(lower)) rankNum = "3";

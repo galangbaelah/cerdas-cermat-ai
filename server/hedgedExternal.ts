@@ -23,6 +23,8 @@
  * Tanpa expected temporal (fact bank abstain) validator tidak mengarang.
  */
 
+import { requiredAnswerSlots } from "../shared/questionTargetGate";
+
 export interface ExternalValidation {
   valid: boolean;
   reason?: string;
@@ -30,25 +32,7 @@ export interface ExternalValidation {
 
 const VOLATILE_TEMPORAL = /\b(saat ini|sekarang|kini|terbaru|terkini|hari ini|tahun ini)\b/i;
 
-/** Jumlah slot jawaban wajib yang terbaca yakin dari pertanyaan (1 atau 2). */
-export function requiredAnswerSlots(question: string): number {
-  const q = ` ${question.toLowerCase()} `;
-  if (/\bdua\s+(hewan|negara|kota|bahasa|benua|contoh|nama|jenis|organ|planet|tokoh|sungai|gunung|pulau|provinsi|mata uang|ibu kota)\b/.test(q)) return 2;
-  if (/\bapa saja\b/.test(q)) return 2;
-  if (/\bmasing-masing\b/.test(q)) return 2;
-  if (/\bsebutkan\s+(?:2|dua)\b/.test(q)) return 2;
-  // Soal tunggal yang menyebut dua pihak dengan "antara X dan Y"
-  // (mis. "Siapa pemenang final Piala Dunia 2022 antara Argentina dan Prancis?"
-  // atau "Kapan perang antara Pangeran Diponegoro dan Belanda dimulai?").
-  const isSingularBetweenQuery =
-    /\bantara\b[^?]*\bdan\b/.test(q) &&
-    !/\b(?:ibu\s*kota|mata\s*uang|bahasa\s+resmi|penemu|pencipta)\b/.test(q);
-  if (isSingularBetweenQuery) return 1;
-  // Dua entitas proper bergabung "dan": "bahasa resmi Jepang dan Korea Selatan"
-  const proper = question.match(/\b[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*/g) || [];
-  if (/\bdan\b/i.test(question) && proper.length >= 2) return 2;
-  return 1;
-}
+export { requiredAnswerSlots };
 
 function normalize(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();

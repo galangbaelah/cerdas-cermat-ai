@@ -2980,7 +2980,10 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
             retrievedContext: retrievedContext || undefined,
             timeoutMs: remainingForDeepSeek,
             maxRetries: 0,
-            maxTokens: computeDeepSeekMaxTokens(cleanQuestion, selectedMode, hasOptionsInQuery, fastAnswerOnly),
+            // Keep full DeepSeek token headroom even when fastAnswerOnly is ON:
+            // deepseek-v4-flash still emits hidden reasoning_content with reasoning_effort="none",
+            // so the 56/76-token cap (clamped to 64) triggers EMPTY_REASONING_EXHAUSTED.
+            maxTokens: computeDeepSeekMaxTokens(cleanQuestion, selectedMode, hasOptionsInQuery, false),
             promptVariant: "optimized",
             reasoningEffort: "none",
             retryOnEmpty: !groqReadyFallback || areStrongGroqModelsRateLimited(),

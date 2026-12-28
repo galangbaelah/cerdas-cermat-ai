@@ -5,11 +5,20 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.58';
+export const APP_VERSION_NUMBER = '1.4.59';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '27 Desember 2026';
+export const APP_RELEASE_DATE = '28 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.59',
+    date: '28 Desember 2026',
+    title: 'Gerbang Dua-Slot & Urutan Mandiri',
+    highlights: [
+      'Soal dua pertanyaan sekaligus (termasuk huruf kecil) tidak lagi dijawab setengah oleh jalur lokal di server maupun browser.',
+      'Pertanyaan mandiri ber-urutan seperti "Bilangan prima ke-25 apa?" tidak lagi diubah menjadi riwayat presiden, dan angka urutan seperti ke-25 tidak lagi salah cocok ke ke-2.',
+    ],
+  },
   {
     version: 'v1.4.58',
     date: '27 Desember 2026',

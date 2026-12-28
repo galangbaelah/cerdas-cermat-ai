@@ -121,6 +121,94 @@ export function canUncontractedLegacySolverPassGate(
   return false;
 }
 
+const FIXED_DAN_PHRASES = /\b(?:trinidad\s+dan\s+tobago|bosnia\s+dan\s+herzegovina|antigua\s+dan\s+barbuda|saint\s+kitts\s+dan\s+nevis|saint\s+vincent\s+dan\s+grenadines|sao\s+tome\s+dan\s+principe|são\s+tomé\s+dan\s+príncipe)\b/gi;
+
+const SINGULAR_DAN_FRAME =
+  /\b(?:antara|perbedaan|beda|persamaan|hubungan|kaitan|perbandingan|bandingkan|jarak|selisih|jumlah|hasil|gabungan|pertemuan|konflik|perang|pertandingan|final|vs\.?|atau|yang\s+mengatur|yang\s+menghubungkan|yang\s+memiliki)\b/i;
+
+const INTERROGATIVE_CLAUSE_RE =
+  /\b(?:siapa(?:kah)?|apa(?:kah)?|di\s*mana(?:kah)?|ke\s*mana|kapan(?:kah)?|berapa(?:kah)?|mengapa|kenapa|bagaimana|(?:tahun|tanggal|negara|kota|provinsi|benua|hari|bulan)\s+(?:mana|manakah|berapa))\b/i;
+
+const TARGET_ROLE_RE =
+  /\b(ibu\s*kota|ibukota|mata\s*uang|bahasa\s+resmi|penemu|pencipta|penulis|simbol(?:\s+kimia)?|rumus|satuan|organel|organ|pigmen|zat|senyawa|unsur|planet|negara|kota|benua|dinasti|presiden|raja|hadiah|lokasi|fungsi|tahun|tanggal)\b/i;
+
+const MULTI_SLOT_ANSWER_RE =
+  /;|\bdan\b|\s\/\s|\s&\s|\s\+\s|,\s+(?!d\.?c\.?\b|jr\.?\b|sr\.?\b|s\.h\.?\b|m\.si\.?\b|ph\.d\.?\b)/i;
+
+/**
+ * Shared client+server count of required answer slots clearly asked by a
+ * question (1 or 2). General structural rules only — no entity hardcoding.
+ */
+export function requiredAnswerSlots(question: string): number {
+  const raw = (question || "").trim();
+  if (!raw) return 1;
+  const cleaned = raw.replace(FIXED_DAN_PHRASES, " entitas_tunggal ");
+  const q = ` ${cleaned.toLowerCase()} `;
+
+  if (/\bdua\s+(hewan|negara|kota|bahasa|benua|contoh|nama|jenis|organ|organel|planet|tokoh|sungai|gunung|pulau|provinsi|mata uang|ibu kota)\b/.test(q)) return 2;
+  if (/\bapa saja\b/.test(q)) return 2;
+  if (/\bmasing-masing\b/.test(q)) return 2;
+  if (/\bsebutkan\s+(?:2|dua)\b/.test(q)) return 2;
+
+  // Singular questions naming two parties with "antara X dan Y"
+  // (e.g. "Siapa pemenang final Piala Dunia 2022 antara Argentina dan Prancis?"
+  // or "Kapan perang antara Pangeran Diponegoro dan Belanda dimulai?").
+  const isSingularBetweenQuery =
+    /\bantara\b[^?]*\bdan\b/.test(q) &&
+    !/\b(?:ibu\s*kota|mata\s*uang|bahasa\s+resmi|penemu|pencipta)\b/.test(q);
+  if (isSingularBetweenQuery) return 1;
+
+  const sentences = cleaned
+    .split(/[.!?]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const interrogativeSentences = sentences.filter((s) => INTERROGATIVE_CLAUSE_RE.test(s));
+  if (interrogativeSentences.length >= 2) return 2;
+
+  // Evaluate dan/;-coordinated slots on the active question sentence (avoids
+  // false-rejecting multi-sentence math/story premises like "Panjang 12 dan lebar 4. Berapa luasnya?").
+  const activeSentence =
+    interrogativeSentences.length === 1
+      ? interrogativeSentences[0]
+      : sentences[sentences.length - 1] || cleaned;
+
+  if (!/\batau\b/i.test(activeSentence) && (/\bdan\b/i.test(activeSentence) || /;/.test(activeSentence))) {
+    const clauses = activeSentence.split(/\bdan\b|;/i).map((part) => part.trim()).filter(Boolean);
+    if (clauses.length >= 2) {
+      // Rule 1: two distinct interrogative clauses ("... negara mana dan ... tahun berapa", "siapa ... dan kapan ...").
+      const interrogativeClauses = clauses.filter((part) => INTERROGATIVE_CLAUSE_RE.test(part));
+      if (interrogativeClauses.length >= 2) return 2;
+
+      // Rule 2: two distinct target-role phrases joined by "dan" in lowercase text,
+      // guarded against singular comparative/relational/aggregate framing.
+      if (!SINGULAR_DAN_FRAME.test(activeSentence)) {
+        const matchedRoles = clauses
+          .map((part) => part.toLowerCase().match(TARGET_ROLE_RE)?.[1]?.replace(/\s+/g, " ") || "")
+          .filter(Boolean);
+        if (matchedRoles.length >= 2) {
+          const uniqueRoles = new Set(matchedRoles);
+          const hasExplicitSecondNounClause =
+            clauses.every((part) => part.split(/\s+/).length >= 2);
+          if (uniqueRoles.size >= 2 || hasExplicitSecondNounClause) return 2;
+        }
+      }
+    }
+  }
+
+  // Capitalized proper-noun pair joined by "dan" in the active question sentence
+  // (e.g. "Bahasa resmi Jepang dan Korea Selatan apa?"), skipping the sentence-initial word and "Rp".
+  const proper = (activeSentence.match(/\b[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*/g) || [])
+    .filter((tok) => tok !== "Rp");
+  const properMidSentence =
+    activeSentence.match(/(?<!^)\b[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*/g) || [];
+  const properCount = properMidSentence.filter((tok) => tok !== "Rp").length;
+  if (/\bdan\b/i.test(activeSentence) && !SINGULAR_DAN_FRAME.test(activeSentence) && (properCount >= 2 || (proper.length >= 2 && properCount >= 1))) {
+    // Require at least two non-currency proper entities around "dan" (excluding sentence-initial label).
+    if (properCount >= 2) return 2;
+  }
+  return 1;
+}
+
 export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswerGateDecision {
   if (!isTargetGateEnabled()) return allow("gate_disabled_rollback");
   const { question, target, answer } = input;
@@ -209,14 +297,13 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   if (multiTarget && !verified) {
     return reject("ambiguous_multi_target");
   }
-  // v1.4.41: kuantor dua entitas / minta dua-plural tidak boleh dijawab
-  // satu entitas first-match. Jawaban sah wajib mendaftar keduanya
-  // (dan/semikolon/garis miring); fact bank satu entitas tidak membuktikan
-  // entitas kedua, jadi verified tunggal tidak cukup.
-  const answerListsMultiple = /;|\bdan\b|\s\/\s/i.test(answer);
+  // v1.4.41 / v1.4.59: kuantor dua entitas / soal dua slot tidak boleh dijawab
+  // satu entitas first-match. Jawaban sah wajib mendaftar keduanya; fact bank
+  // satu entitas tidak membuktikan slot kedua, jadi verified tunggal tidak cukup.
+  const answerListsMultiple = MULTI_SLOT_ANSWER_RE.test(answer);
   const pluralRequest =
     /\b(?:sebutkan|tuliskan|sebut)\b[^?]*\b(?:dua|tiga|empat|lima|[2-9])\b/i.test(question) ||
-    /\b(?:dua|tiga|empat|lima)\s+(?:hewan|bahasa|negara|kota|unsur|planet|yang|contoh|nama|tokoh|provinsi|pulau|organ|alat|lagu|benda|benua|sungai|gunung)\b/i.test(question) ||
+    /\b(?:dua|tiga|empat|lima)\s+(?:hewan|bahasa|negara|kota|unsur|planet|yang|contoh|nama|tokoh|provinsi|pulau|organ|organel|alat|lagu|benda|benua|sungai|gunung)\b/i.test(question) ||
     /\b(?:siapa|apa|mana|hewan apa|negara apa|kota apa)\s+saja\b/i.test(question);
   if (pluralRequest && !answerListsMultiple && !booleanAnswerVerified) {
     return reject("plural_request_single_answer");
@@ -224,7 +311,8 @@ export function evaluateLocalAnswerGate(input: LocalAnswerGateInput): LocalAnswe
   const twoEntityRelation =
     /\b(?:ibu\s*kota|mata\s*uang|bahasa\s+resmi|penemu|pencipta|simbol\s+kimia|benua|dinasti)\b[^?]*\bdan\b/i.test(question) &&
     !/\batau\b/i.test(question);
-  if (twoEntityRelation && !answerListsMultiple && !booleanAnswerVerified && !deterministicRelation) {
+  const requiresMultipleSlots = requiredAnswerSlots(question) >= 2;
+  if ((twoEntityRelation || requiresMultipleSlots) && !answerListsMultiple && !booleanAnswerVerified && !deterministicRelation) {
     return reject("two_entity_single_answer");
   }
   // v1.4.41: blok negasi spesifik substring mengasumsikan opsi MCQ yang

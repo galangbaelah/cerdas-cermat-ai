@@ -5,6 +5,9 @@ import { COUNTRY_OFFICIAL_LANGUAGE, detectRequestedEntityType } from "../entityV
 import { asksForDynasty, asksForOrganelle, detectOptionStructure, isWhApakahQuery, binaryGateRejects } from "../quizUtils";
 import * as T from "./gkTables";
 import * as H from "./gkCityAndHelpers";
+
+const hasOrdinalRank = (text: string, word: string, num: number): boolean =>
+  new RegExp(`\\b(?:${word}|ke[-\\s]?${num})\\b`, "i").test(text);
 import {
   PROVINSI_IBUKOTA,
   NEGARA_INFO,
@@ -118,7 +121,7 @@ export function solveGkIndonesiaHistory(
   if (
     /\b(bukan|tidak|tidak\s+menjadi|tidak\s+termasuk|selain|bukanlah|tak)\b/i.test(clean) &&
     clean.includes("presiden") && !clean.includes("wakil") &&
-    (clean.includes("pertama") || clean.includes("ke-1") || clean.includes("ke 1")) &&
+    hasOrdinalRank(clean, "pertama", 1) &&
     !clean.includes("amerika") && !clean.includes("washington") && !clean.includes("mandela")
   ) {
     return formatOptionAnswer(
@@ -132,7 +135,7 @@ export function solveGkIndonesiaHistory(
   if (
     /\b(bukan|tidak|tidak\s+menjadi|tidak\s+termasuk|selain|bukanlah|tak)\b/i.test(clean) &&
     clean.includes("presiden") && !clean.includes("wakil") &&
-    (clean.includes("kedua") || clean.includes("ke-2") || clean.includes("ke 2"))
+    hasOrdinalRank(clean, "kedua", 2)
   ) {
     return formatOptionAnswer(
       "Ir. Soekarno (atau B.J. Habibie, Abdurrahman Wahid, Megawati, SBY, Jokowi, Prabowo)",
@@ -853,7 +856,7 @@ export function solveGkIndonesiaHistory(
     if (
       /\b(bukan|tidak|tidak\s+menjadi|tidak\s+termasuk|selain|bukanlah|tak)\b/i.test(clean) &&
       clean.includes("presiden") && !clean.includes("wakil") &&
-      (clean.includes("pertama") || clean.includes("ke-1") || clean.includes("ke 1")) &&
+      hasOrdinalRank(clean, "pertama", 1) &&
       !clean.includes("amerika") && !clean.includes("washington") && !clean.includes("mandela")
     ) {
       return formatOptionAnswer(
@@ -867,7 +870,7 @@ export function solveGkIndonesiaHistory(
     if (
       /\b(bukan|tidak|tidak\s+menjadi|tidak\s+termasuk|selain|bukanlah|tak)\b/i.test(clean) &&
       clean.includes("presiden") && !clean.includes("wakil") &&
-      (clean.includes("kedua") || clean.includes("ke-2") || clean.includes("ke 2"))
+      hasOrdinalRank(clean, "kedua", 2)
     ) {
       return formatOptionAnswer(
         "Ir. Soekarno (atau B.J. Habibie, Abdurrahman Wahid, Megawati, SBY, Jokowi, Prabowo)",
@@ -943,30 +946,30 @@ export function solveGkIndonesiaHistory(
       }
 
       if ((foreignCountry === "filipina" || foreignCountry === "philippines") && /\b(?:presiden|pemimpin)\b/i.test(clean)) {
-        if (clean.includes("pertama") || clean.includes("ke-1") || clean.includes("ke 1")) {
+        if (hasOrdinalRank(clean, "pertama", 1)) {
           return formatOptionAnswer("Emilio Aguinaldo", "Presiden pertama Filipina adalah Emilio Aguinaldo (menjabat 1899–1901).", "SEJARAH DUNIA", options);
         }
       }
 
       if (foreignCountry === "malaysia") {
-        if (clean.includes("pertama") || clean.includes("ke-1") || clean.includes("ke 1")) {
+        if (hasOrdinalRank(clean, "pertama", 1)) {
           return formatOptionAnswer("Tunku Abdul Rahman", "Perdana Menteri pertama Malaysia adalah Tunku Abdul Rahman Putra Al-Haj (Bapa Kemerdekaan Malaysia).", "SEJARAH DUNIA", options);
         }
       }
 
       if (foreignCountry === "singapura" || foreignCountry === "singapore") {
         if (clean.includes("perdana menteri") || clean.includes("pm")) {
-          if (clean.includes("pertama") || clean.includes("ke-1") || clean.includes("ke 1")) {
+          if (hasOrdinalRank(clean, "pertama", 1)) {
             return formatOptionAnswer("Lee Kuan Yew", "Perdana Menteri pertama Singapura adalah Lee Kuan Yew.", "SEJARAH DUNIA", options);
           }
         }
-        if (clean.includes("presiden") && (clean.includes("pertama") || clean.includes("ke-1") || clean.includes("ke 1"))) {
+        if (clean.includes("presiden") && hasOrdinalRank(clean, "pertama", 1)) {
           return formatOptionAnswer("Yusof Ishak", "Presiden pertama Singapura adalah Yusof Ishak.", "SEJARAH DUNIA", options);
         }
       }
 
       if (foreignCountry === "timor leste") {
-        if (clean.includes("pertama") || clean.includes("ke-1") || clean.includes("ke 1")) {
+        if (hasOrdinalRank(clean, "pertama", 1)) {
           return formatOptionAnswer("Xanana Gusmao", "Presiden pertama Timor Leste pasca kemerdekaan adalah Xanana Gusmão.", "SEJARAH DUNIA", options);
         }
       }
@@ -982,7 +985,7 @@ export function solveGkIndonesiaHistory(
     if (
       !asksPresidentAttrNotPerson &&
       (clean.includes("wakil presiden") || clean.includes("wapres")) &&
-      (clean.includes("pertama") || clean.includes("ke-1") || clean.includes("ke 1"))
+      hasOrdinalRank(clean, "pertama", 1)
     ) {
       if (clean.includes("soeharto") || clean.includes("1973") || clean.includes("orde baru")) {
         return formatOptionAnswer(
@@ -1034,27 +1037,27 @@ export function solveGkIndonesiaHistory(
       );
     }
     // Presiden ke-2: Soeharto
-    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && (clean.includes("kedua") || clean.includes("ke-2") || clean.includes("ke 2"))) {
+    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && hasOrdinalRank(clean, "kedua", 2)) {
       return formatOptionAnswer("Soeharto", "Presiden kedua Republik Indonesia adalah Jenderal Besar TNI Soeharto (menjabat 1967–1998).", "SEJARAH & TWK", options);
     }
     // Presiden ke-3: B. J. Habibie
-    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && (clean.includes("ketiga") || clean.includes("ke-3") || clean.includes("ke 3"))) {
+    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && hasOrdinalRank(clean, "ketiga", 3)) {
       return formatOptionAnswer("B. J. Habibie", "Presiden ketiga Republik Indonesia adalah Prof. Dr. Ing. B. J. Habibie (menjabat 1998–1999).", "SEJARAH & TWK", options);
     }
     // Presiden ke-4: Abdurrahman Wahid (Gus Dur)
-    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && (clean.includes("keempat") || clean.includes("ke-4") || clean.includes("ke 4"))) {
+    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && hasOrdinalRank(clean, "keempat", 4)) {
       return formatOptionAnswer("Abdurrahman Wahid (Gus Dur)", "Presiden keempat Republik Indonesia adalah K.H. Abdurrahman Wahid / Gus Dur (menjabat 1999–2001).", "SEJARAH & TWK", options);
     }
     // Presiden ke-5: Megawati Soekarnoputri
-    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && (clean.includes("kelima") || clean.includes("ke-5") || clean.includes("ke 5"))) {
+    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && hasOrdinalRank(clean, "kelima", 5)) {
       return formatOptionAnswer("Megawati Soekarnoputri", "Presiden kelima Republik Indonesia adalah Megawati Soekarnoputri (menjabat 2001–2004).", "SEJARAH & TWK", options);
     }
     // Presiden ke-6: Susilo Bambang Yudhoyono (SBY)
-    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && (clean.includes("keenam") || clean.includes("ke-6") || clean.includes("ke 6"))) {
+    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && hasOrdinalRank(clean, "keenam", 6)) {
       return formatOptionAnswer("Susilo Bambang Yudhoyono (SBY)", "Presiden keenam Republik Indonesia adalah Susilo Bambang Yudhoyono / SBY (menjabat 2004–2014).", "SEJARAH & TWK", options);
     }
     // Presiden ke-7: Joko Widodo (Jokowi)
-    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && (clean.includes("ketujuh") || clean.includes("ke-7") || clean.includes("ke 7"))) {
+    if (!asksPresidentAttrNotPerson && clean.includes("presiden") && hasOrdinalRank(clean, "ketujuh", 7)) {
       return formatOptionAnswer("Joko Widodo (Jokowi)", "Presiden ketujuh Republik Indonesia adalah Joko Widodo / Jokowi (menjabat 2014–2024).", "SEJARAH & TWK", options);
     }
     // Menteri Keuangan RI handled by dated timeline in temporalEngine.ts (resolveDatedOfficialFact)
@@ -1073,7 +1076,7 @@ export function solveGkIndonesiaHistory(
       clean.includes("presiden") && !clean.includes("wakil") && !clean.includes("kabinet") &&
       // v1.4.38: "saat ini/sekarang/kini" bukan trigger legacy tanpa expiry;
       // pejabat sekarang hanya dated officials temporalEngine.
-      (clean.includes("kedelapan") || clean.includes("ke-8") || clean.includes("ke 8") ||
+      (hasOrdinalRank(clean, "kedelapan", 8) ||
        clean.includes("pilpres 2024") || clean.includes("20 oktober 2024") ||
        (clean.includes("terpilih") && (clean.includes("2024") || clean.includes("indonesia") || clean.includes("pilpres"))))
     ) {
@@ -1083,7 +1086,7 @@ export function solveGkIndonesiaHistory(
     if (
       !asksPresidentAttrNotPerson &&
       (clean.includes("wakil presiden") || clean.includes("wapres")) && !clean.includes("kabinet") &&
-      (clean.includes("ke-8") || clean.includes("kedelapan") ||
+      (hasOrdinalRank(clean, "kedelapan", 8) ||
        clean.includes("mendampingi presiden prabowo") ||
        clean.includes("mendampingi prabowo"))
     ) {
