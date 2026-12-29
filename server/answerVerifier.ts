@@ -12,6 +12,7 @@
 import { UniversalQuestionIR, UniversalAnswerType } from "./types/universalQuestionIR";
 import { evaluateQuestionPremise } from "./premiseVerifier";
 import { verifyAnswer, SemanticVerificationResult } from "./semanticVerifier";
+import { parseOptionsFromQuestion } from "./quizUtils";
 
 export interface AnswerContractVerification {
   isValid: boolean;
@@ -30,6 +31,18 @@ const NON_EXISTENT_INSTITUTIONS = [
   { match: /raja\s+(?:pertama\s+)?(?:ke-\d+\s+)?(?:dari\s+)?(?:negara\s+)?amerika\s+serikat/i, reason: "Amerika Serikat berbentuk republik presidensial, tidak memiliki raja." },
   { match: /perdana\s+menteri\s+(?:pertama\s+)?(?:aktif\s+)?(?:di\s+)?(?:negara\s+)?indonesia/i, reason: "Indonesia menganut sistem presidensial murni dan tidak memiliki jabatan perdana menteri." },
 ];
+
+/** Jawaban ini salah satu pilihan yang tertulis di soal ("D", "D. Gaya gravitasi", atau isinya saja). */
+function isListedOption(candidate: string, question: string): boolean {
+  const options = parseOptionsFromQuestion(question);
+  if (options.size < 2) return false;
+  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const letter = candidate.trim().match(/^\(?([A-H])(?:[.):]\s*(.*))?$/is);
+  const listed = letter ? options.get(letter[1].toUpperCase()) : undefined;
+  if (letter && listed !== undefined && (!letter[2] || norm(letter[2]) === norm(listed))) return true;
+  const plain = norm(candidate);
+  return plain.length > 0 && [...options.values()].some((o) => norm(o) === plain);
+}
 
 /**
  * Validates candidate answer against IR Answer Type Contract
@@ -140,7 +153,12 @@ export function verifyAnswerContract(
     }
   }
 
+  // Bentuk jawaban pilihan ganda ditentukan pilihannya. Kata "kuadrat" atau
+  // "jumlah" di dalam soal tidak membuat jawabannya wajib berupa angka.
+  const listedOption = isListedOption(candidate, ir.rawQuestion);
+
   if (
+    !listedOption &&
     (ir.answerType === "NUMBER" || ir.expectedAnswerType === "HOW_MANY" || ir.expectedAnswerType === "MATH") &&
     ir.answerType !== "BOOLEAN" &&
     ir.expectedAnswerType !== "YES_NO"
@@ -157,7 +175,7 @@ export function verifyAnswerContract(
     }
   }
 
-  if (ir.answerType === "PERSON" || ir.expectedAnswerType === "WHO") {
+  if (!listedOption && (ir.answerType === "PERSON" || ir.expectedAnswerType === "WHO")) {
     if ((/^\d+$/.test(cleanAns) || /^(?:benar|salah|true|false|ya|tidak)$/i.test(cleanAns) || KNOWN_PLANETS.has(cleanAns)) && !isPremiseCorrectionAnswer) {
       return {
         isValid: false,
@@ -168,7 +186,7 @@ export function verifyAnswerContract(
     }
   }
 
-  if (ir.answerType === "YEAR") {
+  if (!listedOption && ir.answerType === "YEAR") {
     const isUncertainOrCorrection =
       /^(?:tidak\s+pasti|belum\s+diketahui|tidak\s+ada|tidak\s+pernah|bukan\b|premis\b)\b/i.test(cleanAns);
     const hasYear = /\b(?:1\d{3}|20\d{2}|\d+\s*sm|abad\s+(?:ke-)?\d+|tahun\s+\d+|\d+\s*(?:m|masehi|sm|sebelum\s+masehi))\b/i.test(cleanAns);
@@ -182,7 +200,7 @@ export function verifyAnswerContract(
     }
   }
 
-  if (ir.expectedAnswerType === "WHEN" || ir.answerType === "DATE") {
+  if (!listedOption && (ir.expectedAnswerType === "WHEN" || ir.answerType === "DATE")) {
     const isUncertainOrCorrection =
       /^(?:tidak\s+pasti|belum\s+ditentukan|belum\s+diketahui|tidak\s+ada|tidak\s+pernah|bukan\b|premis\b)\b/i.test(cleanAns);
     const hasTemporal =
@@ -215,7 +233,7 @@ export function verifyAnswerContract(
   }
 
   // 5. ExpectedAnswerType Consistency Check
-  if (ir.expectedAnswerType === "YES_NO") {
+  if (!listedOption && ir.expectedAnswerType === "YES_NO") {
     const isUncertain = /^(?:tidak\s+pasti|belum\s+dapat\s+dipastikan)\b/i.test(cleanAns);
     const hasBool = /\b(?:ya|tidak|bukan|benar|salah|betul|belum|tentu|tepat|pasti|mustahil|true|false)\b/i.test(cleanAns);
     if (!hasBool && !isUncertain && cleanAns.length > 0) {

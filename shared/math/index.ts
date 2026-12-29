@@ -1,4 +1,5 @@
 export * from "./mathPrimitives";
+export * from "./calculationRequest";
 export * from "./socialArithmeticCore";
 export * from "./wordMathCore";
 export * from "./fractionOfCore";
