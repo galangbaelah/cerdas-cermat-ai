@@ -5,11 +5,21 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.61';
+export const APP_VERSION_NUMBER = '1.4.62';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '29 Desember 2026';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.62',
+    date: '29 Desember 2026',
+    title: 'Angka di Soal Tidak Selalu Hitungan',
+    highlights: [
+      'Soal yang hanya menyebut pecahan, skala, atau skor, seperti "Siapa yang mengusulkan 2/3 anggota MPR harus hadir?", tidak lagi dijawab dengan angkanya.',
+      'Pada pilihan ganda, hasil hitungan yang tidak ada di pilihannya tidak lagi dipakai sebagai jawaban.',
+      'Jawaban pilihan ganda yang benar tidak lagi ditolak hanya karena tidak memuat angka.',
+    ],
+  },
   {
     version: 'v1.4.61',
     date: '29 Desember 2026',

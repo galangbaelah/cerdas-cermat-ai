@@ -33,6 +33,7 @@ import {
   extractMultipleChoice,
   findMatchingBrace,
   gcd,
+  isCalculationRequested,
   lcm,
   normalizeIndonesianNumbers,
   replaceLatexFractions,
@@ -4900,6 +4901,26 @@ function solveChemistryPh(raw: string): MathResult | null {
   };
 }
 
+/** Awalan yang utuh: "54" cocok dengan "54 km/jam", tetapi "4" tidak cocok dengan "40". */
+function startsWithWhole(text: string, prefix: string): boolean {
+  if (!prefix || !text.startsWith(prefix)) return false;
+  const rest = text.slice(prefix.length);
+  return !/^(?:[\d/]|[.,]\d)/.test(rest) && !(/\p{L}$/u.test(prefix) && /^\p{L}/u.test(rest));
+}
+
+/** Huruf pilihan yang isinya sama dengan jawaban hitungan; yang persis sama didahulukan. */
+function findOptionForAnswer(answer: string, options: Record<string, string>): string | null {
+  const ans = answer.trim().toLowerCase();
+  const entries = Object.entries(options).map(([k, v]) => [k, v.trim().toLowerCase()] as const);
+  const dropThousands = (s: string) => s.replace(/(?<=\d)\.(?=\d{3}(?!\d))/g, "");
+  const hit =
+    entries.find(([, o]) => o === ans) ||
+    entries.find(([, o]) => dropThousands(o) === ans) ||
+    entries.find(([, o]) => startsWithWhole(o, ans) || startsWithWhole(ans, o)) ||
+    entries.find(([, o]) => startsWithWhole(dropThousands(o), ans) || startsWithWhole(ans, dropThousands(o)));
+  return hit ? hit[0] : null;
+}
+
 export function solveDeterministicMath(rawQuestion: string): MathResult | null {
   if (!rawQuestion || typeof rawQuestion !== "string") return null;
 
@@ -5066,7 +5087,11 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
     // "Perbandingan umur A dan B 3:4 ..." memakai ":" sebagai notasi rasio, bukan pembagian.
     const isRatioNotation =
       /\b(?:perbandingan|rasio)\b/i.test(targetQuestion) && /\d\s*:\s*\d/.test(targetQuestion);
-    if (expr && !isPartialFractionOf && !isRatioNotation) {
+    // "Siapa yang mengusulkan 2/3 anggota MPR harus hadir?" menyebut pecahan tanpa minta dihitung.
+    const isRequested =
+      Boolean(expr) &&
+      isCalculationRequested(normalizeLatexAndSymbols(targetQuestion.replace(/\\\(|\\\)|\\\[|\\\]/g, " ")), expr!);
+    if (expr && isRequested && !isPartialFractionOf && !isRatioNotation) {
       try {
         const frac = evaluateArithmeticToFraction(expr);
         if (frac !== null) {
@@ -5183,18 +5208,17 @@ export function solveDeterministicMath(rawQuestion: string): MathResult | null {
 
   // Match with multiple choice options if present; otherwise enforce requested target unit
   if (Object.keys(options).length > 0) {
-    const cleanAnswer = res.answer.trim().toLowerCase();
-    for (const [optKey, optVal] of Object.entries(options)) {
-      const cleanOpt = optVal.trim().toLowerCase();
-      if (cleanOpt === cleanAnswer || cleanOpt.startsWith(cleanAnswer) || cleanAnswer.startsWith(cleanOpt)) {
-        res = {
-          ...res,
-          selectedOption: optKey,
-          answer: `${optKey}. ${optVal}`,
-          explanation: `${res.explanation} (Cocok dengan opsi ${optKey})`,
-        };
-        break;
-      }
+    const optKey = findOptionForAnswer(res.answer, options);
+    if (optKey) {
+      res = {
+        ...res,
+        selectedOption: optKey,
+        answer: `${optKey}. ${options[optKey]}`,
+        explanation: `${res.explanation} (Cocok dengan opsi ${optKey})`,
+      };
+    } else if (Object.keys(options).length >= 2) {
+      // Hasil yang tidak ada di antara pilihannya pasti bukan jawaban soal ini.
+      return null;
     }
   } else {
     const guarded = enforceRequestedTargetUnit(res.answer, rawQuestion);

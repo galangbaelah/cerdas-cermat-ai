@@ -20,6 +20,7 @@ import {
   extractMultipleChoice,
   findMatchingBrace,
   gcd,
+  isCalculationRequested,
   lcm,
   normalizeIndonesianNumbers,
   replaceLatexFractions,
@@ -1011,7 +1012,7 @@ export function solveMath(rawQuestion: string): MathSolverResult | null {
   // 2. Core Arithmetic, Exact Fractions, Roots, Factorials (-1x8!, etc.)
   if (!res) {
     const expr = extractMathExpression(target);
-    if (expr) {
+    if (expr && isCalculationRequested(normalizeLatex(target.replace(/\\\(|\\\)|\\\[|\\\]/g, " ")), expr)) {
       try {
         const frac = evaluateArithmeticTokens(expr);
         if (frac !== null) {
