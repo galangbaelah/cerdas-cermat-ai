@@ -1162,7 +1162,7 @@ export function validateAndTransformAnswer(
   // Prevent 1st historical leaders from hijacking modern elections (2024, 2025, etc.)
   // --------------------------------------------------------------------------
   const isModernTemporal =
-    /\b(2024|2025|2026|pilpres\s+2024|pemilu\s+2024|november\s+2024|oktober\s+2024|ke-8|kedelapan|ke-47|keempat\s+puluh\s+tujuh|saat\s+ini|sekarang|kini|terbaru|terpilih)\b/i.test(qClean);
+    /\b(202[4-9]|pilpres\s+2024|pemilu\s+2024|november\s+2024|oktober\s+2024|ke-8|kedelapan|ke-47|keempat\s+puluh\s+tujuh|saat\s+ini|sekarang|kini|terbaru|terpilih)\b/i.test(qClean);
 
   const isHistoricalFirst =
     /\b(pertama|ke-1|ke\s+1|kesatu|awal|proklamasi|kemerdekaan\s+1945|bapak\s+bangsa|1789|1945)\b/i.test(qClean);

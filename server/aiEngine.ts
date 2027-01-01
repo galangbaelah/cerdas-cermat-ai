@@ -1,4 +1,5 @@
 import "./envLoader";
+import { findOptionNaming, isListedOption, splitListedOptions } from "../shared/listedOptions";
 import { recordHandledCatch } from "../shared/catchTelemetry";
 import { solveEnglishQuiz } from "../shared/english/englishQuickSolver";
 import { extractMultipleChoice } from "../shared/math/mathPrimitives";
@@ -44,6 +45,7 @@ import {
   detectOptionStructure,
   solveLocalOptions,
   parseOptionsFromQuestion,
+  demandsSeveralOptions,
   deteksi_multiple_question,
   ekstrak_huruf_multiple,
   extractRequestedCardinality,
@@ -737,6 +739,23 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     if (result.engine !== "LOCAL" && !result.cached) return true;
     const gateStart = performance.now();
     try {
+      // Pilihan ganda: jawaban lokal harus salah satu pilihannya. Penolakan
+      // ("TIDAK PASTI") atau teks lain diteruskan ke AI.
+      const mcqQuestion = result.cached ? question : result.question || question;
+      const mcq = result.engine === "LOCAL" ? splitListedOptions(mcqQuestion) : null;
+      const chosen = mcq ? (result.answer.match(/^[A-H](?:\s*,\s*[A-H])*/)?.[0] || "").split(/[\s,]+/).filter(Boolean) : [];
+      // Solver kata kunci hanya memahami pilihan berupa nama, bukan kalimat atau daftar.
+      const keywordGuess =
+        result.modelUsed === "local-option-engine" &&
+        chosen.some((l) => {
+          const text = mcq!.options.get(l) || "";
+          return text.split(/\s+/).length > 5 || (chosen.length > 1 && /,|\bdan\b/i.test(text));
+        });
+      if (mcq && (keywordGuess || !isListedOption(result.answer, mcqQuestion))) {
+        invalidateSemanticCache(mcqQuestion, selectedMode);
+        console.warn("[TARGET GATE] Local answer rejected (not_a_listed_option); escalating.");
+        return false;
+      }
       // Fondasi v1.4.36: hit cache parafrase dinilai dari pertanyaan
       // sekarang, bukan pertanyaan lama yang menghasilkan cache.
       const gateQuestion = result.cached ? question : result.question || question;
@@ -1760,17 +1779,14 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       if (optStructure.hasOptions && optStructure.options.size > 0 && !isAlreadyFormattedMulti) {
         let matchedKey: string | null = null;
         let matchedVal: string | null = null;
-        const lowerAns = deepResult.answer.toLowerCase().trim();
-
-        for (const [key, val] of optStructure.options.entries()) {
-          const lowerVal = val.toLowerCase().trim();
-          if (lowerVal === lowerAns || lowerVal.includes(lowerAns) || lowerAns.includes(lowerVal)) {
-            matchedKey = key;
-            matchedVal = val;
-            break;
-          }
-        }
-        if (matchedKey && matchedVal) {
+        const named = findOptionNaming(deepResult.answer, optStructure.options);
+        if (named) [matchedKey, matchedVal] = named;
+        // Perbandingan hanya sah bila semua pilihan ikut dibandingkan dan yang
+        // ditanya ukurannya sendiri, bukan sesuatu yang dimilikinya.
+        const compared = /^Perbandingan\b/.test(deepResult.explanation || "");
+        const comparesAll = (deepResult.explanation || "").split(" vs ").length >= optStructure.options.size;
+        const comparesOwned = /\b(?:memiliki|mempunyai|penghasil|pengekspor|produsen)\b/i.test(cleanQuestion);
+        if (matchedKey && matchedVal && !(compared && (!comparesAll || comparesOwned))) {
           formattedAnswer = `${matchedKey}. ${matchedVal}`;
         } else {
           shouldReturnDeep = false;
@@ -1813,7 +1829,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     if (relResult && relResult.answer) {
       const optStructure = detectOptionStructure(cleanQuestion);
       let formattedAnswer = relResult.answer;
-      let shouldReturnRel = true;
+      // Pada pilihan ganda relasi satu langkah terlalu sering meleset ("pusat tata surya" -> Bulan).
+      let shouldReturnRel = !optStructure.hasOptions;
 
       if (!optStructure.hasOptions) {
         const relVal = validateAndTransformAnswer(cleanQuestion, formattedAnswer, relResult.category);
@@ -1827,16 +1844,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       if (shouldReturnRel && optStructure.hasOptions && optStructure.options.size > 0) {
         let matchedKey: string | null = null;
         let matchedVal: string | null = null;
-        const lowerAns = relResult.answer.toLowerCase().trim();
-
-        for (const [key, val] of optStructure.options.entries()) {
-          const lowerVal = val.toLowerCase().trim();
-          if (lowerVal === lowerAns || lowerVal.includes(lowerAns) || lowerAns.includes(lowerVal)) {
-            matchedKey = key;
-            matchedVal = val;
-            break;
-          }
-        }
+        const named = findOptionNaming(relResult.answer, optStructure.options);
+        if (named) [matchedKey, matchedVal] = named;
         if (matchedKey && matchedVal) {
           formattedAnswer = `${matchedKey}. ${matchedVal}`;
         } else {
@@ -3295,6 +3304,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         console.warn(`[AI ENGINE] External budget exhausted (${Date.now() - startTime}ms) before Groq call. Skipping to fallback.`);
       } else {
         let groqCallStart = Date.now();
+        let groqResponded = false;
         try {
           if (simulateGroqError || simulateApiFailure) {
             throw new Error("Simulated GROQ error: RATE_LIMIT / TEMPORARY_ERROR");
@@ -3343,9 +3353,10 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
               : undefined,
           });
           const groqProviderLatencyMs = Date.now() - groqCallStart;
+          groqResponded = true;
 
         // SEMANTIC VERIFIER & REASONING STAGE FOR GROQ
-        if (reasoningAnalysis) {
+        if (reasoningAnalysis && !isListedOption(groqResult.answer, cleanQuestion)) {
           const selfCheck = validateCandidateAnswer(groqResult.answer, reasoningAnalysis, cleanQuestion);
           if (selfCheck.hallucinationRisk === "HIGH" || !selfCheck.respectsConstraints || !selfCheck.respectsPremise) {
             console.warn(`[AI ENGINE] Groq answer rejected by candidate reasoning self-check: ${selfCheck.rejectionReason}`);
@@ -3577,13 +3588,17 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         });
         return finalResult;
       } catch (groqErr: any) {
-        recordProviderOutcome({
-          engine: "GROQ",
-          latencyMs: Date.now() - groqCallStart,
-          success: false,
-          errorType: groqErr?.type === "RATE_LIMIT" ? "RATE_LIMIT" : groqErr?.message || "GROQ_FAILURE",
-          isSimulated: simulateGroqError || simulateApiFailure,
-        });
+        // Jawaban yang ditolak aturan kita bukan tanda Groq rusak; menghitungnya
+        // sebagai gangguan membuat Groq dilewati 20 detik untuk soal berikutnya.
+        if (!groqResponded && !/^Incomplete multiple answer/.test(groqErr?.message || "")) {
+          recordProviderOutcome({
+            engine: "GROQ",
+            latencyMs: Date.now() - groqCallStart,
+            success: false,
+            errorType: groqErr?.type === "RATE_LIMIT" ? "RATE_LIMIT" : groqErr?.message || "GROQ_FAILURE",
+            isSimulated: simulateGroqError || simulateApiFailure,
+          });
+        }
         const deepSeekIsBackup =
           !attemptedLiveProviders.has("DEEPSEEK") &&
           attemptedLiveProviders.size < MAX_LIVE_LLM_PROVIDERS_PER_QUERY &&
@@ -4206,7 +4221,8 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
     if (parsedGeminiOpts.size >= 2 && isGeminiMultiple) {
       const letters = ekstrak_huruf_multiple(finalAnswer, parsedGeminiOpts);
       const minExpected = extractRequestedCardinality(cleanQuestion) || 2;
-      if (letters.length < Math.min(minExpected, 2)) {
+      const demandsSeveral = demandsSeveralOptions(cleanQuestion, finalAnswer, parsedGeminiOpts);
+      if (letters.length < (demandsSeveral ? Math.min(minExpected, 2) : 1)) {
         console.warn(`[GEMINI ENGINE] Anti-partial guarantee triggered: expected multiple options but got single option (count=${letters.length}). Returning NO ANSWER.`);
         finalAnswer = ""; // genuine uncertainty / unresolved
       }

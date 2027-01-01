@@ -5,11 +5,22 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.62';
+export const APP_VERSION_NUMBER = '1.4.63';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
-export const APP_RELEASE_DATE = '29 Desember 2026';
+export const APP_RELEASE_DATE = '1 Januari 2027';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.63',
+    date: '1 Januari 2027',
+    title: 'Jawaban Benar Tidak Dirusak Lagi',
+    highlights: [
+      'Pilihan ganda yang memuat kata seperti "ia" atau "tersebut" tidak lagi ditolak dengan "konteks belum cukup"; soalnya diteruskan ke AI.',
+      'Jawaban AI yang memang salah satu pilihan tidak lagi dibuang atau diganti oleh aturan untuk soal isian.',
+      'Kata yang sudah benar, seperti "rumah tangga", "korban", dan "pasir", tidak lagi diubah menjadi kata lain.',
+      'Aturan fakta terbaru kini mengenali tahun 2027 ke atas.',
+    ],
+  },
   {
     version: 'v1.4.62',
     date: '29 Desember 2026',

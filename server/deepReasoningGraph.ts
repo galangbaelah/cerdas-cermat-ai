@@ -2526,7 +2526,7 @@ export function resolveUntilTargetType(
         const isCurrentPresident =
           /\bpresiden\b/.test(norm) &&
           !/\b(?:wakil\s+presiden|wapres|gubernur|menteri|ketua|kapolri|panglima|jaksa|bupati|walikota|wali\s+kota|direktur|rektor|ceo|duta\s+besar|bank\s+indonesia|mpr|dpr|dpd|bpk|ma|mk|ky)\b/.test(norm) &&
-          /\b(?:saat\s+ini|sekarang|kini|aktif|terbaru|sedang\s+menjabat|menjabat\s+saat\s+ini|2024|2025|2026|pilpres\s+2024|pemilu\s+2024|terpilih|dilantik)\b/.test(norm);
+          /\b(?:saat\s+ini|sekarang|kini|aktif|terbaru|sedang\s+menjabat|menjabat\s+saat\s+ini|202[4-9]|pilpres\s+2024|pemilu\s+2024|terpilih|dilantik)\b/.test(norm);
         const isAbolishedSlavery = /\b(?:perbudakan|emansipasi)\b/.test(norm);
         const isDurationOrNumber = /\b(?:berapa\s+tahun|masa\s+jabatan|periode|berapa\s+lama)\b/.test(norm);
         const isOfficeRole = /\b(?:menjabat\s+sebagai\s+apa|jabatan\s+apa|posisi\s+apa)\b/.test(norm);

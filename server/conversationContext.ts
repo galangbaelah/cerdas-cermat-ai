@@ -9,6 +9,7 @@
  * 4. Dual-slot working memory with canonical entity IDs and types (PERSON, COUNTRY, CITY, ORGANIZATION)
  */
 
+import { splitListedOptions } from "../shared/listedOptions";
 import { ConversationTurnContext, ResolvedEntity, UniversalAnswerType } from "./types/universalQuestionIR";
 import { resolveAllEntities } from "./entityResolver";
 
@@ -273,6 +274,14 @@ export function inferAnswerTypeFromQuestion(
   return "UNKNOWN";
 }
 
+/** Kalimat pertama soal (di luar pilihannya) sudah memperkenalkan pelakunya sebelum kata ganti dipakai. */
+function introducesOwnReferent(rawQuestion: string): boolean {
+  const stem = splitListedOptions(rawQuestion)?.stem ?? rawQuestion;
+  const sentences = stem.split(/[.!?]["”']?\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+  if (sentences.length < 2 || sentences[0].split(/\s+/).length < 4) return false;
+  return !detectUnanchoredAnaphor(sentences[0]) && !/[?]/.test(stem.slice(0, stem.indexOf(sentences[0]) + sentences[0].length + 1));
+}
+
 /**
  * Detects single hierarchical location answers such as "Kota Blitar, Jawa Timur",
  * "Bandung, Jawa Barat", or "Washington, D.C." so they are NOT misparsed as 2-item ranking lists.
@@ -307,6 +316,10 @@ export interface FollowUpResolution {
 }
 
 export function detectUnanchoredAnaphor(rawQuestion: string): boolean {
+  // Pilihan ganda membawa jawabannya sendiri: biar AI yang memilih.
+  if (splitListedOptions(rawQuestion)) return false;
+  // "Rani suka bernyanyi. Ia sering juara." sudah memuat siapa "ia".
+  if (introducesOwnReferent(rawQuestion)) return false;
   const lower = rawQuestion.toLowerCase().trim();
   const hasSelfContainedMath =
     /\d+(?:[.,]\d+)?\s*%\s*(?:dari|of|\*|×|x)\s*\d+/i.test(lower) ||
@@ -413,6 +426,14 @@ export function resolveFollowUpQuery(
   rawQuestion: string,
   sessionId: string = "default"
 ): FollowUpResolution {
+  // Kata ganti di soal yang sudah bercerita sendiri tidak merujuk ke soal sebelumnya.
+  if (introducesOwnReferent(rawQuestion)) return { resolvedQuestion: rawQuestion, isFollowUp: false };
+  const listed = splitListedOptions(rawQuestion);
+  if (listed) {
+    const stem = listed.stem ? resolveFollowUpQuery(listed.stem, sessionId) : null;
+    if (!stem?.isFollowUp || (stem as any).directAnswer) return { resolvedQuestion: rawQuestion, isFollowUp: false };
+    return { ...stem, resolvedQuestion: `${stem.resolvedQuestion}\n${listed.tail}`, hasUnresolvedAnaphor: false };
+  }
   const ctx = getSessionContext(sessionId);
   if (!ctx || (!ctx.activeEntity && !ctx.previousAnswer && !ctx.activeLocation)) {
     if (detectUnanchoredAnaphor(rawQuestion)) {

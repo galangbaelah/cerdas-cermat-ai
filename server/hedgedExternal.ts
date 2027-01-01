@@ -23,6 +23,7 @@
  * Tanpa expected temporal (fact bank abstain) validator tidak mengarang.
  */
 
+import { isListedOption } from "../shared/listedOptions";
 import { requiredAnswerSlots } from "../shared/questionTargetGate";
 
 export interface ExternalValidation {
@@ -47,7 +48,7 @@ export function validateExternalAnswer(
   if (!ans) return { valid: false, reason: "empty_answer" };
   if (/^tidak\s+pasti$/i.test(ans)) return { valid: true };
 
-  if (requiredAnswerSlots(question) >= 2) {
+  if (!isListedOption(ans, question) && requiredAnswerSlots(question) >= 2) {
     const hasSeparator = /\bdan\b|,|;|&|\+|\//i.test(ans);
     if (!hasSeparator) return { valid: false, reason: "multi_entity_incomplete" };
   }

@@ -50,8 +50,10 @@ export function solveSharedSpeedDistanceTime(rawQuestion: string): SharedMathHit
   }
   if (s !== null && tHours !== null && v === null && /\bkecepatan(?:nya)?\b/.test(lower)) {
     const speedKmh = s / tHours;
-    if (reqTarget && reqTarget.dimension === 'SPEED' && reqTarget.unit !== 'km/jam') {
-      const conv = convertUnitValue(speedKmh, 'km/jam', reqTarget.unit);
+    // Soal isian "kecepatannya adalah … m/s" menulis satuannya setelah titik-titik.
+    const speedUnit = reqTarget?.dimension === 'SPEED' ? reqTarget.unit : /(?:…|\.{2,})\s*m\/s\b/.test(lower) ? 'm/s' : 'km/jam';
+    if (speedUnit !== 'km/jam') {
+      const conv = convertUnitValue(speedKmh, 'km/jam', speedUnit);
       if (conv) {
         return {
           answer: conv.formatted,

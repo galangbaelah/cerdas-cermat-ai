@@ -98,7 +98,7 @@ export function isFreshnessQuery(query: string): boolean {
   return (
     hasRecentLast ||
     isIknLiveStatus ||
-    /\b(sekarang|saat\s+ini|terbaru|terkini|hari\s+ini|kemarin|minggu\s+ini|bulan\s+ini|tahun\s+ini|2025|2026|skor|pertandingan|juara\s+terbaru|presiden\s+saat\s+ini|menteri\s+saat\s+ini|cuaca|kurs|harga\s+(?:emas|perak|saham|bitcoin|dolar)|gempa|berita)\b/i.test(q)
+    /\b(sekarang|saat\s+ini|terbaru|terkini|hari\s+ini|kemarin|minggu\s+ini|bulan\s+ini|tahun\s+ini|202[5-9]|skor|pertandingan|juara\s+terbaru|presiden\s+saat\s+ini|menteri\s+saat\s+ini|cuaca|kurs|harga\s+(?:emas|perak|saham|bitcoin|dolar)|gempa|berita)\b/i.test(q)
   );
 }
 
@@ -161,7 +161,7 @@ export function formatTavilyContext(query: string, results: TavilySearchResultIt
   const lines: string[] = [`FAKTA DARI PENCARIAN WEB TEPERCAYA (TAVILY):`];
   if (asOf) {
     const today = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(asOf);
-    lines.push(`Hari ini: ${today}. Pakai nama dan angka dari kutipan bertanggal paling baru; abaikan kutipan bertanggal lama.`);
+    lines.push(`Hari ini: ${today}. Pakai nama dan angka dari kutipan bertanggal paling baru; abaikan kutipan bertanggal lama. Bila jabatan sedang diisi pejabat sementara atau pelaksana tugas, dialah jawabannya.`);
   }
 
   results.slice(0, 3).forEach((item, idx) => {
