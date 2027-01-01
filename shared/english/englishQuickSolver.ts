@@ -528,9 +528,16 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
     .replace(/\s+/g, ' ')
     .trim();
 
+  const qPrefix = '(?:(?:apa|apakah|sebutkan)\\s+|what\\s+is\\s+(?:the\\s+)?)?';
+  const qConn =
+    '(?:\\s+(?:dari|of|for))?(?:\\s+(?:kata(?:\\s+(?:kerja|benda|sifat))?|verb|noun|adjective))?(?:\\s+(?:(?:dalam\\s+)?bahasa\\s+inggris|inggris|english))?';
+
   // 1. Verb forms (V1 / V2 / V3 / past tense / past participle)
   const v2Match = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:verb\s*2|v2|past\s+tense(?:\s*\(v2\))?|bentuk\s+lampau(?:\s*\(v2\))?|simple\s+past(?:\s*\(v2\))?)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    new RegExp(
+      `${qPrefix}(?:bentuk\\s+)?(?:verb\\s*2|v2|past\\s+tense(?:\\s*\\(v2\\))?|bentuk\\s+lampau(?:\\s*\\(v2\\))?|lampau(?:\\s*\\(v2\\))?|simple\\s+past(?:\\s*\\(v2\\))?)${qConn}\\s+([a-z]+)$`,
+      'i'
+    )
   );
   if (v2Match) {
     const w = cleanTokenWord(v2Match[1]);
@@ -546,7 +553,10 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
   }
 
   const v3Match = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:verb\s*3|v3|past\s+participle(?:\s*\(v3\))?)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    new RegExp(
+      `${qPrefix}(?:bentuk\\s+)?(?:verb\\s*3|v3|past\\s+participle(?:\\s*\\(v3\\))?)${qConn}\\s+([a-z]+)$`,
+      'i'
+    )
   );
   if (v3Match) {
     const w = cleanTokenWord(v3Match[1]);
@@ -562,7 +572,10 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
   }
 
   const v1Match = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:verb\s*1|v1|base\s+form(?:\s*\(v1\))?|infinitive(?:\s*\(v1\))?|bentuk\s+dasar(?:\s*\(v1\))?)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    new RegExp(
+      `${qPrefix}(?:bentuk\\s+)?(?:verb\\s*1|v1|base\\s+form(?:\\s*\\(v1\\))?|infinitive(?:\\s*\\(v1\\))?|bentuk\\s+dasar(?:\\s*\\(v1\\))?)${qConn}\\s+([a-z]+)$`,
+      'i'
+    )
   );
   if (v1Match) {
     const w = cleanTokenWord(v1Match[1]);
@@ -579,7 +592,10 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
 
   // 2. Plurals (singular -> plural)
   const pluralMatch = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:plural|jamak)(?:\s+(?:form|bentuk))?(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    new RegExp(
+      `${qPrefix}(?:bentuk\\s+)?(?:plural|jamak)(?:\\s*\\((?:plural|jamak)\\))?(?:\\s+(?:form|bentuk))?${qConn}\\s+([a-z]+)$`,
+      'i'
+    )
   );
   if (pluralMatch) {
     const w = cleanTokenWord(pluralMatch[1]);
@@ -595,7 +611,10 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
 
   // 3. Comparative & Superlative
   const compMatch = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:comparative|komparatif)(?:\s+(?:form|degree))?(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    new RegExp(
+      `${qPrefix}(?:bentuk\\s+)?(?:comparative|komparatif)(?:\\s+(?:form|degree))?${qConn}\\s+([a-z]+)$`,
+      'i'
+    )
   );
   if (compMatch) {
     const w = cleanTokenWord(compMatch[1]);
@@ -611,7 +630,10 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
   }
 
   const supMatch = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:bentuk\s+)?(?:superlative|superlatif)(?:\s+(?:form|degree))?(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    new RegExp(
+      `${qPrefix}(?:bentuk\\s+)?(?:superlative|superlatif)(?:\\s+(?:form|degree))?${qConn}\\s+([a-z]+)$`,
+      'i'
+    )
   );
   if (supMatch) {
     const w = cleanTokenWord(supMatch[1]);
@@ -628,7 +650,10 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
 
   // 4. Antonyms & Synonyms
   const antMatch = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:antonym|antonim|opposite|lawan\s+kata)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    new RegExp(
+      `${qPrefix}(?:antonym|antonim|opposite|lawan\\s+kata)${qConn}\\s+([a-z]+)$`,
+      'i'
+    )
   );
   if (antMatch) {
     const w = cleanTokenWord(antMatch[1]);
@@ -644,7 +669,10 @@ export function solveEnglishQuick(rawQuestion: string): EnglishQuickHit | null {
   }
 
   const synMatch = normalized.match(
-    /(?:apa|apakah|sebutkan|what\s+is\s+(?:the\s+)?)?(?:synonym|sinonim|persamaan\s+kata)(?:\s+(?:dari|of|for|kata))?\s+([a-z]+)$/i
+    new RegExp(
+      `${qPrefix}(?:synonym|sinonim|persamaan\\s+kata)${qConn}\\s+([a-z]+)$`,
+      'i'
+    )
   );
   if (synMatch) {
     const w = cleanTokenWord(synMatch[1]);

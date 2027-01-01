@@ -227,6 +227,7 @@ export const CLEAN_PASS_THROUGH_SET = new Set<string>([
 
   // Valid KBBI vocabulary protected from false fuzzy corrections (Priority 1 + common quiz words)
   "kapal", "ketua", "pelangi", "lirik", "berupa", "tangan",
+  "lampau", "jamak", "tunggal", "kerja", "benda", "sifat", "dasar", "perbandingan",
   "layar", "badan", "pengawas", "obat", "gedung", "opera", "atap", "atapnya", "berbentuk",
   "kadal", "raksasa", "purba", "daun", "lontar", "tepung", "sagu", "nangka", "muda", "santan",
   "raket", "kok", "pewayangan", "satuan", "kromosom", "resipien", "benang", "putik",

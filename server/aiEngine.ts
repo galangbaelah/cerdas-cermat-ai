@@ -1801,7 +1801,10 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         const finalResult: EngineAnswerResult = {
           answer: formattedAnswer,
           category: deepResult.category,
-          confidence: deepResult.confidence,
+          confidence:
+            deepResult.confidence <= 1
+              ? Math.round(deepResult.confidence * 100)
+              : Math.round(deepResult.confidence),
           explanation: deepResult.explanation,
           mode: selectedMode,
           detectedType: `DEEP_${deepResult.engine}`,

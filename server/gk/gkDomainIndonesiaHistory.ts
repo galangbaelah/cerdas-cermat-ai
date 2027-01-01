@@ -750,6 +750,8 @@ export function solveGkIndonesiaHistory(
   }
   if (
     /\b(?:kapan|tanggal\s+berapa(?:kah)?)\b.*?\b(?:proklamasi|kemerdekaan|indonesia\s+merdeka)\b/i.test(clean) ||
+    (/\b(?:kapan|tanggal\s+berapa(?:kah)?)\b.*?\b(?:mem|di)proklamasikan\b/i.test(clean) &&
+      /\b(?:indonesia|ri|nkri)\b/i.test(clean)) ||
     /\bproklamasi\s+(?:kemerdekaan\s+)?(?:republik\s+indonesia|indonesia|ri)\b/i.test(clean) && !clean.includes("pengetik") && !clean.includes("penjahit") && !clean.includes("pengibar") && !clean.includes("bapak") && !clean.includes("tokoh") ||
     clean === "kapan indonesia merdeka" ||
     clean === "kapan indonesia merdeka?" ||

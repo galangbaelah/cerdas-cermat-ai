@@ -577,7 +577,11 @@ export function solveGkWorldCivicsEvents(
 
   if (asksHolidayDate && !isNonDateHolidayQuestion) {
     for (const [key, item] of Object.entries(HARI_BESAR_NASIONAL)) {
-      if (clean.includes(key)) {
+      const isGeneric = ["kemerdekaan", "guru", "tni", "bhayangkara", "ibu"].includes(key);
+      const isMatch = isGeneric
+        ? clean.includes(`hari ${key}`) || clean.includes(`hut ${key}`)
+        : clean.includes(key);
+      if (isMatch) {
         const isAnnualCommemoration = /\b(?:setiap\s+tanggal|setiap\s+tahun|diperingati|memperingati)\b/i.test(clean);
         const resolvedDate =
           key === "sumpah pemuda" && !isAnnualCommemoration ? "28 Oktober 1928" : `${item.tanggal} (${item.nama})`;
