@@ -5,11 +5,22 @@ export interface AppChangelogEntry {
   highlights: string[];
 }
 
-export const APP_VERSION_NUMBER = '1.4.63';
+export const APP_VERSION_NUMBER = '1.4.64';
 export const APP_VERSION = `v${APP_VERSION_NUMBER}`;
 export const APP_RELEASE_DATE = '1 Januari 2027';
 
 export const APP_CHANGELOG: AppChangelogEntry[] = [
+  {
+    version: 'v1.4.64',
+    date: '1 Januari 2027',
+    title: 'Pilihan Ganda Lebih Akurat dan Konsisten',
+    highlights: [
+      'Pencocokan jawaban membedakan tanda minus, persen, pecahan, dan pangkat. Jika beberapa pilihan sama-sama cocok, mesin lokal menahan jawaban.',
+      'Huruf pada nama seperti Vitamin B. tidak lagi memotong isi pilihan.',
+      'Browser dan server memakai aturan yang sama untuk mencocokkan hasil hitungan dengan pilihan, termasuk konversi satuan.',
+      'Mesin penalaran memakai ulang indeks nama dan alias untuk mempercepat pencarian.',
+    ],
+  },
   {
     version: 'v1.4.63',
     date: '1 Januari 2027',

@@ -3,6 +3,8 @@
  * (`src/utils/mathSolver.ts`, `src/utils/browserWordMath.ts`).
  */
 
+import { splitListedOptions } from "../listedOptions";
+
 export interface MultipleChoiceParsed {
   cleanQuestion: string;
   options: Record<string, string>; // e.g. { A: "50", B: "75", C: "100", D: "125" }
@@ -204,6 +206,9 @@ export function normalizeIndonesianNumbers(text: string): string {
 export function extractMultipleChoice(text: string): MultipleChoiceParsed {
   if (!text) return { cleanQuestion: "", options: {} };
   const options: Record<string, string> = {};
+
+  const listed = splitListedOptions(text);
+  if (listed) return { cleanQuestion: listed.stem, options: Object.fromEntries(listed.options) };
 
   const normalizedText = text.replace(/([^\s\n])([A-Ea-e][\.\:\)])/g, "$1 $2");
   const optionRegex =

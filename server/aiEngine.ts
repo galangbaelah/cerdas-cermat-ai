@@ -2,10 +2,12 @@ import "./envLoader";
 import { findOptionNaming, isListedOption, splitListedOptions } from "../shared/listedOptions";
 import { recordHandledCatch } from "../shared/catchTelemetry";
 import { solveEnglishQuiz } from "../shared/english/englishQuickSolver";
+import { matchLocalCalculation } from "./localCalculationOptions";
+import { parseGeminiJsonResponse } from "./geminiResponseParser";
 import { extractMultipleChoice } from "../shared/math/mathPrimitives";
 import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import crypto from "crypto";
-import { solveLocalMath, solveDeterministicMath, isMathQuestion } from "./localMath";
+import { solveLocalMath, solveDeterministicMath, solveLocalMathFallback } from "./localMath";
 import { solveUnifiedKnowledge, isIntentCompatible } from "./knowledgeEngine";
 import { solveLocalGeneralKnowledge, solveNegationMembership } from "./localGeneralKnowledge";
 import { solveEngineBoostKnowledge } from "./engineBoostSolvers";
@@ -955,6 +957,9 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     if (gateLocalResult(finalResult)) return finalResult;
   }
   const cleanQuestion = followUp.resolvedQuestion;
+  // One parse per request, only when the selected route needs choices.
+  let optionsForRequest: ReturnType<typeof detectOptionStructure> | undefined;
+  const getOptions = () => (optionsForRequest ??= detectOptionStructure(cleanQuestion));
   const hasContextDependency = Boolean(followUp.isFollowUp);
   const contextSignature = hasContextDependency
     ? [
@@ -1015,15 +1020,12 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       const fact = isExplicitBooleanStatement ? null : knowledgeGraphStore.lookup(precomputedTarget);
       if (fact) {
         const latencyMs = Date.now() - startTime;
-        // Opsi varian nama ("Thomas Edison") ditampilkan sebagai opsi soal,
-        // bukan nama kanonik yang tidak ada di daftar pilihan.
+        // Tampilkan huruf dan isi pilihan yang unik, termasuk varian nama.
         const choices = precomputedTarget.choices ?? [];
-        const [choiceIndex] = findFactChoiceIndexes(choices, fact);
-        const isChoiceVariant =
-          choiceIndex !== undefined &&
-          choices[choiceIndex].trim().toLowerCase() !== fact.answer.trim().toLowerCase();
+        const indexes = findFactChoiceIndexes(choices, fact);
+        const choiceIndex = indexes.length === 1 ? indexes[0] : undefined;
         const finalResult: EngineAnswerResult = {
-          answer: isChoiceVariant
+          answer: choiceIndex !== undefined
             ? `${String.fromCharCode(65 + choiceIndex)}. ${choices[choiceIndex]}`
             : fact.answer,
           category: inferFactBankCategory(fact),
@@ -1047,7 +1049,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
         }
       }
       if (!isExplicitBooleanStatement && precomputedTarget.negated) {
-        const optStruct = detectOptionStructure(cleanQuestion);
+        const optStruct = getOptions();
         const optRecord: Record<string, string> | undefined =
           optStruct.hasOptions && optStruct.options.size >= 2
             ? Object.fromEntries(optStruct.options.entries())
@@ -1264,9 +1266,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     }
   }
 
-  // Precompute option structure once for cleanQuestion (reused across guards and external routers)
-  const cleanOptionStructure = cleanQuestion ? detectOptionStructure(cleanQuestion) : null;
-  const hasOptionsCached = Boolean(cleanOptionStructure?.hasOptions);
+  const hasOptionsCached = getOptions().hasOptions;
 
   // 2b.2 AMBIGUITY & PREMISE GUARD v2 (0ms deterministic semantic decision layer)
   if (!image && !isSpecializedAiMode && cleanQuestion) {
@@ -1443,7 +1443,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
   if (!image && !isSpecializedAiMode && cleanQuestion) {
     const trapCheck = detectTrapQuestion(cleanQuestion);
     if (trapCheck.isTrap && trapCheck.suggestedAnswer) {
-      const optStructure = detectOptionStructure(cleanQuestion);
+      const optStructure = getOptions();
       if (optStructure.hasOptions && optStructure.options.size > 0) {
         let matchedKey: string | null = null;
         let matchedVal: string | null = null;
@@ -1542,8 +1542,8 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
   }
 
   // 2d. TEMPORAL GUARD CHECK (0ms Deterministic Guard for Future Unresolved Events)
-  const earlyDetMathHit =
-    !image && !isSpecializedAiMode && cleanQuestion ? solveDeterministicMath(cleanQuestion) : null;
+  const ranEarlyMath = !image && !isSpecializedAiMode && Boolean(cleanQuestion);
+  const earlyDetMathHit = ranEarlyMath ? solveDeterministicMath(cleanQuestion) : null;
   const isMathOrCalculation =
     earlyDetMathHit !== null || universalIR?.domain === "MATHEMATICS" || universalIR?.intent === "CALCULATION";
   if (!image && !isSpecializedAiMode && cleanQuestion && !isMathOrCalculation) {
@@ -1682,7 +1682,10 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
     !/\b(bukan|kecuali|selain|tidak\s+termasuk|pilih\s+tepat|sebutkan\s+semua|lebih\s+dari\s+satu|pernyataan\s+yang|tebak|jebakan)\b/i.test(cleanQuestion) &&
     !isRiddleQuestion(cleanQuestion)
   ) {
-    const optStructFast = detectOptionStructure(cleanQuestion);
+    const optStructFast = getOptions();
+    const optionHit = earlyDetMathHit?.selectedOption ? earlyDetMathHit :
+      optStructFast.hasOptions && optStructFast.choiceType === "SINGLE_CHOICE"
+        ? matchLocalCalculation(cleanQuestion) : null;
     if (!optStructFast.hasOptions) {
       const fastAdv = solveAdvancedLocalMath(cleanQuestion);
       const fastWord = fastAdv ? null : solveBrowserWordMath(cleanQuestion);
@@ -1727,16 +1730,15 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       }
     } else if (
       optStructFast.choiceType !== "MULTIPLE_CHOICE" &&
-      earlyDetMathHit &&
-      earlyDetMathHit.selectedOption &&
-      isIntentCompatible(cleanQuestion, earlyDetMathHit.answer, earlyDetMathHit.category)
+      optionHit &&
+      isIntentCompatible(cleanQuestion, optionHit.answer, optionHit.category)
     ) {
       const latencyMs = Date.now() - startTime;
       const finalResult: EngineAnswerResult = {
-        answer: earlyDetMathHit.answer,
-        category: earlyDetMathHit.category || "MATEMATIKA",
+        answer: optionHit.answer,
+        category: optionHit.category || "MATEMATIKA",
         confidence: 100,
-        explanation: earlyDetMathHit.explanation,
+        explanation: optionHit.explanation,
         mode: selectedMode,
         detectedType: "PILIHAN GANDA",
         question: cleanQuestion,
@@ -1761,7 +1763,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
   if (!image && !isSpecializedAiMode && cleanQuestion && allowUncontractedLegacyKnowledge) {
     const deepResult = processDeepReasoningGraph(cleanQuestion, universalIR || undefined);
     if (deepResult && deepResult.answer) {
-      const optStructure = detectOptionStructure(cleanQuestion);
+      const optStructure = getOptions();
       let formattedAnswer = deepResult.answer;
       let shouldReturnDeep = true;
 
@@ -1827,7 +1829,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
   if (!image && !isSpecializedAiMode && cleanQuestion && parsedQuestion?.frame) {
     const relResult = solveMultiHopRelational(parsedQuestion.frame);
     if (relResult && relResult.answer) {
-      const optStructure = detectOptionStructure(cleanQuestion);
+      const optStructure = getOptions();
       let formattedAnswer = relResult.answer;
       // Pada pilihan ganda relasi satu langkah terlalu sering meleset ("pusat tata surya" -> Bulan).
       let shouldReturnRel = !optStructure.hasOptions;
@@ -1883,7 +1885,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
   // 2e. OPTION STRUCTURE DETECTOR (Option-First Precedence)
   // When an option structure (A, B, C, D...) is present, it MUST take precedence over Direct Fact lookup!
   if (!image && !isSpecializedAiMode && cleanQuestion) {
-    const optStructure = detectOptionStructure(cleanQuestion);
+    const optStructure = getOptions();
     if (optStructure.hasOptions) {
       // 2e.1 0ms Local Deterministic Option Solver
       const localOptionResult = solveLocalOptions(
@@ -1922,8 +1924,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
       // membership solver has its own exactly-one-outlier confidence gate.
       const localMathOptResult =
         earlyDetMathHit ||
-        solveNegationMembership(cleanQuestion) ||
-        (isMathQuestion(cleanQuestion) ? solveLocalMath(cleanQuestion) : null);
+        solveNegationMembership(cleanQuestion);
       if (localMathOptResult && isIntentCompatible(cleanQuestion, localMathOptResult.answer, localMathOptResult.category)) {
         const latencyMs = Date.now() - startTime;
         const confidence = localMathOptResult.confidence <= 1 ? Math.round(localMathOptResult.confidence * 100) : Math.round(localMathOptResult.confidence);
@@ -2223,7 +2224,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
 
         const advancedMathHit = solveAdvancedLocalMath(cleanQuestion);
         if (advancedMathHit && advancedMathHit.answer && isIntentCompatible(cleanQuestion, advancedMathHit.answer, advancedMathHit.category)) {
-          const guardedAdvAnswer = !detectOptionStructure(cleanQuestion).hasOptions
+          const guardedAdvAnswer = !getOptions().hasOptions
             ? enforceRequestedTargetUnit(advancedMathHit.answer, cleanQuestion).answer
             : advancedMathHit.answer;
           const latencyMs = Date.now() - startTime;
@@ -2276,9 +2277,11 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
 
   // JALUR 1: LOCAL (Deterministic math calculation & verified Knowledge Graph facts)
   if (decidedEngine === "LOCAL") {
-    const localMathResult = earlyDetMathHit || solveLocalMath(cleanQuestion);
+    const localMathResult = ranEarlyMath
+      ? earlyDetMathHit ?? solveLocalMathFallback(cleanQuestion)
+      : solveLocalMath(cleanQuestion);
     if (localMathResult && isIntentCompatible(cleanQuestion, localMathResult.answer, localMathResult.category)) {
-      const guardedLocalAnswer = !detectOptionStructure(cleanQuestion).hasOptions
+      const guardedLocalAnswer = !getOptions().hasOptions
         ? enforceRequestedTargetUnit(localMathResult.answer, cleanQuestion).answer
         : localMathResult.answer;
       const latencyMs = Date.now() - startTime;
@@ -2309,7 +2312,7 @@ async function internalProcessCerdasCermatQuery(options: ProcessQueryOptions, ti
 
     const localKnowledgeResult = solveUnifiedKnowledge(cleanQuestion);
     if (localKnowledgeResult && isIntentCompatible(cleanQuestion, localKnowledgeResult.answer, localKnowledgeResult.category)) {
-      const optStructure = detectOptionStructure(cleanQuestion);
+      const optStructure = getOptions();
       let isValidOptionMatch = true;
       if (!optStructure.hasOptions) {
         const localVal = validateAndTransformAnswer(cleanQuestion, localKnowledgeResult.answer, localKnowledgeResult.category);
@@ -4111,46 +4114,7 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
       explanation?: string;
     } = {};
 
-    const parseGeminiJsonResponse = (raw: string) => {
-      const cleaned = raw
-        .trim()
-        .replace(/^```(?:json)?\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .trim();
-      const tryParse = (candidate: string) => {
-        const parsed = JSON.parse(candidate);
-        return parsed && typeof parsed === "object" ? parsed : null;
-      };
-      try {
-        const direct = tryParse(cleaned);
-        if (direct) return direct;
-      } catch {
-        // Try extracting the first JSON object embedded in prose
-        const objMatch = cleaned.match(/\{[\s\S]*\}/);
-        if (objMatch) {
-          try {
-            const embedded = tryParse(objMatch[0]);
-            if (embedded) return embedded;
-          } catch {
-            // Fall through to regex extraction
-          }
-        }
-      }
-      const answerMatch = cleaned.match(/"answer"\s*:\s*"([^"]+)"/i);
-      const catMatch = cleaned.match(/"category"\s*:\s*"([^"]+)"/i);
-      const expMatch = cleaned.match(/"explanation"\s*:\s*"([^"]+)"/i);
-      const typeMatch = cleaned.match(/"detected_type"\s*:\s*"([^"]+)"/i);
-      const confMatch = cleaned.match(/"confidence"\s*:\s*([0-9]+)/i);
-      return {
-        answer: answerMatch ? answerMatch[1] : cleaned.replace(/[\{\}"]/g, "").trim(),
-        category: catMatch ? catMatch[1] : "Umum",
-        detected_type: typeMatch ? typeMatch[1] : selectedMode,
-        confidence: confMatch ? parseInt(confMatch[1], 10) : 90,
-        explanation: expMatch ? expMatch[1] : "Jawaban kilat terverifikasi.",
-      };
-    };
-
-    parsedData = parseGeminiJsonResponse(rawResponseText);
+    parsedData = parseGeminiJsonResponse(rawResponseText, selectedMode);
 
     // Reactive 1-shot Google Search recovery when ungrounded Gemini answers TIDAK PASTI
     const initialRawAnswer = (parsedData.answer || "").trim();
@@ -4175,7 +4139,7 @@ Kembalikan HANYA 1 JSON valid tanpa markdown fence:
           FALLBACK_MODELS[0] || PRIMARY_MODEL
         );
         if (recovered) {
-          const recoveredParsed = parseGeminiJsonResponse(recovered.text);
+          const recoveredParsed = parseGeminiJsonResponse(recovered.text, selectedMode);
           const recoveredAns = (recoveredParsed.answer || "").trim();
           if (
             recoveredAns &&

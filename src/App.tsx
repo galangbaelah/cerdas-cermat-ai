@@ -1,3 +1,4 @@
+import { readQuizStream } from './utils/readQuizStream';
 import { recordHandledCatch } from "../shared/catchTelemetry";
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
@@ -313,50 +314,10 @@ export default function App() {
             const json = await res.json();
             return { ok: res.ok, status: res.status, json };
           }
-          const reader = res.body.getReader();
-          const decoder = new TextDecoder('utf-8');
-          let sseBuffer = '';
-          let ok = false;
-          let status = 500;
-          let finalJson: any = null;
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            sseBuffer += decoder.decode(value, { stream: true });
-            const blocks = sseBuffer.split('\n\n');
-            sseBuffer = blocks.pop() ?? '';
-            for (const block of blocks) {
-              let ev = 'message';
-              let dataLine = '';
-              for (const line of block.split('\n')) {
-                if (line.startsWith('event:')) ev = line.slice(6).trim();
-                else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
-              }
-              if (!dataLine) continue;
-              try {
-                const parsed = JSON.parse(dataLine);
-                if (ev === 'partial' && parsed?.answer) {
-                  const partialObj = {
-                    answer: String(parsed.answer),
-                    engine: parsed.engine,
-                    providerDisplay: parsed.providerDisplay,
-                    complete: Boolean(parsed.complete),
-                  };
-                  entry.latestPartial = partialObj;
-                  entry.onPartial?.(partialObj);
-                } else if (ev === 'final') {
-                  ok = true;
-                  status = 200;
-                  finalJson = parsed;
-                } else if (ev === 'error') {
-                  ok = false;
-                  status = typeof parsed?.status === 'number' ? parsed.status : 500;
-                  finalJson = parsed;
-                }
-              } catch (err) { recordHandledCatch("src.App.1", err); }
-            }
-          }
-          return finalJson ? { ok, status, json: finalJson } : null;
+          return readQuizStream(res.body, partial => {
+            entry.latestPartial = partial;
+            entry.onPartial?.(partial);
+          });
         })
         .catch(() => null);
 
@@ -862,53 +823,13 @@ export default function App() {
 
           const contentType = response.headers.get('content-type') || '';
           if (contentType.includes('text/event-stream') && response.body) {
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder('utf-8');
-            let sseBuffer = '';
-            let currentEvent = 'message';
-
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              sseBuffer += decoder.decode(value, { stream: true });
-
-              const blocks = sseBuffer.split('\n\n');
-              sseBuffer = blocks.pop() ?? '';
-
-              for (const block of blocks) {
-                const lines = block.split('\n');
-                currentEvent = 'message';
-                let dataLine = '';
-                for (const line of lines) {
-                  if (line.startsWith('event:')) {
-                    currentEvent = line.slice(6).trim();
-                  } else if (line.startsWith('data:')) {
-                    dataLine += line.slice(5).trim();
-                  }
-                }
-                if (!dataLine) continue;
-                try {
-                  const parsed = JSON.parse(dataLine);
-                  if (currentEvent === 'partial') {
-                    if (thisRequestId === activeRequestIdRef.current && parsed?.answer) {
-                      setStreamingPreview({
-                        answer: String(parsed.answer),
-                        engine: parsed.engine,
-                        providerDisplay: parsed.providerDisplay,
-                        complete: Boolean(parsed.complete),
-                      });
-                    }
-                  } else if (currentEvent === 'final') {
-                    responseOk = true;
-                    responseStatus = 200;
-                    json = parsed;
-                  } else if (currentEvent === 'error') {
-                    responseOk = false;
-                    responseStatus = typeof parsed?.status === 'number' ? parsed.status : 500;
-                    json = parsed;
-                  }
-                } catch (err) { recordHandledCatch("src.App.6", err); }
-              }
+            const streamed = await readQuizStream(response.body, partial => {
+              if (thisRequestId === activeRequestIdRef.current) setStreamingPreview(partial);
+            });
+            if (streamed) {
+              responseOk = streamed.ok;
+              responseStatus = streamed.status;
+              json = streamed.json;
             }
             if (!json) {
               responseOk = false;

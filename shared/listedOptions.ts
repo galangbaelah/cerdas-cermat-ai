@@ -14,12 +14,18 @@ export interface ListedOptions {
   options: Map<string, string>;
 }
 
-const MARKER = /(?:^|[\s])\(?([A-H])[.):]\s*(?=\S)/g;
+const MARKER = /(?:^|\s)\(?([A-H])[.):](?=\s*\S)/gi;
+const LABEL_CONTEXT = /\b(?:vitamin|golongan|tipe|huruf|kelas|genotipe|kategori|grup|kelompok)[ \t]+$/i;
 
 /** Deret A, B, C, ... terakhir yang berurutan; null bila kurang dari dua. */
 export function splitListedOptions(question: string): ListedOptions | null {
   const text = question || "";
-  const marks = [...text.matchAll(MARKER)].map((m) => ({ letter: m[1], at: m.index!, end: m.index! + m[0].length }));
+  if (!/[Aa][.):]/.test(text)) return null;
+  // "Vitamin B." di dalam pilihan bukan penanda awal pilihan B.
+  const marks = [...text.matchAll(MARKER)]
+    .filter(m => !/^[ \t]+[a-h]\./i.test(m[0]) ||
+      !LABEL_CONTEXT.test(text.slice(Math.max(0, m.index! - 32), m.index! + 1)))
+    .map(m => ({ letter: m[1].toUpperCase(), at: m.index!, end: m.index! + m[0].length }));
   let best: typeof marks = [];
   for (let i = 0; i < marks.length; i++) {
     if (marks[i].letter !== "A") continue;
@@ -35,7 +41,13 @@ export function splitListedOptions(question: string): ListedOptions | null {
   return { stem: text.slice(0, best[0].at).trim(), tail: text.slice(best[0].at).trim(), options };
 }
 
-const norm = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const cleanText = (s: string) => s.trim().toLowerCase().replace(/−/g, "-").replace(/\s+/g, " ");
+function norm(s: string): string {
+  const text = cleanText(s);
+  // Pertahankan tanda, pecahan, persen, dan pangkat pada jawaban numerik.
+  return /\p{N}/u.test(text) ? text.replace(/[.!?;]+$/, "").trim()
+    : text.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
 
 /** Jawaban ini salah satu pilihan ("D", "D. Gaya gravitasi", "A, C", atau isinya saja). */
 export function isListedOption(candidate: string, question: string): boolean {
@@ -48,7 +60,7 @@ export function isListedOption(candidate: string, question: string): boolean {
   }
   const letter = answer.match(/^\(?([A-H])(?:[.):]\s*(.*))?$/is);
   const own = letter ? options.get(letter[1].toUpperCase()) : undefined;
-  if (letter && own !== undefined && (!letter[2] || norm(letter[2]) === norm(own))) return true;
+  if (letter && own !== undefined) return !letter[2] || norm(letter[2]) === norm(own);
   const plain = norm(answer);
   return plain.length > 0 && [...options.values()].some((o) => norm(o) === plain);
 }
@@ -67,22 +79,30 @@ export function findOptionNaming(answer: string, options: Map<string, string>): 
   return hits.length === 1 ? hits[0] : null;
 }
 
-/** Awalan yang utuh: "54" cocok dengan "54 km/jam", tetapi "4" tidak cocok dengan "40". */
-function startsWithWhole(text: string, prefix: string): boolean {
-  if (!prefix || !text.startsWith(prefix)) return false;
-  const rest = text.slice(prefix.length);
-  return !/^(?:[\d/]|[.,]\d)/.test(rest) && !(/\p{L}$/u.test(prefix) && /^\p{L}/u.test(rest));
+// Satuan boleh tersirat hanya untuk bilangan tunggal. Persen, pecahan,
+// dan ekspresi harus cocok seluruhnya, bukan hanya angka pertamanya.
+const SCALAR = /^([+-]?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:[.,]\d+)?)\s*((?:[khdcmµ]?m(?:[²³23])?|[mk]?g|[mk]?l|meter|liter|detik|menit|jam|hari|tahun|orang|buah|derajat|°c?|km\/jam|m\/s|m\/detik))?$/;
+function quantity(text: string) {
+  const match = SCALAR.exec(text);
+  if (!match) return null;
+  const value = /^[+-]?[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(match[1])
+    ? match[1].replace(/\./g, "") : match[1];
+  return { value, unit: match[2] };
 }
 
-/** Huruf pilihan yang isinya sama dengan jawaban hitungan; yang persis sama didahulukan. */
 export function findOptionForAnswer(answer: string, options: Record<string, string>): string | null {
-  const ans = answer.trim().toLowerCase();
-  const entries = Object.entries(options).map(([k, v]) => [k, v.trim().toLowerCase()] as const);
-  const dropThousands = (s: string) => s.replace(/(?<=\d)\.(?=\d{3}(?!\d))/g, "");
-  const hit =
-    entries.find(([, o]) => o === ans) ||
-    entries.find(([, o]) => dropThousands(o) === ans) ||
-    entries.find(([, o]) => startsWithWhole(o, ans) || startsWithWhole(ans, o)) ||
-    entries.find(([, o]) => startsWithWhole(dropThousands(o), ans) || startsWithWhole(ans, dropThousands(o)));
-  return hit ? hit[0] : null;
+  const ans = cleanText(answer);
+  if (!ans) return null;
+  const entries = Object.entries(options).map(([k, v]) => [k, cleanText(v)] as const);
+  const exact = entries.filter(([, o]) => o === ans);
+  if (exact.length) return exact.length === 1 ? exact[0][0] : null;
+
+  const target = quantity(ans);
+  if (!target) return null;
+  const matches = entries.filter(([, o]) => {
+    const candidate = quantity(o);
+    return candidate && candidate.value === target.value &&
+      (!target.unit || !candidate.unit || target.unit === candidate.unit);
+  });
+  return matches.length === 1 ? matches[0][0] : null;
 }

@@ -1,6 +1,7 @@
 /** v1.4.63: aturan untuk soal isian tidak boleh merusak jawaban pilihan ganda yang sudah benar. */
 import assert from "node:assert/strict";
-import { findOptionNaming, isListedOption, splitListedOptions } from "../shared/listedOptions";
+import { extractMultipleChoice } from "../shared/math/mathPrimitives";
+import { findOptionForAnswer, findOptionNaming, isListedOption, splitListedOptions } from "../shared/listedOptions";
 import { verifyAnswerContract } from "../server/answerVerifier";
 import { parseUniversalQuestionIR } from "../server/universalQuestionParser";
 import { detectUnanchoredAnaphor, resolveFollowUpQuery } from "../server/conversationContext";
@@ -71,4 +72,24 @@ assert.equal(solveDeterministicMath("Motor menempuh jarak 108 km dalam waktu 2 j
 assert.equal(tryInstantClientSolve("1 g/cm3 = .... kg/m3\nA. 100\nB. 1.000\nC. 10.000\nD. 100.000", "AUTO")?.answer, "B. 1.000");
 assert.equal(tryInstantClientSolve("Budi berjalan ke utara sejauh 150 meter, kemudian berbalik ke selatan sejauh 50 meter. Besar perpindahan Budi adalah ... m\nA. 200\nB. 150\nC. 100", "AUTO"), null);
 
+// Periksa hasil kedua jalur, bukan hanya fungsi pencocokan.
+for (const bad of ["5%", "5²", "5½", "5 + 1", "5/2", "5^2", "5,1", "-5"]) {
+  const q = "2 + 3 = ? A. " + bad + " B. 4 + 1";
+  assert.equal(findOptionForAnswer("5", { A: bad, B: "4 + 1" }), null, bad);
+  assert.equal(isListedOption("A. 5", q), false, bad);
+  assert.equal(solveDeterministicMath(q), null, q);
+  assert.equal(tryInstantClientSolve(q, "AUTO"), null, q);
+}
+assert.ok(isListedOption("A. −5", "Pilih? A. -5 B. 5"));
+assert.ok(!isListedOption("A. 5", "Pilih? A. -5 B. 5"));
+assert.equal(findOptionForAnswer("54", { A: "54 km/jam", B: "540" }), "A");
+assert.equal(findOptionForAnswer("5", { A: "5 cm", B: "5 m" }), null);
+assert.equal(findOptionForAnswer("5", { A: "5%", B: "5" }), "B");
+for (const q of ["Pilih? A. Vitamin B. B. Vitamin C. C. Vitamin D.", "Pilih?\na. Vitamin B.\nb. Vitamin C.\nc. Vitamin D."]) {
+  const expected = { A: "Vitamin B.", B: "Vitamin C.", C: "Vitamin D." };
+  assert.deepEqual(Object.fromEntries(splitListedOptions(q)!.options), expected);
+  assert.deepEqual(Object.fromEntries(parseOptionsFromQuestion(q)), expected);
+  assert.deepEqual(extractMultipleChoice(q).options, expected);
+  assert.ok(isListedOption("B. Vitamin C", q));
+}
 console.log("ALL v1.4.63 REGRESSION TESTS PASSED");

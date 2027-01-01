@@ -129,6 +129,9 @@ export function parseOptionsFromQuestion(question: string): Map<string, string> 
     return true;
   };
 
+  const listed = splitListedOptions(question);
+  if (listed && validateOptionMap(listed.options)) return listed.options;
+
   // 1. Line-by-line matching with punctuation: e.g. "A. Soekarno", "A) Soekarno", "A: Soekarno", "(A) Soekarno", "a. kucing"
   for (const line of rawLines) {
     const trimmed = line.trim();
