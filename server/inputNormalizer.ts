@@ -465,6 +465,8 @@ export function normalizeDiscordInput(rawText: string): NormalizedInputResult {
         return token;
       }
     }
+    // Nomor butir "I, II, III" bukan huruf yang dipanjang-panjangkan.
+    if (/^i{3}$/i.test(token) && /\bii\b/i.test(String(fullStr))) return token;
     return token.replace(/([a-zA-Z])\1{2,}/g, "$1");
   });
   if (s !== beforeElongated) {
@@ -493,7 +495,10 @@ export function normalizeDiscordInput(rawText: string): NormalizedInputResult {
 
   for (const [regex, replacement] of INFORMAL_EXPANSIONS) {
     expandedStem = expandedStem.replace(regex, (match) => {
-      if (PROTECTED_TOKENS.has(match.toUpperCase())) return match;
+      // "KCl" rumus kimia, bukan singkatan "kecil".
+      if (PROTECTED_TOKENS.has(match.toUpperCase()) || /[a-z][A-Z]|^[A-Z]{2,}[a-z]/.test(match)) return match;
+      // Di pilihan ganda kata ini sering bermakna asli: gua batu, dr. Handini, Indo-Australia, lintang BT.
+      if (optionsTail && /^(?:gua|dr|indo|bt)$/i.test(match)) return match;
       if (match.toLowerCase() !== replacement.toLowerCase()) {
         corrections.push({ from: match, to: replacement, method: "SLANG" });
         if (!noiseTypes.includes("DISCORD_SLANG")) noiseTypes.push("DISCORD_SLANG");
@@ -543,7 +548,8 @@ export function normalizeDiscordInput(rawText: string): NormalizedInputResult {
   expandedStem = expandedStem.replace(/__SLANGQ_(\d+)__/g, (_m, idx) => slangQuotes[Number(idx)] || "");
 
   // 9. Dynamic Fuzzy Typo Resolution & Compound Splitting (skip lexical translation targets to protect foreign words)
-  if (!isLexicalTranslationQuery) {
+  // Soal pilihan ganda dijawab AI dari teks aslinya; menebak salah ketik di sana bisa mengganti kata yang benar.
+  if (!isLexicalTranslationQuery && !optionsTail) {
     expandedStem = applyFuzzyStemNormalization(expandedStem, corrections, noiseTypes);
   }
 

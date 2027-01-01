@@ -1512,7 +1512,7 @@ export function resolveDatedOfficialFact(
     if (!record.roleMatchers.some((rx) => rx.test(q))) continue;
 
     // For foreign officials (e.g. UK PM), require current/recent temporal anchor
-    if (record.id.startsWith("pm-uk-") && !/\b(saat\s+ini|sekarang|kini|terbaru|sedang\s+menjabat|menjabat\s+pada|2024|2025|2026)\b/i.test(q)) {
+    if (record.id.startsWith("pm-uk-") && !/\b(saat\s+ini|sekarang|kini|terbaru|sedang\s+menjabat|menjabat\s+pada|202[4-9])\b/i.test(q)) {
       continue;
     }
 

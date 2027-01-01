@@ -113,6 +113,17 @@ function bigramDice(a: string, b: string): number {
 
 // Words that are already valid and MUST NEVER be altered by fuzzy matching
 export const CLEAN_PASS_THROUGH_SET = new Set<string>([
+  // Kata baku yang mirip kata kuis lain ("pasir"/"Paris", "korban"/"karbon", "tangga"/"tanggal")
+  "tangga", "fisik", "korban", "pasir", "tunggal", "kasar", "geografis", "terjatuh", "lampau", "taat", "tersebar", "tindak",
+  "sapaan", "sarang", "penciptaan", "kebanggaan", "biologis", "atrium", "searah", "menggabungkan", "bilang", "helm", "untukku", "passing",
+  "bahas", "hewani", "tanggul", "basil", "bahasan", "grasi", "tuhan", "ambang", "dikenali", "kapang", "lamban", "enggan",
+  "ditekan", "permata", "penggarap", "menggapai", "setrika", "fisikal", "angkara", "unggah", "unggak", "tanggap", "tanggung", "lamang",
+  "komuter", "menapa", "pasar", "paras", "karbon", "pesisir", "perkara", "parah", "darah", "sejajar", "terbawa", "terjauh",
+  "kaisar", "kisar", "kiasan", "pencipta", "tanggalan", "tenggat", "genggam", "rangka", "angka", "sangkar", "bangkai", "lampu",
+  "lampung", "tanda", "tandan", "kandungan", "sapi", "kapas", "karat", "kerat", "serikat", "sekarat", "garis", "gerakan",
+  "gurih", "gurun", "guru", "jarak", "jarang", "jerami", "jeruk", "benda", "bendera", "bandara", "beruang", "peluang",
+  "petang", "petani", "pertanda", "pertiwi", "peranan", "perantara", "penduduk", "pendidik", "pemilik", "pemuda", "pemudi", "penambang",
+  "penumpang", "tambang", "timbang", "tumbang",
   // Question & function words
   "apa", "apakah", "apaan", "siapa", "siapakah", "kapan", "kapankah", "dimana", "di", "mana", "manakah",
   "kemana", "darimana", "kenapa", "mengapa", "bagaimana", "bagaimanakah", "berapa", "berapakah",

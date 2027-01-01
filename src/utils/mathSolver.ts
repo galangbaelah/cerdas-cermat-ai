@@ -14,6 +14,7 @@
  * 9. Geometry, Statistics, Algebra, Trigonometry
  */
 
+import { findOptionForAnswer } from "../../shared/listedOptions";
 import {
   Fraction,
   computeBigIntFactorial,
@@ -1696,18 +1697,14 @@ export function solveMath(rawQuestion: string): MathSolverResult | null {
 
   // Match multiple choice options if present
   if (Object.keys(options).length > 0) {
-    const cleanAnswer = res.answer.trim().toLowerCase();
-    for (const [optKey, optVal] of Object.entries(options)) {
-      const cleanOpt = optVal.trim().toLowerCase();
-      if (cleanOpt === cleanAnswer || cleanOpt.startsWith(cleanAnswer) || cleanAnswer.startsWith(cleanOpt)) {
-        res = {
-          ...res,
-          selectedOption: optKey,
-          answer: `${optKey}. ${optVal}`,
-          explanation: `${res.explanation} (Opsi ${optKey})`,
-        };
-        break;
-      }
+    const optKey = findOptionForAnswer(res.answer, options);
+    if (optKey) {
+      res = {
+        ...res,
+        selectedOption: optKey,
+        answer: `${optKey}. ${options[optKey]}`,
+        explanation: `${res.explanation} (Opsi ${optKey})`,
+      };
     }
   }
 

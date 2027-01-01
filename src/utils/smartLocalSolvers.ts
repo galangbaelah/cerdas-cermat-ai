@@ -238,7 +238,7 @@ function solveRomanAndUnits(raw: string, lower: string): SmartSolverHit | null {
 
   // Never intercept shopping/price, proportion, speed/distance, or cycle word problems as simple unit conversions
   if (
-    /\b(rp\.?|rupiah|harga|beli|membeli|jual|menjual|bayar|uang|kembalian|diskon|seharga|pekerja|buruh|tukang|kuli|karyawan|pegawai|orang|sapi|kambing|ayam|itik|bebek|ternak|kecepatan|jarak|debit|setiap|tiap|bersama|menyelesaikan|menghabiskan|selisih|pukul|tanggal)\b/.test(
+    /\b(rp\.?|rupiah|harga|beli|membeli|jual|menjual|bayar|uang|kembalian|diskon|seharga|pekerja|buruh|tukang|kuli|karyawan|pegawai|orang|sapi|kambing|ayam|itik|bebek|ternak|kecepatan|jarak|debit|setiap|tiap|bersama|menyelesaikan|menghabiskan|selisih|pukul|tanggal|berjalan|berlari|berbalik|perpindahan|sejauh)\b/.test(
       lower
     )
   ) {

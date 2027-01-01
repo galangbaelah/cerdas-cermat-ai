@@ -31,7 +31,7 @@ import { getPersistentDataDir, resolveSafeDataPath } from "./dataDir";
  * checked before the backend, so server-only versioning is not enough —
  * that gap is exactly why stale answers survived the 20261214.1 bump.
  */
-export const ENGINE_CACHE_VERSION = "20261229.80";
+export const ENGINE_CACHE_VERSION = "20270101.81";
 export const ENGINE_CACHE_KEY_PREFIX = `ENG:${ENGINE_CACHE_VERSION}:`;
 
 const MAX_LEARNED_ENTRIES = 1500;

@@ -21,6 +21,7 @@
  * 18. Mathematical Constants (Pi, Euler, Golden Ratio)
  */
 
+import { findOptionForAnswer } from "../shared/listedOptions";
 import { enforceRequestedTargetUnit } from "../src/utils/questionTargetGuard";
 import {
   convertIndonesianWordNumbersInArithmetic,
@@ -4899,26 +4900,6 @@ function solveChemistryPh(raw: string): MathResult | null {
     engine: "LOCAL",
     latencyMs: 0,
   };
-}
-
-/** Awalan yang utuh: "54" cocok dengan "54 km/jam", tetapi "4" tidak cocok dengan "40". */
-function startsWithWhole(text: string, prefix: string): boolean {
-  if (!prefix || !text.startsWith(prefix)) return false;
-  const rest = text.slice(prefix.length);
-  return !/^(?:[\d/]|[.,]\d)/.test(rest) && !(/\p{L}$/u.test(prefix) && /^\p{L}/u.test(rest));
-}
-
-/** Huruf pilihan yang isinya sama dengan jawaban hitungan; yang persis sama didahulukan. */
-function findOptionForAnswer(answer: string, options: Record<string, string>): string | null {
-  const ans = answer.trim().toLowerCase();
-  const entries = Object.entries(options).map(([k, v]) => [k, v.trim().toLowerCase()] as const);
-  const dropThousands = (s: string) => s.replace(/(?<=\d)\.(?=\d{3}(?!\d))/g, "");
-  const hit =
-    entries.find(([, o]) => o === ans) ||
-    entries.find(([, o]) => dropThousands(o) === ans) ||
-    entries.find(([, o]) => startsWithWhole(o, ans) || startsWithWhole(ans, o)) ||
-    entries.find(([, o]) => startsWithWhole(dropThousands(o), ans) || startsWithWhole(ans, dropThousands(o)));
-  return hit ? hit[0] : null;
 }
 
 export function solveDeterministicMath(rawQuestion: string): MathResult | null {

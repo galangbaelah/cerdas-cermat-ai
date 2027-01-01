@@ -9,6 +9,7 @@
  * - Protection for legitimate answers containing "/" or "atau" (e.g. 5/8, A/B, Indonesia atau Malaysia)
  */
 
+import { splitListedOptions } from "../shared/listedOptions";
 import { solveLetteredCategoryNegation } from "../shared/knowledge/categoryMembership";
 import { isMetaOption } from "../shared/metaOption";
 import { extractMultipleChoice } from "../shared/math/mathPrimitives";
@@ -254,6 +255,21 @@ export function extractRequestedCardinality(question: string): number | null {
 export const jumlah_jawaban_diminta = extractRequestedCardinality;
 
 /**
+ * Soal tegas meminta lebih dari satu pilihan. "Pernyataan yang benar adalah"
+ * biasanya berjawaban satu, jadi satu pilihan dari AI tidak boleh ditolak.
+ */
+export function demandsSeveralOptions(question: string, answer: string, options: Map<string, string>): boolean {
+  const stem = (splitListedOptions(question)?.stem ?? question).toLowerCase();
+  const asks =
+    /\b(?:pilih(?:lah)?|sebutkan|tentukan|choose|select|pick)\s+(?:tepat\s+)?(?:semua|[2-8]|dua|tiga|empat|lima|all|two|three|four|five)\b|\b(?:jawaban|pilihan|opsi)(?:nya)?\s+(?:(?:bisa|boleh|dapat)\s+)?lebih|\blebih\s+dari\s+satu\s+(?:jawaban|pilihan|opsi)|\b(?:dua|tiga|empat|[2-5])\s+(?:jawaban|pilihan|opsi)\s+(?:yang\s+)?(?:benar|tepat|jawaban|sesuai)\b|\bmultiple\s+answers\b/.test(stem) ||
+    /\b(?:manakah|mana|apa|siapa)\s+saja\b/.test(stem.split(/[.!?]\s+/).pop() || "");
+  if (!asks) return false;
+  const letters = ekstrak_huruf_multiple(answer, options);
+  const text = letters.length === 1 ? options.get(letters[0]) || "" : "";
+  return !/\bdan\b|,|&/i.test(text);
+}
+
+/**
  * Detects whether a question is a multiple-answer question.
  */
 export function deteksi_multiple_question(question: string, optionsMap?: Map<string, string>): boolean {
@@ -389,6 +405,13 @@ export function detectOptionStructure(question: string): OptionStructureAnalysis
   };
 }
 
+/** "Yang termasuk unggas adalah" ya; "burung terbang di atas" tidak. */
+function asksMembership(stem: string, category: string): boolean {
+  return new RegExp(
+    `\\b(?:termasuk|tergolong|merupakan|bukan|adalah|jenis|kelompok|golongan|nama)\\s+(?:(?:ke|dalam|dari|kelompok|golongan|jenis|hewan|nama|anggota|bangsa)\\s+)*${category}(?:\\s+(?:adalah|ialah|yaitu|di\\s+tata\\s+surya|dalam\\s+tata\\s+surya|di\\s+bawah\\s+ini|berikut(?:\\s+ini)?|kecuali))*\\s*[\\W_]*$`
+  ).test(stem);
+}
+
 /**
  * 0ms Local Deterministic Option Solver.
  * Resolves standard curriculum options directly and prevents essay overrides.
@@ -402,6 +425,7 @@ export function solveLocalOptions(
   if (!options || options.size < 2) return null;
 
   const qLower = question.toLowerCase();
+  const stemLower = (splitListedOptions(question)?.stem ?? question).toLowerCase();
 
   const isPleonasticSingleNegationMcq =
     /\b(?:yang|manakah\s+yang)\s+(?:bukan|tidak|tak)\s+(?:termasuk|merupakan|golongan|bagian)\b[^:\n]*\bkecuali\s*:/i.test(qLower);
@@ -1259,7 +1283,7 @@ export function solveLocalOptions(
   }
 
   // 24. Unggas / Burung
-  if (qLower.includes("unggas") || qLower.includes("burung")) {
+  if (asksMembership(stemLower, "(?:unggas|burung)")) {
     const isUnggas = (t: string) => {
       const lower = t.toLowerCase();
       return (
@@ -1356,7 +1380,7 @@ export function solveLocalOptions(
 
   // 26. Planet di Tata Surya
   if (
-    qLower.includes("planet") &&
+    (asksMembership(stemLower, "planet") || qLower.includes("planet merah")) &&
     !qLower.includes("terbesar") &&
     !qLower.includes("terkecil") &&
     !qLower.includes("terdekat") &&
@@ -1373,7 +1397,7 @@ export function solveLocalOptions(
   ) {
     if (qLower.includes("merah")) {
       for (const [k, v] of options.entries()) {
-        if (v.toLowerCase().includes("mars")) {
+        if (v.trim().toLowerCase().replace(/^planet\s+/, "") === "mars") {
           return {
             answer: `${k}. ${v}`,
             explanation: "Planet Mars sering dijuluki Planet Merah karena kandungan besi(III) oksida di permukaannya.",
@@ -1472,6 +1496,20 @@ export function ekstrak_huruf_multiple(
       }
     }
   };
+
+  // 0. Satu pilihan disalin utuh: "B. Kuat arus – ampere (A)" adalah B, bukan A.
+  const whole = cleanAns.match(/^([A-H])[.):]\s*(.+)$/is);
+  const wholeText = whole ? options?.get(whole[1].toUpperCase()) : undefined;
+  if (whole && wholeText !== undefined && wholeText.trim().toLowerCase() === whole[2].trim().toLowerCase()) {
+    return [whole[1].toUpperCase()];
+  }
+
+  // Dimulai dengan huruf pilihan dan tidak ada "X. teks" lain: satu jawaban,
+  // walaupun isinya memuat "(c - a)", "(A)", atau "240 C.".
+  if (whole && !/(?:^|[\s,;&/|])[A-H]\s*[.):]\s+\S/i.test(whole[2]) && !/(?:^|[,;&/|]|\bdan\b)\s*[A-H]\s*(?:[,;&/|]|$)/i.test(whole[2])) {
+    const only = whole[1].toUpperCase();
+    return !options || options.size === 0 || options.has(only) ? [only] : [];
+  }
 
   // 1. Explicit option patterns: e.g. "A. Kucing, B. Paus" or "A) ... B) ..."
   // Boundary: Must be preceded by start of string, whitespace, or punctuation, NOT a word character.

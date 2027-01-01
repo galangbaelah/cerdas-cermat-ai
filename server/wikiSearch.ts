@@ -63,7 +63,7 @@ function normalizeCacheKey(q: string): string {
 }
 
 function isFreshQuery(q: string): boolean {
-  return /\b(sekarang|saat\s+ini|terbaru|terkini|hari\s+ini|tahun\s+ini|2025|2026|2027|terakhir|presiden\s+saat\s+ini|menteri|juara\s+terbaru)\b/i.test(
+  return /\b(sekarang|saat\s+ini|terbaru|terkini|hari\s+ini|tahun\s+ini|202[5-9]|terakhir|presiden\s+saat\s+ini|menteri|juara\s+terbaru)\b/i.test(
     q
   );
 }

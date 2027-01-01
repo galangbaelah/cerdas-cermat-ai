@@ -11,7 +11,9 @@
 
 import type { UniversalQuestionIR } from "./types/universalQuestionIR";
 import type { EngineType } from "./autoRouter";
+import { isListedOption, splitListedOptions } from "../shared/listedOptions";
 import {
+  demandsSeveralOptions,
   detectOptionStructure,
   extractRequestedCardinality,
   ekstrak_huruf_multiple,
@@ -245,7 +247,7 @@ export function validateSmartAnswer(params: {
     }
 
     const letters = ekstrak_huruf_multiple(sanitized, optStruct.options);
-    if (letters.length === 0) {
+    if (letters.length === 0 && !isListedOption(sanitized, question)) {
       issues.push("MCQ_INVALID_OPTION");
       shouldEscalate = true;
     } else if (optStruct.choiceType === "SINGLE_CHOICE" && (!requestedCard || requestedCard === 1)) {
@@ -257,7 +259,7 @@ export function validateSmartAnswer(params: {
       }
     } else if (requestedCard !== null && letters.length !== requestedCard) {
       issues.push(`MCQ_CARDINALITY_MISMATCH: expected ${requestedCard}, got ${letters.length}`);
-      if (letters.length < requestedCard) {
+      if (letters.length < requestedCard && demandsSeveralOptions(question, sanitized, optStruct.options)) {
         shouldEscalate = true;
       }
     }
@@ -561,7 +563,7 @@ export function guardAnswerReliability(params: {
     };
   }
 
-  const hasOptions = detectOptionStructure(question).hasOptions;
+  const hasOptions = detectOptionStructure(question).hasOptions || splitListedOptions(question) !== null;
 
   // 2. False-premise gate across ALL engines (including fast paths)
   if (!hasOptions && !params.isRiddle) {

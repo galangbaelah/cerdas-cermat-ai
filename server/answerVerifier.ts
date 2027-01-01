@@ -12,7 +12,7 @@
 import { UniversalQuestionIR, UniversalAnswerType } from "./types/universalQuestionIR";
 import { evaluateQuestionPremise } from "./premiseVerifier";
 import { verifyAnswer, SemanticVerificationResult } from "./semanticVerifier";
-import { parseOptionsFromQuestion } from "./quizUtils";
+import { isListedOption } from "../shared/listedOptions";
 
 export interface AnswerContractVerification {
   isValid: boolean;
@@ -31,18 +31,6 @@ const NON_EXISTENT_INSTITUTIONS = [
   { match: /raja\s+(?:pertama\s+)?(?:ke-\d+\s+)?(?:dari\s+)?(?:negara\s+)?amerika\s+serikat/i, reason: "Amerika Serikat berbentuk republik presidensial, tidak memiliki raja." },
   { match: /perdana\s+menteri\s+(?:pertama\s+)?(?:aktif\s+)?(?:di\s+)?(?:negara\s+)?indonesia/i, reason: "Indonesia menganut sistem presidensial murni dan tidak memiliki jabatan perdana menteri." },
 ];
-
-/** Jawaban ini salah satu pilihan yang tertulis di soal ("D", "D. Gaya gravitasi", atau isinya saja). */
-function isListedOption(candidate: string, question: string): boolean {
-  const options = parseOptionsFromQuestion(question);
-  if (options.size < 2) return false;
-  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const letter = candidate.trim().match(/^\(?([A-H])(?:[.):]\s*(.*))?$/is);
-  const listed = letter ? options.get(letter[1].toUpperCase()) : undefined;
-  if (letter && listed !== undefined && (!letter[2] || norm(letter[2]) === norm(listed))) return true;
-  const plain = norm(candidate);
-  return plain.length > 0 && [...options.values()].some((o) => norm(o) === plain);
-}
 
 /**
  * Validates candidate answer against IR Answer Type Contract

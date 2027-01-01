@@ -17,7 +17,7 @@ export interface InstantFactHit {
 }
 
 const UNSAFE_LOCAL_PATTERN =
-  /\b(bukan|kecuali|selain|tidak\s+termasuk|salah\s+satu\s+yang\s+salah|sekarang|saat\s+ini|hari\s+ini|terbaru|terkini|tahun\s+ini|kemarin|besok|2026|2027|2028|live|klasemen|skor|kurs|harga|cuaca|menyalip|bahtera|musa|presiden\s+kerajaan|tebak|jebakan|ketik\s+ulang|salin\s+kalimat)\b/i;
+  /\b(bukan|kecuali|selain|tidak\s+termasuk|salah\s+satu\s+yang\s+salah|sekarang|saat\s+ini|hari\s+ini|terbaru|terkini|tahun\s+ini|kemarin|besok|202[6-9]|live|klasemen|skor|kurs|harga|cuaca|menyalip|bahtera|musa|presiden\s+kerajaan|tebak|jebakan|ketik\s+ulang|salin\s+kalimat)\b/i;
 
 // 1. 38 Provinsi Indonesia & Ibu Kota (termasuk pemekaran Papua)
 const PROVINSI_IBUKOTA: Record<string, string> = {

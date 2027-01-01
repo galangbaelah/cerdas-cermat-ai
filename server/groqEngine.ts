@@ -9,6 +9,7 @@ import {
   sanitizeFinalAnswer,
   isGenuineUncertainty,
   parseOptionsFromQuestion,
+  demandsSeveralOptions,
   deteksi_multiple_question,
   jawaban_kemungkinan_tidak_lengkap,
   extractRequestedCardinality,
@@ -656,8 +657,9 @@ export async function processGroqQuery(options: {
       // DO NOT return success (never downgrade MULTIPLE -> SINGLE).
       if (parsedOptions.size >= 2 && isMultipleQuestion) {
         const letters = ekstrak_huruf_multiple(finalAnswer, parsedOptions);
+        const demandsSeveral = demandsSeveralOptions(normalizedQuestion, finalAnswer, parsedOptions);
         const minExpected = extractRequestedCardinality(normalizedQuestion) || 2;
-        if (letters.length < Math.min(minExpected, 2)) {
+        if (letters.length < (demandsSeveral ? Math.min(minExpected, 2) : 1)) {
           console.warn(`[GROQ ENGINE] Anti-partial guarantee triggered: expected multiple options (>=2) but got single option (count=${letters.length}). Rejecting single option.`);
           throw new GroqEngineError(
             `Incomplete multiple answer: expected multiple options, got only ${letters.length}`,

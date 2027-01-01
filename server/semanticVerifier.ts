@@ -18,8 +18,9 @@
  */
 
 import { ParsedQuestion } from "./questionUnderstanding";
-import { parseOptionsFromQuestion, solveLocalOptions, detectOptionStructure } from "./quizUtils";
-import { solveLocalMath } from "./localMath";
+import { ekstrak_huruf_multiple, parseOptionsFromQuestion, solveLocalOptions, detectOptionStructure } from "./quizUtils";
+import { solveDeterministicMath, solveLocalMath } from "./localMath";
+import { isListedOption } from "../shared/listedOptions";
 import {
   analyzeTranslationQuery,
   solveSemanticTranslation,
@@ -575,6 +576,8 @@ export function checkSafeEntitySynonym(
  */
 function extractOptionLetters(text: string): string[] {
   if (!text) return [];
+  // "B. Kuat arus – ampere (A)" memilih B saja; huruf di dalam isinya bukan pilihan.
+  if (/^\s*[A-H][.):]\s+\S/i.test(text)) return ekstrak_huruf_multiple(text).sort();
   const matches = text.toUpperCase().match(/\b[A-H]\b/g);
   if (!matches) return [];
   return Array.from(new Set(matches)).sort();
@@ -961,7 +964,7 @@ export function verifyAnswer(input: SemanticVerificationInput): SemanticVerifica
   // PRIORITIZED STEP 8: NEGATION & CONTEXT SAFETY
   // ==========================================================================
   const qLower = rawQ.toLowerCase();
-  const isNegated = /\b(?:bukan|tidak|tak|bukanlah|kecuali|selain)\b/i.test(qLower);
+  const isNegated = /\b(?:bukan|tidak|tak|bukanlah|kecuali|selain(?!\s+itu))\b/i.test(qLower);
 
   // If mammal negation question: "Yang TIDAK termasuk mamalia: A. Kucing B. Paus C. Buaya D. Sapi"
   if (qLower.includes("mamalia") && isNegated && optionsMap.size > 0) {
@@ -1072,7 +1075,10 @@ export function verifyAnswer(input: SemanticVerificationInput): SemanticVerifica
     // 10b. Local Math solver verification (handles pure numbers, unit-tagged numbers like "1800 derajat", and non-numeric math answers)
     // Note: solveLocalMath falls back to solveLocalGeneralKnowledge, so never let a non-boolean
     // or single-slot GK fallback override an explicit boolean or multi-slot AI answer.
-    const mathSol = solveLocalMath(rawQ);
+    // Pada pilihan ganda hanya hitungan pasti yang boleh membantah pilihan AI;
+    // solver kata kunci terlalu sering salah untuk itu.
+    const aiChoseOption = isListedOption(cleanAns, rawQ);
+    const mathSol = aiChoseOption ? solveDeterministicMath(rawQ) : solveLocalMath(rawQ);
     const isExplicitBoolQ =
       /\b(?:benar|betul)\s+atau\s+salah\b|\bya\s+atau\s+tidak\b|\btrue\s*(?:or|\/)\s*false\b|\b(?:benarkah|betulkah)\b|\bapakah\s+(?:benar|betul)\b/i.test(
         rawQ
@@ -1133,12 +1139,13 @@ export function verifyAnswer(input: SemanticVerificationInput): SemanticVerifica
       );
       if (localOpt) {
         // Run verifyAnswer with derived expected
-        return verifyAnswer({
+        const verifiedOption = verifyAnswer({
           question: rawQ,
           answer: cleanAns,
           expected: localOpt.answer,
           options: input.options,
         });
+        if (verifiedOption.equivalent || !aiChoseOption) return verifiedOption;
       }
     }
 
